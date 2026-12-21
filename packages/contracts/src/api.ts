@@ -1,3 +1,25 @@
+import { KhanCreditSummary, PaymentLinkView, KhanCreditUnavailable } from "./payment.ts";
+import {
+  StoreConfigView,
+  PackingQueueResponse,
+  ReadyToPack,
+  SetPackingTick,
+  FlagPackingShortage,
+  PackingTick,
+  IncompletePackingLines,
+  InvalidPackingQuantity,
+  WaitlistSubscribeInput,
+} from "./packing.ts";
+import {
+  InvalidCourierCashAmount,
+  CollectCourierCash,
+  CourierCashResult,
+  CourierHandoff,
+  TuDispatchResult,
+  TuDeliveryUnavailable,
+  CodOrderNotAllowedForTu,
+  OrderUnpaidForTu,
+} from "./delivery.ts";
 import * as Schema from "effect/Schema";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
@@ -5,7 +27,7 @@ import * as RpcMiddleware from "effect/rpc/RpcMiddleware";
 
 import { Authenticated } from "./auth.ts";
 import { Home } from "./home.ts";
-import { OrderId, OrderNumber, PaymentId, ProductId } from "./ids.ts";
+import { KhanBankCreditId, OrderId, OrderNumber, PaymentId, ProductId } from "./ids.ts";
 import {
   Customer,
   CustomerNotFound,
@@ -56,16 +78,63 @@ export class DatabaseUnavailable extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("DatabaseUnavailable", {}) {}
 
-/**
- * Server side only. `RpcServer` sends a defect to the client with its message,
- * so every RPC dies with a bare "internal error" and the server logs the real one.
- */
 export class HideDefects extends RpcMiddleware.Service<HideDefects>()("amerik/HideDefects") {}
 
 const OrderWrite = Schema.Union([OrderNotFound, WrongOrderStatus]);
 
-/** Mom's dashboard. Each call needs a session for an allowlisted Google email. */
+const BatchOrders = { orderIds: Schema.NonEmptyArray(OrderId) };
+
+const PackingError = Schema.Union([InvalidPackingQuantity, OrderNotFound]);
+
 const Dashboard = RpcGroup.make(
+  Rpc.make("listPackingQueue", { success: PackingQueueResponse }),
+  Rpc.make("markOrderReadyToPack", {
+    payload: OrderAction,
+    success: ReadyToPack,
+    error: Schema.Union([OrderWrite, IncompletePackingLines]),
+  }),
+  Rpc.make("setPackingTick", {
+    payload: SetPackingTick,
+    success: PackingTick,
+    error: PackingError,
+  }),
+  Rpc.make("flagPackingShortage", {
+    payload: FlagPackingShortage,
+    success: PackingTick,
+    error: PackingError,
+  }),
+  Rpc.make("dispatchTuBatch", {
+    payload: BatchOrders,
+    success: Schema.Array(TuDispatchResult),
+    error: Schema.Union([
+      OrderWrite,
+      TuDeliveryUnavailable,
+      OrderUnpaidForTu,
+      CodOrderNotAllowedForTu,
+      IncompletePackingLines,
+    ]),
+  }),
+  Rpc.make("handoffToCourier", {
+    payload: BatchOrders,
+    success: Schema.Array(CourierHandoff),
+    error: Schema.Union([OrderWrite, IncompletePackingLines]),
+  }),
+  Rpc.make("collectCourierCash", {
+    payload: CollectCourierCash,
+    success: CourierCashResult,
+    error: Schema.Union([OrderWrite, InvalidCourierCashAmount, PaymentConflict, RefundExceedsPaid]),
+  }),
+  Rpc.make("listUnmatchedKhanCredits", { success: Schema.Array(KhanCreditSummary) }),
+  Rpc.make("assignKhanCredit", {
+    payload: { creditId: KhanBankCreditId, orderId: OrderId },
+    success: Schema.Struct({ paymentId: PaymentId, attachedToManual: Schema.Boolean }),
+    error: Schema.Union([KhanCreditUnavailable, OrderNotFound, PaymentConflict, RefundExceedsPaid]),
+  }),
+  Rpc.make("createPaymentLink", {
+    payload: OrderAction,
+    success: PaymentLinkView,
+    error: OrderNotFound,
+  }),
   Rpc.make("listOrders", { payload: ListOrders, success: Schema.Array(OrderSummary) }),
   Rpc.make("getOrder", { payload: OrderAction, success: OrderDetail, error: OrderNotFound }),
   Rpc.make("findCustomer", {
@@ -89,7 +158,7 @@ const Dashboard = RpcGroup.make(
   Rpc.make("recordPayment", {
     payload: ManualPayment,
     success: Schema.Struct({ paymentId: PaymentId, status: OrderStatus }),
-    // PaymentConflict needs a provider ref, which a manual payment never has.
+
     error: Schema.Union([OrderNotFound, RefundExceedsPaid, PaymentConflict]),
   }),
   Rpc.make("markShipped", { payload: OrderAction, error: OrderWrite }),
@@ -138,6 +207,11 @@ const Dashboard = RpcGroup.make(
 ).middleware(Authenticated);
 
 export class Api extends RpcGroup.make(
+  Rpc.make("storeConfig", { success: StoreConfigView }),
+  Rpc.make("subscribeRestockWaitlist", {
+    payload: WaitlistSubscribeInput,
+    error: ProductUnavailable,
+  }),
   Rpc.make("health", {
     error: DatabaseUnavailable,
     success: Schema.Struct({ database: Schema.Literal("ok") }),
