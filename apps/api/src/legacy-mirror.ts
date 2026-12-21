@@ -137,7 +137,7 @@ const SELECT_ORDERS_SQL = `
   )
   SELECT
     id AS "legacyId",
-    id::text AS "legacyNumber",
+    coalesce(nullif(btrim(order_number), ''), id::text) AS "legacyNumber",
     customer_legacy_id AS "customerLegacyId",
     status AS "legacyStatus",
     CASE
@@ -189,17 +189,18 @@ const SELECT_PAYMENTS_SQL = `
 const SELECT_LINES_SQL = `
   SELECT
     d.order_id AS "orderLegacyId",
-    d.order_id::text AS "legacyOrderNumber",
-    btrim(d.product_slug) AS "legacySlug",
+    coalesce(nullif(btrim(o.order_number), ''), o.id::text) AS "legacyOrderNumber",
+    btrim(pr.slug) AS "legacySlug",
     sum(d.quantity)::int AS quantity,
     coalesce(max(d.price), 0)::int AS "unitPrice"
   FROM public.ecom_vit_order_detail d
   JOIN public.ecom_vit_order o ON o.id = d.order_id
+  JOIN public.ecom_vit_product pr ON pr.id = d.product_id
   WHERE d.deleted_at IS NULL
     AND o.deleted_at IS NULL
-    AND nullif(btrim(d.product_slug), '') IS NOT NULL
-  GROUP BY d.order_id, btrim(d.product_slug)
-  ORDER BY d.order_id, btrim(d.product_slug)
+    AND nullif(btrim(pr.slug), '') IS NOT NULL
+  GROUP BY d.order_id, coalesce(nullif(btrim(o.order_number), ''), o.id::text), btrim(pr.slug)
+  ORDER BY d.order_id, btrim(pr.slug)
 `;
 
 const readLegacySnapshot = Effect.fn("LegacyMirror.readLegacySnapshot")(
@@ -508,7 +509,7 @@ const mirrorPayments = Effect.fn("LegacyMirror.mirrorPayments")(function* mirror
   const inserted = yield* db
     .insert(payments)
     .values(paymentRows)
-    .onConflictDoNothing({ target: payments.legacyId })
+    .onConflictDoNothing()
     .returning({ id: payments.id });
 
   return inserted.length;

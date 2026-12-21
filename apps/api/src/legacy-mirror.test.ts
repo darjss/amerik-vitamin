@@ -1,4 +1,4 @@
-import { BrandId, CategoryId, OrderEventId, ProductId } from "@amerik/contracts";
+import { BrandId, CategoryId, OrderEventId, PaymentId, ProductId } from "@amerik/contracts";
 import { Database, schema, schemaV22 } from "@amerik/db";
 import { testDatabase } from "@amerik/db/testing";
 import { asc, eq } from "drizzle-orm";
@@ -27,6 +27,8 @@ const HISTORY_PRODUCT_ID = ProductId.make("01940000-0102-7000-8000-000000000002"
 
 const MOM_EVENT_ID = OrderEventId.make("01940000-0103-7000-8000-000000000001");
 
+const EXISTING_PAYMENT_ID = PaymentId.make("01940000-0104-7000-8000-000000000001");
+
 const SETUP_LEGACY_SCHEMA_STATEMENTS = [
   `CREATE TABLE public.ecom_vit_customer (
     id integer PRIMARY KEY,
@@ -35,8 +37,13 @@ const SETUP_LEGACY_SCHEMA_STATEMENTS = [
     created_at timestamp without time zone NOT NULL,
     deleted_at timestamp without time zone
   )`,
+  `CREATE TABLE public.ecom_vit_product (
+    id integer PRIMARY KEY,
+    slug text NOT NULL UNIQUE
+  )`,
   `CREATE TABLE public.ecom_vit_order (
     id integer PRIMARY KEY,
+    order_number varchar(8) NOT NULL UNIQUE,
     customer_phone text NOT NULL,
     status text NOT NULL,
     delivery_provider text NOT NULL,
@@ -62,7 +69,7 @@ const SETUP_LEGACY_SCHEMA_STATEMENTS = [
   `CREATE TABLE public.ecom_vit_order_detail (
     id integer PRIMARY KEY,
     order_id integer NOT NULL,
-    product_slug text,
+    product_id integer NOT NULL REFERENCES public.ecom_vit_product(id),
     quantity integer NOT NULL,
     price integer,
     deleted_at timestamp without time zone
@@ -78,18 +85,22 @@ const SEED_LEGACY_DATA_STATEMENTS = [
   `INSERT INTO public.ecom_vit_customer (id, phone, address, created_at, deleted_at) VALUES
     (101, '99110001', 'Khan-Uul 11', '2026-12-01 05:00:00', NULL),
     (102, '99110002', 'Bayangol 4', '2026-12-01 05:30:00', NULL)`,
+  `INSERT INTO public.ecom_vit_product (id, slug) VALUES
+    (501, 'magnesium-glycinate-120'),
+    (502, 'old-vit-d3-k2-240'),
+    (503, 'discontinued-zinc-60')`,
   `INSERT INTO public.ecom_vit_order
-    (id, customer_phone, status, delivery_provider, address, notes, total, created_at, updated_at, deleted_at)
+    (id, order_number, customer_phone, status, delivery_provider, address, notes, total, created_at, updated_at, deleted_at)
   VALUES
-    (1001, '99110001', 'pending', 'tu-delivery', 'Khan-Uul 11 apt 5', 'Ring doorbell', 51000, '2026-12-01 06:00:00', '2026-12-01 06:05:00', NULL),
-    (1002, '99110002', 'pending', 'self', 'Bayangol 4 entrance 2', NULL, 125000, '2026-12-02 07:00:00', '2026-12-02 07:00:00', NULL),
-    (1003, '99110001', 'pending', 'tu-delivery', 'Deleted address', NULL, 45000, '2026-12-02 08:00:00', '2026-12-02 08:00:00', '2026-12-02 09:00:00')`,
-  `INSERT INTO public.ecom_vit_order_detail (id, order_id, product_slug, quantity, price, deleted_at) VALUES
-    (3001, 1001, 'magnesium-glycinate-120', 1, 45000, NULL),
-    (3002, 1002, 'magnesium-glycinate-120', 1, 45000, NULL),
-    (3003, 1002, 'old-vit-d3-k2-240', 1, 55000, NULL),
-    (3004, 1002, 'discontinued-zinc-60', 1, 25000, NULL),
-    (3005, 1003, 'magnesium-glycinate-120', 1, 45000, NULL)`,
+    (1001, 'ORD1001', '99110001', 'pending', 'tu-delivery', 'Khan-Uul 11 apt 5', 'Ring doorbell', 51000, '2026-12-01 06:00:00', '2026-12-01 06:05:00', NULL),
+    (1002, 'ORD1002', '99110002', 'pending', 'self', 'Bayangol 4 entrance 2', NULL, 125000, '2026-12-02 07:00:00', '2026-12-02 07:00:00', NULL),
+    (1003, 'ORD1003', '99110001', 'pending', 'tu-delivery', 'Deleted address', NULL, 45000, '2026-12-02 08:00:00', '2026-12-02 08:00:00', '2026-12-02 09:00:00')`,
+  `INSERT INTO public.ecom_vit_order_detail (id, order_id, product_id, quantity, price, deleted_at) VALUES
+    (3001, 1001, 501, 1, 45000, NULL),
+    (3002, 1002, 501, 1, 45000, NULL),
+    (3003, 1002, 502, 1, 55000, NULL),
+    (3004, 1002, 503, 1, 25000, NULL),
+    (3005, 1003, 501, 1, 45000, NULL)`,
   `INSERT INTO public.ecom_vit_payment
     (id, order_id, amount, provider, invoice_id, payment_number, status, created_at, updated_at, deleted_at)
   VALUES
@@ -216,6 +227,7 @@ describe("legacy-mirror (Postgres 17)", () => {
 
     // Soft-deleted order 1003 is skipped.
     expect(result.mirroredOrders.map((row) => row.legacyId)).toEqual([1001, 1002]);
+    expect(result.mirroredOrders.map((row) => row.legacyNumber)).toEqual(["ORD1001", "ORD1002"]);
     expect(result.mirroredOrders[0]?.status).toBe("paid");
     expect(result.mirroredOrders[0]?.terms).toBe("prepay");
     expect(result.mirroredOrders[0]?.source).toBe("web");
@@ -238,7 +250,9 @@ describe("legacy-mirror (Postgres 17)", () => {
     expect(result.mirroredPayments.map((row) => row.actor)).toEqual([MIRROR_ACTOR, MIRROR_ACTOR]);
 
     // Order 1002 lines: direct slug match, slug_history match, unresolved null.
-    const order1002Lines = result.mirroredLines.filter((row) => row.legacyOrderNumber === "1002");
+    const order1002Lines = result.mirroredLines.filter(
+      (row) => row.legacyOrderNumber === "ORD1002",
+    );
 
     expect(order1002Lines.map((row) => row.legacySlug)).toEqual([
       "discontinued-zinc-60",
@@ -376,5 +390,54 @@ describe("legacy-mirror (Postgres 17)", () => {
     expect(result.second.paymentsInserted).toBe(1);
     expect(result.statusAfterMirror).toBe("shipped");
     expect(result.orderPayments.map((row) => row.legacyId)).toEqual([2001, 2002, 2005]);
+  });
+
+  it("skips a legacy payment when shop.payments already has the same provider_ref", async () => {
+    const result = await withTestDb(
+      Effect.gen(function* testProviderRefConflict() {
+        const db = yield* Database;
+
+        yield* runLegacyOrderMirror();
+
+        const [order1001] = yield* db.select().from(orders).where(eq(orders.legacyId, 1001));
+
+        if (order1001 === undefined) {
+          return yield* Effect.die("expected mirrored order 1001");
+        }
+
+        // Pre-record a live payment in shop.payments with the same provider_ref.
+        yield* db.insert(payments).values({
+          id: EXISTING_PAYMENT_ID,
+          orderId: order1001.id,
+          amount: 1000,
+          method: "qpay",
+          providerRef: "qpay-inv-already-recorded",
+          actor: "qpay-webhook",
+          legacyId: null,
+          legacyNumber: null,
+          createdAt: FIXED_DATE,
+        });
+
+        // Legacy payment 2006 arrives with the same provider_ref.
+        yield* db.$client.unsafe(`
+          INSERT INTO public.ecom_vit_payment
+            (id, order_id, amount, provider, invoice_id, payment_number, status, created_at, updated_at, deleted_at)
+          VALUES
+            (2006, 1001, 1000, 'qpay', 'qpay-inv-already-recorded', 'PAY-1001-DUP', 'success', '2026-12-03 07:00:00', '2026-12-03 07:01:00', NULL)
+        `);
+
+        const second = yield* runLegacyOrderMirror();
+
+        const orderPayments = yield* db
+          .select()
+          .from(payments)
+          .where(eq(payments.orderId, order1001.id));
+
+        return { second, paymentCount: orderPayments.length };
+      }),
+    );
+
+    expect(result.second.paymentsInserted).toBe(0);
+    expect(result.paymentCount).toBe(3);
   });
 });
