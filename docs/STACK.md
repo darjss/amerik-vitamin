@@ -59,8 +59,8 @@ Exact versions live in the `pnpm-workspace.yaml` catalog. This table says why ea
 | oxlint, @oxlint/plugins                   | Must equal the oxlint vite-plus runs, or anti-slop's plugin API breaks                                                                                                                                                                                                                                                                      |
 | @effect/tsgo                              | Effect diagnostics in `vp check`. `prepare` runs `effect-tsgo patch --oxlint` on every install                                                                                                                                                                                                                                              |
 | eslint-plugin-solid                       | Solid v2-strict rules on `apps/web`                                                                                                                                                                                                                                                                                                         |
-| khaan-client                              | The owner's Khaan SDK, pinned to a git commit because it isn't on npm. It only reads: one login per cron run on the remembered device, then the ~10 latest transactions. A login that wants an OTP fails the run as `auth` until the owner logs in once with its CLI. Promise-based, wrapped at the edge in `apps/api/src/khaan.ts` (PR #8) |
-| better-auth, @better-auth/drizzle-adapter | Google sign-in only, 90-day sessions for mom's phone, `DASHBOARD_EMAILS` as the allowlist. Runs per request on the API Worker (PR #9)                                                                                                                                                                                                       |
+| khaan-client                              | **DELETED (PR-01 / PR-02).** Replaced by iPhone Shortcut posting account `7435` credits to `POST /khan-sms` with SQL `sha256` dedupe. The `4145` poller missed 136 of 137 transfers ([SCARS.md](SCARS.md#scar-01--only-1-of-137-bank-transfers-matched)) |
+| better-auth, @better-auth/drizzle-adapter | Google sign-in only, allowlist (`apps/api/src/auth.ts`), unified 5-tab Admin v5 for both `owner` and `packer` (Mom) with destructive/config actions gated to `owner`. Kept directly (not `@alchemy.run/better-auth`) so `drizzle-orm` stays on `1.0.0-rc.6` (PR #9; updated PR-01) |
 
 **After any bump,** run `vp check --quiet`, `vp run test` and `vp run -r build`, then boot `vp run dev` and load the home page. A typecheck and build passed through the next.49 middleware break.
 
@@ -71,7 +71,7 @@ Exact versions live in the `pnpm-workspace.yaml` catalog. This table says why ea
 `lint.config.ts` is the one lint config. Every rule is at error and a warning fails `vp check`, so there is no warning baseline. It runs oxlint's defaults plus:
 
 - [anti-slop](https://github.com/dmmulroy/anti-slop), vendored in `tools/oxlint/anti-slop` with its Effect rules. The copy is ours: change rules there and record the change in its `UPSTREAM.md`.
-- The `amerik` plugin in `tools/oxlint/anti-slop/amerik`, this repo's own rules: `no-sql-template`, `one-clock`, `no-string-id` and `no-silent-ignore`. Each rule has one RuleTester test beside it, run by `vp run test`.
+- The `amerik` plugin in `tools/oxlint/anti-slop/amerik`, this repo's own rules: `no-sql-template`, `one-clock`, `no-string-id` and `no-silent-ignore` (plus 7 planned in PR-02: `no-rpc-permission-bypass`, `no-localstorage-ops-state`, `no-hardcoded-store-config`, `no-client-only-payment`, `no-wall-clock-or-sleep-in-tests`, `prefer-catch-tags`, `prefer-effect-fn`). Each rule has one RuleTester test beside it, run by `vp run test`.
 - effect-tsgo's `antipattern` and `correctness` presets on all code in `apps`, `packages` and `infra`, so Effect 3 names fail wherever they appear.
 - eslint-plugin-solid v2-strict on `apps/web`.
 - `max-lines` 600 per file.
@@ -89,24 +89,21 @@ Ultracite is out on purpose. Its generic TypeScript rules fight Effect idioms.
 | Remotion                                                   | Reels rendered from catalog data on a cron outside Workers. Check the license for small companies |
 | postal-mime                                                | Parse Amazon emails in the `email()` handler                                                      |
 
-## UI (decided 2026-10-18)
+## UI (updated PR-01 — locked Admin v5 & Storefront stack)
 
-Each package is added with the first screen that uses it, and Solid moves to rc.15 in the same PR. Solid rc.15, Panda and the Phosphor icons landed with the first screens (PR #11). solid-toast's peer is `^2.0.0-rc.15`. tranzfer2 runs Panda, Phosphor and solid-toast on Solid 2.
+Supersedes the earlier 2026-10-18 Panda + `terracotta` spike. `@pandacss/*` is deleted in Stage 1 (PR-08) when `apps/web` ships the mobile-first Admin v5.
 
-| Package                                     | Use                                                                                                                                                                          |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Panda CSS                                   | Styling: tokens and recipes at build time, no runtime                                                                                                                        |
-| `terracotta` 2.0 next                       | Headless dialog, combobox, select, menu, tabs. Native elements first. No floating positioning, so popups sit in the flow. After a combobox pick, set the input text yourself |
-| `@solid-primitives/form` 1.0 next           | Field, touched and error signals. Validators wrap the Effect Schemas from `@amerik/contracts`, and the submit goes through a Solid `action()`                                |
-| `@iconify-json/ph` through `unplugin-icons` | Phosphor icons                                                                                                                                                               |
-| `@trev.zip/solid-toast`                     | Toasts                                                                                                                                                                       |
+| Package | Use |
+| --- | --- |
+| `tailwindcss` + `@tailwindcss/vite` | Styling for Admin v5 (`apps/web`) and Storefront (`apps/store`). Default Admin v5 color scheme: `Нарлаг цөцгий` (5 switchable schemes in `localStorage`) |
+| `@ui-sdk/solid` | solid-ui v2 controls (verified in Admin v5) |
+| Native `solid-effect.ts` bridge | 123-line Solid 2 bridge for Effect RPC reads (drops `@effect/atom-solid`) |
+| Variable Onest (`<50 KB`, self-hosted) | Full `ө`, `ү`, `₮` glyph coverage |
+| Postgres `pg_trgm` + `tsvector` | Search + ported Mongolian↔English `searchSpellings` map (deletes Upstash Redis Search) |
+| R2 + Cloudflare Image Transformations + `@unpic/core` | `1600px` originals, bare `#FFFFFF` bottle backgrounds |
+| `fast-check` + `@antithesishq/bombadil` + `playwright` | Verification stack (`@informalsystems/quint` dropped) |
 
-A spike on Solid 2.0.0-rc.15 settled it. terracotta 2.0.0-next.10 rendered through Vite SSR. Its dialog trapped focus, closed on Escape and returned focus, and its combobox filtered and picked by keyboard. Rejected:
-
-- **Kobalte 2.0.0-alpha.3:** Escape doesn't close its dialog, it logs `EFFECT_WRITES_OWN_SOURCE`, and its open issue #717 loses button hydration under the Solid 2 RC. Look again at its beta.
-- **Ark UI 6 next and Zag 2 next:** they still import `solid-js/web` and `solid-js/store`.
-- **corvu, solid-headless, Formisch, Modular Forms, Felte:** Solid 1 peers only.
-- **TanStack Form 2 alpha:** calls `mergeProps` and `splitProps`.
+**Deleted / kept out:** `khaan-client`, `@alchemy.run/drizzle`, `astro` / `@astrojs/*` / `starwind`, `@trpc/*` / `superjson` / `hono` / `ky`, `valibot` / `@formisch/solid`, `@upstash/*` / Cloudflare KV, `@pandacss/*`, `@informalsystems/quint`.
 
 ## Messenger is ported as Effect code (decided)
 
