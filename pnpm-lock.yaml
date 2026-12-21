@@ -452,12 +452,6 @@ importers:
         specifier: 4.2.0
         version: 4.2.0
     devDependencies:
-      '@amerik/db':
-        specifier: workspace:*
-        version: link:../db
-      drizzle-orm:
-        specifier: 'catalog:'
-        version: 1.0.0-rc.6(@cloudflare/workers-types@5.20261012.1)(@effect/sql-d1@4.2.1(effect@4.2.0))(@effect/sql-pg@4.2.0(effect@4.2.0))(@electric-sql/pglite@0.3.15)(@libsql/client@0.17.4)(effect@4.2.0)(valibot@1.2.0(typescript@7.0.2))(zod@4.6.7)
       fast-check:
         specifier: 'catalog:'
         version: 4.11.0
