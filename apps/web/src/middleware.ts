@@ -16,7 +16,7 @@ const noindex = async (_event: RequestEvent, next: () => Promise<Response>) => {
   });
 };
 
-const dashboardPages = /^\/(?:(?:orders|products|arrivals)(?:\/.*)?|pack)?$/u;
+const dashboardPages = /^\/(?:(?:orders|products|arrivals)(?:\/.*)?|pack|count|cockpit)?$/u;
 
 const sessionCookie = /(?:^|;\s*)(?:__Secure-)?better-auth\.session_token=/u;
 

@@ -17,7 +17,6 @@ import CheckIcon from "~icons/ph/check-bold";
 import PackageIcon from "~icons/ph/package";
 import PlusIcon from "~icons/ph/plus-bold";
 import TagIcon from "~icons/ph/tag";
-import XIcon from "~icons/ph/x-bold";
 
 import { ApiClient } from "../../api/client";
 import { createWrite, runEffect } from "../../api/solid-effect";
@@ -27,13 +26,15 @@ import { Tile } from "../../photos";
 import { Stepper } from "../../products";
 import { ListSkeleton } from "../../skeletons";
 import { button, cx } from "../../styles";
-import { EmptyState, Failed, SaveButton, Sheet, Problem } from "../../ui";
+import { EmptyState, Failed, Pill, Problem, SaveButton, Sheet } from "../../ui";
 
 type Line = BatchProduct;
 
 type PricedLine = Line & { product: ShopProduct };
 
 const keyOf = (line: Line) => line.product?.id ?? line.asin;
+
+const roundToPriceStep = (value: number) => Math.round(value / 5000) * 5000;
 
 export default function BatchPage() {
   const params = useParams();
@@ -49,14 +50,16 @@ export default function BatchPage() {
 
   const { write, busy, failed, setFailed } = createWrite({ source: batch });
   const [writing, setWriting] = createSignal<string>();
-  const [closing, setClosing] = createSignal<PricedLine>();
   const [pricing, setPricing] = createSignal(false);
+  const [expiryNotes, setExpiryNotes] = createStore<Record<string, string>>({});
 
   const done = () => query.view === "done";
   const lines = () => batch().products.filter((line) => line.expected > 0 !== done());
   const toCount = () => batch().products.filter((line) => line.expected > 0).length;
   const ordered = () => batch().products.reduce((sum, line) => sum + line.ordered, 0);
   const received = () => batch().products.reduce((sum, line) => sum + line.received, 0);
+  const ratio = () => (ordered() > 0 ? Math.min(1, received() / ordered()) : 0);
+  const complete = () => ordered() > 0 && received() >= ordered();
 
   const priced = () =>
     batch().products.flatMap((line) =>
@@ -74,33 +77,57 @@ export default function BatchPage() {
     );
   };
 
+  const closeLine = (line: PricedLine) => {
+    setWriting(keyOf(line));
+
+    void write(
+      ApiClient.use((api) => api.closeBatch({ productId: line.product.id, batch: day() })),
+      () => undefined,
+    );
+  };
+
+  const applySuggestedPrice = (line: PricedLine, suggested: number) => {
+    const stepped = roundToPriceStep(suggested);
+    setWriting(keyOf(line));
+
+    void write(
+      ApiClient.use((api) => api.setPrice({ productId: line.product.id, price: stepped })),
+      () => undefined,
+    );
+  };
+
   return (
-    <div class="pb-16 lg:max-w-[760px]">
+    <div class="pb-16 lg:max-w-[780px]">
       <Errored fallback={(error) => <Problem error={error()} />}>
         <Loading fallback={<ListSkeleton />}>
           <NavBar back="/arrivals" backLabel="Ачаа" title={dayRange(batch().from, batch().to)} />
           <div class="enter space-y-3">
-            <div class="flex items-center gap-3 pt-1">
-              <div class="flex-1">
-                <b class="num block text-[26px] leading-tight font-bold">
-                  {received()} / {ordered()} ш
-                </b>
-                <span class="text-[13.5px] text-ink-2">
-                  ирсэн · {batch().products.length} бараа
-                </span>
+            <div class="card pad space-y-2.5">
+              <div class="flex items-center gap-3">
+                <div class="min-w-0 flex-1">
+                  <b class="num block text-[26px] leading-tight font-bold">
+                    {received()} / {ordered()} ш
+                  </b>
+                  <span class="num text-[13.5px] text-ink-2">
+                    ирсэн · {batch().products.length} бараа
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  disabled={priced().length === 0}
+                  onClick={() => {
+                    setFailed(undefined);
+                    setPricing(true);
+                  }}
+                  class={button({ size: "sm" })}
+                >
+                  <TagIcon class="size-4" />
+                  Бүх үнэ
+                </button>
               </div>
-              <button
-                type="button"
-                disabled={priced().length === 0}
-                onClick={() => {
-                  setFailed(undefined);
-                  setPricing(true);
-                }}
-                class={button({ size: "sm" })}
-              >
-                <TagIcon class="size-4" />
-                Үнэ
-              </button>
+              <div class="meter" data-full={complete() ? "" : undefined}>
+                <i style={{ transform: `scaleX(${ratio()})` }} />
+              </div>
             </div>
 
             <Tabs current={done() ? "done" : "todo"}>
@@ -126,6 +153,12 @@ export default function BatchPage() {
                   {(line) => (
                     <Row
                       line={line()}
+                      expiryNote={expiryNotes[keyOf(line())] ?? ""}
+                      onExpiryNote={(value) =>
+                        setExpiryNotes((draft) => {
+                          draft[keyOf(line())] = value;
+                        })
+                      }
                       busy={busy()}
                       failed={writing() === keyOf(line()) ? failed() : undefined}
                       onReceive={(count) => {
@@ -140,43 +173,20 @@ export default function BatchPage() {
 
                         return current.product === null
                           ? undefined
-                          : (setFailed(undefined),
-                            setClosing({ ...current, product: current.product }));
+                          : closeLine({ ...current, product: current.product });
+                      }}
+                      onApplyPrice={(suggested) => {
+                        const current = line();
+
+                        return current.product === null
+                          ? undefined
+                          : applySuggestedPrice({ ...current, product: current.product }, suggested);
                       }}
                     />
                   )}
                 </For>
               </div>
             </Show>
-
-            <Sheet
-              open={closing() !== undefined}
-              title={closing()?.product.nameMn ?? ""}
-              prompt={`Үлдсэн ${closing()?.expected ?? 0} ш ирэхгүй гэж тэмдэглэнэ.`}
-              onClose={() => setClosing(undefined)}
-            >
-              <Failed text={failed()} />
-              <button
-                type="button"
-                disabled={busy()}
-                onClick={() => {
-                  const line = closing();
-
-                  return line === undefined
-                    ? undefined
-                    : void write(
-                        ApiClient.use((api) =>
-                          api.closeBatch({ productId: line.product.id, batch: day() }),
-                        ),
-                        () => setClosing(undefined),
-                      );
-                }}
-                class={cx(button({ tone: "bad", wide: true }))}
-              >
-                <XIcon class="size-4" />
-                Ирэхгүй гэж хаах
-              </button>
-            </Sheet>
 
             <PricesSheet
               open={pricing()}
@@ -205,17 +215,29 @@ export default function BatchPage() {
 
 function Row(props: {
   line: Line;
+  expiryNote: string;
+  onExpiryNote: (value: string) => void;
   busy: boolean;
   failed: string | undefined;
   onReceive: (count: number) => void;
   onClose: () => void;
+  onApplyPrice: (suggested: number) => void;
 }) {
   const [count, setCount] = createSignal(() => props.line.expected);
+  const [confirmingClose, setConfirmingClose] = createSignal(false);
   const open = () => props.line.expected > 0;
   const missing = () => props.line.ordered - props.line.received - props.line.expected;
 
+  const steppedSuggestion = () =>
+    props.line.suggestedPrice === null ? null : roundToPriceStep(props.line.suggestedPrice);
+
+  const canUpdatePrice = () =>
+    props.line.product !== null &&
+    steppedSuggestion() !== null &&
+    steppedSuggestion() !== props.line.product.price;
+
   return (
-    <div class="grid gap-2.5 p-3.5">
+    <div class="grid gap-3 p-3.5">
       <div class="flex gap-3.5">
         <Show
           when={props.line.product}
@@ -240,20 +262,57 @@ function Row(props: {
           <div class="clamp-2 text-[14.5px] font-semibold">
             {props.line.product?.nameMn ?? props.line.title}
           </div>
-          <div class="mt-0.5 truncate text-[12.5px] text-ink-3">
-            {props.line.product === null
-              ? `Дэлгүүрт байхгүй · ${props.line.expected} ш`
-              : `${props.line.product.brand} · ${props.line.product.count} ш`}
+          <div class="num mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] text-ink-3">
+            <span>
+              {props.line.product === null
+                ? `Дэлгүүрт байхгүй · ${props.line.expected} ш`
+                : `${props.line.product.brand} · ${props.line.product.count} ш`}
+            </span>
+            <Show when={props.line.unitCostCents}>
+              {(cents) => <span class="sep">Amazon {dollars(cents())}</span>}
+            </Show>
+          </div>
+          <div class="num mt-1 flex flex-wrap items-center gap-2 text-[12.5px]">
+            <Show when={props.line.product}>
+              {(product) => (
+                <span class="text-ink-2">
+                  Одоо <b class="font-semibold text-ink">{money(product().price)}</b>
+                </span>
+              )}
+            </Show>
+            <Show when={steppedSuggestion()}>
+              {(suggested) => (
+                <span class="text-ink-2">
+                  Санал <b class="font-semibold text-ink">{money(suggested())}</b>
+                </span>
+              )}
+            </Show>
+            <Show when={canUpdatePrice()}>
+              <button
+                type="button"
+                disabled={props.busy}
+                class="btn btn-line btn-sm num !h-7 !px-2.5 !text-[12px]"
+                onClick={() => {
+                  const suggested = steppedSuggestion();
+
+                  return suggested === null ? undefined : props.onApplyPrice(suggested);
+                }}
+              >
+                Үнэ шинэчлэх
+              </button>
+            </Show>
           </div>
           <Show when={props.line.received > 0 || missing() > 0}>
-            <div
-              class={cx(
-                "num mt-0.5 text-[12.5px] font-semibold",
-                missing() > 0 || open() ? "text-warn" : "text-ok",
-              )}
-            >
-              {props.line.received} / {props.line.ordered} ирсэн
-              {missing() > 0 ? ` · ${missing()} ирэхгүй` : ""}
+            <div class="mt-1 flex flex-wrap items-center gap-1.5">
+              <Pill tone={missing() > 0 || open() ? "wait" : "ok"}>
+                <span class="num">
+                  {props.line.received} / {props.line.ordered} ирсэн
+                  {missing() > 0 ? ` · ${missing()} ирэхгүй` : ""}
+                </span>
+              </Pill>
+              <Show when={props.expiryNote.trim().length > 0}>
+                <Pill tone="neutral">Хүчинтэй: {props.expiryNote.trim()}</Pill>
+              </Show>
             </div>
           </Show>
           <Show when={open() && props.line.product === null}>
@@ -269,9 +328,18 @@ function Row(props: {
       </div>
 
       <Show when={open() && props.line.product !== null}>
-        <div>
+        <div class="space-y-2.5">
           <Failed text={props.failed} />
-          <div class="flex items-center gap-2">
+          <label class="field !h-9">
+            <span class="flex-none text-[12.5px] font-semibold text-ink-3">Хугацаа</span>
+            <input
+              type="text"
+              placeholder="Жишээ нь: 2028-04"
+              value={props.expiryNote}
+              onInput={(event) => props.onExpiryNote(event.currentTarget.value)}
+            />
+          </label>
+          <div class="flex flex-wrap items-center gap-2">
             <div class="w-32 flex-none">
               <Stepper
                 value={count()}
@@ -281,14 +349,41 @@ function Row(props: {
                 label={`${props.line.product?.nameMn ?? ""} ирсэн тоо`}
               />
             </div>
-            <button
-              type="button"
-              disabled={props.busy}
-              onClick={() => props.onClose()}
-              class={cx(button({ size: "sm" }), "ml-auto")}
+            <Show
+              when={confirmingClose()}
+              fallback={
+                <button
+                  type="button"
+                  disabled={props.busy}
+                  onClick={() => setConfirmingClose(true)}
+                  class={cx(button({ size: "sm" }), "ml-auto")}
+                >
+                  Ирээгүй · хаах
+                </button>
+              }
             >
-              Хаах
-            </button>
+              <div class="ml-auto flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={props.busy}
+                  onClick={() => {
+                    setConfirmingClose(false);
+                    props.onClose();
+                  }}
+                  class={button({ tone: "bad", size: "sm" })}
+                >
+                  Тийм, хаах
+                </button>
+                <button
+                  type="button"
+                  disabled={props.busy}
+                  onClick={() => setConfirmingClose(false)}
+                  class={button({ tone: "ghost", size: "sm" })}
+                >
+                  Болих
+                </button>
+              </div>
+            </Show>
             <button
               type="button"
               disabled={props.busy || count() < 1}
@@ -296,7 +391,7 @@ function Row(props: {
               class={button({ tone: "primary", size: "sm" })}
             >
               <CheckIcon class="size-4" />
-              {count() === props.line.expected ? "Бүгд ирсэн" : `${count()} ирсэн`}
+              Нөөцөд нэмэх
             </button>
           </div>
         </div>
@@ -348,7 +443,8 @@ function PriceList(props: {
 
   const suggestions = () =>
     props.lines.filter(
-      (line) => line.suggestedPrice !== null && line.suggestedPrice !== priceOf(line),
+      (line) =>
+        line.suggestedPrice !== null && roundToPriceStep(line.suggestedPrice) !== priceOf(line),
     );
 
   return (
@@ -361,7 +457,7 @@ function PriceList(props: {
               for (const line of suggestions()) {
                 const _set =
                   line.suggestedPrice !== null
-                    ? (draft[line.product.id] = line.suggestedPrice)
+                    ? (draft[line.product.id] = roundToPriceStep(line.suggestedPrice))
                     : undefined;
               }
             })
@@ -387,7 +483,9 @@ function PriceList(props: {
                       {(suggested) => (
                         <>
                           {" · "}
-                          <b class="font-semibold text-ink">Санал {money(suggested())}</b>
+                          <b class="font-semibold text-ink">
+                            Санал {money(roundToPriceStep(suggested()))}
+                          </b>
                         </>
                       )}
                     </Show>
