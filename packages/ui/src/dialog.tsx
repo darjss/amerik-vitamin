@@ -56,11 +56,12 @@ export function Drawer(props: {
     <Dialog open={props.open} onOpenChange={(nextOpen) => (nextOpen ? undefined : props.onClose())}>
       <DialogBackdrop class="fixed inset-0 z-40 bg-black/35" />
       <DialogContent
+        style={isRight() ? { left: "auto", right: "0px", top: "0px", bottom: "0px" } : undefined}
         class={cx(
           "fixed z-50 m-0 flex max-h-[90dvh] w-full flex-col overflow-y-auto bg-bg text-ink shadow-2xl outline-none",
           isRight()
-            ? "inset-y-0 right-0 max-w-[420px] rounded-none"
-            : "inset-x-0 bottom-0 mx-auto max-w-[44rem] rounded-t-[18px] px-5 pt-0 pb-[calc(env(safe-area-inset-bottom)+20px)] lg:top-1/2 lg:bottom-auto lg:-translate-y-1/2 lg:rounded-[var(--radius-lg)]",
+            ? "inset-y-0 right-0 left-auto max-w-[420px] rounded-none"
+            : "inset-x-0 top-auto bottom-0 mx-auto max-w-[44rem] rounded-t-[18px] px-5 pt-0 pb-[calc(env(safe-area-inset-bottom)+20px)] lg:top-1/2 lg:bottom-auto lg:-translate-y-1/2 lg:rounded-[var(--radius-lg)]",
           props.class,
         )}
       >

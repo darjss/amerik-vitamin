@@ -24,7 +24,6 @@ export const StoreProductCard = Schema.Struct({
   price: Schema.Int,
   stock: Schema.NullOr(Schema.Int),
   images: Schema.Array(Schema.String),
-  description: Schema.NullOr(Schema.String),
   flavor: Schema.NullOr(Schema.String),
   base: Schema.NullOr(Schema.String),
   servingSize: Schema.NullOr(Schema.Int),
@@ -37,6 +36,7 @@ export type StoreProductCard = typeof StoreProductCard.Type;
 
 export const StoreProductDetail = Schema.Struct({
   ...StoreProductCard.fields,
+  description: Schema.NullOr(Schema.String),
   gtin: Schema.NullOr(Schema.String),
   label: Schema.NullOr(ProductLabel),
 });

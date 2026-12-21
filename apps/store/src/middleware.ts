@@ -4,4 +4,69 @@ import { createAPIHandler } from "filesystem-routing/api";
 
 const api = createAPIHandler(routes);
 
-export default [(event: RequestEvent, next: () => Promise<Response>) => api(event.request, next)];
+const PRIVATE_PREFIXES = ["/checkout", "/pay/", "/order/", "/_server", "/rpc"] as const;
+
+const isPrivatePath = (pathname: string) =>
+  PRIVATE_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(prefix)) ||
+  pathname === "/pay" ||
+  pathname === "/order";
+
+const isCatalogPath = (pathname: string) =>
+  pathname === "/" ||
+  pathname.startsWith("/c/") ||
+  pathname.startsWith("/b/") ||
+  pathname.startsWith("/p/");
+
+const cacheTagFor = (pathname: string) => {
+  const productMatch = /^\/p\/([^/]+)$/u.exec(pathname);
+
+  return productMatch ? `catalog,product:${productMatch[1]}` : "catalog";
+};
+
+const isHtmlResponse = (response: Response) =>
+  (response.headers.get("content-type") ?? "").toLowerCase().includes("text/html");
+
+const applyHeaders = (request: Request, response: Response, durationMs: number) => {
+  const url = new URL(request.url);
+  const headers = new Headers(response.headers);
+  const existingTiming = headers.get("Server-Timing");
+  const ssrTiming = `store-ssr;dur=${durationMs.toFixed(1)}`;
+
+  headers.set("Server-Timing", existingTiming ? `${existingTiming}, ${ssrTiming}` : ssrTiming);
+
+  const shouldNoStore = isPrivatePath(url.pathname);
+
+  const shouldEdgeCache =
+    !shouldNoStore &&
+    request.method === "GET" &&
+    response.status === 200 &&
+    isCatalogPath(url.pathname) &&
+    isHtmlResponse(response) &&
+    url.search.length === 0;
+
+  const _cacheApplied = shouldNoStore
+    ? headers.set("Cache-Control", "private, no-store")
+    : shouldEdgeCache
+      ? (headers.set(
+          "Cache-Control",
+          "public, max-age=30, s-maxage=300, stale-while-revalidate=3600",
+        ),
+        headers.set("Cache-Tag", cacheTagFor(url.pathname)))
+      : undefined;
+
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+};
+
+export default [
+  async (event: RequestEvent, next: () => Promise<Response>) => {
+    const start = performance.now();
+    const response = await api(event.request, next);
+    const durationMs = performance.now() - start;
+
+    return applyHeaders(event.request, response, durationMs);
+  },
+];

@@ -12,15 +12,17 @@ import {
   Show,
 } from "solid-js";
 
-import { useCart } from "../../cart";
+import { digits, money } from "@amerik/sdk/format";
+
 import { CartDrawer } from "../../components/CartDrawer";
 import { AddToCartButton } from "../../components/CatalogFrameView";
 import { Header } from "../../components/Header";
 import { CatalogSkeleton, Problem } from "../../components/Problem";
 import { StoreImage } from "../../components/StoreImage";
-import { bundleQuote, digitsOnly, isValidPhone, money, productStockState } from "../../format";
 import { productDetailFrame } from "../../frames/product-detail-frame";
 import { subscribeWaitlistAction } from "../../frames/store-actions";
+import { toCartProductSeed, useCart } from "../../lib/cart";
+import { bundleQuote, isValidPhone, productStockState } from "../../lib/store-format";
 
 const BUNDLE_COUNTS = [1, 2, 3] as const;
 
@@ -178,7 +180,7 @@ function RestockWaitlist(props: { productId: StoreProductDetail["id"] }) {
   });
 
   const submit = (productId: StoreProductDetail["id"]) => {
-    const clean = digitsOnly(phoneInput());
+    const clean = digits(phoneInput());
 
     return isValidPhone(clean)
       ? void submitAction(productId, clean)
@@ -202,7 +204,7 @@ function RestockWaitlist(props: { productId: StoreProductDetail["id"] }) {
                 maxlength={8}
                 value={phoneInput()}
                 onInput={(event) => {
-                  setPhoneInput(digitsOnly(event.currentTarget.value));
+                  setPhoneInput(digits(event.currentTarget.value));
                   setErrorMsg(undefined);
                 }}
                 placeholder="99112233"
@@ -254,7 +256,7 @@ function ProductBuyBox(props: { product: StoreProductDetail; config: StoreConfig
         <button
           type="button"
           onClick={() => {
-            cart.addItem(props.product, selectedQty());
+            cart.addItem(toCartProductSeed(props.product), selectedQty());
             cart.openCart();
           }}
           class="flex h-13 w-full items-center justify-center rounded-2xl bg-ink px-5 text-[15px] font-semibold text-surface transition hover:bg-ink/90 active:scale-[0.99]"

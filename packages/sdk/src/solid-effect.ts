@@ -19,7 +19,7 @@ import {
 import type { Refreshable } from "solid-js";
 
 import type { ApiClient } from "./client";
-import { failureText, offline } from "./format";
+import { failureText, offline } from "./format-effect";
 
 export type AppServices = ApiClient;
 

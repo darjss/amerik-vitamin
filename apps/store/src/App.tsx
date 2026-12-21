@@ -3,7 +3,7 @@ import { fileRoutes } from "@solidjs/router/fs";
 import { pageRoutes } from "virtual:file-routes";
 import { Loading } from "solid-js";
 
-import { CartContext, createCartState } from "./cart";
+import { CartContext, createCartState } from "./lib/cart";
 
 import "./app.css";
 

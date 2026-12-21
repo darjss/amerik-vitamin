@@ -1,4 +1,5 @@
 import type { StoreConfigView } from "@amerik/contracts";
+import { digits, money } from "@amerik/sdk/format";
 import { useNavigate } from "@solidjs/router";
 import {
   action,
@@ -11,23 +12,21 @@ import {
   Show,
 } from "solid-js";
 
-import { useCart } from "../cart";
 import { CartDrawer } from "../components/CartDrawer";
 import { Footer } from "../components/Footer";
 import { Header } from "../components/Header";
 import { CatalogSkeleton, Problem } from "../components/Problem";
 import { SeoHead } from "../components/SeoHead";
 import { StoreImage } from "../components/StoreImage";
+import { getStoreConfigAction, placeStoreOrderAction } from "../frames/store-actions";
+import { useCart } from "../lib/cart";
+import { AIMAGS, isRemoteDistrict, resolveDeliveryZone, UB_DISTRICTS } from "../lib/mongolia";
 import {
   bundleDiscountPct,
   bundleLineUnitPrice,
-  digitsOnly,
   formatCutoffTime,
   isValidPhone,
-  money,
-} from "../format";
-import { getStoreConfigAction, placeStoreOrderAction } from "../frames/store-actions";
-import { AIMAGS, isRemoteDistrict, resolveDeliveryZone, UB_DISTRICTS } from "../lib/mongolia";
+} from "../lib/store-format";
 
 type Region = "ub" | "aimag";
 
@@ -200,7 +199,7 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
                           class="h-16 w-14 shrink-0 rounded-xl border border-line bg-surface p-1.5"
                         >
                           <StoreImage
-                            src={item().product.images[0]}
+                            src={item().product.image ?? undefined}
                             alt={item().product.nameMn}
                             width={100}
                           />
@@ -303,7 +302,7 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
                   maxlength={8}
                   value={phone()}
                   onInput={(event) => {
-                    setPhone(digitsOnly(event.currentTarget.value));
+                    setPhone(digits(event.currentTarget.value));
                     setSubmitError(undefined);
                   }}
                   placeholder="99112233"

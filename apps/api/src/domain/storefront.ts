@@ -71,7 +71,6 @@ const cardColumns = {
   price: products.price,
   stock: products.stock,
   images: products.images,
-  description: products.description,
   flavor: products.flavor,
   base: products.base,
   servingSize: products.servingSize,
@@ -135,8 +134,9 @@ export const listStoreCatalog = Effect.fn("listStoreCatalog")(function* listStor
   ).pipe(dieOnDatabaseError);
 
   return {
-    products: productRows.map(({ soldChange, ...row }) => ({
+    products: productRows.map(({ soldChange, images, ...row }) => ({
       ...row,
+      images: images.slice(0, 1),
       sold30: Math.max(0, -(soldChange ?? 0)),
     })),
     brands: brandRows,
@@ -154,6 +154,7 @@ export const getStoreProduct = Effect.fn("getStoreProduct")(function* getStorePr
   const [found] = yield* db
     .select({
       ...cardColumns,
+      description: products.description,
       gtin: products.gtin,
       label: products.label,
     })
@@ -210,7 +211,9 @@ export const getStoreProduct = Effect.fn("getStoreProduct")(function* getStorePr
         const orderedTwins = twinIds.flatMap((id) => {
           const row = twinById.get(id);
 
-          return row === undefined ? [] : [{ ...row, sold30: soldByProduct.get(row.id) ?? 0 }];
+          return row === undefined
+            ? []
+            : [{ ...row, images: row.images.slice(0, 1), sold30: soldByProduct.get(row.id) ?? 0 }];
         });
 
         return {
@@ -279,7 +282,11 @@ export const searchStoreProducts = Effect.fn("searchStoreProducts")(function* se
         });
 
   return matched
-    .map(({ soldChange, ...row }) => ({ ...row, sold30: Math.max(0, -(soldChange ?? 0)) }))
+    .map(({ soldChange, images, ...row }) => ({
+      ...row,
+      images: images.slice(0, 1),
+      sold30: Math.max(0, -(soldChange ?? 0)),
+    }))
     .toSorted((a, b) => {
       const aStock = (a.stock ?? 0) > 0 ? 1 : 0;
       const bStock = (b.stock ?? 0) > 0 ? 1 : 0;

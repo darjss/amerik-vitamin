@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 
-import type { CutoffConfig } from "../format";
+import type { CutoffConfig } from "../lib/store-format";
 
 const UB_ZONE = "Asia/Ulaanbaatar";
 

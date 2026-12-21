@@ -1,12 +1,12 @@
-import { IMAGE_HOST } from "@amerik/contracts";
 import type { StoreConfigView, StoreProductCard } from "@amerik/contracts";
+import { IMAGE_HOST, money } from "@amerik/sdk/format";
 import { transformProps } from "@unpic/core";
 import * as Match from "effect/Match";
 import type { JSX } from "@solidjs/web";
 
 import { Show } from "solid-js";
 
-import { formatCutoffTime, formText, money, productStockState, stockLabel } from "../format";
+import { formatCutoffTime, formText, productStockState, stockLabel } from "../lib/store-format";
 
 const imageOrigin = `https://${IMAGE_HOST}/`;
 
@@ -48,7 +48,10 @@ function StaticBottleImage(props: {
           src={serverImageUrl(src(), props.width)}
           srcset={serverImageSrcset(src(), props.width)}
           alt={props.alt}
+          width={props.width}
+          height={props.width}
           loading={props.eager ? "eager" : "lazy"}
+          fetchpriority={props.eager ? "high" : undefined}
           decoding="async"
           class={props.class ?? "h-full w-full object-contain"}
         />
@@ -71,62 +74,65 @@ export function StaticProductCard(props: {
       .join(" · ");
 
   return (
-    <article class="group flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-surface transition hover:border-ink/25">
+    <article class="product-card group flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-surface transition hover:border-ink/25">
       <a
         href={`/p/${props.product.slug}`}
-        class="relative block aspect-[4/5] w-full bg-surface p-4 no-underline sm:p-5"
+        class="relative block w-full bg-surface px-3 pt-9 pb-3 no-underline sm:px-4 sm:pt-10 sm:pb-4"
       >
-        <StaticBottleImage
-          src={props.product.images[0]}
-          alt={`${props.product.brandName} ${props.product.name}`}
-          width={360}
-          eager={props.eager}
-          class="h-full w-full object-contain transition duration-300 group-hover:scale-[1.03]"
-        />
         <span
           class={Match.value(stockState()).pipe(
             Match.when(
               "out",
               () =>
-                "absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-danger/20 bg-danger-soft px-2 py-0.5 text-[11px] font-semibold text-danger",
+                "absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-danger/20 bg-danger-soft px-2 py-0.5 text-[10.5px] font-semibold leading-tight text-danger sm:left-3 sm:top-3 sm:text-[11px]",
             ),
             Match.when(
               "low",
               () =>
-                "absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-warn/25 bg-warn-soft px-2 py-0.5 text-[11px] font-semibold text-warn",
+                "absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-warn/25 bg-warn-soft px-2 py-0.5 text-[10.5px] font-semibold leading-tight text-warn sm:left-3 sm:top-3 sm:text-[11px]",
             ),
             Match.when(
               "in",
               () =>
-                "absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-accent/20 bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent",
+                "absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-accent/20 bg-accent-soft px-2 py-0.5 text-[10.5px] font-semibold leading-tight text-accent sm:left-3 sm:top-3 sm:text-[11px]",
             ),
             Match.exhaustive,
           )}
         >
-          <span class="h-1.5 w-1.5 rounded-full bg-current" />
-          {stockLabel(props.product.stock)}
+          <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
+          <span class="whitespace-nowrap">{stockLabel(props.product.stock)}</span>
         </span>
+
+        <div class="aspect-square w-full lg:aspect-[6/5]">
+          <StaticBottleImage
+            src={props.product.images[0]}
+            alt={`${props.product.brandName} ${props.product.name}`}
+            width={360}
+            eager={props.eager}
+            class="h-full w-full object-contain transition duration-300 group-hover:scale-[1.03]"
+          />
+        </div>
       </a>
 
-      <div class="flex flex-1 flex-col gap-1.5 border-t border-line/70 p-3.5 sm:p-4">
+      <div class="flex flex-1 flex-col gap-1 border-t border-line/70 p-3 sm:p-3.5">
         <a
           href={`/b/${props.product.brandSlug}`}
-          class="w-fit text-[11px] font-semibold uppercase tracking-wide text-ink-muted no-underline hover:text-ink"
+          class="w-fit text-[10.5px] font-semibold uppercase tracking-wide text-ink-muted no-underline hover:text-ink sm:text-[11px]"
         >
           {props.product.brandName}
         </a>
 
         <a
           href={`/p/${props.product.slug}`}
-          class="line-clamp-2 text-[14px] font-semibold leading-snug tracking-tight text-ink no-underline sm:text-[15px]"
+          class="line-clamp-2 text-[13.5px] font-semibold leading-snug tracking-tight text-ink no-underline sm:text-[14.5px]"
         >
           {props.product.nameMn}
         </a>
 
-        <p class="text-[12px] text-ink-muted">{subline()}</p>
+        <p class="text-[11.5px] text-ink-muted sm:text-[12px]">{subline()}</p>
 
-        <div class="mt-auto flex items-center justify-between gap-2 pt-2.5">
-          <span class="text-[16px] font-bold tabular-nums tracking-tight text-ink">
+        <div class="mt-auto flex items-center justify-between gap-1.5 pt-2">
+          <span class="min-w-0 truncate text-[15px] font-bold tabular-nums tracking-tight text-ink sm:text-[16px]">
             {money(props.product.price)}
           </span>
 
@@ -135,7 +141,7 @@ export function StaticProductCard(props: {
             fallback={
               <a
                 href={`/p/${props.product.slug}`}
-                class="inline-flex h-8 items-center justify-center rounded-full border border-line bg-canvas px-3 text-[12px] font-semibold text-ink no-underline transition hover:border-ink/30"
+                class="inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-line bg-canvas px-2.5 text-[12px] font-semibold text-ink no-underline transition hover:border-ink/30 sm:px-3"
               >
                 Үзэх
               </a>

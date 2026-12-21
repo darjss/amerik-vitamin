@@ -1,3 +1,5 @@
+import { Skeleton } from "@amerik/ui";
+
 export function Problem(props: { message?: string }) {
   return (
     <div class="mx-auto max-w-lg px-4 py-16 text-center">
@@ -17,14 +19,14 @@ export function Problem(props: { message?: string }) {
 
 export function CatalogSkeleton() {
   return (
-    <div class="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      <div class="h-8 w-56 animate-pulse rounded-lg bg-line/70" />
-      <div class="mt-3 h-4 w-80 max-w-full animate-pulse rounded-lg bg-line/60" />
-      <div class="mt-6 grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-        <div class="aspect-[3/4] animate-pulse rounded-2xl bg-surface" />
-        <div class="aspect-[3/4] animate-pulse rounded-2xl bg-surface" />
-        <div class="aspect-[3/4] animate-pulse rounded-2xl bg-surface" />
-        <div class="aspect-[3/4] animate-pulse rounded-2xl bg-surface" />
+    <div class="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+      <Skeleton class="h-8 w-56 rounded-lg" />
+      <Skeleton class="mt-3 h-4 w-80 max-w-full rounded-lg" />
+      <div class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+        <Skeleton class="aspect-square rounded-2xl" />
+        <Skeleton class="aspect-square rounded-2xl" />
+        <Skeleton class="aspect-square rounded-2xl" />
+        <Skeleton class="aspect-square rounded-2xl" />
       </div>
     </div>
   );
