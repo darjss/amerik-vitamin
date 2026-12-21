@@ -8,6 +8,7 @@ import { HttpRouter, HttpServerResponse } from "effect/http";
 import * as Redacted from "effect/Redacted";
 import * as Base64Url from "effect/encoding/Base64Url";
 import { sha256Hex, randomCode, signHmacSha256, verifyHmacSha256 } from "./crypto";
+import { PRIVATE_NO_STORE_CACHE_CONTROL } from "./edge-cache";
 import { lockOrder, paidSum } from "./orders";
 import { loadStoreConfig } from "./store";
 
@@ -158,11 +159,16 @@ export const paymentLinkRoute = Effect.fn("paymentLinkRoute")(
     const code = params.code ?? "";
     const resolved = yield* resolvePaymentLink(code, secret);
 
-    return HttpServerResponse.jsonUnsafe(resolved);
+    return HttpServerResponse.jsonUnsafe(resolved, {
+      headers: { "cache-control": PRIVATE_NO_STORE_CACHE_CONTROL },
+    });
   },
   Effect.catchTag("PaymentLinkNotFound", () =>
     Effect.succeed(
-      HttpServerResponse.jsonUnsafe({ ok: false, error: "not_found" }, { status: 404 }),
+      HttpServerResponse.jsonUnsafe(
+        { ok: false, error: "not_found" },
+        { status: 404, headers: { "cache-control": PRIVATE_NO_STORE_CACHE_CONTROL } },
+      ),
     ),
   ),
 );

@@ -10,7 +10,13 @@ import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 
 import ApiWorkerLive from "../apps/api/src/index";
-import { deployStage, devWebPort, productionHost } from "../apps/api/infra/stage";
+import {
+  deployStage,
+  devStorePort,
+  devWebPort,
+  productionHost,
+  storeBetaHost,
+} from "../apps/api/infra/stage";
 import { localDatabase } from "../apps/api/infra/database";
 import { ProductImages } from "../apps/api/infra/images";
 import { ApiWorker } from "../apps/api/src/worker";
@@ -20,6 +26,8 @@ const envFile = new URL("../.env", import.meta.url);
 const _loadEnv = existsSync(envFile) ? process.loadEnvFile(envFile) : undefined;
 
 const webRoot = new URL("../apps/web", import.meta.url).pathname;
+
+const storeRoot = new URL("../apps/store", import.meta.url).pathname;
 
 const postgresPassword = (password: Redacted.Redacted<string>) => ({
   POSTGRES_PASSWORD: Redacted.value(password),
@@ -77,11 +85,26 @@ export default Alchemy.Stack(
       rootDir: webRoot,
     });
 
+    const store = yield* Cloudflare.Website.Vite("Store", {
+      cache: { enabled: true },
+      compatibility: {
+        date: "2026-09-08",
+        flags: ["nodejs_compat"],
+      },
+      dev: { port: devStorePort },
+      domain: stage === "production" ? storeBetaHost : undefined,
+      env: {
+        API: api,
+      },
+      rootDir: storeRoot,
+    });
+
     const images = yield* ProductImages;
 
     return {
       apiUrl: api.url.as<string>(),
       imageBucket: images.bucketName,
+      storeUrl: store.url.as<string>(),
       webUrl: web.url.as<string>(),
     };
   }).pipe(Effect.provide(ApiWorkerLive)),

@@ -12,6 +12,12 @@ import { Base64 } from "effect/encoding";
 import { FetchHttpClient, HttpClient, HttpServerRequest, HttpServerResponse } from "effect/http";
 
 import { imageOrigin, ProductImages } from "../infra/images";
+import {
+  IMAGE_CACHE_CONTROL,
+  IMAGES_CACHE_TAG,
+  imageCacheTag,
+  NO_STORE_CACHE_CONTROL,
+} from "./edge-cache";
 import type { AmazonPage } from "./firecrawl";
 import { Facts, Firecrawl, firecrawlConfig } from "./firecrawl";
 import type { Part } from "./model";
@@ -435,17 +441,37 @@ export const servePhoto = Effect.fn("servePhoto")(function* servePhoto(bucket: B
   const object = yield* bucket.get(key).pipe(Effect.orDie);
 
   return yield* Option.match(Option.fromNullOr(object), {
-    onNone: () => Effect.succeed(HttpServerResponse.empty({ status: 404 })),
-    onSome: (found) =>
-      found.bytes().pipe(
-        Effect.orDie,
-        Effect.map((bytes) =>
-          HttpServerResponse.uint8Array(bytes, {
-            contentType: found.httpMetadata?.contentType ?? "image/jpeg",
-            headers: { "cache-control": "public, max-age=86400" },
-          }),
-        ),
+    onNone: () =>
+      Effect.succeed(
+        HttpServerResponse.empty({
+          status: 404,
+          headers: { "cache-control": NO_STORE_CACHE_CONTROL },
+        }),
       ),
+    onSome: (found) => {
+      const etag = found.httpEtag;
+
+      const cacheHeaders = {
+        "cache-control": IMAGE_CACHE_CONTROL,
+        "cache-tag": `${IMAGES_CACHE_TAG},${imageCacheTag(key)}`,
+        etag,
+      };
+
+      const ifNoneMatch = request.headers["if-none-match"];
+      const notModified = ifNoneMatch !== undefined && ifNoneMatch.trim() === etag;
+
+      return notModified
+        ? Effect.succeed(HttpServerResponse.empty({ status: 304, headers: cacheHeaders }))
+        : found.bytes().pipe(
+            Effect.orDie,
+            Effect.map((bytes) =>
+              HttpServerResponse.uint8Array(bytes, {
+                contentType: found.httpMetadata?.contentType ?? "image/jpeg",
+                headers: cacheHeaders,
+              }),
+            ),
+          );
+    },
   });
 });
 

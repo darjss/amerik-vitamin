@@ -28,7 +28,11 @@ export const deployStage = Effect.serviceOption(Stage).pipe(
 
 export const productionHost = "v2.amerikvitamin.mn";
 
+export const storeBetaHost = "beta.amerikvitamin.mn";
+
 export const devWebPort = 3001;
+
+export const devStorePort = 3002;
 
 export const webOrigin = Effect.map(deployStage, (stage) =>
   stage === "production" ? `https://${productionHost}` : `http://localhost:${devWebPort}`,

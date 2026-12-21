@@ -31,8 +31,10 @@ import {
 import { Api, CurrentUser, HideDefects } from "@amerik/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 
 import { findCustomer } from "./customers";
+import { EdgeCache, purgeCatalogCache } from "./edge-cache";
 import { pingDatabase } from "./health";
 import { getOrder, home, listOrders, orderCounts } from "./inbox";
 import {
@@ -143,6 +145,39 @@ const withActor = <A, E, R>(write: (actor: string) => Effect.Effect<A, E, R>) =>
     write,
   );
 
+const withCatalogPurge = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  effect.pipe(Effect.tap(() => purgeCatalogCache()));
+
+const readCachedCatalog = () =>
+  Effect.serviceOption(EdgeCache).pipe(
+    Effect.flatMap(
+      Option.match({
+        onNone: () => listStoreCatalog(),
+        onSome: (cache) => cache.getCatalog(() => listStoreCatalog()),
+      }),
+    ),
+  );
+
+const readCachedProduct = (slug: string) =>
+  Effect.serviceOption(EdgeCache).pipe(
+    Effect.flatMap(
+      Option.match({
+        onNone: () => getStoreProduct(slug),
+        onSome: (cache) => cache.getProduct(slug, () => getStoreProduct(slug)),
+      }),
+    ),
+  );
+
+const readCachedSearch = (query: string) =>
+  Effect.serviceOption(EdgeCache).pipe(
+    Effect.flatMap(
+      Option.match({
+        onNone: () => searchStoreProducts(query),
+        onSome: (cache) => cache.searchProducts(query, () => searchStoreProducts(query)),
+      }),
+    ),
+  );
+
 export const ApiHandlers = Api.toLayer({
   health: () => Effect.as(pingDatabase, { database: "ok" } satisfies { database: "ok" }),
   listOrders: (input) => withActor(() => listOrders(input)),
@@ -151,11 +186,17 @@ export const ApiHandlers = Api.toLayer({
   home: () => withActor(() => home()),
   orderCounts: () => withActor(() => orderCounts()),
   placeOrder: (input) =>
-    withActor((actor) => OrderService.use((service) => service.placeOrder(input, actor))),
+    withCatalogPurge(
+      withActor((actor) => OrderService.use((service) => service.placeOrder(input, actor))),
+    ),
   editOrder: (input) =>
-    withActor((actor) => OrderService.use((service) => service.editOrder(input, actor))),
+    withCatalogPurge(
+      withActor((actor) => OrderService.use((service) => service.editOrder(input, actor))),
+    ),
   cancelOrder: (input) =>
-    withActor((actor) => OrderService.use((service) => service.cancelOrder(input, actor))),
+    withCatalogPurge(
+      withActor((actor) => OrderService.use((service) => service.cancelOrder(input, actor))),
+    ),
   markShipped: (input) =>
     withActor((actor) => OrderService.use((service) => service.markShipped(input, actor))),
   markDelivered: (input) =>
@@ -169,29 +210,43 @@ export const ApiHandlers = Api.toLayer({
   flagPackingShortage: (input) =>
     withActor((actor) => OrderService.use((service) => service.flagPackingShortage(input, actor))),
   countStock: (input) =>
-    withActor((actor) => StockService.use((service) => service.countStock(input, actor))),
+    withCatalogPurge(
+      withActor((actor) => StockService.use((service) => service.countStock(input, actor))),
+    ),
   receiveStock: (input) =>
-    withActor((actor) => StockService.use((service) => service.receiveStock(input, actor))),
+    withCatalogPurge(
+      withActor((actor) => StockService.use((service) => service.receiveStock(input, actor))),
+    ),
   listProducts: (input) =>
     withActor((actor) => CatalogService.use((service) => service.listProducts(input, actor))),
   getProduct: (input) =>
     withActor((actor) => CatalogService.use((service) => service.getProduct(input, actor))),
   setPrice: (input) =>
-    withActor((actor) => CatalogService.use((service) => service.setPrice(input, actor))),
+    withCatalogPurge(
+      withActor((actor) => CatalogService.use((service) => service.setPrice(input, actor))),
+    ),
   createProduct: (input) =>
-    withActor((actor) => CatalogService.use((service) => service.createProduct(input, actor))),
+    withCatalogPurge(
+      withActor((actor) => CatalogService.use((service) => service.createProduct(input, actor))),
+    ),
   archiveProduct: (input) =>
-    withActor((actor) => CatalogService.use((service) => service.archiveProduct(input, actor))),
+    withCatalogPurge(
+      withActor((actor) => CatalogService.use((service) => service.archiveProduct(input, actor))),
+    ),
   catalogOptions: (input) =>
     withActor((actor) => CatalogService.use((service) => service.catalogOptions(input, actor))),
   recordPayment: (input) =>
-    withActor((actor) => PaymentService.use((service) => service.recordPayment(input, actor))),
+    withCatalogPurge(
+      withActor((actor) => PaymentService.use((service) => service.recordPayment(input, actor))),
+    ),
   listUnmatchedKhanCredits: (input) =>
     withActor((actor) =>
       PaymentService.use((service) => service.listUnmatchedKhanCredits(input, actor)),
     ),
   assignKhanCredit: (input) =>
-    withActor((actor) => PaymentService.use((service) => service.assignKhanCredit(input, actor))),
+    withCatalogPurge(
+      withActor((actor) => PaymentService.use((service) => service.assignKhanCredit(input, actor))),
+    ),
   createPaymentLink: (input) =>
     withActor((actor) => PaymentService.use((service) => service.createPaymentLink(input, actor))),
   dispatchTuBatch: (input) =>
@@ -207,17 +262,20 @@ export const ApiHandlers = Api.toLayer({
   getBatch: (input) =>
     withActor((actor) => SupplyService.use((service) => service.getBatch(input, actor))),
   receiveBatch: (input) =>
-    withActor((actor) => SupplyService.use((service) => service.receiveBatch(input, actor))),
+    withCatalogPurge(
+      withActor((actor) => SupplyService.use((service) => service.receiveBatch(input, actor))),
+    ),
   closeBatch: (input) =>
     withActor((actor) => SupplyService.use((service) => service.closeBatch(input, actor))),
   startDraft: ({ source }) => withActor(() => startDraft(source)),
   getDraft: ({ draftId }) => withActor(() => getDraft(draftId)),
   storeConfig: () => loadStoreConfig(),
   subscribeRestockWaitlist: (input) => subscribeRestockWaitlist(input),
-  listStoreCatalog: () => listStoreCatalog(),
-  getStoreProduct: ({ slug }) => getStoreProduct(slug),
-  searchStoreProducts: ({ query }) => searchStoreProducts(query),
-  placeStoreOrder: (input) => StorefrontSecret.use((secret) => placeStoreOrder(input, secret)),
+  listStoreCatalog: () => readCachedCatalog(),
+  getStoreProduct: ({ slug }) => readCachedProduct(slug),
+  searchStoreProducts: ({ query }) => readCachedSearch(query),
+  placeStoreOrder: (input) =>
+    withCatalogPurge(StorefrontSecret.use((secret) => placeStoreOrder(input, secret))),
   resolvePaymentLink: ({ code }) =>
     StorefrontSecret.use((secret) => resolvePaymentLink(code, secret)),
   createQPayForLink: ({ code }) =>

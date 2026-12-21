@@ -88,18 +88,40 @@ const cardColumns = {
   dailyUnits: products.dailyUnits,
 };
 
-const sold30Map = Effect.fn("sold30Map")(function* sold30Map() {
-  const db = yield* Database;
-  const since = DateTime.toDateUtc(DateTime.subtract(yield* DateTime.now, { days: 30 }));
-
-  const rows = yield* db
+const sold30Subquery = (db: typeof Database.Service, since: Date) =>
+  db
     .select({
       productId: stockMoves.productId,
-      change: sum(stockMoves.change).mapWith(Number),
+      change: sum(stockMoves.change).mapWith(Number).as("sold_change"),
     })
     .from(stockMoves)
     .where(and(eq(stockMoves.reason, "sale"), gte(stockMoves.createdAt, since)))
-    .groupBy(stockMoves.productId);
+    .groupBy(stockMoves.productId)
+    .as("sold30");
+
+const sold30ForProducts = Effect.fn("sold30ForProducts")(function* sold30ForProducts(
+  productIds: ReadonlyArray<ProductId>,
+) {
+  const db = yield* Database;
+  const since = DateTime.toDateUtc(DateTime.subtract(yield* DateTime.now, { days: 30 }));
+
+  const rows =
+    productIds.length === 0
+      ? []
+      : yield* db
+          .select({
+            productId: stockMoves.productId,
+            change: sum(stockMoves.change).mapWith(Number),
+          })
+          .from(stockMoves)
+          .where(
+            and(
+              eq(stockMoves.reason, "sale"),
+              gte(stockMoves.createdAt, since),
+              inArray(stockMoves.productId, productIds),
+            ),
+          )
+          .groupBy(stockMoves.productId);
 
   return new Map<ProductId, number>(
     rows.map((row) => [row.productId, Math.max(0, -(row.change ?? 0))]),
@@ -115,14 +137,20 @@ const bundleUnitPrice = (basePrice: number, qty: number, bundle2Pct: number, bun
 
 export const listStoreCatalog = Effect.fn("listStoreCatalog")(function* listStoreCatalog() {
   const db = yield* Database;
+  const since = DateTime.toDateUtc(DateTime.subtract(yield* DateTime.now, { days: 30 }));
+  const sold30 = sold30Subquery(db, since);
 
-  const [productRows, brandRows, categoryRows, twinRows, storeConfig, soldByProduct] =
-    yield* Effect.all([
+  const [productRows, brandRows, categoryRows, twinRows, storeConfig] = yield* Effect.all(
+    [
       db
-        .select(cardColumns)
+        .select({
+          ...cardColumns,
+          soldChange: sold30.change,
+        })
         .from(products)
         .innerJoin(brands, eq(brands.id, products.brandId))
         .innerJoin(categories, eq(categories.id, products.categoryId))
+        .leftJoin(sold30, eq(sold30.productId, products.id))
         .where(and(eq(products.active, true), isNull(products.archivedAt)))
         .orderBy(asc(brands.name), asc(products.name)),
       db
@@ -151,11 +179,15 @@ export const listStoreCatalog = Effect.fn("listStoreCatalog")(function* listStor
         .from(productTwins)
         .orderBy(asc(productTwins.priority)),
       loadStoreConfig(),
-      sold30Map(),
-    ]).pipe(dieOnDatabaseError);
+    ],
+    { concurrency: 3 },
+  ).pipe(dieOnDatabaseError);
 
   return {
-    products: productRows.map((row) => ({ ...row, sold30: soldByProduct.get(row.id) ?? 0 })),
+    products: productRows.map(({ soldChange, ...row }) => ({
+      ...row,
+      sold30: Math.max(0, -(soldChange ?? 0)),
+    })),
     brands: brandRows,
     categories: categoryRows,
     twins: twinRows,
@@ -184,37 +216,43 @@ export const getStoreProduct = Effect.fn("getStoreProduct")(function* getStorePr
   return yield* Option.match(Option.fromNullishOr(found), {
     onSome: (product) =>
       Effect.gen(function* loadProduct() {
-        const [twinLinks, storeConfig, soldByProduct] = yield* Effect.all([
-          db
-            .select({
-              twinProductId: productTwins.twinProductId,
-              priority: productTwins.priority,
-            })
-            .from(productTwins)
-            .where(eq(productTwins.productId, product.id))
-            .orderBy(asc(productTwins.priority)),
-          loadStoreConfig(),
-          sold30Map(),
-        ]).pipe(dieOnDatabaseError);
+        const [twinLinks, storeConfig] = yield* Effect.all(
+          [
+            db
+              .select({
+                twinProductId: productTwins.twinProductId,
+                priority: productTwins.priority,
+              })
+              .from(productTwins)
+              .where(eq(productTwins.productId, product.id))
+              .orderBy(asc(productTwins.priority)),
+            loadStoreConfig(),
+          ],
+          { concurrency: 2 },
+        ).pipe(dieOnDatabaseError);
 
         const twinIds = twinLinks.map((row) => row.twinProductId);
 
-        const twinRows =
-          twinIds.length === 0
-            ? []
-            : yield* db
-                .select(cardColumns)
-                .from(products)
-                .innerJoin(brands, eq(brands.id, products.brandId))
-                .innerJoin(categories, eq(categories.id, products.categoryId))
-                .where(
-                  and(
-                    inArray(products.id, twinIds),
-                    eq(products.active, true),
-                    isNull(products.archivedAt),
+        const [twinRows, soldByProduct] = yield* Effect.all(
+          [
+            twinIds.length === 0
+              ? Effect.succeed([])
+              : db
+                  .select(cardColumns)
+                  .from(products)
+                  .innerJoin(brands, eq(brands.id, products.brandId))
+                  .innerJoin(categories, eq(categories.id, products.categoryId))
+                  .where(
+                    and(
+                      inArray(products.id, twinIds),
+                      eq(products.active, true),
+                      isNull(products.archivedAt),
+                    ),
                   ),
-                )
-                .pipe(dieOnDatabaseError);
+            sold30ForProducts([product.id, ...twinIds]),
+          ],
+          { concurrency: 2 },
+        ).pipe(dieOnDatabaseError);
 
         const twinById = new Map(twinRows.map((row) => [row.id, row]));
 
@@ -256,16 +294,20 @@ export const searchStoreProducts = Effect.fn("searchStoreProducts")(function* se
 ) {
   const db = yield* Database;
   const terms = expandQueryTerms(query);
+  const since = DateTime.toDateUtc(DateTime.subtract(yield* DateTime.now, { days: 30 }));
+  const sold30 = sold30Subquery(db, since);
 
-  const [productRows, soldByProduct] = yield* Effect.all([
-    db
-      .select(cardColumns)
-      .from(products)
-      .innerJoin(brands, eq(brands.id, products.brandId))
-      .innerJoin(categories, eq(categories.id, products.categoryId))
-      .where(and(eq(products.active, true), isNull(products.archivedAt))),
-    sold30Map(),
-  ]).pipe(dieOnDatabaseError);
+  const productRows = yield* db
+    .select({
+      ...cardColumns,
+      soldChange: sold30.change,
+    })
+    .from(products)
+    .innerJoin(brands, eq(brands.id, products.brandId))
+    .innerJoin(categories, eq(categories.id, products.categoryId))
+    .leftJoin(sold30, eq(sold30.productId, products.id))
+    .where(and(eq(products.active, true), isNull(products.archivedAt)))
+    .pipe(dieOnDatabaseError);
 
   const matched =
     terms.length === 0
@@ -286,7 +328,7 @@ export const searchStoreProducts = Effect.fn("searchStoreProducts")(function* se
         });
 
   return matched
-    .map((row) => ({ ...row, sold30: soldByProduct.get(row.id) ?? 0 }))
+    .map(({ soldChange, ...row }) => ({ ...row, sold30: Math.max(0, -(soldChange ?? 0)) }))
     .toSorted((a, b) => {
       const aStock = (a.stock ?? 0) > 0 ? 1 : 0;
       const bStock = (b.stock ?? 0) > 0 ? 1 : 0;

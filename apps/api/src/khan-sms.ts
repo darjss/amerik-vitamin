@@ -9,7 +9,6 @@ import {
 import { decideKhanMatch } from "@amerik/core";
 import { Database, dieOnDatabaseError, notify, schema, transaction } from "@amerik/db";
 import { and, eq, desc, isNull } from "drizzle-orm";
-import * as Config from "effect/Config";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -40,10 +39,6 @@ export interface DeviceHeartbeatMeta {
   readonly batteryPct?: number;
   readonly appVersion?: string;
 }
-
-export const khanSmsConfig = Config.all({
-  secret: Config.Redacted("KHAN_SMS_SECRET"),
-});
 
 const verifyKhanSmsSecret = (expected: string, provided: string | undefined): boolean => {
   const encoder = new TextEncoder();
