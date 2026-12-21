@@ -61,6 +61,7 @@ const shownStatus = (order: OrderDetail) =>
 const dots = {
   new: css.raw({ bg: "status.new" }),
   paid: css.raw({ bg: "status.paid" }),
+  ready_to_pack: css.raw({ bg: "status.paid" }),
   shipped: css.raw({ bg: "status.shipped" }),
   delivered: css.raw({ bg: "status.delivered" }),
   cancelled: css.raw({ bg: "status.cancelled" }),

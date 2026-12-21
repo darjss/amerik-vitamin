@@ -74,6 +74,22 @@ export const outboxKind = shop.enum("outbox_kind", [
   "order_paid",
   "unmatched_transfer",
   "oversold",
+  "capi_purchase",
+  "wesend_sms",
+  "restock_waitlist",
+  "packing_shortage",
+  "iphone_heartbeat_alert",
+  "daily_digest",
+  "bot_handoff",
+  "messenger_order_created",
+  "order_dispatched",
+  "abandoned_pay_reminder",
+]);
+
+export const deliveryProvider = shop.enum("delivery_provider", [
+  "tu_delivery",
+  "local_courier",
+  "pickup",
 ]);
 
 export const brands = shop.table("brands", {
@@ -128,6 +144,8 @@ export const products = shop.table(
       .default(sql`'{}'`),
     description: text("description"),
     label: jsonb("label").$type<ProductLabel>(),
+    weightGrams: integer("weight_grams"),
+    active: boolean("active").notNull().default(true),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
   },
@@ -147,8 +165,63 @@ export const products = shop.table(
     unique("products_name").on(table.brandId, table.name),
     unique("products_name_mn").on(table.brandId, table.nameMn),
     index("products_category_idx").on(table.categoryId),
+    index("products_name_trgm_idx").using("gin", table.name.op("gin_trgm_ops")),
+    index("products_name_mn_trgm_idx").using("gin", table.nameMn.op("gin_trgm_ops")),
+    index("products_line_trgm_idx").using("gin", table.line.op("gin_trgm_ops")),
     check("products_price_check", sql`${table.price} >= 0`),
     check("products_count_check", sql`${table.count} > 0`),
+    check(
+      "products_weight_grams_check",
+      sql`${table.weightGrams} IS NULL OR ${table.weightGrams} > 0`,
+    ),
+  ],
+);
+
+/** Related / interchangeable SKUs (same benefit, different count/potency/brand). */
+export const productTwins = shop.table(
+  "product_twins",
+  {
+    productId: uuid("product_id")
+      .$type<ProductId>()
+      .notNull()
+      .references(() => products.id),
+    twinProductId: uuid("twin_product_id")
+      .$type<ProductId>()
+      .notNull()
+      .references(() => products.id),
+    priority: integer("priority").notNull().default(0),
+  },
+  (table) => [
+    primaryKey({ columns: [table.productId, table.twinProductId] }),
+    index("product_twins_twin_idx").on(table.twinProductId),
+    check("product_twins_distinct_check", sql`${table.productId} <> ${table.twinProductId}`),
+  ],
+);
+
+/**
+ * Single-row operational config (Scar #10, Decisions #2 & #10). Holds the
+ * flat delivery fee, Ulaanbaatar dispatch cutoff, Khan Bank receiving account,
+ * and bundle discounts so UI, bot, and API never hardcode them.
+ */
+export const storeConfig = shop.table(
+  "store_config",
+  {
+    id: integer("id").primaryKey().default(1),
+    deliveryFee: integer("delivery_fee").notNull(),
+    cutoffHourUb: integer("cutoff_hour_ub").notNull(),
+    cutoffMinuteUb: integer("cutoff_minute_ub").notNull(),
+    khanAccount: text("khan_account").notNull(),
+    khanAccountFull: text("khan_account_full"),
+    khanAccountName: text("khan_account_name"),
+    bundle2DiscountPct: integer("bundle_2_discount_pct").notNull().default(8),
+    bundle3DiscountPct: integer("bundle_3_discount_pct").notNull().default(12),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    check("store_config_singleton_check", sql`${table.id} = 1`),
+    check("store_config_delivery_fee_check", sql`${table.deliveryFee} >= 0`),
+    check("store_config_cutoff_hour_ub_check", sql`${table.cutoffHourUb} BETWEEN 0 AND 23`),
+    check("store_config_cutoff_minute_ub_check", sql`${table.cutoffMinuteUb} BETWEEN 0 AND 59`),
   ],
 );
 
@@ -195,12 +268,21 @@ export const orders = shop.table(
     notes: text("notes"),
     deliveryFee: integer("delivery_fee").notNull(),
     total: integer("total").notNull(),
+    deliveryZone: text("delivery_zone"),
+    aimagName: text("aimag_name"),
+    stockDeductedAt: timestamp("stock_deducted_at", { withTimezone: true }),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
     legacyId: integer("legacy_id").unique(),
+    legacyNumber: text("legacy_number").unique(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
   },
   (table) => [
     index("orders_status_created_idx").on(table.status, table.createdAt),
     index("orders_customer_idx").on(table.customerId),
+    check(
+      "orders_delivery_zone_check",
+      sql`${table.deliveryZone} IS NULL OR ${table.deliveryZone} IN ('green', 'yellow', 'red', 'aimag')`,
+    ),
   ],
 );
 
@@ -242,6 +324,7 @@ export const payments = shop.table(
     providerRef: text("provider_ref").unique(),
     actor: text("actor").notNull(),
     legacyId: integer("legacy_id").unique(),
+    legacyNumber: text("legacy_number").unique(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
   },
   (table) => [
@@ -410,10 +493,20 @@ export const supplierOrders = shop.table(
   {
     id: uuid("id").$type<SupplierOrderId>().primaryKey(),
     number: text("number").$type<AmazonOrderNumber>().notNull().unique(),
+    supplier: text("supplier").notNull().default("amazon"),
     orderedOn: date("ordered_on", { mode: "string" }).notNull(),
     totalCents: integer("total_cents"),
+    fxRate: integer("fx_rate"),
+    shippingUsdCents: integer("shipping_usd_cents"),
   },
-  (table) => [index("supplier_orders_ordered_on_idx").on(table.orderedOn)],
+  (table) => [
+    index("supplier_orders_ordered_on_idx").on(table.orderedOn),
+    check("supplier_orders_fx_rate_check", sql`${table.fxRate} IS NULL OR ${table.fxRate} > 0`),
+    check(
+      "supplier_orders_shipping_usd_cents_check",
+      sql`${table.shippingUsdCents} IS NULL OR ${table.shippingUsdCents} >= 0`,
+    ),
+  ],
 );
 
 /**
@@ -436,6 +529,9 @@ export const supplierOrderLines = shop.table(
       .$type<ProductId>()
       .references(() => products.id),
     received: integer("received").notNull().default(0),
+    expiryDate: date("expiry_date", { mode: "string" }),
+    quarantinedQty: integer("quarantined_qty").notNull().default(0),
+    landedCostTugrik: integer("landed_cost_tugrik"),
     closedAt: timestamp("closed_at", { withTimezone: true }),
   },
   (table) => [
@@ -444,13 +540,18 @@ export const supplierOrderLines = shop.table(
     index("supplier_order_lines_asin_idx").on(table.asin),
     check("supplier_order_lines_qty_check", sql`${table.qty} > 0`),
     check("supplier_order_lines_received_check", sql`${table.received} between 0 and ${table.qty}`),
+    check("supplier_order_lines_quarantined_qty_check", sql`${table.quarantinedQty} >= 0`),
+    check(
+      "supplier_order_lines_landed_cost_tugrik_check",
+      sql`${table.landedCostTugrik} IS NULL OR ${table.landedCostTugrik} > 0`,
+    ),
   ],
 );
 
 /**
- * Telegram messages for the admin chat, written in the same transaction as
- * the change they report. The dispatcher claims a row until `claimed_until`,
- * sends it, and sets `sent_at`.
+ * Telegram / async event outbox, written in the same transaction as the change
+ * it reports. The dispatcher claims a row until `claimed_until`, sends it, and
+ * sets `sent_at`.
  */
 export const outbox = shop.table(
   "outbox",
@@ -458,6 +559,8 @@ export const outbox = shop.table(
     id: uuid("id").$type<OutboxId>().primaryKey(),
     kind: outboxKind("kind").notNull(),
     text: text("text").notNull(),
+    idempotencyKey: text("idempotency_key").unique(),
+    payload: jsonb("payload"),
     attempts: integer("attempts").notNull().default(0),
     claimedUntil: timestamp("claimed_until", { withTimezone: true }),
     sentAt: timestamp("sent_at", { withTimezone: true }),

@@ -133,7 +133,7 @@ const logEvent = Effect.fn("logEvent")(function* logEvent(
 
 const setStatus = Effect.fn("setStatus")(function* setStatus(
   orderId: OrderId,
-  status: Exclude<OrderStatus, "new">,
+  status: Exclude<OrderStatus, "new" | "ready_to_pack">,
   actor: string,
 ) {
   const db = yield* Database;

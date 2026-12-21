@@ -31,6 +31,7 @@ export const reasonText: Record<StockMoveReason, string> = {
 export const statusText: Record<OrderStatus, string> = {
   new: "Шинэ",
   paid: "Илгээхэд бэлэн",
+  ready_to_pack: "Баглахад бэлэн",
   shipped: "Замд",
   delivered: "Хүргэсэн",
   cancelled: "Цуцалсан",
