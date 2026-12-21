@@ -66,6 +66,38 @@ export const SupplierOrderId = uuidV7("SupplierOrderId");
 
 export type SupplierOrderId = typeof SupplierOrderId.Type;
 
+export const KhanBankCreditId = uuidV7("KhanBankCreditId");
+
+export type KhanBankCreditId = typeof KhanBankCreditId.Type;
+
+export const DeliveryDispatchId = uuidV7("DeliveryDispatchId");
+
+export type DeliveryDispatchId = typeof DeliveryDispatchId.Type;
+
+export const PaymentLinkId = uuidV7("PaymentLinkId");
+
+export type PaymentLinkId = typeof PaymentLinkId.Type;
+
+export const BundleId = uuidV7("BundleId");
+
+export type BundleId = typeof BundleId.Type;
+
+export const RestockWaitlistId = uuidV7("RestockWaitlistId");
+
+export type RestockWaitlistId = typeof RestockWaitlistId.Type;
+
+export const LegacyOrderLineId = uuidV7("LegacyOrderLineId");
+
+export type LegacyOrderLineId = typeof LegacyOrderLineId.Type;
+
+export const AdSpendDailyId = uuidV7("AdSpendDailyId");
+
+export type AdSpendDailyId = typeof AdSpendDailyId.Type;
+
+export const MessengerIdentityId = uuidV7("MessengerIdentityId");
+
+export type MessengerIdentityId = typeof MessengerIdentityId.Type;
+
 /** Amazon's number for one of our orders, `114-2194147-0284238`. */
 export const AmazonOrderNumber = Schema.String.check(
   Schema.isPattern(/^[0-9]{3}-[0-9]{7}-[0-9]{7}$/u),

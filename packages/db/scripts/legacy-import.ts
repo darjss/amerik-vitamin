@@ -353,7 +353,7 @@ const importAll = Effect.fn("LegacyImport.importAll")(function* importAll(legacy
     const orderId = yield* orderIdOf(row.legacyId);
 
     const final =
-      row.status === "new"
+      row.status === "new" || row.status === "ready_to_pack"
         ? []
         : [
             {

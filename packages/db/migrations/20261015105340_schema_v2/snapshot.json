@@ -1,1861 +1,3008 @@
 {
-  "version": "8",
+  "type": "diff",
+  "version": "10",
   "dialect": "postgres",
   "id": "50bde03b-c308-43f9-8f87-aff0d89f06a4",
   "prevIds": [
     "ea7dde10-04b8-4659-add8-0c2ccb1cabfd"
   ],
-  "ddl": [
+  "footprints": [
     {
-      "name": "shop",
-      "entityType": "schemas"
-    },
-    {
-      "values": [
-        "courier",
-        "pickup",
-        "in_store"
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "shop",
+        "fulfillment"
       ],
-      "name": "fulfillment",
-      "entityType": "enums",
-      "schema": "shop"
-    },
-    {
-      "values": [
-        "placed",
-        "edited",
-        "payment_recorded",
-        "paid",
-        "shipped",
-        "delivered",
-        "cancelled"
+      "writes": [
+        "s|enum|shop.fulfillment",
+        "n|enum|shop.fulfillment",
+        "e|enum|shop.fulfillment",
+        "n|type|shop.fulfillment"
       ],
-      "name": "order_event_type",
-      "entityType": "enums",
-      "schema": "shop"
+      "reads": [
+        "n|sch|shop"
+      ]
     },
     {
-      "values": [
-        "messenger_bot",
-        "messenger_human",
-        "web",
-        "brand_site",
-        "phone",
-        "walk_in",
-        "notebook"
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "shop",
+        "order_event_type"
       ],
-      "name": "order_source",
-      "entityType": "enums",
-      "schema": "shop"
-    },
-    {
-      "values": [
-        "new",
-        "paid",
-        "shipped",
-        "delivered",
-        "cancelled"
+      "writes": [
+        "s|enum|shop.order_event_type",
+        "n|enum|shop.order_event_type",
+        "e|enum|shop.order_event_type",
+        "n|type|shop.order_event_type"
       ],
-      "name": "order_status",
-      "entityType": "enums",
-      "schema": "shop"
+      "reads": [
+        "n|sch|shop"
+      ]
     },
     {
-      "values": [
-        "qpay",
-        "transfer",
-        "cash"
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "shop",
+        "order_source"
       ],
-      "name": "payment_method",
-      "entityType": "enums",
-      "schema": "shop"
-    },
-    {
-      "values": [
-        "prepay",
-        "cod"
+      "writes": [
+        "s|enum|shop.order_source",
+        "n|enum|shop.order_source",
+        "e|enum|shop.order_source",
+        "n|type|shop.order_source"
       ],
-      "name": "payment_terms",
-      "entityType": "enums",
-      "schema": "shop"
+      "reads": [
+        "n|sch|shop"
+      ]
     },
     {
-      "values": [
-        "softgel",
-        "capsule",
-        "tablet",
-        "chewable",
-        "gummy",
-        "lozenge",
-        "powder",
-        "liquid",
-        "other"
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "shop",
+        "order_status"
       ],
-      "name": "product_form",
-      "entityType": "enums",
-      "schema": "shop"
-    },
-    {
-      "values": [
-        "sale",
-        "cancel",
-        "edit",
-        "receipt",
-        "count"
+      "writes": [
+        "s|enum|shop.order_status",
+        "n|enum|shop.order_status",
+        "e|enum|shop.order_status",
+        "n|type|shop.order_status"
       ],
-      "name": "stock_move_reason",
-      "entityType": "enums",
-      "schema": "shop"
-    },
-    {
-      "isRlsEnabled": false,
-      "name": "brands",
-      "entityType": "tables",
-      "schema": "shop"
-    },
-    {
-      "isRlsEnabled": false,
-      "name": "categories",
-      "entityType": "tables",
-      "schema": "shop"
-    },
-    {
-      "isRlsEnabled": false,
-      "name": "customers",
-      "entityType": "tables",
-      "schema": "shop"
-    },
-    {
-      "isRlsEnabled": false,
-      "name": "order_events",
-      "entityType": "tables",
-      "schema": "shop"
-    },
-    {
-      "isRlsEnabled": false,
-      "name": "order_lines",
-      "entityType": "tables",
-      "schema": "shop"
-    },
-    {
-      "isRlsEnabled": false,
-      "name": "orders",
-      "entityType": "tables",
-      "schema": "shop"
-    },
-    {
-      "isRlsEnabled": false,
-      "name": "payments",
-      "entityType": "tables",
-      "schema": "shop"
-    },
-    {
-      "isRlsEnabled": false,
-      "name": "products",
-      "entityType": "tables",
-      "schema": "shop"
-    },
-    {
-      "isRlsEnabled": false,
-      "name": "slug_history",
-      "entityType": "tables",
-      "schema": "shop"
-    },
-    {
-      "isRlsEnabled": false,
-      "name": "stock_moves",
-      "entityType": "tables",
-      "schema": "shop"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "id",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "brands"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "name",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "brands"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "slug",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "brands"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "logo",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "brands"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "created_at",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "brands"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "id",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "categories"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "name",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "categories"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "slug",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "categories"
-    },
-    {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "position",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "categories"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "created_at",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "categories"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "id",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "customers"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "phone",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "customers"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "name",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "customers"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "address",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "customers"
-    },
-    {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "legacy_id",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "customers"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "created_at",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "customers"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "id",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "order_events"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "order_id",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "order_events"
-    },
-    {
-      "type": "order_event_type",
-      "typeSchema": "shop",
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "type",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "order_events"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "actor",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "order_events"
-    },
-    {
-      "type": "jsonb",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "data",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "order_events"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "created_at",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "order_events"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "order_id",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "order_lines"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "product_id",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "order_lines"
-    },
-    {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "quantity",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "order_lines"
-    },
-    {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "unit_price",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "order_lines"
-    },
-    {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "unit_cost",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "order_lines"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "id",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "orders"
-    },
-    {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": {
-        "type": "always",
-        "name": "orders_number_seq",
-        "increment": "1",
-        "startWith": "10000",
-        "minValue": "1",
-        "maxValue": "2147483647",
-        "cache": 1,
-        "cycle": false
-      },
-      "name": "number",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "orders"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "customer_id",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "orders"
-    },
-    {
-      "type": "order_status",
-      "typeSchema": "shop",
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "status",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "orders"
-    },
-    {
-      "type": "payment_terms",
-      "typeSchema": "shop",
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "terms",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "orders"
-    },
-    {
-      "type": "order_source",
-      "typeSchema": "shop",
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "source",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "orders"
-    },
-    {
-      "type": "fulfillment",
-      "typeSchema": "shop",
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "fulfillment",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "orders"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "address",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "orders"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "notes",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "orders"
-    },
-    {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "delivery_fee",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "orders"
-    },
-    {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "total",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "orders"
-    },
-    {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "legacy_id",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "orders"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "created_at",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "orders"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "id",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "payments"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "order_id",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "payments"
-    },
-    {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "amount",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "payments"
-    },
-    {
-      "type": "payment_method",
-      "typeSchema": "shop",
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "method",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "payments"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "provider_ref",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "payments"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "actor",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "payments"
-    },
-    {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "legacy_id",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "payments"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "created_at",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "payments"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "id",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "products"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "brand_id",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "products"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "category_id",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "products"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "line",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "products"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "potency",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "products"
-    },
-    {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "count",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "products"
-    },
-    {
-      "type": "product_form",
-      "typeSchema": "shop",
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "form",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "products"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "flavor",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "products"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "name",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "products"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "slug",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "products"
-    },
-    {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "price",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "products"
-    },
-    {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "stock",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "products"
-    },
-    {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "cost",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "products"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "asin",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "products"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "gtin",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "products"
-    },
-    {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "serving_size",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "products"
-    },
-    {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "servings",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "products"
-    },
-    {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "daily_units",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "products"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 1,
-      "default": "'{}'",
-      "generated": null,
-      "identity": null,
-      "name": "images",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "products"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "description",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "products"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "archived_at",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "products"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "created_at",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "products"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "slug",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "slug_history"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "product_id",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "slug_history"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "id",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "stock_moves"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "product_id",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "stock_moves"
-    },
-    {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "change",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "stock_moves"
-    },
-    {
-      "type": "stock_move_reason",
-      "typeSchema": "shop",
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "reason",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "stock_moves"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "order_id",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "stock_moves"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "note",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "stock_moves"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "actor",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "stock_moves"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "created_at",
-      "entityType": "columns",
-      "schema": "shop",
-      "table": "stock_moves"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "order_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "created_at",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
+      "reads": [
+        "n|sch|shop"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "shop",
+        "payment_method"
       ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "order_events_order_idx",
-      "entityType": "indexes",
-      "schema": "shop",
-      "table": "order_events"
+      "writes": [
+        "s|enum|shop.payment_method",
+        "n|enum|shop.payment_method",
+        "e|enum|shop.payment_method",
+        "n|type|shop.payment_method"
+      ],
+      "reads": [
+        "n|sch|shop"
+      ]
     },
     {
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "product_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "shop",
+        "payment_terms"
       ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "order_lines_product_idx",
-      "entityType": "indexes",
-      "schema": "shop",
-      "table": "order_lines"
+      "writes": [
+        "s|enum|shop.payment_terms",
+        "n|enum|shop.payment_terms",
+        "e|enum|shop.payment_terms",
+        "n|type|shop.payment_terms"
+      ],
+      "reads": [
+        "n|sch|shop"
+      ]
     },
     {
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "status",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "created_at",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "shop",
+        "product_form"
       ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "orders_status_created_idx",
-      "entityType": "indexes",
-      "schema": "shop",
-      "table": "orders"
+      "writes": [
+        "s|enum|shop.product_form",
+        "n|enum|shop.product_form",
+        "e|enum|shop.product_form",
+        "n|type|shop.product_form"
+      ],
+      "reads": [
+        "n|sch|shop"
+      ]
     },
     {
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "customer_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "shop",
+        "stock_move_reason"
       ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "orders_customer_idx",
-      "entityType": "indexes",
-      "schema": "shop",
-      "table": "orders"
+      "writes": [
+        "s|enum|shop.stock_move_reason",
+        "n|enum|shop.stock_move_reason",
+        "e|enum|shop.stock_move_reason",
+        "n|type|shop.stock_move_reason"
+      ],
+      "reads": [
+        "n|sch|shop"
+      ]
     },
     {
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "order_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "shop",
+        "brands"
       ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "payments_order_idx",
-      "entityType": "indexes",
-      "schema": "shop",
-      "table": "payments"
+      "writes": [
+        "s|tbl|shop.brands",
+        "n|tbl|shop.brands",
+        "e|tbl|shop.brands",
+        "n|rel|shop.brands",
+        "n|type|shop.brands",
+        "n|rel|shop.brands_pkey",
+        "n|rel|shop.brands_name_key",
+        "n|rel|shop.brands_slug_key"
+      ],
+      "reads": [
+        "n|sch|shop"
+      ]
     },
     {
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "category_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "shop",
+        "categories"
       ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "products_category_idx",
-      "entityType": "indexes",
-      "schema": "shop",
-      "table": "products"
+      "writes": [
+        "s|tbl|shop.categories",
+        "n|tbl|shop.categories",
+        "e|tbl|shop.categories",
+        "n|rel|shop.categories",
+        "n|type|shop.categories",
+        "n|rel|shop.categories_pkey",
+        "n|rel|shop.categories_name_key",
+        "n|rel|shop.categories_slug_key"
+      ],
+      "reads": [
+        "n|sch|shop"
+      ]
     },
     {
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "product_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "created_at",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "shop",
+        "customers"
       ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "stock_moves_product_idx",
-      "entityType": "indexes",
-      "schema": "shop",
-      "table": "stock_moves"
+      "writes": [
+        "s|tbl|shop.customers",
+        "n|tbl|shop.customers",
+        "e|tbl|shop.customers",
+        "n|rel|shop.customers",
+        "n|type|shop.customers",
+        "n|rel|shop.customers_pkey",
+        "n|rel|shop.customers_phone_key",
+        "n|rel|shop.customers_legacy_id_key"
+      ],
+      "reads": [
+        "n|sch|shop"
+      ]
     },
     {
-      "nameExplicit": false,
-      "columns": [
-        "order_id"
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "shop",
+        "order_events"
       ],
-      "schemaTo": "shop",
-      "tableTo": "orders",
-      "columnsTo": [
-        "id"
+      "writes": [
+        "s|tbl|shop.order_events",
+        "n|tbl|shop.order_events",
+        "e|tbl|shop.order_events",
+        "n|rel|shop.order_events",
+        "n|type|shop.order_events",
+        "n|rel|shop.order_events_pkey"
       ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "name": "order_events_order_id_orders_id_fkey",
-      "entityType": "fks",
-      "schema": "shop",
-      "table": "order_events"
+      "reads": [
+        "n|sch|shop",
+        "n|enum|shop.order_event_type"
+      ]
     },
     {
-      "nameExplicit": false,
-      "columns": [
-        "order_id"
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "shop",
+        "order_lines"
       ],
-      "schemaTo": "shop",
-      "tableTo": "orders",
-      "columnsTo": [
-        "id"
+      "writes": [
+        "s|tbl|shop.order_lines",
+        "n|tbl|shop.order_lines",
+        "e|tbl|shop.order_lines",
+        "n|rel|shop.order_lines",
+        "n|type|shop.order_lines",
+        "n|rel|shop.order_lines_pkey"
       ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "name": "order_lines_order_id_orders_id_fkey",
-      "entityType": "fks",
-      "schema": "shop",
-      "table": "order_lines"
+      "reads": [
+        "n|sch|shop"
+      ]
     },
     {
-      "nameExplicit": false,
-      "columns": [
-        "product_id"
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "shop",
+        "orders"
       ],
-      "schemaTo": "shop",
-      "tableTo": "products",
-      "columnsTo": [
-        "id"
+      "writes": [
+        "s|tbl|shop.orders",
+        "n|tbl|shop.orders",
+        "e|tbl|shop.orders",
+        "n|rel|shop.orders",
+        "n|type|shop.orders",
+        "n|rel|shop.orders_pkey",
+        "n|rel|shop.orders_number_key",
+        "n|rel|shop.orders_legacy_id_key"
       ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "name": "order_lines_product_id_products_id_fkey",
-      "entityType": "fks",
-      "schema": "shop",
-      "table": "order_lines"
+      "reads": [
+        "n|sch|shop",
+        "n|enum|shop.order_status",
+        "n|enum|shop.payment_terms",
+        "n|enum|shop.order_source",
+        "n|enum|shop.fulfillment"
+      ]
     },
     {
-      "nameExplicit": false,
-      "columns": [
-        "customer_id"
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "shop",
+        "payments"
       ],
-      "schemaTo": "shop",
-      "tableTo": "customers",
-      "columnsTo": [
-        "id"
+      "writes": [
+        "s|tbl|shop.payments",
+        "n|tbl|shop.payments",
+        "e|tbl|shop.payments",
+        "n|rel|shop.payments",
+        "n|type|shop.payments",
+        "n|rel|shop.payments_pkey",
+        "n|rel|shop.payments_provider_ref_key",
+        "n|rel|shop.payments_legacy_id_key"
       ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "name": "orders_customer_id_customers_id_fkey",
-      "entityType": "fks",
-      "schema": "shop",
-      "table": "orders"
+      "reads": [
+        "n|sch|shop",
+        "n|enum|shop.payment_method"
+      ]
     },
     {
-      "nameExplicit": false,
-      "columns": [
-        "order_id"
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "shop",
+        "products"
       ],
-      "schemaTo": "shop",
-      "tableTo": "orders",
-      "columnsTo": [
-        "id"
+      "writes": [
+        "s|tbl|shop.products",
+        "n|tbl|shop.products",
+        "e|tbl|shop.products",
+        "n|rel|shop.products",
+        "n|type|shop.products",
+        "n|rel|shop.products_pkey",
+        "n|rel|shop.products_identity",
+        "n|rel|shop.products_slug_key",
+        "n|rel|shop.products_asin_key",
+        "n|rel|shop.products_gtin_key"
       ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "name": "payments_order_id_orders_id_fkey",
-      "entityType": "fks",
-      "schema": "shop",
-      "table": "payments"
+      "reads": [
+        "n|sch|shop",
+        "n|enum|shop.product_form"
+      ]
     },
     {
-      "nameExplicit": false,
-      "columns": [
-        "brand_id"
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "shop",
+        "slug_history"
       ],
-      "schemaTo": "shop",
-      "tableTo": "brands",
-      "columnsTo": [
-        "id"
+      "writes": [
+        "s|tbl|shop.slug_history",
+        "n|tbl|shop.slug_history",
+        "e|tbl|shop.slug_history",
+        "n|rel|shop.slug_history",
+        "n|type|shop.slug_history",
+        "n|rel|shop.slug_history_pkey"
       ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "name": "products_brand_id_brands_id_fkey",
-      "entityType": "fks",
-      "schema": "shop",
-      "table": "products"
+      "reads": [
+        "n|sch|shop"
+      ]
     },
     {
-      "nameExplicit": false,
-      "columns": [
-        "category_id"
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "shop",
+        "stock_moves"
       ],
-      "schemaTo": "shop",
-      "tableTo": "categories",
-      "columnsTo": [
-        "id"
+      "writes": [
+        "s|tbl|shop.stock_moves",
+        "n|tbl|shop.stock_moves",
+        "e|tbl|shop.stock_moves",
+        "n|rel|shop.stock_moves",
+        "n|type|shop.stock_moves",
+        "n|rel|shop.stock_moves_pkey"
       ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "name": "products_category_id_categories_id_fkey",
-      "entityType": "fks",
-      "schema": "shop",
-      "table": "products"
+      "reads": [
+        "n|sch|shop",
+        "n|enum|shop.stock_move_reason"
+      ]
     },
     {
-      "nameExplicit": false,
-      "columns": [
-        "product_id"
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "shop",
+        "order_events",
+        "order_events_order_idx"
       ],
-      "schemaTo": "shop",
-      "tableTo": "products",
-      "columnsTo": [
-        "id"
+      "writes": [
+        "s|idx|shop.order_events_order_idx",
+        "n|idx|shop.order_events_order_idx",
+        "e|idx|shop.order_events_order_idx",
+        "n|rel|shop.order_events_order_idx"
       ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "name": "slug_history_product_id_products_id_fkey",
-      "entityType": "fks",
-      "schema": "shop",
-      "table": "slug_history"
+      "reads": [
+        "n|tbl|shop.order_events",
+        "n|sch|shop",
+        "n|col|shop.order_events.order_id",
+        "n|col|shop.order_events.created_at"
+      ]
     },
     {
-      "nameExplicit": false,
-      "columns": [
-        "product_id"
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "shop",
+        "order_lines",
+        "order_lines_product_idx"
       ],
-      "schemaTo": "shop",
-      "tableTo": "products",
-      "columnsTo": [
-        "id"
+      "writes": [
+        "s|idx|shop.order_lines_product_idx",
+        "n|idx|shop.order_lines_product_idx",
+        "e|idx|shop.order_lines_product_idx",
+        "n|rel|shop.order_lines_product_idx"
       ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "name": "stock_moves_product_id_products_id_fkey",
-      "entityType": "fks",
-      "schema": "shop",
-      "table": "stock_moves"
+      "reads": [
+        "n|tbl|shop.order_lines",
+        "n|sch|shop",
+        "n|col|shop.order_lines.product_id"
+      ]
     },
     {
-      "nameExplicit": false,
-      "columns": [
-        "order_id"
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "shop",
+        "orders",
+        "orders_status_created_idx"
       ],
-      "schemaTo": "shop",
-      "tableTo": "orders",
-      "columnsTo": [
-        "id"
+      "writes": [
+        "s|idx|shop.orders_status_created_idx",
+        "n|idx|shop.orders_status_created_idx",
+        "e|idx|shop.orders_status_created_idx",
+        "n|rel|shop.orders_status_created_idx"
       ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "name": "stock_moves_order_id_orders_id_fkey",
-      "entityType": "fks",
-      "schema": "shop",
-      "table": "stock_moves"
+      "reads": [
+        "n|tbl|shop.orders",
+        "n|sch|shop",
+        "n|col|shop.orders.status",
+        "n|col|shop.orders.created_at"
+      ]
     },
     {
-      "columns": [
-        "order_id",
-        "product_id"
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "shop",
+        "orders",
+        "orders_customer_idx"
       ],
-      "nameExplicit": false,
-      "name": "order_lines_pkey",
-      "entityType": "pks",
-      "schema": "shop",
-      "table": "order_lines"
-    },
-    {
-      "columns": [
-        "id"
+      "writes": [
+        "s|idx|shop.orders_customer_idx",
+        "n|idx|shop.orders_customer_idx",
+        "e|idx|shop.orders_customer_idx",
+        "n|rel|shop.orders_customer_idx"
       ],
-      "nameExplicit": false,
-      "name": "brands_pkey",
-      "schema": "shop",
-      "table": "brands",
-      "entityType": "pks"
+      "reads": [
+        "n|tbl|shop.orders",
+        "n|sch|shop",
+        "n|col|shop.orders.customer_id"
+      ]
     },
     {
-      "columns": [
-        "id"
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "shop",
+        "payments",
+        "payments_order_idx"
       ],
-      "nameExplicit": false,
-      "name": "categories_pkey",
-      "schema": "shop",
-      "table": "categories",
-      "entityType": "pks"
-    },
-    {
-      "columns": [
-        "id"
+      "writes": [
+        "s|idx|shop.payments_order_idx",
+        "n|idx|shop.payments_order_idx",
+        "e|idx|shop.payments_order_idx",
+        "n|rel|shop.payments_order_idx"
       ],
-      "nameExplicit": false,
-      "name": "customers_pkey",
-      "schema": "shop",
-      "table": "customers",
-      "entityType": "pks"
+      "reads": [
+        "n|tbl|shop.payments",
+        "n|sch|shop",
+        "n|col|shop.payments.order_id"
+      ]
     },
     {
-      "columns": [
-        "id"
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "shop",
+        "products",
+        "products_category_idx"
       ],
-      "nameExplicit": false,
-      "name": "order_events_pkey",
-      "schema": "shop",
-      "table": "order_events",
-      "entityType": "pks"
-    },
-    {
-      "columns": [
-        "id"
+      "writes": [
+        "s|idx|shop.products_category_idx",
+        "n|idx|shop.products_category_idx",
+        "e|idx|shop.products_category_idx",
+        "n|rel|shop.products_category_idx"
       ],
-      "nameExplicit": false,
-      "name": "orders_pkey",
-      "schema": "shop",
-      "table": "orders",
-      "entityType": "pks"
+      "reads": [
+        "n|tbl|shop.products",
+        "n|sch|shop",
+        "n|col|shop.products.category_id"
+      ]
     },
     {
-      "columns": [
-        "id"
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "shop",
+        "stock_moves",
+        "stock_moves_product_idx"
       ],
-      "nameExplicit": false,
-      "name": "payments_pkey",
-      "schema": "shop",
-      "table": "payments",
-      "entityType": "pks"
-    },
-    {
-      "columns": [
-        "id"
+      "writes": [
+        "s|idx|shop.stock_moves_product_idx",
+        "n|idx|shop.stock_moves_product_idx",
+        "e|idx|shop.stock_moves_product_idx",
+        "n|rel|shop.stock_moves_product_idx"
       ],
-      "nameExplicit": false,
-      "name": "products_pkey",
-      "schema": "shop",
-      "table": "products",
-      "entityType": "pks"
+      "reads": [
+        "n|tbl|shop.stock_moves",
+        "n|sch|shop",
+        "n|col|shop.stock_moves.product_id",
+        "n|col|shop.stock_moves.created_at"
+      ]
     },
     {
-      "columns": [
-        "slug"
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "shop",
+        "order_events"
       ],
-      "nameExplicit": false,
-      "name": "slug_history_pkey",
-      "schema": "shop",
-      "table": "slug_history",
-      "entityType": "pks"
-    },
-    {
-      "columns": [
-        "id"
+      "writes": [
+        "s|fk|shop.order_events.order_events_order_id_orders_id_fkey",
+        "n|fk|shop.order_events.order_events_order_id_orders_id_fkey",
+        "e|fk|shop.order_events.order_events_order_id_orders_id_fkey",
+        "n|con|shop.order_events.order_events_order_id_orders_id_fkey"
       ],
-      "nameExplicit": false,
-      "name": "stock_moves_pkey",
-      "schema": "shop",
-      "table": "stock_moves",
-      "entityType": "pks"
+      "reads": [
+        "n|tbl|shop.order_events",
+        "n|sch|shop",
+        "n|tbl|shop.orders",
+        "n|sch|shop",
+        "n|col|shop.order_events.order_id",
+        "n|col|shop.orders.id",
+        "e|uniqueness|shop.orders.id"
+      ]
     },
     {
-      "nameExplicit": true,
-      "columns": [
-        "brand_id",
-        "line",
-        "potency",
-        "count",
-        "form",
-        "flavor"
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "shop",
+        "order_lines"
       ],
-      "nullsNotDistinct": true,
-      "name": "products_identity",
-      "entityType": "uniques",
-      "schema": "shop",
-      "table": "products"
-    },
-    {
-      "nameExplicit": false,
-      "columns": [
-        "name"
+      "writes": [
+        "s|fk|shop.order_lines.order_lines_order_id_orders_id_fkey",
+        "n|fk|shop.order_lines.order_lines_order_id_orders_id_fkey",
+        "e|fk|shop.order_lines.order_lines_order_id_orders_id_fkey",
+        "n|con|shop.order_lines.order_lines_order_id_orders_id_fkey"
       ],
-      "nullsNotDistinct": false,
-      "name": "brands_name_key",
-      "schema": "shop",
-      "table": "brands",
-      "entityType": "uniques"
+      "reads": [
+        "n|tbl|shop.order_lines",
+        "n|sch|shop",
+        "n|tbl|shop.orders",
+        "n|sch|shop",
+        "n|col|shop.order_lines.order_id",
+        "n|col|shop.orders.id",
+        "e|uniqueness|shop.orders.id"
+      ]
     },
     {
-      "nameExplicit": false,
-      "columns": [
-        "slug"
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "shop",
+        "order_lines"
       ],
-      "nullsNotDistinct": false,
-      "name": "brands_slug_key",
-      "schema": "shop",
-      "table": "brands",
-      "entityType": "uniques"
-    },
-    {
-      "nameExplicit": false,
-      "columns": [
-        "name"
+      "writes": [
+        "s|fk|shop.order_lines.order_lines_product_id_products_id_fkey",
+        "n|fk|shop.order_lines.order_lines_product_id_products_id_fkey",
+        "e|fk|shop.order_lines.order_lines_product_id_products_id_fkey",
+        "n|con|shop.order_lines.order_lines_product_id_products_id_fkey"
       ],
-      "nullsNotDistinct": false,
-      "name": "categories_name_key",
-      "schema": "shop",
-      "table": "categories",
-      "entityType": "uniques"
+      "reads": [
+        "n|tbl|shop.order_lines",
+        "n|sch|shop",
+        "n|tbl|shop.products",
+        "n|sch|shop",
+        "n|col|shop.order_lines.product_id",
+        "n|col|shop.products.id",
+        "e|uniqueness|shop.products.id"
+      ]
     },
     {
-      "nameExplicit": false,
-      "columns": [
-        "slug"
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "shop",
+        "orders"
       ],
-      "nullsNotDistinct": false,
-      "name": "categories_slug_key",
-      "schema": "shop",
-      "table": "categories",
-      "entityType": "uniques"
-    },
-    {
-      "nameExplicit": false,
-      "columns": [
-        "phone"
+      "writes": [
+        "s|fk|shop.orders.orders_customer_id_customers_id_fkey",
+        "n|fk|shop.orders.orders_customer_id_customers_id_fkey",
+        "e|fk|shop.orders.orders_customer_id_customers_id_fkey",
+        "n|con|shop.orders.orders_customer_id_customers_id_fkey"
       ],
-      "nullsNotDistinct": false,
-      "name": "customers_phone_key",
-      "schema": "shop",
-      "table": "customers",
-      "entityType": "uniques"
+      "reads": [
+        "n|tbl|shop.orders",
+        "n|sch|shop",
+        "n|tbl|shop.customers",
+        "n|sch|shop",
+        "n|col|shop.orders.customer_id",
+        "n|col|shop.customers.id",
+        "e|uniqueness|shop.customers.id"
+      ]
     },
     {
-      "nameExplicit": false,
-      "columns": [
-        "legacy_id"
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "shop",
+        "payments"
       ],
-      "nullsNotDistinct": false,
-      "name": "customers_legacy_id_key",
-      "schema": "shop",
-      "table": "customers",
-      "entityType": "uniques"
-    },
-    {
-      "nameExplicit": false,
-      "columns": [
-        "number"
+      "writes": [
+        "s|fk|shop.payments.payments_order_id_orders_id_fkey",
+        "n|fk|shop.payments.payments_order_id_orders_id_fkey",
+        "e|fk|shop.payments.payments_order_id_orders_id_fkey",
+        "n|con|shop.payments.payments_order_id_orders_id_fkey"
       ],
-      "nullsNotDistinct": false,
-      "name": "orders_number_key",
-      "schema": "shop",
-      "table": "orders",
-      "entityType": "uniques"
+      "reads": [
+        "n|tbl|shop.payments",
+        "n|sch|shop",
+        "n|tbl|shop.orders",
+        "n|sch|shop",
+        "n|col|shop.payments.order_id",
+        "n|col|shop.orders.id",
+        "e|uniqueness|shop.orders.id"
+      ]
     },
     {
-      "nameExplicit": false,
-      "columns": [
-        "legacy_id"
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "shop",
+        "products"
       ],
-      "nullsNotDistinct": false,
-      "name": "orders_legacy_id_key",
-      "schema": "shop",
-      "table": "orders",
-      "entityType": "uniques"
-    },
-    {
-      "nameExplicit": false,
-      "columns": [
-        "provider_ref"
+      "writes": [
+        "s|fk|shop.products.products_brand_id_brands_id_fkey",
+        "n|fk|shop.products.products_brand_id_brands_id_fkey",
+        "e|fk|shop.products.products_brand_id_brands_id_fkey",
+        "n|con|shop.products.products_brand_id_brands_id_fkey"
       ],
-      "nullsNotDistinct": false,
-      "name": "payments_provider_ref_key",
-      "schema": "shop",
-      "table": "payments",
-      "entityType": "uniques"
+      "reads": [
+        "n|tbl|shop.products",
+        "n|sch|shop",
+        "n|tbl|shop.brands",
+        "n|sch|shop",
+        "n|col|shop.products.brand_id",
+        "n|col|shop.brands.id",
+        "e|uniqueness|shop.brands.id"
+      ]
     },
     {
-      "nameExplicit": false,
-      "columns": [
-        "legacy_id"
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "shop",
+        "products"
       ],
-      "nullsNotDistinct": false,
-      "name": "payments_legacy_id_key",
-      "schema": "shop",
-      "table": "payments",
-      "entityType": "uniques"
-    },
-    {
-      "nameExplicit": false,
-      "columns": [
-        "slug"
+      "writes": [
+        "s|fk|shop.products.products_category_id_categories_id_fkey",
+        "n|fk|shop.products.products_category_id_categories_id_fkey",
+        "e|fk|shop.products.products_category_id_categories_id_fkey",
+        "n|con|shop.products.products_category_id_categories_id_fkey"
       ],
-      "nullsNotDistinct": false,
-      "name": "products_slug_key",
-      "schema": "shop",
-      "table": "products",
-      "entityType": "uniques"
+      "reads": [
+        "n|tbl|shop.products",
+        "n|sch|shop",
+        "n|tbl|shop.categories",
+        "n|sch|shop",
+        "n|col|shop.products.category_id",
+        "n|col|shop.categories.id",
+        "e|uniqueness|shop.categories.id"
+      ]
     },
     {
-      "nameExplicit": false,
-      "columns": [
-        "asin"
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "shop",
+        "slug_history"
       ],
-      "nullsNotDistinct": false,
-      "name": "products_asin_key",
-      "schema": "shop",
-      "table": "products",
-      "entityType": "uniques"
-    },
-    {
-      "nameExplicit": false,
-      "columns": [
-        "gtin"
+      "writes": [
+        "s|fk|shop.slug_history.slug_history_product_id_products_id_fkey",
+        "n|fk|shop.slug_history.slug_history_product_id_products_id_fkey",
+        "e|fk|shop.slug_history.slug_history_product_id_products_id_fkey",
+        "n|con|shop.slug_history.slug_history_product_id_products_id_fkey"
       ],
-      "nullsNotDistinct": false,
-      "name": "products_gtin_key",
-      "schema": "shop",
-      "table": "products",
-      "entityType": "uniques"
+      "reads": [
+        "n|tbl|shop.slug_history",
+        "n|sch|shop",
+        "n|tbl|shop.products",
+        "n|sch|shop",
+        "n|col|shop.slug_history.product_id",
+        "n|col|shop.products.id",
+        "e|uniqueness|shop.products.id"
+      ]
     },
     {
-      "value": "\"phone\" ~ '^[0-9]{8}$'",
-      "name": "customers_phone_check",
-      "entityType": "checks",
-      "schema": "shop",
-      "table": "customers"
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "shop",
+        "stock_moves"
+      ],
+      "writes": [
+        "s|fk|shop.stock_moves.stock_moves_product_id_products_id_fkey",
+        "n|fk|shop.stock_moves.stock_moves_product_id_products_id_fkey",
+        "e|fk|shop.stock_moves.stock_moves_product_id_products_id_fkey",
+        "n|con|shop.stock_moves.stock_moves_product_id_products_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|shop.stock_moves",
+        "n|sch|shop",
+        "n|tbl|shop.products",
+        "n|sch|shop",
+        "n|col|shop.stock_moves.product_id",
+        "n|col|shop.products.id",
+        "e|uniqueness|shop.products.id"
+      ]
     },
     {
-      "value": "\"quantity\" > 0",
-      "name": "order_lines_quantity_check",
-      "entityType": "checks",
-      "schema": "shop",
-      "table": "order_lines"
-    },
-    {
-      "value": "\"unit_price\" >= 0",
-      "name": "order_lines_unit_price_check",
-      "entityType": "checks",
-      "schema": "shop",
-      "table": "order_lines"
-    },
-    {
-      "value": "\"amount\" <> 0",
-      "name": "payments_amount_check",
-      "entityType": "checks",
-      "schema": "shop",
-      "table": "payments"
-    },
-    {
-      "value": "\"price\" >= 0",
-      "name": "products_price_check",
-      "entityType": "checks",
-      "schema": "shop",
-      "table": "products"
-    },
-    {
-      "value": "\"count\" > 0",
-      "name": "products_count_check",
-      "entityType": "checks",
-      "schema": "shop",
-      "table": "products"
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "shop",
+        "stock_moves"
+      ],
+      "writes": [
+        "s|fk|shop.stock_moves.stock_moves_order_id_orders_id_fkey",
+        "n|fk|shop.stock_moves.stock_moves_order_id_orders_id_fkey",
+        "e|fk|shop.stock_moves.stock_moves_order_id_orders_id_fkey",
+        "n|con|shop.stock_moves.stock_moves_order_id_orders_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|shop.stock_moves",
+        "n|sch|shop",
+        "n|tbl|shop.orders",
+        "n|sch|shop",
+        "n|col|shop.stock_moves.order_id",
+        "n|col|shop.orders.id",
+        "e|uniqueness|shop.orders.id"
+      ]
     }
   ],
-  "renames": []
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "name": "brands",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "name": "categories",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "name": "customers",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "name": "order_events",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "name": "order_lines",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "name": "orders",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "name": "payments",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "name": "products",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "name": "slug_history",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "name": "stock_moves",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "name": "fulfillment",
+        "values": [
+          "courier",
+          "pickup",
+          "in_store"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "name": "order_event_type",
+        "values": [
+          "placed",
+          "edited",
+          "payment_recorded",
+          "paid",
+          "shipped",
+          "delivered",
+          "cancelled"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "name": "order_source",
+        "values": [
+          "messenger_bot",
+          "messenger_human",
+          "web",
+          "brand_site",
+          "phone",
+          "walk_in",
+          "notebook"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "name": "order_status",
+        "values": [
+          "new",
+          "paid",
+          "shipped",
+          "delivered",
+          "cancelled"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "name": "payment_method",
+        "values": [
+          "qpay",
+          "transfer",
+          "cash"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "name": "payment_terms",
+        "values": [
+          "prepay",
+          "cod"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "name": "product_form",
+        "values": [
+          "softgel",
+          "capsule",
+          "tablet",
+          "chewable",
+          "gummy",
+          "lozenge",
+          "powder",
+          "liquid",
+          "other"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "name": "stock_move_reason",
+        "values": [
+          "sale",
+          "cancel",
+          "edit",
+          "receipt",
+          "count"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "brands",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "brands",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "brands",
+        "name": "slug",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "brands",
+        "name": "logo",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "brands",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "categories",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "categories",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "categories",
+        "name": "slug",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "categories",
+        "name": "position",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "categories",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "customers",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "customers",
+        "name": "phone",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "customers",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "customers",
+        "name": "address",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "customers",
+        "name": "legacy_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "customers",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "order_events",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "order_events",
+        "name": "order_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "order_events",
+        "name": "type",
+        "type": "order_event_type",
+        "typeSchema": "shop",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "order_events",
+        "name": "actor",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "order_events",
+        "name": "data",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "order_events",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "order_lines",
+        "name": "order_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "order_lines",
+        "name": "product_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "order_lines",
+        "name": "quantity",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "order_lines",
+        "name": "unit_price",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "order_lines",
+        "name": "unit_cost",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "orders",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "orders",
+        "name": "number",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": {
+          "type": "always",
+          "name": "orders_number_seq",
+          "increment": "1",
+          "startWith": "10000",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "cache": 1,
+          "cycle": false
+        },
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "orders",
+        "name": "customer_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "orders",
+        "name": "status",
+        "type": "order_status",
+        "typeSchema": "shop",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "orders",
+        "name": "terms",
+        "type": "payment_terms",
+        "typeSchema": "shop",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "orders",
+        "name": "source",
+        "type": "order_source",
+        "typeSchema": "shop",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "orders",
+        "name": "fulfillment",
+        "type": "fulfillment",
+        "typeSchema": "shop",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "orders",
+        "name": "address",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "orders",
+        "name": "notes",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "orders",
+        "name": "delivery_fee",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "orders",
+        "name": "total",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "orders",
+        "name": "legacy_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "orders",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "payments",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "payments",
+        "name": "order_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "payments",
+        "name": "amount",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "payments",
+        "name": "method",
+        "type": "payment_method",
+        "typeSchema": "shop",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "payments",
+        "name": "provider_ref",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "payments",
+        "name": "actor",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "payments",
+        "name": "legacy_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "payments",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "products",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "products",
+        "name": "brand_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "products",
+        "name": "category_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "products",
+        "name": "line",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "products",
+        "name": "potency",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "products",
+        "name": "count",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "products",
+        "name": "form",
+        "type": "product_form",
+        "typeSchema": "shop",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "products",
+        "name": "flavor",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "products",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "products",
+        "name": "slug",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "products",
+        "name": "price",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "products",
+        "name": "stock",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "products",
+        "name": "cost",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "products",
+        "name": "asin",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "products",
+        "name": "gtin",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "products",
+        "name": "serving_size",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "products",
+        "name": "servings",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "products",
+        "name": "daily_units",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "products",
+        "name": "images",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 1,
+        "default": "'{}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "products",
+        "name": "description",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "products",
+        "name": "archived_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "products",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "slug_history",
+        "name": "slug",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "slug_history",
+        "name": "product_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "stock_moves",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "stock_moves",
+        "name": "product_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "stock_moves",
+        "name": "change",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "stock_moves",
+        "name": "reason",
+        "type": "stock_move_reason",
+        "typeSchema": "shop",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "stock_moves",
+        "name": "order_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "stock_moves",
+        "name": "note",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "stock_moves",
+        "name": "actor",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "stock_moves",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "order_events",
+        "name": "order_events_order_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "order_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "order_lines",
+        "name": "order_lines_product_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "product_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "orders",
+        "name": "orders_status_created_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "status",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "orders",
+        "name": "orders_customer_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "customer_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "payments",
+        "name": "payments_order_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "order_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "products",
+        "name": "products_category_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "category_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "stock_moves",
+        "name": "stock_moves_product_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "product_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "order_events",
+        "name": "order_events_order_id_orders_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "order_id"
+        ],
+        "schemaTo": "shop",
+        "tableTo": "orders",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "order_lines",
+        "name": "order_lines_order_id_orders_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "order_id"
+        ],
+        "schemaTo": "shop",
+        "tableTo": "orders",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "order_lines",
+        "name": "order_lines_product_id_products_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "product_id"
+        ],
+        "schemaTo": "shop",
+        "tableTo": "products",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "orders",
+        "name": "orders_customer_id_customers_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "customer_id"
+        ],
+        "schemaTo": "shop",
+        "tableTo": "customers",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "payments",
+        "name": "payments_order_id_orders_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "order_id"
+        ],
+        "schemaTo": "shop",
+        "tableTo": "orders",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "products",
+        "name": "products_brand_id_brands_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "brand_id"
+        ],
+        "schemaTo": "shop",
+        "tableTo": "brands",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "products",
+        "name": "products_category_id_categories_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "category_id"
+        ],
+        "schemaTo": "shop",
+        "tableTo": "categories",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "slug_history",
+        "name": "slug_history_product_id_products_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "product_id"
+        ],
+        "schemaTo": "shop",
+        "tableTo": "products",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "stock_moves",
+        "name": "stock_moves_product_id_products_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "product_id"
+        ],
+        "schemaTo": "shop",
+        "tableTo": "products",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "stock_moves",
+        "name": "stock_moves_order_id_orders_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "order_id"
+        ],
+        "schemaTo": "shop",
+        "tableTo": "orders",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "order_lines",
+        "name": "order_lines_pkey",
+        "columns": [
+          "order_id",
+          "product_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "brands",
+        "name": "brands_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "categories",
+        "name": "categories_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "customers",
+        "name": "customers_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "order_events",
+        "name": "order_events_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "orders",
+        "name": "orders_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "payments",
+        "name": "payments_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "products",
+        "name": "products_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "slug_history",
+        "name": "slug_history_pkey",
+        "columns": [
+          "slug"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "stock_moves",
+        "name": "stock_moves_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "products",
+        "name": "products_identity",
+        "nameExplicit": true,
+        "columns": [
+          "brand_id",
+          "line",
+          "potency",
+          "count",
+          "form",
+          "flavor"
+        ],
+        "nullsNotDistinct": true,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "brands",
+        "name": "brands_name_key",
+        "nameExplicit": false,
+        "columns": [
+          "name"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "brands",
+        "name": "brands_slug_key",
+        "nameExplicit": false,
+        "columns": [
+          "slug"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "categories",
+        "name": "categories_name_key",
+        "nameExplicit": false,
+        "columns": [
+          "name"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "categories",
+        "name": "categories_slug_key",
+        "nameExplicit": false,
+        "columns": [
+          "slug"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "customers",
+        "name": "customers_phone_key",
+        "nameExplicit": false,
+        "columns": [
+          "phone"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "customers",
+        "name": "customers_legacy_id_key",
+        "nameExplicit": false,
+        "columns": [
+          "legacy_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "orders",
+        "name": "orders_number_key",
+        "nameExplicit": false,
+        "columns": [
+          "number"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "orders",
+        "name": "orders_legacy_id_key",
+        "nameExplicit": false,
+        "columns": [
+          "legacy_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "payments",
+        "name": "payments_provider_ref_key",
+        "nameExplicit": false,
+        "columns": [
+          "provider_ref"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "payments",
+        "name": "payments_legacy_id_key",
+        "nameExplicit": false,
+        "columns": [
+          "legacy_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "products",
+        "name": "products_slug_key",
+        "nameExplicit": false,
+        "columns": [
+          "slug"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "products",
+        "name": "products_asin_key",
+        "nameExplicit": false,
+        "columns": [
+          "asin"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "products",
+        "name": "products_gtin_key",
+        "nameExplicit": false,
+        "columns": [
+          "gtin"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "customers",
+        "name": "customers_phone_check",
+        "value": "\"phone\" ~ '^[0-9]{8}$'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "order_lines",
+        "name": "order_lines_quantity_check",
+        "value": "\"quantity\" > 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "order_lines",
+        "name": "order_lines_unit_price_check",
+        "value": "\"unit_price\" >= 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "payments",
+        "name": "payments_amount_check",
+        "value": "\"amount\" <> 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "products",
+        "name": "products_price_check",
+        "value": "\"price\" >= 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "products",
+        "name": "products_count_check",
+        "value": "\"count\" > 0",
+        "entityType": "checks"
+      }
+    }
+  ]
 }
