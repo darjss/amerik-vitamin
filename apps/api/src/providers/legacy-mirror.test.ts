@@ -1,4 +1,4 @@
-import { listPackingQueue, markOrderReadyToPack } from "./packing.ts";
+import { listPackingQueue, markOrderReadyToPack } from "../domain/packing.ts";
 import { BrandId, CategoryId, OrderEventId, PaymentId, ProductId } from "@amerik/contracts";
 import { Database, schema } from "@amerik/db";
 import { testDatabase } from "@amerik/db/testing";

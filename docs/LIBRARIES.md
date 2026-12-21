@@ -33,6 +33,9 @@ Names agents keep guessing from Effect 3. The old form does not exist.
 - `Data.TaggedError("X")` with no fields is `class X extends Data.TaggedError("X") {}`.
 - `Effect.promise` turns a rejection into a defect, and `Effect.ignore` does not catch defects. Use `Effect.tryPromise` when the promise can reject.
 - `Schema.brand` inside a generic helper needs the explicit type argument, `Schema.brand<Brand>(brand)`. See `packages/contracts/src/ids.ts`.
+- `Array.filterMap` expects a `Result` (`Result.succeed` / `Result.fail`), not an `Option`.
+- `DateTime.getPartUtc` takes singular part names (`"hour"`, `"minute"`, `"day"`), not plural.
+- `Context.Service` uses `.use((svc) => ...)`, not `.asEffect()`.
 
 ### RPC
 

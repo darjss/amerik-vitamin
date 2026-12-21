@@ -17,7 +17,7 @@
     "migrate": "vp run --filter @amerik/db migrate",
     "ready": "vp check && vp run check:versions && vp run check:knip && vp run test && vp run -r build",
     "prepare": "vp config && effect-tsgo patch --oxlint --tsrs",
-    "test": "vp test --run --globals --dir tools/oxlint && vp test --run tools/sync-dev-db.test.ts && vp run --filter @amerik/core test && vp run --filter @amerik/api test"
+    "test": "vp test --run --globals --dir tools/oxlint && vp test --run tools/sync-dev-db.test.ts && vp run --filter @amerik/core test && vp run --filter @amerik/api test && vp run --filter @amerik/ops test"
   },
   "devDependencies": {
     "@effect/tsgo": "catalog:",

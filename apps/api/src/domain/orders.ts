@@ -28,7 +28,7 @@ import * as Effect from "effect/Effect";
 
 import { findManualCredit } from "./khan-credit";
 import * as Option from "effect/Option";
-import { tugrik } from "./outbox";
+import { tugrik } from "../providers/outbox";
 
 const {
   deliveryDispatches,

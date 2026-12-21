@@ -11,18 +11,18 @@ import * as Schema from "effect/Schema";
 import { Base64 } from "effect/encoding";
 import { FetchHttpClient, HttpClient, HttpServerRequest, HttpServerResponse } from "effect/http";
 
-import { imageOrigin, ProductImages } from "../infra/images";
+import { imageOrigin, ProductImages } from "../../infra/images";
 import {
   IMAGE_CACHE_CONTROL,
   IMAGES_CACHE_TAG,
   imageCacheTag,
   NO_STORE_CACHE_CONTROL,
-} from "./edge-cache";
+} from "../http/edge-cache";
 import type { AmazonPage } from "./firecrawl";
 import { Facts, Firecrawl, firecrawlConfig } from "./firecrawl";
 import type { Part } from "./model";
 import { Model, modelConfig, WRITER } from "./model";
-import { catalogOptions, existingProduct } from "./products";
+import { catalogOptions, existingProduct } from "../domain/products";
 
 export type DraftInput = {
   readonly source:

@@ -37,6 +37,8 @@ export const IMAGES_CACHE_TAG = "images";
 
 export const STORE_CATALOG_PATH = "/store/catalog";
 
+export const STORE_CATALOG_BIN_PATH = "/store/catalog.bin";
+
 export type CacheOutcome = "HIT" | "MISS" | "BYPASS";
 
 const INTERNAL_ORIGIN = "https://api.internal";
@@ -126,15 +128,21 @@ const encodeStoreResponse = Effect.fn("encodeStoreResponse")(function* encodeSto
   binaryCodec: Schema.Codec<A, Uint8Array<ArrayBuffer>>,
   jsonCodec: Schema.Codec<A, string>,
   tags: ReadonlyArray<string>,
+  forceBinary = false,
 ) {
   const request = yield* HttpServerRequest.HttpServerRequest;
-  const wantsBinary = isSchemaBinaryHeader(request.headers.accept);
+  const wantsBinary = forceBinary || isSchemaBinaryHeader(request.headers.accept);
 
-  const headers = {
-    "cache-control": CATALOG_CACHE_CONTROL,
-    "cache-tag": tags.join(","),
-    vary: "Accept",
-  };
+  const headers = forceBinary
+    ? {
+        "cache-control": CATALOG_CACHE_CONTROL,
+        "cache-tag": tags.join(","),
+      }
+    : {
+        "cache-control": CATALOG_CACHE_CONTROL,
+        "cache-tag": tags.join(","),
+        vary: "Accept",
+      };
 
   return wantsBinary
     ? HttpServerResponse.uint8Array(
@@ -150,10 +158,20 @@ const encodeStoreResponse = Effect.fn("encodeStoreResponse")(function* encodeSto
       });
 });
 
-export const encodeCatalogResponse = (catalog: StoreCatalog) =>
-  encodeStoreResponse(catalog, catalogBinaryCodec, catalogJsonCodec, [CATALOG_CACHE_TAG]);
+export const encodeCatalogResponse = (catalog: StoreCatalog, forceBinary = false) =>
+  encodeStoreResponse(
+    catalog,
+    catalogBinaryCodec,
+    catalogJsonCodec,
+    [CATALOG_CACHE_TAG],
+    forceBinary,
+  );
 
-export const encodeProductResponse = (slug: string, detail: StoreProductLookup) =>
+export const encodeProductResponse = (
+  slug: string,
+  detail: StoreProductLookup,
+  forceBinary = false,
+) =>
   encodeStoreResponse(
     detail,
     productBinaryCodec,
@@ -165,6 +183,7 @@ export const encodeProductResponse = (slug: string, detail: StoreProductLookup) 
           : [CATALOG_CACHE_TAG, productCacheTag(slug)],
       Redirect: () => [CATALOG_CACHE_TAG, productCacheTag(slug)],
     }),
+    forceBinary,
   );
 
 export const encodeSearchResponse = (results: ReadonlyArray<StoreProductCard>) =>
