@@ -5,14 +5,12 @@ import pandaPreset from "@pandacss/preset-panda";
 export default defineConfig({
   include: ["./src/**/*.{ts,tsx}"],
   jsxFramework: "solid",
-  // Styles go through css(); JSX props are never read as CSS.
   jsxStyleProps: "none",
   outdir: "styled-system",
   preflight: true,
   presets: [presetBase, pandaPreset],
   theme: {
     extend: {
-      // Four sizes: 28 for a page title, 17, 15 and 13.
       textStyles: {
         title: {
           value: {
@@ -57,7 +55,6 @@ export default defineConfig({
           wait: { value: "oklch(0.5 0.1 70)" },
           waitBg: { value: "oklch(0.95 0.07 95)" },
           waitInk: { value: "oklch(0.4 0.08 70)" },
-          // The dot before an order's status word.
           status: {
             new: { value: "oklch(0.58 0.13 245)" },
             paid: { value: "{colors.ok}" },

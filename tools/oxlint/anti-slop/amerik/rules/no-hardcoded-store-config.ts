@@ -45,7 +45,6 @@ const contextName = (node: ESTree.Node): string => {
   return "";
 };
 
-/** Store delivery fee, Khan account, and cutoff time come from one `shop.store_config` row. */
 export const noHardcodedStoreConfigRule = defineRule({
   meta: {
     type: "problem",

@@ -14,8 +14,6 @@ import "@fontsource-variable/onest/wght.css";
 import "@fontsource-variable/unbounded/wght.css";
 import "./app.css";
 
-// Pages are separate chunks. A touch, hover or focus on a link fetches the
-// chunk before the tap lands, so a first visit doesn't wait on code, then data.
 const Router = createRouter({ routes: fileRoutes(pageRoutes), preloadLinks: intentPreload() });
 
 export default function App() {

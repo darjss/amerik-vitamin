@@ -7,7 +7,6 @@ import { muted } from "../ui";
 
 const authClient = createAuthClient();
 
-// A Google account off the allowlist lands on better-auth's error page.
 export default function Login() {
   const [failure, setFailure] = createSignal<string>();
 
@@ -17,7 +16,7 @@ export default function Login() {
       callbackURL: "/",
     });
 
-    if (error !== null) setFailure(error.message ?? error.statusText);
+    const _failed = error !== null ? setFailure(error.message ?? error.statusText) : undefined;
   };
 
   return (

@@ -14,8 +14,6 @@
     "effect": "catalog:"
   },
   "devDependencies": {
-    "@amerik/db": "workspace:*",
-    "drizzle-orm": "catalog:",
     "fast-check": "catalog:",
     "typescript": "catalog:"
   }

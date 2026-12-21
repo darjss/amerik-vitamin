@@ -1,4 +1,5 @@
 import type { ProductLabel, StockLevel } from "@amerik/contracts";
+import * as Match from "effect/Match";
 import { createSignal, For, Show, untrack } from "solid-js";
 import { css } from "styled-system/css";
 import MinusIcon from "~icons/ph/minus-bold";
@@ -9,12 +10,12 @@ import { round } from "./styles";
 import { field, SaveButton, Segmented, Sheet, sheetPrompt, sub } from "./ui";
 import type { Tone } from "./ui";
 
-/** Null until the first count or receipt. */
-export const stockText = (stock: number | null) => {
-  if (stock === null) return "Тоолоогүй";
-
-  return stock === 0 ? "Дууссан" : `${stock} ш`;
-};
+export const stockText = (stock: number | null) =>
+  Match.value(stock).pipe(
+    Match.when(null, () => "Тоолоогүй"),
+    Match.when(0, () => "Дууссан"),
+    Match.orElse((count) => `${count} ш`),
+  );
 
 export const stockTone: Record<StockLevel, Tone> = {
   out: "owe",
@@ -33,7 +34,6 @@ const number = css.raw(field, {
   fontVariantNumeric: "tabular-nums",
 });
 
-// A sheet's stepper is big; a row's is the height of the row's buttons.
 const stepperSizes = {
   lg: {
     gap: css.raw({ gap: "12px" }),
@@ -47,7 +47,6 @@ const stepperSizes = {
   },
 };
 
-/** − number +. A price steps by 5,000₮ and shows as money; the − stops at `min`. */
 export function Stepper(props: {
   value: number;
   onChange: (value: number) => void;
@@ -91,7 +90,6 @@ export function Stepper(props: {
 
 type NumberProps = {
   start: number;
-  /** A price steps by 5,000₮ from 5,000₮, shows as money, and saves only when changed. */
   price?: boolean;
   min?: number;
   busy: boolean;
@@ -99,7 +97,6 @@ type NumberProps = {
   onSave: (value: number) => void;
 };
 
-/** A count, a shipment or a price. Opens fresh at `start` each time. */
 export function NumberSheet(
   props: NumberProps & { open: boolean; title: string; prompt: string; onClose: () => void },
 ) {
@@ -123,10 +120,6 @@ type StockProps = {
 
 type StockProduct = { nameMn: string; brand: string; count: number; stock: number | null };
 
-/**
- * The list's stock button: one sheet, two jobs. Тоолсон sets what's on the
- * shelf, Ирсэн adds a shipment. Switching resets the number for that job.
- */
 export function StockSheet(
   props: StockProps & {
     product: StockProduct | undefined;
@@ -202,7 +195,6 @@ function NumberInput(props: NumberProps) {
       <SaveButton
         failed={props.failed}
         disabled={
-          // The stepper floors a price at 5,000₮, but any typed price above 0 saves.
           props.busy ||
           value() < (props.min ?? 1) ||
           (props.price === true && value() === props.start)
@@ -217,7 +209,6 @@ function NumberInput(props: NumberProps) {
 
 const cell = css.raw({ py: "7px", verticalAlign: "top", textAlign: "right", whiteSpace: "nowrap" });
 
-/** The Supplement Facts table as printed, in English. Shared by the product page and the draft. */
 export function FactsTable(props: { label: ProductLabel }) {
   return (
     <div class={css({ display: "grid", gap: "6px" })}>

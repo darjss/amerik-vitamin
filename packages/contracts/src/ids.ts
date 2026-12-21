@@ -2,16 +2,9 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Model from "effect/schema/Model";
 
-/**
- * A UUIDv7 branded per table, so a `ProductId` never passes where an
- * `OrderId` is wanted. The brand exists only in types: at runtime every id is
- * the same shape. A struct field of this schema generates its id when
- * `makeEffect` gets none, with the time from Effect's `Clock`.
- */
 const uuidV7 = <const Brand extends string>(brand: Parameters<typeof Schema.brand<Brand>>[0]) =>
   Model.UuidV7WithGenerate(Schema.String.check(Schema.isUUID(7)).pipe(Schema.brand<Brand>(brand)));
 
-/** A fresh id of one kind for an insert: `yield* newId(OrderId)`. */
 export const newId = <Brand extends string>(
   id: Schema.withConstructorDefault<Schema.brand<Schema.String, Brand>>,
 ) =>
@@ -98,24 +91,20 @@ export const MessengerIdentityId = uuidV7("MessengerIdentityId");
 
 export type MessengerIdentityId = typeof MessengerIdentityId.Type;
 
-/** Amazon's number for one of our orders, `114-2194147-0284238`. */
 export const AmazonOrderNumber = Schema.String.check(
   Schema.isPattern(/^[0-9]{3}-[0-9]{7}-[0-9]{7}$/u),
 ).pipe(Schema.brand("AmazonOrderNumber"));
 
 export type AmazonOrderNumber = typeof AmazonOrderNumber.Type;
 
-/** QPay's id for an invoice we created. */
 export const QPayInvoiceId = Schema.NonEmptyString.pipe(Schema.brand("QPayInvoiceId"));
 
 export type QPayInvoiceId = typeof QPayInvoiceId.Type;
 
-/** A dashboard user. better-auth makes it, a UUIDv4 (apps/api/src/auth.ts). */
 export const UserId = Schema.String.check(Schema.isUUID(4)).pipe(Schema.brand("UserId"));
 
 export type UserId = typeof UserId.Type;
 
-/** The digits a person says for an order, `#10234`. Postgres assigns them. */
 export const OrderNumber = Schema.Int.check(Schema.isGreaterThan(0)).pipe(
   Schema.brand("OrderNumber"),
 );

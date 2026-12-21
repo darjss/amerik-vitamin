@@ -49,28 +49,24 @@ const views = [
   input: ListOrders;
 }>;
 
-/** Five digits is an order number; 3 to 8 other digits are part of a phone. */
 const searchOf = (query: string): ListOrders | undefined => {
   const digits = query.replaceAll(/\s/gu, "");
 
-  if (/^\d{5}$/u.test(digits)) {
-    return Option.getOrUndefined(
-      Option.map(Schema.decodeUnknownOption(OrderNumber)(Number(digits)), (number) => ({
-        number,
-      })),
-    );
-  }
-
-  return /^\d{3,8}$/u.test(digits) ? { phone: digits } : undefined;
+  return /^\d{5}$/u.test(digits)
+    ? Option.getOrUndefined(
+        Option.map(Schema.decodeUnknownOption(OrderNumber)(Number(digits)), (number) => ({
+          number,
+        })),
+      )
+    : /^\d{3,8}$/u.test(digits)
+      ? { phone: digits }
+      : undefined;
 };
 
-/** Days a ready order has waited to ship, from the second day on. */
 const waitingDays = (order: Pick<OrderSummary, "status" | "terms" | "createdAt">, now: Date) => {
-  if (nextStep(order)?.step !== "ship") return undefined;
-
   const days = daysBetween(order.createdAt, now);
 
-  return days >= 2 ? days : undefined;
+  return nextStep(order)?.step === "ship" && days >= 2 ? days : undefined;
 };
 
 export default function Orders() {
@@ -91,7 +87,6 @@ export default function Orders() {
     await Promise.all([refresh(orders), refresh(counts)]);
   };
 
-  // Titles aren't integer-like, so the record keeps the list's newest-first order.
   const days = () => {
     const today = now();
 
@@ -101,7 +96,6 @@ export default function Orders() {
   const lines = () => orders().flatMap((order) => order.lines);
   const pieces = () => lines().reduce((sum, line) => sum + line.quantity, 0);
 
-  // Three different bottles from today's parcels on the packing row.
   const thumbs = () =>
     lines()
       .filter(
@@ -148,7 +142,6 @@ export default function Orders() {
 
       <Errored fallback={(error) => <Problem error={error()} />}>
         <Loading fallback={<ListSkeleton />}>
-          {/* A new filter keeps the old list on screen, dimmed, until the new one lands. */}
           <div
             class={css(appear, {
               transition: "opacity .2s ease",
@@ -223,10 +216,6 @@ export default function Orders() {
   );
 }
 
-/**
- * One order in three lines: phone, time and total; how it's paid and the
- * address; then a photo per product with ×N, and the next step.
- */
 function Row(props: { order: OrderSummary; now: Date; reload: () => Promise<void> }) {
   const { failure, secondsLeft } = useContext(HeldSteps);
   const held = () => secondsLeft(props.order.id);
@@ -242,7 +231,6 @@ function Row(props: { order: OrderSummary; now: Date; reload: () => Promise<void
         "&:has(> a:active)": { bg: "fill" },
       })}
     >
-      {/* The whole row opens the order; photos and the step button sit above it. */}
       <a
         href={`/orders/${props.order.id}`}
         aria-label={`#${props.order.number}`}

@@ -8,7 +8,6 @@ import { button } from "./styles";
 
 export type Icon = (props: JSX.SvgSVGAttributes<SVGSVGElement>) => JSX.Element;
 
-/** Clears the iPhone status bar when the page runs full screen. */
 export const top = css.raw({ pt: "calc(env(safe-area-inset-top) + 14px)" });
 
 export const muted = css.raw({ color: "inkMuted" });
@@ -24,7 +23,6 @@ export const sectionHead = css.raw({
   mb: "14px",
 });
 
-// No fill mode: a kept final opacity would override the pending dim on the orders list.
 export const appear = css.raw({
   animation: "appear .25s ease-out",
   _motionReduce: { animation: "none" },
@@ -41,7 +39,6 @@ export const spinner = css.raw({
   _motionReduce: { animation: "none" },
 });
 
-/** A white section on the cream. Rows inside it are split by `hairline`. */
 export const panel = css.raw({
   bg: "card",
   borderRadius: "14px",
@@ -49,7 +46,6 @@ export const panel = css.raw({
   overflow: "hidden",
 });
 
-/** A 1px line between two rows of a panel, inset from the left like iOS lists. */
 export const hairline = css.raw({
   position: "relative",
   "& + &": {
@@ -73,7 +69,6 @@ export const oneLine = css.raw({
   textOverflow: "ellipsis",
 });
 
-/** A full-width tap row in a white panel: an icon, then its label. */
 export const sheetRow = css.raw(hairline, {
   display: "flex",
   alignItems: "center",
@@ -90,7 +85,6 @@ export const sheetRow = css.raw(hairline, {
   "& svg": { flex: "none", fontSize: "22px" },
 });
 
-/** A panel's bold title, above it on the cream. */
 export const groupHead = css.raw({
   display: "flex",
   alignItems: "baseline",
@@ -103,7 +97,6 @@ export const groupHead = css.raw({
   "& small": { ml: "auto", textStyle: "subhead", fontWeight: "500", color: "inkMuted" },
 });
 
-/** Content scrolls under it through frosted material. */
 export const frosted = css.raw({
   bg: "page/84",
   backdropFilter: "blur(16px) saturate(160%)",
@@ -161,7 +154,6 @@ export const searchBox = css.raw({
   },
 });
 
-/** A note she must not miss: a door code, "call first". */
 export function Note(props: { children: JSX.Element; large?: boolean }) {
   return (
     <div
@@ -226,7 +218,6 @@ export function Segmented<T extends string>(props: {
 
   const index = () => props.options.findIndex(([value]) => value === props.value);
 
-  // Native radios: arrow keys and one tab stop come with them.
   return (
     <div
       role="radiogroup"
@@ -301,7 +292,6 @@ export function Segmented<T extends string>(props: {
   );
 }
 
-/** Why a write didn't go through, right above the button she tapped. */
 export function Failed(props: { text: string | undefined }) {
   return (
     <Show when={props.text}>
@@ -314,7 +304,6 @@ export function Failed(props: { text: string | undefined }) {
   );
 }
 
-/** A form's one write, with why the last try failed right above it. */
 export function SaveButton(props: {
   failed: string | undefined;
   disabled: boolean;
@@ -336,20 +325,15 @@ export function SaveButton(props: {
   );
 }
 
-/** Copies text for a Messenger chat; `copied` holds for 2 seconds after each copy. */
 export const createCopied = () => {
-  // Every copy notifies, so a second one within 2 seconds restarts the timer.
-  // A browser that refuses the clipboard says so instead of doing nothing.
   const [copied, setCopied] = createSignal<"copied" | "failed" | undefined>(undefined, {
     equals: false,
   });
 
   createEffect(copied, (state) => {
-    if (state === undefined) return;
+    const reset = state === undefined ? undefined : setTimeout(() => setCopied(undefined), 2000);
 
-    const reset = setTimeout(() => setCopied(undefined), 2000);
-
-    return () => clearTimeout(reset);
+    return reset === undefined ? undefined : () => clearTimeout(reset);
   });
 
   const copy = (text: string) =>
@@ -361,7 +345,6 @@ export const createCopied = () => {
   return { copied, copy };
 };
 
-/** A failed read, or an expired session. */
 export function Problem(props: { error: unknown }) {
   const unauthorized = () => props.error instanceof Unauthorized;
 
@@ -379,7 +362,6 @@ export function Problem(props: { error: unknown }) {
 
 export const sheetPrompt = css.raw(sub, { pb: "18px", mt: "-10px" });
 
-/** A bottom sheet on the native dialog: Escape, the backdrop and the grabber close it. */
 export function Sheet(props: {
   open: boolean;
   title: string;
@@ -391,10 +373,7 @@ export function Sheet(props: {
 
   createEffect(
     () => props.open,
-    (open) => {
-      if (open) dialog?.showModal();
-      else dialog?.close();
-    },
+    (open) => (open ? dialog?.showModal() : dialog?.close()),
   );
 
   return (
@@ -402,13 +381,8 @@ export function Sheet(props: {
       ref={(element) => {
         dialog = element;
       }}
-      // Only her own close counts: a sheet closed because another opened says nothing.
-      onClose={() => {
-        if (props.open) props.onClose();
-      }}
-      onClick={(event) => {
-        if (event.target === dialog) dialog.close();
-      }}
+      onClose={() => (props.open ? props.onClose() : undefined)}
+      onClick={(event) => (event.target === dialog ? dialog.close() : undefined)}
       class={css({
         mt: "auto",
         mx: 0,
@@ -463,7 +437,6 @@ export function Dock(props: { children: JSX.Element }) {
         bottom: 0,
         display: "grid",
         gap: "10px",
-        // On a wide screen the buttons keep to the page's 640px column.
         px: "max(16px, calc((100% - 608px) / 2))",
         pt: "12px",
         pb: "calc(env(safe-area-inset-bottom) + 16px)",

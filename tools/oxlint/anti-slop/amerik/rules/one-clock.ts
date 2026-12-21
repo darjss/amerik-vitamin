@@ -1,6 +1,5 @@
 import { defineRule } from "vite-plus/lint/plugins";
 
-/** Every "now" goes through Effect's Clock, so a test can move time and a log shows the same instant. */
 export const oneClockRule = defineRule({
   meta: {
     type: "problem",

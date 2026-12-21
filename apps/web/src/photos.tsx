@@ -6,10 +6,8 @@ import { sized, srcset } from "./format";
 
 type Product = { image: string | null; name: string; brand: string; count: number };
 
-/** Shows a product photo full size. Look-alike bottles are told apart there. */
 export const Zoom = createContext<(product: Product) => void>();
 
-/** One full-screen photo for the whole app. A native dialog: Escape and a tap close it. */
 export function ZoomProvider(props: { children: JSX.Element }) {
   const [shown, setShown] = createSignal<Product>();
   let dialog: HTMLDialogElement | undefined;
@@ -66,8 +64,6 @@ export function ZoomProvider(props: { children: JSX.Element }) {
   );
 }
 
-// The photos are shot on white, so the tile is white with no frame or tint:
-// on a white section the bottle stands bare.
 const tileBase = css.raw({
   position: "relative",
   display: "block",
@@ -84,17 +80,11 @@ const tileBase = css.raw({
   },
 });
 
-/** The ring around ×N matches what's behind the tile. */
 const rings = {
   page: css.raw({ boxShadow: "0 0 0 2px {colors.page}" }),
   card: css.raw({ boxShadow: "0 0 0 2px {colors.card}" }),
 };
 
-/**
- * A product photo on white, with ×N as an ink badge on its corner. A tap
- * shows it full size unless `still`; sizes are inline styles because Panda
- * only builds classes for values written in a css() call.
- */
 export function Tile(props: {
   product: Product;
   size?: number;
@@ -113,7 +103,6 @@ export function Tile(props: {
     <>
       <Show when={props.product.image}>
         {(src) => (
-          // A tile without a size fills a grid cell, about 120px on her phone.
           <img
             src={sized(src(), (props.size ?? 120) * 2)}
             srcset={srcset(src(), props.size ?? 120)}

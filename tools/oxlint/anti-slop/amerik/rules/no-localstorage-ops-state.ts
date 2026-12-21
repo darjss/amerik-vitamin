@@ -23,7 +23,6 @@ const extractKeyText = (node: ESTree.Node | undefined): string | undefined => {
   return undefined;
 };
 
-/** Operational state belongs in Postgres so multiple devices stay in sync. */
 export const noLocalStorageOpsStateRule = defineRule({
   meta: {
     type: "problem",

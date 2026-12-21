@@ -44,7 +44,6 @@ import { copyText, formText, reasonText } from "../../words";
 
 type SheetKind = StockMode | "price" | "menu";
 
-/** A panel row: a label, what it holds on the right, and › when it opens something. */
 const row = css.raw(hairline, {
   display: "flex",
   alignItems: "center",
@@ -69,7 +68,6 @@ export default function ProductPage() {
   const location = useLocation();
   const productId = () => Schema.decodeUnknownSync(ProductId)(params.id);
 
-  // The list passes its URL in the link's state, so ‹ keeps her filters.
   const back = () => {
     const state = location.state;
 
@@ -180,7 +178,6 @@ export default function ProductPage() {
   );
 }
 
-/** The bottle on white, side by side when there are several; a tap shows one full size. */
 function Gallery(props: { product: ProductDetail }) {
   const zoom = useContext(Zoom);
   const several = () => props.product.images.length > 1;
@@ -290,7 +287,6 @@ const quickAction = css.raw(press, {
   },
 });
 
-/** One quick action: an icon on a fill circle, its word under it. */
 function QuickAction(props: { icon: Icon; label: string; onClick?: () => void; href?: string }) {
   return (
     <Show
@@ -316,7 +312,6 @@ function QuickAction(props: { icon: Icon; label: string; onClick?: () => void; h
   );
 }
 
-/** Price and what's left, each opening its pad, then the four things she does to a bottle. */
 function StockPanel(props: { product: ProductDetail; onOpen: (sheet: SheetKind) => void }) {
   const { copied, copy } = createCopied();
   const level = () => stockLevel(props.product.stock);
@@ -397,7 +392,6 @@ function StockPanel(props: { product: ProductDetail; onOpen: (sheet: SheetKind) 
   );
 }
 
-/** The label facts she'd read off the bottle, skipping what the product doesn't have. */
 const facts = (product: ProductDetail) =>
   [
     ["Хэлбэр", formText[product.form]],
@@ -436,7 +430,6 @@ function Facts(props: { product: ProductDetail }) {
   );
 }
 
-/** The label's text parts in listing order, skipping what it doesn't print. */
 const labelParts = (label: ProductLabel) =>
   [
     ["Бусад найрлага", label.otherIngredients.join(", ")],
@@ -519,7 +512,6 @@ function History(props: { moves: ReadonlyArray<StockMove>; now: Date }) {
   );
 }
 
-/** One stock move; a sale or a cancel opens its order. */
 function MoveRow(props: { move: StockMove; now: Date }) {
   const body = () => (
     <>

@@ -30,7 +30,6 @@ const isPromiseSwallow = (handler: ESTree.Node | undefined): boolean => {
   return handler.body !== null && isSwallowBody(handler.body);
 };
 
-/** Handle named failure tags explicitly so outages stay visible instead of being swallowed. */
 export const preferCatchTagsRule = defineRule({
   meta: {
     type: "problem",

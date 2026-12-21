@@ -30,7 +30,8 @@ const make = Effect.fn("Telegram.make")(function* make(
     HttpClient.filterStatusOk,
   );
 
-  const url = new URL(`https:api.telegram.org/bot${Redacted.value(config.token)}/sendMessage`).href;
+  const url = new URL(`https://api.telegram.org/bot${Redacted.value(config.token)}/sendMessage`)
+    .href;
 
   const send = Effect.fn("Telegram.send")(
     function* send(text: string) {

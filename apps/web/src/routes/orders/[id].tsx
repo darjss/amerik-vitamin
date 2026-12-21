@@ -54,7 +54,6 @@ import { methodText, sourceText, statusText } from "../../words";
 
 type SheetKind = "menu" | "pay" | "edit" | "cancel";
 
-/** A new COD order is ready to ship like a paid one. */
 const shownStatus = (order: OrderDetail) =>
   order.status === "new" && order.terms === "cod" ? "paid" : order.status;
 
@@ -71,7 +70,6 @@ const editable = (order: OrderDetail) => order.status === "new" || order.status 
 
 const owing = (order: OrderDetail) => order.balance > 0 && order.status !== "cancelled";
 
-/** A panel row: one line of content with its action on the right. */
 const row = css.raw(hairline, {
   display: "flex",
   alignItems: "center",
@@ -110,25 +108,24 @@ export default function OrderPage() {
     await refresh(order);
   };
 
-  // The lines go back unchanged: editOrder takes the full line list.
   const edit = (address: string, notes: string) => {
     const current = order();
     const lines = current.lines.map(({ productId, quantity }) => ({ productId, quantity }));
 
-    if (!Arr.isArrayNonEmpty(lines)) return;
-
-    const input = {
-      orderId: current.id,
-      address,
-      notes,
-      deliveryFee: current.deliveryFee,
-      lines,
-    } satisfies EditOrder;
-
-    void write(
-      ApiClient.use((api) => api.editOrder(input)),
-      close,
-    );
+    return !Arr.isArrayNonEmpty(lines)
+      ? undefined
+      : void write(
+          ApiClient.use((api) =>
+            api.editOrder({
+              orderId: current.id,
+              address,
+              notes,
+              deliveryFee: current.deliveryFee,
+              lines,
+            } satisfies EditOrder),
+          ),
+          close,
+        );
   };
 
   return (
@@ -182,7 +179,6 @@ export default function OrderPage() {
               <Payment order={order()} now={now()} onPay={() => open("pay")} />
             </div>
 
-            {/* A failed step keeps the dock even when the order has no next step left. */}
             <Show when={nextStep(order()) !== undefined || failure(order().id) !== undefined}>
               <Dock>
                 <Failed text={failure(order().id)} />
@@ -254,7 +250,6 @@ export default function OrderPage() {
   );
 }
 
-/** Phone and call, then the address and note. A tap on either edits them while it can. */
 function Customer(props: { order: OrderDetail; onEdit: () => void }) {
   const { copied, copy } = createCopied();
 
@@ -399,7 +394,6 @@ function Lines(props: { order: OrderDetail }) {
   );
 }
 
-/** Each payment in green, then what's still owed in red with "Мөнгө авсан" under it. */
 function Payment(props: { order: OrderDetail; now: Date; onPay: () => void }) {
   return (
     <Show when={props.order.payments.length > 0 || owing(props.order)}>

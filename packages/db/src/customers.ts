@@ -6,10 +6,6 @@ import * as Effect from "effect/Effect";
 import { Database } from "./database.ts";
 import { customers } from "./schema.ts";
 
-/**
- * The customer with this phone, created on first order. A known customer
- * keeps their name and takes the newest address.
- */
 export const customerByPhone = Effect.fn("customerByPhone")(function* customerByPhone(customer: {
   readonly phone: string;
   readonly name?: string;
@@ -17,7 +13,7 @@ export const customerByPhone = Effect.fn("customerByPhone")(function* customerBy
 }) {
   const db = yield* Database;
 
-  const [row] = yield* db
+  const [selectedRow] = yield* db
     .insert(customers)
     .values({
       ...customer,
@@ -33,7 +29,9 @@ export const customerByPhone = Effect.fn("customerByPhone")(function* customerBy
     })
     .returning({ id: customers.id });
 
-  if (row === undefined) return yield* Effect.die("customerByPhone: the upsert returned no row");
+  const row = yield* selectedRow === undefined
+    ? Effect.die("customerByPhone: the upsert returned no row")
+    : Effect.succeed(selectedRow);
 
   return row.id;
 });

@@ -17,7 +17,6 @@ import { formText } from "./words";
 
 const optionalInt = (text: string) => (digits(text) === "" ? null : Number(digits(text)));
 
-/** The empty form for a product typed by hand. */
 export const blank: ProductDraft = {
   brand: "",
   category: "vitamins",
@@ -45,7 +44,6 @@ export const blank: ProductDraft = {
   note: "",
 };
 
-/** A field in a white panel: its name small above what she types. */
 const fieldRow = css.raw(hairline, {
   display: "grid",
   gap: "2px",
@@ -68,13 +66,11 @@ const fieldRow = css.raw(hairline, {
   },
 });
 
-/** The second field of a row split in two: a line on its left instead of above. */
 const sideField = css.raw({
   boxShadow: "inset 1px 0 0 {colors.line}",
   _before: { display: "none" },
 });
 
-/** The confirm form. She edits anything, adds the price, and saves. */
 export function DraftForm(props: {
   initial: ProductDraft;
   existing: ProductId | null;
@@ -86,15 +82,12 @@ export function DraftForm(props: {
   const [draft, setDraft] = createStore({
     ...initial,
     images: [...initial.images],
-    // Amazon's price suggests hers; she can change it before saving.
     price: initial.amazonCents === null ? 0 : priceFromAmazon(initial.amazonCents),
     stock: 0,
   });
 
   const { write, busy, failed } = createWrite();
 
-  // "Already in the shop" holds for the fields it was said about. Changing
-  // any identity field (or the ASIN) clears it, so a corrected product saves.
   const identity = () =>
     [
       draft.brand,
@@ -117,33 +110,33 @@ export function DraftForm(props: {
     return said !== undefined && said.for === identity() ? said.id : null;
   };
 
-  const missing = () => {
-    if (draft.brand.trim() === "") return "Брэнд";
-
-    if (draft.name.trim() === "") return "Нэр";
-
-    if (draft.nameMn.trim() === "") return "Монгол нэр";
-
-    if (draft.count <= 0) return "Ширхэг";
-
-    if (draft.price <= 0) return "Үнэ";
-
-    return undefined;
-  };
+  const missing = () =>
+    draft.brand.trim() === ""
+      ? "Брэнд"
+      : draft.name.trim() === ""
+        ? "Нэр"
+        : draft.nameMn.trim() === ""
+          ? "Монгол нэр"
+          : draft.count <= 0
+            ? "Ширхэг"
+            : draft.price <= 0
+              ? "Үнэ"
+              : undefined;
 
   const buttonText = () => {
-    if (duplicate() !== null) return "Дэлгүүрт аль хэдийн байна";
-
     const needed = missing();
 
-    return needed === undefined ? `Бараа нэмэх · ${money(draft.price)}` : `${needed} оруулна уу`;
+    return duplicate() !== null
+      ? "Дэлгүүрт аль хэдийн байна"
+      : needed === undefined
+        ? `Бараа нэмэх · ${money(draft.price)}`
+        : `${needed} оруулна уу`;
   };
 
   const save = () => {
     const product: NewProduct = {
       brand: draft.brand.trim(),
       category: draft.category,
-      // The line is part of the product's identity; a hand-typed product uses its name.
       line: (draft.line.trim() || draft.name).trim(),
       potency: draft.potency?.trim() || null,
       count: draft.count,
@@ -164,7 +157,6 @@ export function DraftForm(props: {
       stock: draft.stock,
     };
 
-    // A duplicate is an answer, not a failure: she gets a link to the one that exists.
     void write(
       ApiClient.use((api) => api.createProduct(product)).pipe(
         Effect.map((created) => ({ created, existing: null })),
@@ -179,7 +171,6 @@ export function DraftForm(props: {
     );
   };
 
-  // Empty numbers show as a blank field, not 0.
   const bind = <K extends keyof typeof draft>(
     key: K,
     parse: (text: string) => (typeof draft)[K],

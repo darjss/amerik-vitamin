@@ -126,8 +126,8 @@ export default ApiWorker.make(
           Effect.provide(database),
         ),
       ),
-      HttpRouter.add("GET", `/img/${"*"}`, servePhoto(bucket).pipe(Effect.provide(runtime))),
-      HttpRouter.add("*", `/api/auth/${"*"}`, authRoute(auth).pipe(Effect.provide(database))),
+      HttpRouter.add("GET", "/img/*", servePhoto(bucket).pipe(Effect.provide(runtime))),
+      HttpRouter.add("*", "/api/auth/*", authRoute(auth).pipe(Effect.provide(database))),
       HttpRouter.add("GET", "/health", health.pipe(Effect.provide(database))),
       HttpRouter.add(
         "POST",

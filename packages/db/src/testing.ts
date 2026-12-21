@@ -10,22 +10,17 @@ import { applyMigrations } from "./migrations.ts";
 
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
 
-/**
- * A fresh, migrated Postgres database per layer build, created on the server
- * behind DATABASE_URL (local loopback Postgres only, never production) and
- * dropped when the layer's scope closes.
- */
 export const testDatabase = Layer.unwrap(
   Effect.gen(function* makeTestDatabase() {
     const url = new URL(Redacted.value(yield* Config.Redacted("DATABASE_URL")));
 
-    if (!LOOPBACK_HOSTS.has(url.hostname)) {
-      return yield* Effect.die(
-        new Error(
-          `testDatabase refuses non-loopback DATABASE_URL host "${url.hostname}" (Scar #12).`,
-        ),
-      );
-    }
+    yield* LOOPBACK_HOSTS.has(url.hostname)
+      ? Effect.void
+      : Effect.die(
+          new Error(
+            `testDatabase refuses non-loopback DATABASE_URL host "${url.hostname}" (Scar #12).`,
+          ),
+        );
 
     const name = `amerik_test_${crypto.randomUUID().replaceAll("-", "")}`;
 

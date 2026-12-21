@@ -1,6 +1,5 @@
 import { defineRule } from "vite-plus/lint/plugins";
 
-/** Raw SQL lives next to the schema, where migrations and the DB-error policy can see it. */
 export const noSqlTemplateRule = defineRule({
   meta: {
     type: "problem",

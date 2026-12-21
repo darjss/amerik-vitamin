@@ -9,22 +9,15 @@ import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } fr
 
 import { callOutside } from "./outside";
 
-/**
- * An OpenAI-compatible base URL that serves `/chat/completions` with
- * `response_format: json_object` and image parts, and a key only this shop uses.
- */
 export const modelConfig = Config.all({
   url: Config.String("MODEL_BASE_URL"),
   key: Config.Redacted("MODEL_API_KEY"),
 });
 
-/** Fields and photo picks: fast, reads images. */
 export const FAST = "gpt-6-luna";
 
-/** Mongolian copy. */
 export const WRITER = "gpt-6-sol";
 
-/** The model refused, timed out, or answered something that didn't decode. The workflow retries. */
 export class ModelUnavailable extends Data.TaggedError("ModelUnavailable")<{
   readonly reason: string;
 }> {}
@@ -43,7 +36,6 @@ const make = Effect.fn("Model.make")(function* make(config: Effect.Success<typeo
   const http = (yield* HttpClient.HttpClient).pipe(HttpClient.filterStatusOk);
   const url = `${config.url.replace(/\/$/u, "")}/chat/completions`;
 
-  /** One JSON answer, decoded by `schema`. The prompt names the shape; decoding enforces it. */
   const json = <S extends Schema.Top>(
     schema: S,
     content: string | ReadonlyArray<Part>,

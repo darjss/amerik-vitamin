@@ -17,9 +17,7 @@ import { ApiWorker } from "../apps/api/src/worker";
 
 const envFile = new URL("../.env", import.meta.url);
 
-if (existsSync(envFile)) {
-  process.loadEnvFile(envFile);
-}
+const _loadEnv = existsSync(envFile) ? process.loadEnvFile(envFile) : undefined;
 
 const webRoot = new URL("../apps/web", import.meta.url).pathname;
 
@@ -27,7 +25,6 @@ const postgresPassword = (password: Redacted.Redacted<string>) => ({
   POSTGRES_PASSWORD: Redacted.value(password),
 });
 
-// Local dev only. Production Postgres is the existing PlanetScale database.
 const localPostgres = Effect.gen(function* start() {
   const origin = yield* localDatabase;
   const data = yield* Docker.Volume("PostgresData", {});
@@ -54,7 +51,6 @@ export default Alchemy.Stack(
   "amerik-vitamin",
   {
     providers: Layer.mergeAll(Cloudflare.providers(), Command.providers(), Docker.providers()),
-    // Docker containers belong to one machine, so dev keeps its state local.
     state: Layer.unwrap(
       AlchemyContext.pipe(
         Effect.map(({ dev }) => (dev ? Alchemy.localState() : Cloudflare.state())),
@@ -64,9 +60,7 @@ export default Alchemy.Stack(
   Effect.gen(function* provision() {
     const stage = yield* deployStage;
 
-    if ((yield* AlchemyContext).dev) {
-      yield* localPostgres;
-    }
+    yield* localPostgres.pipe(Effect.when(Effect.map(AlchemyContext, ({ dev }) => dev)));
 
     const api = yield* ApiWorker;
 
@@ -76,7 +70,6 @@ export default Alchemy.Stack(
         flags: ["nodejs_compat"],
       },
       dev: { port: devWebPort },
-      // Only production owns the hostname, so a dev stage can't take it over.
       domain: stage === "production" ? productionHost : undefined,
       env: {
         API: api,

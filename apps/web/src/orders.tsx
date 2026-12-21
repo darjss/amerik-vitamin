@@ -31,16 +31,12 @@ import { button } from "./styles";
 import { field, Pill, SaveButton, Segmented, Sheet, sub } from "./ui";
 import { methodText } from "./words";
 
-/** The one thing to do next: hand it to TU, or confirm it arrived. COMMERCE-RULES. */
-export const nextStep = (order: { status: OrderStatus; terms: PaymentTerms }) => {
-  if (order.status === "paid" || (order.status === "new" && order.terms === "cod")) {
-    return { step: "ship" as const, label: "TU-д өгөх" };
-  }
-
-  if (order.status === "shipped") return { step: "deliver" as const, label: "Хүргэгдсэн" };
-
-  return undefined;
-};
+export const nextStep = (order: { status: OrderStatus; terms: PaymentTerms }) =>
+  order.status === "paid" || (order.status === "new" && order.terms === "cod")
+    ? { step: "ship" as const, label: "TU-д өгөх" }
+    : order.status === "shipped"
+      ? { step: "deliver" as const, label: "Хүргэгдсэн" }
+      : undefined;
 
 export type Step = NonNullable<ReturnType<typeof nextStep>>["step"];
 
@@ -51,11 +47,6 @@ export const advance = (orderId: OrderId, step: Step) =>
 
 const HOLD_SECONDS = 5;
 
-/**
- * Status only moves forward, so a tapped step waits here first and [Болих]
- * drops it before any write. Created once in App, so leaving a page keeps
- * a held step running and its failure in view when she comes back.
- */
 export const createHeldSteps = () => {
   const runtime = useContext(RuntimeContext);
   const [held, setHeld] = createStore<Record<OrderId, number>>({});
@@ -71,7 +62,6 @@ export const createHeldSteps = () => {
     });
   };
 
-  // `running` reverts on its own once the write and the page's reload settle.
   const take = action(async function* take(
     orderId: OrderId,
     step: Step,
@@ -85,12 +75,13 @@ export const createHeldSteps = () => {
     yield;
 
     setFailures((draft) => {
-      if (Exit.isFailure(exit)) draft[orderId] = failureText(exit.cause);
-      else delete draft[orderId];
+      const _updated = Exit.isFailure(exit)
+        ? (draft[orderId] = failureText(exit.cause))
+        : delete draft[orderId];
     });
 
-    // A reload shows what changed, unless the network is down and it would fail too.
-    if (Exit.isSuccess(exit) || !offline(exit.cause)) yield reload();
+    const shouldReload = Exit.isSuccess(exit) || !offline(exit.cause);
+    yield shouldReload ? reload() : undefined;
   });
 
   const hold = (orderId: OrderId, step: Step, reload: () => Promise<void>) => {
@@ -106,17 +97,12 @@ export const createHeldSteps = () => {
       setInterval(() => {
         const left = (held[orderId] ?? 1) - 1;
 
-        if (left > 0) {
-          setHeld((draft) => {
-            draft[orderId] = left;
-          });
-
-          return;
-        }
-
-        // Same tick as `take` marks it running, so the button never comes back in between.
-        release(orderId);
-        void take(orderId, step, reload);
+        const _tick =
+          left > 0
+            ? setHeld((draft) => {
+                draft[orderId] = left;
+              })
+            : (release(orderId), void take(orderId, step, reload));
       }, 1000),
     );
   };
@@ -132,12 +118,6 @@ export const createHeldSteps = () => {
 
 export const HeldSteps = createContext<ReturnType<typeof createHeldSteps>>();
 
-/**
- * An order's next step in butter. A tap holds it for HOLD_SECONDS as
- * [Болих N] with a bar draining under it, then writes and calls `reload`.
- * It stays disabled while the write runs; a failure shows through
- * `HeldSteps.failure`. `sm` is the compact one on a list row.
- */
 export function StepButton(props: {
   order: Pick<OrderSummary, "id" | "status" | "terms">;
   reload: () => Promise<void>;
@@ -203,19 +183,14 @@ export function StepButton(props: {
   );
 }
 
-/**
- * Where the money stands, in a word: paid, collected at the door, or owed
- * before shipping. A cancelled order has none.
- */
-export const payment = (order: Pick<OrderSummary, "status" | "terms" | "balance">) => {
-  if (order.status === "cancelled") return undefined;
-
-  if (order.balance <= 0) return { text: "Төлсөн", tone: "ok" as const };
-
-  return order.terms === "cod"
-    ? { text: "Хүргэлтээр", tone: "wait" as const }
-    : { text: "Төлөөгүй", tone: "owe" as const };
-};
+export const payment = (order: Pick<OrderSummary, "status" | "terms" | "balance">) =>
+  order.status === "cancelled"
+    ? undefined
+    : order.balance <= 0
+      ? { text: "Төлсөн", tone: "ok" as const }
+      : order.terms === "cod"
+        ? { text: "Хүргэлтээр", tone: "wait" as const }
+        : { text: "Төлөөгүй", tone: "owe" as const };
 
 export function Money(props: { order: Pick<OrderSummary, "terms" | "paid" | "balance"> }) {
   return (
@@ -237,7 +212,6 @@ export function Money(props: { order: Pick<OrderSummary, "terms" | "paid" | "bal
   );
 }
 
-/** COD is paid at the door, so its payment stage comes last. */
 const stages = (order: OrderDetail) => {
   const placed = { label: "Захиалсан", done: true };
   const paid = { label: "Төлсөн", done: order.paid > 0 && order.balance <= 0 };
@@ -254,7 +228,6 @@ const stages = (order: OrderDetail) => {
     : [placed, paid, shipped, delivered];
 };
 
-/** The order's stages left to right: done in ink, the next one in butter. */
 export function Stepper(props: { order: OrderDetail }) {
   const nextIndex = () => stages(props.order).findIndex((stage) => !stage.done);
 
@@ -379,7 +352,6 @@ export function PaySheet(props: {
   );
 }
 
-/** Address and note change until the parcel leaves. */
 export function EditSheet(props: {
   open: boolean;
   order: OrderDetail;

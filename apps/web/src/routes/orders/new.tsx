@@ -61,11 +61,6 @@ const sources = [
 
 type Quantities = Record<ProductId, number>;
 
-/**
- * An order she writes by hand from a chat, a call or the counter (PRODUCT.md,
- * Features 9). A known phone fills in the last address and shows what it
- * bought before, one tap to add again.
- */
 export default function NewOrder() {
   const products = createMemo(() => runEffect(ApiClient.use((api) => api.listProducts())));
   const navigate = useNavigate();
@@ -78,7 +73,6 @@ export default function NewOrder() {
   const [query, setQuery] = createSignal("");
   const [params] = useSearchParams<{ add?: string }>();
 
-  // The product page's Захиалах opens here with that product already in the cart.
   const added = untrack(() =>
     Option.getOrUndefined(Schema.decodeUnknownOption(ProductId)(params.add)),
   );
@@ -89,21 +83,17 @@ export default function NewOrder() {
     fallback: "Хадгалж чадсангүй. Дахин оролдоно уу.",
   });
 
-  // A full phone looks up the customer: how many orders, and the last address.
   const customer = createMemo(() => {
     const typed = phone();
 
     return runEffect(
-      Effect.gen(function* () {
-        if (typed.length !== 8) return undefined;
-
-        const api = yield* ApiClient;
-
-        return yield* api.findCustomer({ phone: typed }).pipe(
-          // A new phone has no customer yet; any other failure reaches Errored.
-          Effect.catchTag("CustomerNotFound", () => Effect.succeed(undefined)),
-        );
-      }),
+      typed.length !== 8
+        ? Effect.succeed(undefined)
+        : ApiClient.use((api) =>
+            api
+              .findCustomer({ phone: typed })
+              .pipe(Effect.catchTag("CustomerNotFound", () => Effect.succeed(undefined))),
+          ),
     );
   });
 
@@ -111,13 +101,9 @@ export default function NewOrder() {
     const typed = phone();
 
     return runEffect(
-      Effect.gen(function* () {
-        if (typed.length !== 8) return [];
-
-        const api = yield* ApiClient;
-
-        return yield* api.listOrders({ phone: typed });
-      }),
+      typed.length !== 8
+        ? Effect.succeed([])
+        : ApiClient.use((api) => api.listOrders({ phone: typed })),
     );
   });
 
@@ -153,33 +139,35 @@ export default function NewOrder() {
       draft[product.id] = Math.max(0, (draft[product.id] ?? 0) + change);
     });
 
-  const missing = () => {
-    if (picked().length === 0) return "Бараа сонгоно уу";
-
-    return walkIn() || phone().length === 8 ? undefined : "Утасны дугаар оруулна уу";
-  };
+  const missing = () =>
+    picked().length === 0
+      ? "Бараа сонгоно уу"
+      : walkIn() || phone().length === 8
+        ? undefined
+        : "Утасны дугаар оруулна уу";
 
   const place = () => {
     const lines = picked().map(({ product, quantity }) => ({ productId: product.id, quantity }));
 
-    if (!Arr.isArrayNonEmpty(lines)) return;
+    const input: PlaceOrder | undefined = Arr.isArrayNonEmpty(lines)
+      ? {
+          phone: phone().length === 8 ? phone() : undefined,
+          address: latest(address).trim() || undefined,
+          notes: notes().trim() || undefined,
+          source: source(),
+          terms: terms(),
+          fulfillment: walkIn() ? "in_store" : "courier",
+          deliveryFee: fee(),
+          lines,
+        }
+      : undefined;
 
-    const input = {
-      phone: phone().length === 8 ? phone() : undefined,
-      // The prefilled address may still be loading; send what she sees.
-      address: latest(address).trim() || undefined,
-      notes: notes().trim() || undefined,
-      source: source(),
-      terms: terms(),
-      fulfillment: walkIn() ? "in_store" : "courier",
-      deliveryFee: fee(),
-      lines,
-    } satisfies PlaceOrder;
-
-    void write(
-      ApiClient.use((api) => api.placeOrder(input)),
-      (placed) => navigate(`/orders/${placed.orderId}`, { replace: true }),
-    );
+    return input === undefined
+      ? undefined
+      : void write(
+          ApiClient.use((api) => api.placeOrder(input)),
+          (placed) => navigate(`/orders/${placed.orderId}`, { replace: true }),
+        );
   };
 
   return (
@@ -208,7 +196,6 @@ export default function NewOrder() {
         <b class={css({ textStyle: "headline" })}>Шинэ захиалга</b>
       </header>
 
-      {/* A failed customer lookup lands here too, not in a quiet empty pill. */}
       <Errored fallback={(error) => <Problem error={error()} />}>
         <div class={css({ px: "20px", pt: "12px" })}>
           <Segmented options={sources} value={source()} onChange={setSource} />
@@ -295,7 +282,6 @@ const fieldRow = css.raw({
   },
 });
 
-/** Phone, address and note. `address` and `orders` read the phone's lookup. */
 function ContactFields(props: {
   walkIn: boolean;
   phone: string;
@@ -323,7 +309,6 @@ function ContactFields(props: {
             fontVariantNumeric: "tabular-nums",
           })}
         />
-        {/* A new phone shows the spinner, not the last phone's customer, until its lookup lands. */}
         <Loading
           on={props.phone}
           fallback={

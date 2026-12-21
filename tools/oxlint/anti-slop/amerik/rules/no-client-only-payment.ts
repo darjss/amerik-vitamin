@@ -31,7 +31,6 @@ const referencesClientGuard = (node: ESTree.Node | null | undefined): boolean =>
   return false;
 };
 
-/** Payment pages must render amount and bank account in the initial SSR HTML response. */
 export const noClientOnlyPaymentRule = defineRule({
   meta: {
     type: "problem",

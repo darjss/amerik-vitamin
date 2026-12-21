@@ -9,10 +9,6 @@ import * as RpcSerialization from "effect/rpc/RpcSerialization";
 
 import { ApiClient } from "./client";
 
-// Deferred to the first call and kept out of a string literal: the client
-// graph reaches this file through isServer-dead branches, where import
-// analysis would fail resolving `cloudflare:workers`. Only workerd (where it
-// is a builtin) ever evaluates it.
 const workersModule = "cloudflare:workers";
 
 const hasWorkerEnv = (value: unknown): value is { env: Cloudflare.Env } =>
@@ -21,34 +17,27 @@ const hasWorkerEnv = (value: unknown): value is { env: Cloudflare.Env } =>
 const bindingFetch: typeof globalThis.fetch = async (input, init) => {
   const workers: unknown = await import(workersModule);
 
-  if (!hasWorkerEnv(workers)) {
-    throw new TypeError("cloudflare:workers did not expose env");
-  }
+  const env = hasWorkerEnv(workers)
+    ? workers.env
+    : await Promise.reject(new TypeError("cloudflare:workers did not expose env"));
 
-  // SSR reads run as the signed-in admin: the page request's cookie goes along.
   const headers = new Headers(init?.headers);
   const cookie = getRequestEvent()?.request.headers.get("cookie");
 
-  if (cookie !== null && cookie !== undefined) headers.set("cookie", cookie);
+  const _setCookie =
+    cookie !== null && cookie !== undefined ? headers.set("cookie", cookie) : undefined;
 
-  return await workers.env.API.fetch(input, { ...init, headers });
+  return await env.API.fetch(input, { ...init, headers });
 };
 
-// The SSR counterpart of WebLayer: workerd cannot resolve the relative
-// "/rpc", so requests go over the API service binding.
 export const serverLayer = Layer.mergeAll(
   ApiClient.layer.pipe(
     Layer.provide(
       RpcClient.layerProtocolHttp({
-        // prependUrl joins with a trailing slash; pin requests to the
-        // exact endpoint so the Worker sees "/rpc", not "/rpc/".
         transformClient: HttpClient.mapRequest(HttpClientRequest.setUrl("http://api/rpc")),
         url: "http://api/rpc",
       }).pipe(Layer.provide([RpcSerialization.layerJson, FetchHttpClient.layer])),
     ),
   ),
-  // Fetch is a Context.Reference read per request, so a sibling succeed
-  // layer is the injection point. Providing it to the protocol layer would
-  // scope it to layer construction instead.
   Layer.succeed(FetchHttpClient.Fetch, bindingFetch),
 );

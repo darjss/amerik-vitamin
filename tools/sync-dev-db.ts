@@ -48,9 +48,6 @@ export interface BankDescriptionRow {
   readonly description: string | null;
 }
 
-/**
- * Scar #12 guard: refuse to write a dev snapshot to any database outside loopback.
- */
 export const assertLoopbackTarget = (databaseUrl: string): URL => {
   const parsed = new URL(databaseUrl);
   const host = parsed.hostname.replace(/^\[|\]$/gu, "").toLowerCase();
@@ -64,10 +61,6 @@ export const assertLoopbackTarget = (databaseUrl: string): URL => {
   return parsed;
 };
 
-/**
- * Build the single-connection read-only PgBouncer config from AGENT_RO_* env vars.
- * Never reads PLANETSCALE_USER or PLANETSCALE_PASSWORD.
- */
 export const buildAgentRoConfig = (
   env: Readonly<Record<string, string | undefined>>,
 ): AgentRoConnectionConfig => {
@@ -103,9 +96,6 @@ const syntheticPhone = (index: number): string => {
   return `+9768000${suffix}`;
 };
 
-/**
- * Deterministically replace customer PII with synthetic Mongolian fixtures.
- */
 export const scrubCustomerRecord = (row: CustomerRow, index: number): CustomerRow => {
   const name = SYNTHETIC_FIRST_NAMES[index % SYNTHETIC_FIRST_NAMES.length] ?? "Бат";
   const district = SYNTHETIC_DISTRICTS[index % SYNTHETIC_DISTRICTS.length] ?? "Сүхбаатар дүүрэг";
@@ -121,9 +111,6 @@ export const scrubCustomerRecord = (row: CustomerRow, index: number): CustomerRo
   };
 };
 
-/**
- * Redact phone numbers, emails, and free-text names in bank transfer descriptions.
- */
 export const scrubBankDescription = (
   row: BankDescriptionRow,
   index: number,
@@ -164,8 +151,6 @@ const main = () => {
     `[sync-dev-db] target=${safeTarget.hostname}:${safeTarget.port}${safeTarget.pathname} source=${roConfig.user}@${roConfig.host}:${roConfig.port} (max=${roConfig.max}, dryRun=${dryRun})`,
   );
 
-  // psql opens a single read-only connection, executes one REPEATABLE READ
-  // snapshot transaction, and closes immediately on exit (Scar #12).
   const query = [
     "BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY;",
     "SELECT 'products' AS tbl, count(*) FROM shop.products",

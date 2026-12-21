@@ -18,7 +18,6 @@ export class ApiClient extends Context.Service<
 export const WebLayer = ApiClient.layer.pipe(
   Layer.provide(
     RpcClient.layerProtocolHttp({
-      // prependUrl adds a trailing slash to the transport's empty path.
       transformClient: HttpClient.mapRequest(HttpClientRequest.setUrl("/rpc")),
       url: "/rpc",
     }).pipe(Layer.provide([RpcSerialization.layerJson, FetchHttpClient.layer])),

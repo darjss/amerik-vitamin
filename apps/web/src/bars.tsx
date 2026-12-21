@@ -19,7 +19,6 @@ import { press, round } from "./styles";
 import { frosted, glassBar } from "./ui";
 import type { Icon } from "./ui";
 
-/** A pushed page's bar: ‹ back to where she came from, the page's name, and ⋯ when it has more. */
 export function NavBar(props: {
   back: string;
   backLabel: string;
@@ -70,10 +69,6 @@ export function NavBar(props: {
   );
 }
 
-/**
- * A list's search and tabs, held on top while she scrolls. Content scrolls
- * under it and under the status bar's strip when she runs it full screen.
- */
 export function StickyBar(props: { children: JSX.Element }) {
   return (
     <>
@@ -103,28 +98,28 @@ export function StickyBar(props: { children: JSX.Element }) {
   );
 }
 
-/** Scrolls the strip just enough that the chosen tab and its padding show whole. */
 const reveal = (strip: HTMLElement) => {
   const chosen = strip.querySelector<HTMLElement>("[aria-current]");
-
-  if (chosen === null) return;
-
   const pad = 16;
-  const start = chosen.offsetLeft - pad;
-  const end = chosen.offsetLeft + chosen.offsetWidth + pad - strip.clientWidth;
 
-  strip.scrollLeft = Math.min(Math.max(strip.scrollLeft, end), start);
+  strip.scrollLeft =
+    chosen === null
+      ? strip.scrollLeft
+      : Math.min(
+          Math.max(
+            strip.scrollLeft,
+            chosen.offsetLeft + chosen.offsetWidth + pad - strip.clientWidth,
+          ),
+          chosen.offsetLeft - pad,
+        );
 };
 
-/** Underline tabs that spread when they fit and scroll sideways when they don't. */
 export function Tabs(props: { current: string; children: JSX.Element }) {
   let strip: HTMLElement | undefined;
 
   createEffect(
     () => props.current,
-    () => {
-      if (strip) reveal(strip);
-    },
+    () => (strip ? reveal(strip) : undefined),
   );
 
   return (
@@ -154,7 +149,6 @@ const countTones = {
   wait: css.raw({ "& em": { color: "wait" } }),
 };
 
-/** One tab with its count inline; the count waits for its read without holding the tab. */
 export function Tab(props: {
   href: string;
   current: boolean;
@@ -249,7 +243,6 @@ const tabs = [
 export function TabBar() {
   const location = useLocation();
   const batches = createMemo(() => runEffect(ApiClient.use((api) => api.listBatches())));
-  // Ачаа's badge: batches with units still to count.
   const toCount = () => batches().filter((batch) => batch.open > 0).length;
 
   const at = (path: string) =>
@@ -282,7 +275,6 @@ export function TabBar() {
               <Show when={at(link.href)} fallback={<link.Icon />}>
                 <link.Active />
               </Show>
-              {/* A badge that can't load stays off; the tab still works. */}
               <Errored fallback={null}>
                 <Loading fallback={null}>
                   <Show when={link.href === "/arrivals" && toCount()}>

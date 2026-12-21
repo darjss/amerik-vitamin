@@ -116,17 +116,15 @@ describe("messenger-handoff pure reducer", () => {
 
           const result = reduceMessengerHandoff(state, cmd);
 
-          if (!result.ok) {
-            if (isBotActive(state.mode)) violations += 1;
+          violations += result.ok
+            ? result.state.outboundCustomerMessages.filter((outbound) =>
+                internalSecrets.has(outbound.text),
+              ).length
+            : isBotActive(state.mode)
+              ? 1
+              : 0;
 
-            continue;
-          }
-
-          state = result.state;
-
-          for (const outbound of state.outboundCustomerMessages) {
-            if (internalSecrets.has(outbound.text)) violations += 1;
-          }
+          state = result.ok ? result.state : state;
         }
 
         expect(violations).toBe(0);

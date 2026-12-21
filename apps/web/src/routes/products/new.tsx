@@ -34,11 +34,6 @@ import { NavBar } from "../../bars";
 import { button, press } from "../../styles";
 import { Failed, field, Note, panel, Problem, spinner, sub } from "../../ui";
 
-// Шинэ бараа: an Amazon link or a bottle photo goes to the drafting Workflow
-// on the API; she checks the filled-in form, adds her price and confirms.
-// The run's id stays in the URL, so a reload or a lost signal comes back to it.
-
-/** A phone photo downscaled to 1600px JPEG, as base64, so the upload stays small. */
 const toJpeg = async (file: File) => {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
@@ -52,7 +47,6 @@ const toJpeg = async (file: File) => {
 };
 
 export default function NewProductPage() {
-  // A batch's product the shop doesn't sell yet comes with its Amazon link in `url`.
   const [params, setParams] = useSearchParams<{ draft?: string; manual?: string; url?: string }>();
   const options = createMemo(() => runEffect(ApiClient.use((api) => api.catalogOptions())));
   const [url, setUrl] = createSignal(untrack(() => params.url ?? ""));
@@ -66,11 +60,8 @@ export default function NewProductPage() {
       (draft) => setParams({ draft, manual: undefined }),
     );
 
-  const pickPhoto = async (file: File | undefined) => {
-    if (file === undefined) return;
-
-    await start(PhotoSource.make({ jpeg: await toJpeg(file) }));
-  };
+  const pickPhoto = async (file: File | undefined) =>
+    file === undefined ? undefined : await start(PhotoSource.make({ jpeg: await toJpeg(file) }));
 
   return (
     <main class={css({ maxWidth: "640px", mx: "auto", pb: "140px" })}>
@@ -189,7 +180,6 @@ export default function NewProductPage() {
   );
 }
 
-/** Polls the run every 2 seconds until it's done; the wait shows as progress. */
 function DraftRun(props: { id: DraftId; options: CatalogOptions }) {
   const [, setParams] = useSearchParams<{ draft?: string }>();
 
@@ -206,7 +196,6 @@ function DraftRun(props: { id: DraftId; options: CatalogOptions }) {
     );
   });
 
-  // The repeat stops only past `running`, so that case never renders.
   return (
     <Loading fallback={<Progress />}>
       {Match.valueTags(state(), {
@@ -250,7 +239,6 @@ function Progress() {
     return () => clearInterval(timer);
   });
 
-  // The run doesn't report its step, so the label walks on a rough clock.
   const step = () => Math.min(steps.length - 1, Math.floor(seconds() / 20));
 
   return (
