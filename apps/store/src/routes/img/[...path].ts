@@ -1,7 +1,5 @@
 import type { APIEvent } from "filesystem-routing/api";
 
-export const GET = async (event: APIEvent) => {
-  const { env } = await import("cloudflare:workers");
+import { fetchApi } from "../../api/binding";
 
-  return await env.API.fetch(event.request);
-};
+export const GET = async (event: APIEvent) => await fetchApi(event.request);
