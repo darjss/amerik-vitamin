@@ -3,7 +3,14 @@ import * as Schema from "effect/Schema";
 import { CustomerId, OrderEventId, OrderId, OrderNumber, PaymentId, ProductId } from "./ids.ts";
 
 /** docs/COMMERCE-RULES.md: status only moves forward, cancel only from new or paid. */
-export const OrderStatus = Schema.Literals(["new", "paid", "shipped", "delivered", "cancelled"]);
+export const OrderStatus = Schema.Literals([
+  "new",
+  "paid",
+  "ready_to_pack",
+  "shipped",
+  "delivered",
+  "cancelled",
+]);
 
 export type OrderStatus = typeof OrderStatus.Type;
 

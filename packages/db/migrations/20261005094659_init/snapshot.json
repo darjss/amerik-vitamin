@@ -1,15 +1,29 @@
 {
-  "version": "8",
+  "type": "base",
+  "version": "10",
   "dialect": "postgres",
   "id": "ea7dde10-04b8-4659-add8-0c2ccb1cabfd",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_schema",
+      "statementTarget": [
+        "schema",
+        "shop"
+      ],
+      "writes": [
+        "s|sch|shop",
+        "n|sch|shop",
+        "e|sch|shop"
+      ]
+    }
   ],
   "ddl": [
     {
       "name": "shop",
       "entityType": "schemas"
     }
-  ],
-  "renames": []
+  ]
 }
