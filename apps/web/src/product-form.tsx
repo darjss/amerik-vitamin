@@ -3,7 +3,6 @@ import type { CatalogOptions, NewProduct, ProductDraft, ProductId } from "@ameri
 import { useNavigate } from "@solidjs/router";
 import * as Effect from "effect/Effect";
 import { createSignal, createStore, For, Show, snapshot, untrack } from "solid-js";
-import { css } from "styled-system/css";
 import CaretRightIcon from "~icons/ph/caret-right-bold";
 import CloseIcon from "~icons/ph/x-bold";
 
@@ -11,8 +10,7 @@ import { ApiClient } from "./api/client";
 import { createWrite } from "./api/solid-effect";
 import { digits, dollars, money, sized, srcset, thousands } from "./format";
 import { FactsTable } from "./products";
-import { chip, round } from "./styles";
-import { Dock, groupHead, hairline, Note, panel, SaveButton, sub } from "./ui";
+import { Dock, Note, SaveButton } from "./ui";
 import { formText } from "./words";
 
 const optionalInt = (text: string) => (digits(text) === "" ? null : Number(digits(text)));
@@ -44,32 +42,10 @@ export const blank: ProductDraft = {
   note: "",
 };
 
-const fieldRow = css.raw(hairline, {
-  display: "grid",
-  gap: "2px",
-  minWidth: 0,
-  px: "16px",
-  py: "10px",
-  textStyle: "footnote",
-  fontWeight: "600",
-  color: "inkMuted",
-  "& input, & textarea": {
-    width: "100%",
-    bg: "transparent",
-    outline: "none",
-    textStyle: "body",
-    fontWeight: "500",
-    color: "ink",
-    resize: "none",
-    fieldSizing: "content",
-    _placeholder: { color: "inkMuted", fontWeight: "400" },
-  },
-});
+const fieldLabel = "grid gap-1 px-4 py-2.5 text-[12.5px] font-semibold text-ink-3";
 
-const sideField = css.raw({
-  boxShadow: "inset 1px 0 0 {colors.line}",
-  _before: { display: "none" },
-});
+const fieldInput =
+  "w-full bg-transparent text-[15px] font-medium text-ink outline-none placeholder:font-normal placeholder:text-ink-3";
 
 export function DraftForm(props: {
   initial: ProductDraft;
@@ -183,17 +159,15 @@ export function DraftForm(props: {
   });
 
   return (
-    <div class={css({ display: "grid", px: "16px" })}>
+    <div class="grid gap-4 pb-24">
       <Show when={duplicate()}>
         {(productId) => (
-          <div class={css({ pt: "8px" })}>
-            <Note large>
-              Энэ бараа дэлгүүрт аль хэдийн байна.{" "}
-              <a href={`/products/${productId()}`} class={css({ textDecoration: "underline" })}>
-                Нээх
-              </a>
-            </Note>
-          </div>
+          <Note large>
+            Энэ бараа дэлгүүрт аль хэдийн байна.{" "}
+            <a href={`/products/${productId()}`} class="underline">
+              Нээх
+            </a>
+          </Note>
         )}
       </Show>
       <Show
@@ -207,38 +181,21 @@ export function DraftForm(props: {
           .filter(Boolean)
           .join(" ")}
       >
-        {(note) => (
-          <div class={css({ pt: "8px" })}>
-            <Note>{note()}</Note>
-          </div>
-        )}
+        {(note) => <Note>{note()}</Note>}
       </Show>
 
       <Show when={draft.images.length > 0}>
-        <div
-          class={css({
-            display: "flex",
-            gap: "10px",
-            overflowX: "auto",
-            mx: "-16px",
-            px: "16px",
-            pt: "12px",
-            scrollbarWidth: "none",
-          })}
-        >
+        <div class="scroll-x flex gap-2.5">
           <For each={draft.images}>
             {(src, index) => (
-              <div
-                class={css(panel, {
-                  position: "relative",
-                  flex: "none",
-                  width: "132px",
-                  height: "132px",
-                  p: "10px",
-                  "& img": { width: "100%", height: "100%", objectFit: "contain" },
-                })}
-              >
-                <img src={sized(src, 264)} srcset={srcset(src, 132)} alt="" decoding="async" />
+              <div class="card relative size-[132px] flex-none bg-white p-2.5">
+                <img
+                  src={sized(src, 264)}
+                  srcset={srcset(src, 132)}
+                  alt=""
+                  decoding="async"
+                  class="h-full w-full object-contain"
+                />
                 <button
                   type="button"
                   aria-label={`Зураг ${index() + 1} хасах`}
@@ -247,16 +204,9 @@ export function DraftForm(props: {
                       next.images.splice(index(), 1);
                     })
                   }
-                  class={css(round.raw({ tone: "glass" }), {
-                    position: "absolute",
-                    top: "6px",
-                    right: "6px",
-                    width: "30px",
-                    height: "30px",
-                    fontSize: "14px",
-                  })}
+                  class="btn btn-icon btn-round absolute top-1.5 right-1.5 size-7 bg-surface/90 text-ink shadow"
                 >
-                  <CloseIcon />
+                  <CloseIcon class="size-3.5" />
                 </button>
               </div>
             )}
@@ -266,179 +216,194 @@ export function DraftForm(props: {
 
       <Show when={draft.amazonTitle}>
         {(title) => (
-          <p class={css(sub, { px: "4px", pt: "10px" })}>
+          <p class="px-1 text-[13px] text-ink-2">
             Amazon:{" "}
-            <a href={draft.amazonUrl ?? undefined} class={css({ color: "ink" })}>
+            <a href={draft.amazonUrl ?? undefined} class="text-ink underline">
               {title()}
             </a>
           </p>
         )}
       </Show>
 
-      <h2 class={css(groupHead)}>Бараа</h2>
-      <div class={css(panel)}>
-        <label class={css(fieldRow)}>
-          Брэнд
-          <input list="brands" {...bind("brand", String)} />
-          <datalist id="brands">
-            <For each={props.options.brands}>{(brand) => <option value={brand} />}</For>
-          </datalist>
-        </label>
-        <label class={css(fieldRow)}>
-          Монгол нэр
-          <textarea rows={2} {...bind("nameMn", String)} />
-        </label>
-        <label class={css(fieldRow)}>
-          Нэр (англиар)
-          <textarea rows={2} {...bind("name", String)} />
-        </label>
-        <div class={css(hairline, { display: "grid", gridTemplateColumns: "1fr 1fr" })}>
-          <label class={css(fieldRow)}>
-            Тун
-            <input placeholder="1500 mcg" {...bind("potency", (text) => text || null)} />
+      <section>
+        <h2 class="label mb-1.5 px-1">Бараа</h2>
+        <div class="card divide overflow-hidden">
+          <label class={fieldLabel}>
+            Брэнд
+            <input list="brands" {...bind("brand", String)} class={fieldInput} />
+            <datalist id="brands">
+              <For each={props.options.brands}>{(brand) => <option value={brand} />}</For>
+            </datalist>
           </label>
-          <label class={css(fieldRow, sideField)}>
-            Ширхэг
-            <input inputmode="numeric" {...bind("count", (text) => Number(digits(text)))} />
+          <label class={fieldLabel}>
+            Монгол нэр
+            <textarea rows={2} {...bind("nameMn", String)} class={fieldInput} />
+          </label>
+          <label class={fieldLabel}>
+            Нэр (англиар)
+            <textarea rows={2} {...bind("name", String)} class={fieldInput} />
+          </label>
+          <div class="grid grid-cols-2 divide-x divide-line">
+            <label class={fieldLabel}>
+              Тун
+              <input
+                placeholder="1500 mcg"
+                {...bind("potency", (text) => text || null)}
+                class={fieldInput}
+              />
+            </label>
+            <label class={fieldLabel}>
+              Ширхэг
+              <input
+                inputmode="numeric"
+                {...bind("count", (text) => Number(digits(text)))}
+                class={fieldInput}
+              />
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="label mb-1.5 px-1">Хэлбэр</h2>
+        <div class="flex flex-wrap gap-1.5">
+          <For each={ProductForm.literals}>
+            {(value) => (
+              <button
+                type="button"
+                aria-pressed={draft.form === value ? "true" : "false"}
+                onClick={() =>
+                  setDraft((next) => {
+                    next.form = value;
+                  })
+                }
+                class="chip"
+              >
+                {formText[value]}
+              </button>
+            )}
+          </For>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="label mb-1.5 px-1">Ангилал</h2>
+        <div class="flex flex-wrap gap-1.5">
+          <For each={props.options.categories}>
+            {(category) => (
+              <button
+                type="button"
+                aria-pressed={draft.category === category.slug ? "true" : "false"}
+                onClick={() =>
+                  setDraft((next) => {
+                    next.category = category.slug;
+                  })
+                }
+                class="chip"
+              >
+                {category.name}
+              </button>
+            )}
+          </For>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="label mb-1.5 px-1">Үнэ ба үлдэгдэл</h2>
+        <div class="card grid grid-cols-2 divide-x divide-line overflow-hidden">
+          <label class={fieldLabel}>
+            Үнэ
+            <input
+              inputmode="numeric"
+              placeholder="0₮"
+              {...bind("price", (text) => Number(digits(text)))}
+              value={draft.price === 0 ? "" : `${thousands(draft.price)}₮`}
+              class={`${fieldInput} num font-bold`}
+            />
+          </label>
+          <label class={fieldLabel}>
+            Үлдэгдэл
+            <input
+              inputmode="numeric"
+              placeholder="Тоолоогүй"
+              {...bind("stock", (text) => Number(digits(text)))}
+              class={`${fieldInput} num`}
+            />
           </label>
         </div>
-      </div>
+        <p class="mt-1.5 px-1 text-[12.5px] text-ink-3">
+          <Show when={draft.amazonCents}>
+            {(cents) => (
+              <>
+                Amazon {dollars(cents())}, тооцоолсон үнэ {money(priceFromAmazon(cents()))}.{" "}
+              </>
+            )}
+          </Show>
+          Үлдэгдэл хоосон бол тоолоогүй гэж нэмэгдэнэ.
+        </p>
+      </section>
 
-      <h2 class={css(groupHead)}>Хэлбэр</h2>
-      <div class={css({ display: "flex", flexWrap: "wrap", gap: "8px" })}>
-        <For each={ProductForm.literals}>
-          {(value) => (
-            <button
-              type="button"
-              onClick={() =>
-                setDraft((next) => {
-                  next.form = value;
-                })
-              }
-              class={chip({ on: draft.form === value })}
-            >
-              {formText[value]}
-            </button>
-          )}
-        </For>
-      </div>
-
-      <h2 class={css(groupHead)}>Ангилал</h2>
-      <div class={css({ display: "flex", flexWrap: "wrap", gap: "8px" })}>
-        <For each={props.options.categories}>
-          {(category) => (
-            <button
-              type="button"
-              onClick={() =>
-                setDraft((next) => {
-                  next.category = category.slug;
-                })
-              }
-              class={chip({ on: draft.category === category.slug })}
-            >
-              {category.name}
-            </button>
-          )}
-        </For>
-      </div>
-
-      <h2 class={css(groupHead)}>Үнэ ба үлдэгдэл</h2>
-      <div class={css(panel, { display: "grid", gridTemplateColumns: "1fr 1fr" })}>
-        <label class={css(fieldRow)}>
-          Үнэ
-          <input
-            inputmode="numeric"
-            placeholder="0₮"
-            {...bind("price", (text) => Number(digits(text)))}
-            value={draft.price === 0 ? "" : `${thousands(draft.price)}₮`}
-            class={css({ fontWeight: "650", fontVariantNumeric: "tabular-nums" })}
+      <section>
+        <h2 class="label mb-1.5 px-1">Тайлбар</h2>
+        <label class="card block p-4">
+          <span class="sr-only">Тайлбар</span>
+          <textarea
+            {...bind("description", String)}
+            class="min-h-[160px] w-full resize-y bg-transparent text-[14.5px] leading-relaxed outline-none"
           />
         </label>
-        <label class={css(fieldRow, sideField)}>
-          Үлдэгдэл
-          <input
-            inputmode="numeric"
-            placeholder="Тоолоогүй"
-            {...bind("stock", (text) => Number(digits(text)))}
-            class={css({ fontVariantNumeric: "tabular-nums" })}
-          />
-        </label>
-      </div>
-      <p class={css(sub, { px: "4px", pt: "8px" })}>
-        <Show when={draft.amazonCents}>
-          {(cents) => (
-            <>
-              Amazon дээр {dollars(cents())}, тооцоолсон үнэ {money(priceFromAmazon(cents()))}.{" "}
-            </>
-          )}
-        </Show>
-        Үлдэгдэл хоосон бол тоолоогүй гэж нэмэгдэнэ.
-      </p>
-
-      <h2 class={css(groupHead)}>Тайлбар</h2>
-      <label class={css(panel, fieldRow)}>
-        <span class={css({ srOnly: true })}>Тайлбар</span>
-        <textarea
-          {...bind("description", String)}
-          class={css({ minHeight: "180px", lineHeight: "1.45" })}
-        />
-      </label>
+      </section>
 
       <Show when={draft.label}>
         {(printed) => (
-          <>
-            <h2 class={css(groupHead)}>Найрлага</h2>
-            <div class={css(panel, { p: "16px", display: "grid", gap: "12px" })}>
+          <section>
+            <h2 class="label mb-1.5 px-1">Найрлага</h2>
+            <div class="card grid gap-3 p-4">
               <FactsTable label={printed()} />
               <Show when={printed().otherIngredients.join(", ")}>
-                {(other) => <p class={css(sub)}>Бусад найрлага: {other()}</p>}
+                {(other) => <p class="text-[13px] text-ink-2">Бусад найрлага: {other()}</p>}
               </Show>
             </div>
-          </>
+          </section>
         )}
       </Show>
 
-      <details class={css({ mt: "20px", "&[open] summary svg": { transform: "rotate(90deg)" } })}>
-        <summary
-          class={css(groupHead, {
-            mt: 0,
-            listStyle: "none",
-            cursor: "pointer",
-            alignItems: "center",
-            "&::-webkit-details-marker": { display: "none" },
-            "& svg": { fontSize: "15px", transition: "transform 150ms ease" },
-          })}
-        >
+      <details class="group">
+        <summary class="label flex cursor-pointer items-center gap-1 px-1">
           Бусад мэдээлэл
-          <CaretRightIcon />
+          <CaretRightIcon class="size-3.5 transition-transform group-open:rotate-90" />
         </summary>
-        <div class={css(panel)}>
-          <label class={css(fieldRow)}>
-            Шугам (англиар, брэнд, тун, тоогүй)
-            <input {...bind("line", String)} />
+        <div class="card divide mt-2 overflow-hidden">
+          <label class={fieldLabel}>
+            Шугам (англиар)
+            <input {...bind("line", String)} class={fieldInput} />
           </label>
-          <div class={css(hairline, { display: "grid", gridTemplateColumns: "1fr 1fr" })}>
-            <label class={css(fieldRow)}>
+          <div class="grid grid-cols-2 divide-x divide-line">
+            <label class={fieldLabel}>
               Амт
-              <input {...bind("flavor", (text) => text || null)} />
+              <input {...bind("flavor", (text) => text || null)} class={fieldInput} />
             </label>
-            <label class={css(fieldRow, sideField)}>
+            <label class={fieldLabel}>
               Суурь тос
-              <input placeholder="coconut oil" {...bind("base", (text) => text || null)} />
+              <input
+                placeholder="coconut oil"
+                {...bind("base", (text) => text || null)}
+                class={fieldInput}
+              />
             </label>
           </div>
-          <div class={css(hairline, { display: "grid", gridTemplateColumns: "1fr 1fr 1fr" })}>
-            <label class={css(fieldRow)}>
+          <div class="grid grid-cols-3 divide-x divide-line">
+            <label class={fieldLabel}>
               Нэг удаад
-              <input inputmode="numeric" {...bind("servingSize", optionalInt)} />
+              <input inputmode="numeric" {...bind("servingSize", optionalInt)} class={fieldInput} />
             </label>
-            <label class={css(fieldRow, sideField)}>
+            <label class={fieldLabel}>
               Хэдэн удаа
-              <input inputmode="numeric" {...bind("servings", optionalInt)} />
+              <input inputmode="numeric" {...bind("servings", optionalInt)} class={fieldInput} />
             </label>
-            <label class={css(fieldRow, sideField)}>
+            <label class={fieldLabel}>
               Өдөрт
-              <input inputmode="numeric" {...bind("dailyUnits", optionalInt)} />
+              <input inputmode="numeric" {...bind("dailyUnits", optionalInt)} class={fieldInput} />
             </label>
           </div>
         </div>

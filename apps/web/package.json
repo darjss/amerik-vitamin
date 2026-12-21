@@ -8,7 +8,7 @@
     "build": "vp build",
     "start": "vp preview",
     "preview": "vp preview",
-    "prepare": "panda codegen && node scripts/file-routes.ts"
+    "prepare": "node scripts/file-routes.ts"
   },
   "dependencies": {
     "@amerik/contracts": "workspace:*",
@@ -25,11 +25,10 @@
     "@cloudflare/vite-plugin": "catalog:",
     "@cloudflare/workers-types": "catalog:",
     "@iconify-json/ph": "catalog:",
-    "@pandacss/dev": "catalog:",
-    "@pandacss/preset-base": "catalog:",
-    "@pandacss/preset-panda": "catalog:",
     "@solidjs/vite-plugin": "catalog:",
+    "@tailwindcss/vite": "catalog:",
     "@types/node": "catalog:",
+    "tailwindcss": "catalog:",
     "typescript": "catalog:",
     "unplugin-icons": "catalog:",
     "vite": "catalog:",

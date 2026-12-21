@@ -16,7 +16,6 @@ import {
   Show,
   untrack,
 } from "solid-js";
-import { css } from "styled-system/css";
 import BankIcon from "~icons/ph/bank";
 import ChatIcon from "~icons/ph/chat-circle";
 import CoinsIcon from "~icons/ph/hand-coins";
@@ -29,29 +28,15 @@ import StoreIcon from "~icons/ph/storefront";
 
 import { ApiClient } from "../../api/client";
 import { createWrite, runEffect } from "../../api/solid-effect";
+import { NavBar } from "../../bars";
 import { Cart } from "../../cart";
 import { digits, matches, money } from "../../format";
 import { Tile } from "../../photos";
 import { GridSkeleton } from "../../skeletons";
-import { press } from "../../styles";
-import {
-  appear,
-  Dock,
-  glassBar,
-  panel,
-  Pill,
-  Problem,
-  SaveButton,
-  searchBox,
-  section,
-  Segmented,
-  spinner,
-  sub,
-} from "../../ui";
+import { cx } from "../../styles";
+import { Dock, Pill, Problem, SaveButton, Segmented } from "../../ui";
 import type { Icon } from "../../ui";
 import { sourceText } from "../../words";
-
-const FEE = 6000;
 
 const sources = [
   ["messenger_human", sourceText.messenger_human, ChatIcon],
@@ -63,6 +48,7 @@ type Quantities = Record<ProductId, number>;
 
 export default function NewOrder() {
   const products = createMemo(() => runEffect(ApiClient.use((api) => api.listProducts())));
+  const config = createMemo(() => runEffect(ApiClient.use((api) => api.storeConfig())));
   const navigate = useNavigate();
 
   const [phone, setPhone] = createSignal("");
@@ -109,7 +95,7 @@ export default function NewOrder() {
 
   const address = () => typedAddress() ?? customer()?.address ?? "";
   const walkIn = () => source() === "walk_in";
-  const fee = () => (walkIn() ? 0 : FEE);
+  const fee = () => (walkIn() ? 0 : config().deliveryFee);
   const live = () => products().filter((product) => product.archivedAt === null);
 
   const picked = () =>
@@ -171,33 +157,11 @@ export default function NewOrder() {
   };
 
   return (
-    <main class={css({ pb: "140px" })}>
-      <header
-        class={css(glassBar, {
-          display: "grid",
-          gridTemplateColumns: "1fr auto 1fr",
-          alignItems: "center",
-        })}
-      >
-        <a
-          href="/orders"
-          class={css(press, {
-            justifySelf: "start",
-            height: "44px",
-            px: "6px",
-            display: "grid",
-            placeItems: "center",
-            textStyle: "body",
-            fontWeight: "600",
-          })}
-        >
-          Болих
-        </a>
-        <b class={css({ textStyle: "headline" })}>Шинэ захиалга</b>
-      </header>
+    <div class="pb-32 lg:max-w-[780px]">
+      <NavBar back="/orders" backLabel="Захиалга" title="Шинэ захиалга" />
 
       <Errored fallback={(error) => <Problem error={error()} />}>
-        <div class={css({ px: "20px", pt: "12px" })}>
+        <div class="space-y-4 pt-2">
           <Segmented options={sources} value={source()} onChange={setSource} />
           <ContactFields
             walkIn={walkIn()}
@@ -212,7 +176,7 @@ export default function NewOrder() {
         </div>
 
         <Loading fallback={<GridSkeleton />}>
-          <div class={css(appear)}>
+          <div class="enter">
             <Loading on={phone()} fallback={null}>
               <PastBuys products={before()} cart={cart} onAdd={(product) => add(product, 1)} />
             </Loading>
@@ -233,8 +197,8 @@ export default function NewOrder() {
               onAdd={add}
             />
 
-            <section class={css(section, { mt: "26px" })}>
-              <h2 class={css({ textStyle: "headline", mb: "10px" })}>Төлбөр</h2>
+            <section class="mt-6">
+              <h2 class="h-sec mb-2.5">Төлбөр</h2>
               <Segmented
                 options={[
                   ["prepay", "Урьдчилсан", BankIcon],
@@ -257,30 +221,9 @@ export default function NewOrder() {
           </div>
         </Loading>
       </Errored>
-    </main>
+    </div>
   );
 }
-
-const fieldRow = css.raw({
-  display: "flex",
-  alignItems: "center",
-  gap: "12px",
-  minHeight: "56px",
-  px: "16px",
-  "& + &": { boxShadow: "inset 50px 0 0 {colors.card}, inset 0 .5px 0 {colors.line}" },
-  "& > svg": { fontSize: "21px", color: "inkMuted", flex: "none", width: "22px" },
-  "& input, & textarea": {
-    flex: 1,
-    minWidth: 0,
-    py: "16px",
-    bg: "transparent",
-    outline: "none",
-    textStyle: "body",
-    color: "ink",
-    resize: "none",
-    _placeholder: { color: "inkMuted" },
-  },
-});
 
 function ContactFields(props: {
   walkIn: boolean;
@@ -293,9 +236,9 @@ function ContactFields(props: {
   onNotes: (notes: string) => void;
 }) {
   return (
-    <div class={css(panel, { mt: "16px", borderRadius: "20px", overflow: "hidden" })}>
-      <label class={css(fieldRow)}>
-        <PhoneIcon />
+    <div class="card divide overflow-hidden">
+      <label class="flex items-center gap-3 px-4 py-3">
+        <PhoneIcon class="size-5 flex-none text-ink-3" />
         <input
           inputmode="numeric"
           autocomplete="off"
@@ -303,29 +246,20 @@ function ContactFields(props: {
           placeholder={props.walkIn ? "Утас, заавал биш" : "Утас"}
           value={props.phone}
           onInput={(event) => props.onPhone(digits(event.currentTarget.value).slice(-8))}
-          class={css({
-            fontWeight: "650",
-            letterSpacing: "0.01em",
-            fontVariantNumeric: "tabular-nums",
-          })}
+          class="num min-w-0 flex-1 bg-transparent font-semibold outline-none"
         />
-        <Loading
-          on={props.phone}
-          fallback={
-            <span aria-label="Хайж байна" class={css(spinner, { width: "18px", height: "18px" })} />
-          }
-        >
+        <Loading on={props.phone} fallback={<span class="text-[12px] text-ink-3">…</span>}>
           <Show when={props.orders}>
-            {(orders) => <Pill tone="neutral">{orders() + 1} дахь захиалга</Pill>}
+            {(orders) => <Pill tone="neutral">{orders() + 1} дахь</Pill>}
           </Show>
         </Loading>
       </label>
       <Show when={!props.walkIn}>
-        <label class={css(fieldRow)}>
-          <MapPinIcon />
+        <label class="flex items-start gap-3 px-4 py-3">
+          <MapPinIcon class="mt-0.5 size-5 flex-none text-ink-3" />
           <Loading
             on={props.phone}
-            fallback={<span class={css(sub, { flex: 1, py: "2px" })}>Хаяг хайж байна…</span>}
+            fallback={<span class="flex-1 text-[13.5px] text-ink-3">Хаяг хайж байна…</span>}
           >
             <textarea
               rows={2}
@@ -333,17 +267,19 @@ function ContactFields(props: {
               placeholder="Хаяг"
               value={props.address}
               onInput={(event) => props.onAddress(event.currentTarget.value)}
+              class="min-w-0 flex-1 resize-none bg-transparent outline-none"
             />
           </Loading>
         </label>
       </Show>
-      <label class={css(fieldRow)}>
-        <NoteIcon />
+      <label class="flex items-center gap-3 px-4 py-3">
+        <NoteIcon class="size-5 flex-none text-ink-3" />
         <input
           aria-label="Тэмдэглэл"
           placeholder="Тэмдэглэл: орцны код, залгах"
           value={props.notes}
           onInput={(event) => props.onNotes(event.currentTarget.value)}
+          class="min-w-0 flex-1 bg-transparent outline-none"
         />
       </label>
     </div>
@@ -357,67 +293,29 @@ function PastBuys(props: {
 }) {
   return (
     <Show when={props.products.length > 0}>
-      <section class={css(section, { mt: "28px" })}>
-        <h2 class={css({ textStyle: "headline", mb: "10px" })}>Өмнө авсан</h2>
-        <div
-          class={css({
-            display: "flex",
-            gap: "10px",
-            overflowX: "auto",
-            scrollbarWidth: "none",
-            mx: "-20px",
-            px: "20px",
-            pt: "4px",
-            pb: "8px",
-          })}
-        >
+      <section class="mt-6">
+        <h2 class="h-sec mb-2.5">Өмнө авсан</h2>
+        <div class="scroll-x flex gap-2.5 pb-1">
           <For each={props.products} keyed={(product) => product.id}>
             {(product) => (
               <button
                 type="button"
                 onClick={() => props.onAdd(product())}
-                class={css(press, panel, {
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "10px",
-                  flex: "none",
-                  p: "8px 10px 8px 8px",
-                  borderRadius: "20px",
-                  textAlign: "left",
-                })}
+                class="card flex flex-none items-center gap-2.5 p-2 pr-3 text-left transition-transform active:scale-[0.97]"
               >
                 <Tile
                   product={product()}
-                  size={48}
+                  size={44}
                   quantity={props.cart[product().id] || undefined}
                   ring="card"
                   still
                 />
                 <span>
-                  <span
-                    class={css({
-                      display: "block",
-                      fontSize: "15px",
-                      lineHeight: "19px",
-                      fontWeight: "600",
-                    })}
-                  >
-                    {product().name}
-                  </span>
-                  <span class={css(sub, { fontSize: "13px" })}>{money(product().price)}</span>
+                  <span class="block text-[14px] font-semibold">{product().name}</span>
+                  <span class="num text-[12.5px] text-ink-2">{money(product().price)}</span>
                 </span>
-                <span
-                  class={css({
-                    width: "36px",
-                    height: "36px",
-                    borderRadius: "50%",
-                    display: "grid",
-                    placeItems: "center",
-                    bg: "fill",
-                    fontSize: "17px",
-                  })}
-                >
-                  <PlusIcon />
+                <span class="grid size-8 place-items-center rounded-full bg-sunk">
+                  <PlusIcon class="size-4" />
                 </span>
               </button>
             )}
@@ -436,10 +334,10 @@ function ProductGrid(props: {
   onAdd: (product: ProductRow) => void;
 }) {
   return (
-    <section class={css(section, { mt: "22px" })}>
-      <h2 class={css({ textStyle: "headline" })}>Бараа</h2>
-      <label class={css(searchBox, { mt: "12px" })}>
-        <SearchIcon />
+    <section class="mt-6">
+      <h2 class="h-sec mb-2.5">Бараа</h2>
+      <label class="field mb-3">
+        <SearchIcon class="size-4 flex-none text-ink-3" />
         <input
           type="search"
           placeholder="Бараа хайх"
@@ -447,83 +345,37 @@ function ProductGrid(props: {
           onInput={(event) => props.onQuery(event.currentTarget.value)}
         />
       </label>
-      <div
-        class={css({
-          display: "grid",
-          gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-          gap: "20px 12px",
-          mt: "14px",
-        })}
-      >
+      <div class="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4">
         <For each={props.products} keyed={(product) => product.id}>
           {(product) => (
             <button
               type="button"
               onClick={() => props.onAdd(product())}
-              class={css(
-                {
-                  display: "block",
-                  minWidth: 0,
-                  textAlign: "left",
-                  cursor: "pointer",
-                  transition: "transform .5s {easings.out}",
-                  _active: {
-                    transform: "scale(.95)",
-                    transition: "transform .1s ease-out",
-                  },
-                },
-                product().stock === 0 && { opacity: 0.42 },
+              class={cx(
+                "block min-w-0 text-left transition-transform active:scale-[0.96]",
+                product().stock === 0 && "opacity-45",
               )}
             >
               <span
-                class={css(
-                  {
-                    display: "block",
-                    borderRadius: "20px",
-                    transition: "box-shadow .2s ease",
-                  },
-                  (props.cart[product().id] ?? 0) > 0 && {
-                    boxShadow: "0 0 0 2.5px {colors.ink}, 0 8px 16px -10px {colors.ink/50}",
-                  },
+                class={cx(
+                  "block rounded-[var(--radius)]",
+                  (props.cart[product().id] ?? 0) > 0 && "ring-2 ring-ink",
                 )}
               >
-                <Tile product={product()} quantity={props.cart[product().id] || undefined} still />
+                <Tile
+                  product={product()}
+                  quantity={props.cart[product().id] || undefined}
+                  still
+                  framed
+                />
               </span>
-              <span
-                class={css({
-                  display: "block",
-                  mt: "9px",
-                  minHeight: "38px",
-                  fontSize: "15px",
-                  lineHeight: "19px",
-                  fontWeight: "600",
-                  letterSpacing: "-0.01em",
-                  lineClamp: 3,
-                })}
-              >
+              <span class="clamp-2 mt-2 block text-[13.5px] leading-snug font-semibold">
                 {product().name}
               </span>
-              <span
-                class={css(sub, {
-                  display: "block",
-                  mt: "2px",
-                  textStyle: "footnote",
-                  whiteSpace: "nowrap",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                })}
-              >
+              <span class="block truncate text-[12px] text-ink-3">
                 {product().count} ш · {product().brand}
               </span>
-              <span
-                class={css({
-                  display: "block",
-                  mt: "3px",
-                  textStyle: "subhead",
-                  fontWeight: "650",
-                  fontVariantNumeric: "tabular-nums",
-                })}
-              >
+              <span class="num mt-0.5 block text-[13.5px] font-bold">
                 {product().stock === 0 ? "Дууссан" : money(product().price)}
               </span>
             </button>
@@ -531,7 +383,7 @@ function ProductGrid(props: {
         </For>
       </div>
       <Show when={props.products.length === 0}>
-        <p class={css(sub, { py: "20px", textAlign: "center" })}>Ийм бараа алга</p>
+        <p class="py-6 text-center text-[13.5px] text-ink-2">Ийм бараа алга</p>
       </Show>
     </section>
   );
