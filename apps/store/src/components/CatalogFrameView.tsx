@@ -1,12 +1,39 @@
+import type { StoreConfigView } from "@amerik/contracts";
 import { dynamic } from "@solidjs/web";
-import { createSignal, Errored, Loading, Show } from "solid-js";
+import { createEffect, createSignal, Errored, lazy, Loading, Show } from "solid-js";
 
 import { catalogFrame, catalogResultsFrame } from "../frames/catalog-frame";
 import type { CartProductSeed } from "../lib/cart";
-import { useCart } from "../lib/cart";
-import { CartDrawer } from "./CartDrawer";
+import { parseCartProductSeedJson, useCart } from "../lib/cart";
 import { Header } from "./Header";
 import { CatalogSkeleton, Problem } from "./Problem";
+
+const DeferredCartDrawer = lazy(() =>
+  import("./CartDrawer").then((mod) => ({ default: mod.CartDrawer })),
+);
+
+export function LazyCartDrawer(props: { config?: StoreConfigView }) {
+  const cart = useCart();
+  const [opened, setOpened] = createSignal(false);
+
+  createEffect(
+    () => cart.state.open,
+    (open) => {
+      const _latched = open ? setOpened(true) : undefined;
+    },
+  );
+
+  return (
+    <Show when={opened()}>
+      <Loading fallback={null}>
+        <DeferredCartDrawer config={props.config} />
+      </Loading>
+    </Show>
+  );
+}
+
+const parseSeedAttribute = (raw: string | null) =>
+  raw ? parseCartProductSeedJson(raw) : undefined;
 
 export function AddToCartButton(props: { product: CartProductSeed }) {
   const cart = useCart();
@@ -43,7 +70,6 @@ function SearchResultsFrame(props: {
     <Errored fallback={() => <Problem message="Хайлт ачаалж чадсангүй." />}>
       <Loading fallback={<CatalogSkeleton />}>
         <Results
-          cardAction={(slotProps) => <AddToCartButton product={slotProps.product} />}
           clearSearch={() => (
             <button
               type="button"
@@ -65,6 +91,7 @@ export function CatalogFrameView(props: {
   activeCategorySlug?: string;
   activeBrandSlug?: string;
 }) {
+  const cart = useCart();
   const [query, setQuery] = createSignal("");
 
   const Frame = dynamic(() =>
@@ -78,8 +105,22 @@ export function CatalogFrameView(props: {
 
   const debouncedQuery = () => (query().trim().length >= 2 ? query().trim() : "");
 
+  const handleCatalogClick = (event: MouseEvent) => {
+    const target =
+      event.target instanceof Element
+        ? event.target.closest<HTMLButtonElement>("[data-cart-seed]")
+        : null;
+
+    const seed = target ? parseSeedAttribute(target.getAttribute("data-cart-seed")) : undefined;
+
+    const _added = seed ? (cart.addItem(seed, 1), cart.openCart()) : undefined;
+  };
+
   return (
-    <div data-searching={debouncedQuery().length >= 2 ? "true" : undefined}>
+    <div
+      data-searching={debouncedQuery().length >= 2 ? "true" : undefined}
+      onClick={handleCatalogClick}
+    >
       <Errored fallback={() => <Problem />}>
         <Loading fallback={<CatalogSkeleton />}>
           <Frame
@@ -115,8 +156,7 @@ export function CatalogFrameView(props: {
                 />
               </Show>
             )}
-            cardAction={(slotProps) => <AddToCartButton product={slotProps.product} />}
-            cartDrawer={(slotProps) => <CartDrawer config={slotProps.config} />}
+            cartDrawer={(slotProps) => <LazyCartDrawer config={slotProps.config} />}
           />
         </Loading>
       </Errored>

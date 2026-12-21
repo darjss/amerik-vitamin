@@ -1,4 +1,3 @@
-import { devImageFallback } from "@amerik/sdk/format";
 import { createSignal, Show } from "solid-js";
 
 import { storeImageSrcset, storeImageUrl } from "../lib/store-format";
@@ -15,11 +14,7 @@ export function StoreImage(props: {
   const resolvedSrc = () => {
     const raw = props.src;
 
-    return raw === undefined
-      ? undefined
-      : fallbackMode()
-        ? devImageFallback(raw)
-        : storeImageUrl(raw, props.width);
+    return raw === undefined ? undefined : fallbackMode() ? raw : storeImageUrl(raw, props.width);
   };
 
   const resolvedSrcset = () => {

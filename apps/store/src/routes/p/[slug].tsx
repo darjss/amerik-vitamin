@@ -14,8 +14,7 @@ import {
 
 import { digits, money } from "@amerik/sdk/format";
 
-import { CartDrawer } from "../../components/CartDrawer";
-import { AddToCartButton } from "../../components/CatalogFrameView";
+import { AddToCartButton, LazyCartDrawer } from "../../components/CatalogFrameView";
 import { Header } from "../../components/Header";
 import { CatalogSkeleton, Problem } from "../../components/Problem";
 import { StoreImage } from "../../components/StoreImage";
@@ -295,7 +294,7 @@ export default function ProductDetailPage() {
             <ProductBuyBox product={slotProps.product} config={slotProps.config} />
           )}
           cardAction={(slotProps) => <AddToCartButton product={slotProps.product} />}
-          cartDrawer={(slotProps) => <CartDrawer config={slotProps.config} />}
+          cartDrawer={(slotProps) => <LazyCartDrawer config={slotProps.config} />}
           redirect={(slotProps) => <RedirectToSlug targetSlug={slotProps.targetSlug} />}
           notFound={() => <Problem message="Бүтээгдэхүүн олдсонгүй." />}
         />
