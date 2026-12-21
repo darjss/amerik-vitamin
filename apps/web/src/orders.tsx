@@ -17,7 +17,6 @@ import {
   Show,
   useContext,
 } from "solid-js";
-import { css, cx } from "styled-system/css";
 import BankIcon from "~icons/ph/bank";
 import CheckIcon from "~icons/ph/check-bold";
 import CheckCircleIcon from "~icons/ph/check-circle-fill";
@@ -27,12 +26,14 @@ import TruckIcon from "~icons/ph/truck-bold";
 import { ApiClient } from "./api/client";
 import { RuntimeContext } from "./api/solid-effect";
 import { digits, failureText, money, offline, thousands } from "./format";
-import { button } from "./styles";
-import { field, Pill, SaveButton, Segmented, Sheet, sub } from "./ui";
+import { button, cx } from "./styles";
+import { Pill, SaveButton, Segmented, Sheet } from "./ui";
 import { methodText } from "./words";
 
 export const nextStep = (order: { status: OrderStatus; terms: PaymentTerms }) =>
-  order.status === "paid" || (order.status === "new" && order.terms === "cod")
+  order.status === "paid" ||
+  order.status === "ready_to_pack" ||
+  (order.status === "new" && order.terms === "cod")
     ? { step: "ship" as const, label: "TU-д өгөх" }
     : order.status === "shipped"
       ? { step: "deliver" as const, label: "Хүргэгдсэн" }
@@ -136,13 +137,13 @@ export function StepButton(props: {
               type="button"
               disabled={running(props.order.id)}
               class={cx(
-                button({ tone: "butter", size: props.size, wide: props.wide }),
-                css({ position: "relative", zIndex: 1 }),
+                button({ tone: "primary", size: props.size, wide: props.wide }),
+                "relative z-[1]",
               )}
               onClick={() => hold(props.order.id, next().step, props.reload)}
             >
-              <Show when={next().step === "ship"} fallback={<CheckIcon />}>
-                <TruckIcon />
+              <Show when={next().step === "ship"} fallback={<CheckIcon class="size-4" />}>
+                <TruckIcon class="size-4" />
               </Show>
               {next().label}
             </button>
@@ -153,26 +154,13 @@ export function StepButton(props: {
               type="button"
               class={cx(
                 button({ size: props.size, wide: props.wide }),
-                css({
-                  position: "relative",
-                  zIndex: 1,
-                  overflow: "hidden",
-                  fontVariantNumeric: "tabular-nums",
-                }),
+                "num relative z-[1] overflow-hidden",
               )}
               onClick={() => release(props.order.id)}
             >
               Болих {left()}
               <span
-                class={css({
-                  position: "absolute",
-                  left: 0,
-                  bottom: 0,
-                  height: "3px",
-                  bg: "ink",
-                  transition: "width 1s linear",
-                  _motionReduce: { transition: "none" },
-                })}
+                class="absolute bottom-0 left-0 h-[3px] bg-ink transition-[width] duration-1000 linear"
                 style={{ width: `${((left() - 1) / HOLD_SECONDS) * 100}%` }}
               />
             </button>
@@ -199,7 +187,7 @@ export function Money(props: { order: Pick<OrderSummary, "terms" | "paid" | "bal
       fallback={
         <Show when={props.order.paid > 0}>
           <Pill tone="ok">
-            <CheckCircleIcon />
+            <CheckCircleIcon class="size-3.5" />
             Төлсөн
           </Pill>
         </Show>
@@ -232,75 +220,31 @@ export function Stepper(props: { order: OrderDetail }) {
   const nextIndex = () => stages(props.order).findIndex((stage) => !stage.done);
 
   return (
-    <ol
-      class={css({
-        display: "grid",
-        gridAutoFlow: "column",
-        gridAutoColumns: "1fr",
-        px: "4px",
-        pt: "14px",
-        pb: "12px",
-      })}
-    >
+    <ol class="grid grid-flow-col auto-cols-fr px-2 py-3.5">
       <For each={stages(props.order)}>
-        {(stage, at) => (
-          <li
-            class={css(
-              {
-                position: "relative",
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                gap: "6px",
-                textStyle: "footnote",
-                textAlign: "center",
-                color: "inkMuted",
-                _before: {
-                  content: '""',
-                  position: "absolute",
-                  top: "10px",
-                  right: "50%",
-                  width: "100%",
-                  height: "2px",
-                  bg: "line",
-                },
-                _first: { _before: { display: "none" } },
-              },
-              (stage.done || at() === nextIndex()) && {
-                color: "ink",
-                fontWeight: "600",
-                _before: { bg: "ink" },
-              },
-            )}
-          >
-            <span
-              class={css(
-                {
-                  position: "relative",
-                  zIndex: 1,
-                  width: "22px",
-                  height: "22px",
-                  borderRadius: "50%",
-                  display: "grid",
-                  placeItems: "center",
-                  bg: "card",
-                  boxShadow: "inset 0 0 0 2px {colors.line}",
-                  fontSize: "12px",
-                },
-                stage.done && { bg: "ink", color: "page", boxShadow: "none" },
-                at() === nextIndex() && {
-                  bg: "butter",
-                  boxShadow: "inset 0 0 0 2px {colors.butterEdge}",
-                },
-              )}
-            >
-              <Show when={stage.done}>
-                <CheckIcon />
-              </Show>
-            </span>
-            {stage.label}
-          </li>
-        )}
+        {(stage, at) => {
+          const active = () => at() === nextIndex();
+
+          return (
+            <li class="relative flex flex-col items-center gap-1.5 text-center text-[12px] font-semibold">
+              <span
+                class={cx(
+                  "grid size-5.5 place-items-center rounded-full border-2",
+                  stage.done
+                    ? "border-ok bg-ok text-white"
+                    : active()
+                      ? "border-accent bg-accent-soft text-accent-text"
+                      : "border-line bg-surface text-ink-3",
+                )}
+              >
+                <Show when={stage.done}>
+                  <CheckIcon class="size-3" />
+                </Show>
+              </span>
+              <span class={stage.done || active() ? "text-ink" : "text-ink-3"}>{stage.label}</span>
+            </li>
+          );
+        }}
       </For>
     </ol>
   );
@@ -328,17 +272,13 @@ export function PaySheet(props: {
         value={method()}
         onChange={setMethod}
       />
-      <label class={css({ display: "block", pt: "16px", pb: "18px" })}>
-        <span class={css(sub, { display: "block", pb: "6px" })}>Дүн, ₮</span>
+      <label class="block pt-4 pb-5">
+        <span class="label mb-1.5 block">Дүн, ₮</span>
         <input
           inputmode="numeric"
           value={thousands(amount())}
           onInput={(event) => setTyped(event.currentTarget.value)}
-          class={css(field, {
-            fontSize: "24px",
-            fontWeight: "700",
-            fontVariantNumeric: "tabular-nums",
-          })}
+          class="input num text-[22px] font-bold"
         />
       </label>
       <SaveButton
@@ -365,21 +305,21 @@ export function EditSheet(props: {
 
   return (
     <Sheet open={props.open} title="Хаяг, тэмдэглэл" onClose={() => props.onClose()}>
-      <label class={css({ display: "block", pb: "14px" })}>
-        <span class={css(sub, { display: "block", pb: "6px" })}>Хаяг</span>
+      <label class="block pb-3.5">
+        <span class="label mb-1.5 block">Хаяг</span>
         <textarea
           rows={3}
           value={address() ?? props.order.address ?? ""}
           onInput={(event) => setAddress(event.currentTarget.value)}
-          class={css(field, { resize: "none" })}
+          class="textarea"
         />
       </label>
-      <label class={css({ display: "block", pb: "18px" })}>
-        <span class={css(sub, { display: "block", pb: "6px" })}>Тэмдэглэл</span>
+      <label class="block pb-5">
+        <span class="label mb-1.5 block">Тэмдэглэл</span>
         <input
           value={notes() ?? props.order.notes ?? ""}
           onInput={(event) => setNotes(event.currentTarget.value)}
-          class={css(field)}
+          class="input"
         />
       </label>
       <SaveButton

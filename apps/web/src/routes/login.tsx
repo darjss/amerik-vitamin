@@ -1,9 +1,5 @@
 import { createAuthClient } from "better-auth/client";
 import { createSignal, Show } from "solid-js";
-import { css } from "styled-system/css";
-
-import { button } from "../styles";
-import { muted } from "../ui";
 
 const authClient = createAuthClient();
 
@@ -20,25 +16,26 @@ export default function Login() {
   };
 
   return (
-    <main
-      class={css({
-        minHeight: "100dvh",
-        display: "grid",
-        placeContent: "center",
-        gap: "20px",
-        px: "24px",
-        textAlign: "center",
-      })}
-    >
-      <h1 class={css({ textStyle: "title" })}>Америк Хүнс Бараа</h1>
-      <button
-        type="button"
-        onClick={signIn}
-        class={css(button.raw({ tone: "butter" }), { px: "32px" })}
-      >
-        Google-ээр нэвтрэх
-      </button>
-      <Show when={failure()}>{(message) => <p class={css(muted)}>{message()}</p>}</Show>
+    <main class="grid min-h-dvh place-content-center px-6 text-center">
+      <div class="card grid max-w-sm gap-5 p-8">
+        <img
+          src="/logo.png"
+          alt="Amerik Vitamin"
+          width={56}
+          height={56}
+          class="mx-auto size-14 rounded-[var(--radius-lg)] object-cover"
+        />
+        <div>
+          <h1 class="display text-[22px] font-semibold tracking-tight">Amerik Vitamin</h1>
+          <p class="mt-1 text-[14px] text-ink-2">Дэлгүүрийн удирдлагын самбар</p>
+        </div>
+        <button type="button" onClick={signIn} class="btn btn-primary btn-lg w-full">
+          Google-ээр нэвтрэх
+        </button>
+        <Show when={failure()}>
+          {(message) => <p class="text-[13.5px] font-medium text-bad">{message()}</p>}
+        </Show>
+      </div>
     </main>
   );
 }

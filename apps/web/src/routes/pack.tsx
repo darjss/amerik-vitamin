@@ -1,435 +1,610 @@
-import type { OrderNumber, OrderSummary, ProductId } from "@amerik/contracts";
-import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
-import { createMemo, createSignal, createStore, Errored, For, Loading, Show } from "solid-js";
-import { css } from "styled-system/css";
+import type { OrderId, ProductId } from "@amerik/contracts";
+import * as DateTime from "effect/DateTime";
+import { createMemo, createSignal, Errored, For, Loading, Show } from "solid-js";
+import ArrowRightIcon from "~icons/ph/arrow-right-bold";
+import MessageIcon from "~icons/ph/chat-text-bold";
 import CheckIcon from "~icons/ph/check-bold";
-import MapPinIcon from "~icons/ph/map-pin";
-import TruckIcon from "~icons/ph/truck-bold";
-import CloseIcon from "~icons/ph/x-bold";
+import ShoppingBagIcon from "~icons/ph/shopping-bag-open-bold";
+import WarningIcon from "~icons/ph/warning-circle-fill";
 
 import { ApiClient } from "../api/client";
 import { createWrite, runEffect } from "../api/solid-effect";
 import { money, phone } from "../format";
-import { advance, Money } from "../orders";
+import { DispatchStep, isTuEligible } from "../pack-dispatch";
+import type { QueueOrder } from "../pack-dispatch";
 import { Tile } from "../photos";
-import { DetailSkeleton } from "../skeletons";
-import { button, round } from "../styles";
-import { appear, Dock, glassBar, Note, panel, Problem, sub } from "../ui";
+import { PageHead } from "../shell";
+import { ListSkeleton } from "../skeletons";
+import { cx } from "../styles";
+import { EmptyState, Failed, Pill, Problem } from "../ui";
 
-const key = (order: OrderSummary, productId: ProductId) => `${order.id}:${productId}`;
+type Step = "pick" | "bag" | "send";
 
-const phoneText = (order: OrderSummary) =>
-  order.customerPhone === null ? "Утасгүй" : phone(order.customerPhone);
+type QueueLine = QueueOrder["lines"][number];
 
-export default function Pack() {
-  const orders = createMemo(() =>
-    runEffect(ApiClient.use((api) => api.listOrders({ queue: "to_ship" }))),
-  );
+const UB_ZONE = "Asia/Ulaanbaatar";
 
-  const [index, setIndex] = createSignal(0);
-  const [ticked, setTicked] = createStore<Record<string, boolean>>({});
-  const [packed, setPacked] = createSignal<ReadonlyArray<OrderSummary>>([]);
+const isBaggingStatus = (order: QueueOrder) => order.status === "new" || order.status === "paid";
 
-  const current = () => orders()[index()];
+const isReadyStatus = (order: QueueOrder) => order.status === "ready_to_pack";
 
-  const isTicked = (order: OrderSummary, productId: ProductId) =>
-    ticked[key(order, productId)] === true;
+const linePicked = (line: QueueLine) => line.tick?.pickedQty ?? 0;
 
-  const tickedCount = (order: OrderSummary) =>
-    order.lines.filter((line) => isTicked(order, line.productId)).length;
+const lineBagged = (line: QueueLine) => line.tick?.bagged === true;
 
-  const tick = (order: OrderSummary, productId: ProductId) =>
-    setTicked((draft) => {
-      draft[key(order, productId)] = !draft[key(order, productId)];
-    });
+const lineShortage = (line: QueueLine) =>
+  line.tick?.shortageQty !== null &&
+  line.tick?.shortageQty !== undefined &&
+  line.tick.shortageQty > 0;
 
-  const next = (order: OrderSummary, done: boolean) => {
-    const _added = done ? setPacked((list) => [...list, order]) : undefined;
-    setIndex((at) => at + 1);
-    window.scrollTo(0, 0);
-  };
+const displayPhone = (raw: string | null) => (raw === null ? "Утасгүй" : phone(raw));
 
-  const fill = (at: number) => {
-    const order = current();
+const productImage = (line: QueueLine) => ({
+  image: line.images[0] ?? null,
+  name: line.nameMn || line.name,
+  brand: line.name,
+  count: line.count,
+});
 
-    return at < index()
-      ? 100
-      : at > index() || order === undefined
-        ? 0
-        : (tickedCount(order) / order.lines.length) * 100;
-  };
+const cutoffText = (now: Date, hour: number, minute: number) => {
+  const parts = DateTime.toParts(DateTime.makeZonedUnsafe(now, { timeZone: UB_ZONE }));
+  const left = hour * 60 + minute - (parts.hour * 60 + parts.minute);
+  const label = `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+
+  return left <= 0
+    ? `TU ${label} өнгөрсөн`
+    : `TU ${label} · ${Math.floor(left / 60) > 0 ? `${Math.floor(left / 60)}ц ` : ""}${left % 60}м`;
+};
+
+type ShelfEntry = {
+  readonly productId: ProductId;
+  readonly name: string;
+  readonly nameMn: string;
+  readonly count: number;
+  readonly image: string | null;
+  readonly stock: number | null;
+  readonly needed: number;
+  readonly picked: number;
+  readonly shortageFlagged: boolean;
+  readonly orders: ReadonlyArray<{
+    readonly orderId: OrderId;
+    readonly number: number;
+    readonly quantity: number;
+    readonly pickedQty: number;
+    readonly bagged: boolean;
+  }>;
+};
+
+const aggregateShelf = (orders: ReadonlyArray<QueueOrder>): ReadonlyArray<ShelfEntry> => {
+  const map = new Map<
+    ProductId,
+    {
+      productId: ProductId;
+      name: string;
+      nameMn: string;
+      count: number;
+      image: string | null;
+      stock: number | null;
+      needed: number;
+      picked: number;
+      shortageFlagged: boolean;
+      orders: Array<{
+        orderId: OrderId;
+        number: number;
+        quantity: number;
+        pickedQty: number;
+        bagged: boolean;
+      }>;
+    }
+  >();
+
+  for (const order of orders) {
+    for (const line of order.lines) {
+      const existing = map.get(line.productId);
+      const picked = linePicked(line);
+      const flagged = lineShortage(line);
+
+      const nextOrder = {
+        orderId: order.id,
+        number: order.number,
+        quantity: line.quantity,
+        pickedQty: picked,
+        bagged: lineBagged(line),
+      };
+
+      const _set = existing
+        ? (() => {
+            existing.needed += line.quantity;
+            existing.picked += Math.min(picked, line.quantity);
+            existing.shortageFlagged = existing.shortageFlagged || flagged;
+            existing.orders.push(nextOrder);
+          })()
+        : map.set(line.productId, {
+            productId: line.productId,
+            name: line.name,
+            nameMn: line.nameMn,
+            count: line.count,
+            image: line.images[0] ?? null,
+            stock: line.stock,
+            needed: line.quantity,
+            picked: Math.min(picked, line.quantity),
+            shortageFlagged: flagged,
+            orders: [nextOrder],
+          });
+    }
+  }
+
+  return [...map.values()].sort((a, b) => a.nameMn.localeCompare(b.nameMn));
+};
+
+export default function PackPage() {
+  const queue = createMemo(() => runEffect(ApiClient.use((api) => api.listPackingQueue())));
+  const now = createMemo(() => runEffect(DateTime.nowAsDate));
+  const [step, setStep] = createSignal<Step>("pick");
+  const { write, busy, failed, setFailed } = createWrite({ source: queue });
+
+  const toPack = () => queue().orders.filter(isBaggingStatus);
+  const readyOrders = () => queue().orders.filter(isReadyStatus);
+  const shelf = createMemo(() => aggregateShelf(toPack()));
+  const unpickedCount = () => shelf().filter((entry) => entry.picked < entry.needed).length;
 
   return (
-    <main class={css({ pb: "130px" })}>
-      <Errored fallback={(error) => <Problem error={error()} />}>
-        <Loading fallback={<DetailSkeleton />}>
-          <div class={css(appear)}>
-            <header class={css(glassBar, { pb: "10px" })}>
-              <div class={css({ display: "flex", alignItems: "center", gap: "10px" })}>
-                <a href="/" aria-label="Хаах" class={round({ tone: "glass" })}>
-                  <CloseIcon />
-                </a>
-                <b class={css({ textStyle: "headline", flex: 1, textAlign: "center" })}>Савлах</b>
-                <span
-                  class={css(sub, {
-                    width: "44px",
-                    textAlign: "right",
-                    fontWeight: "600",
-                    fontVariantNumeric: "tabular-nums",
-                  })}
-                >
-                  {Math.min(index() + 1, orders().length)}/{orders().length}
-                </span>
-              </div>
-              <div class={css({ display: "flex", gap: "5px", px: "6px", pt: "12px" })}>
-                <For each={orders()} keyed={(order) => order.id}>
-                  {(order, at) => (
-                    <span
-                      title={`#${order().number}`}
-                      class={css({
-                        position: "relative",
-                        flex: 1,
-                        height: "4px",
-                        borderRadius: "2px",
-                        bg: "line",
-                        overflow: "hidden",
-                      })}
-                    >
-                      <span
-                        class={css({
-                          position: "absolute",
-                          inset: 0,
-                          bg: "ink",
-                          transition: "width .4s cubic-bezier(.23,1,.32,1)",
-                        })}
-                        style={{ width: `${fill(at())}%` }}
-                      />
-                    </span>
-                  )}
-                </For>
-              </div>
-            </header>
+    <div>
+      <PageHead
+        title="Савлах"
+        sub={
+          <span class="num">
+            {toPack().length} савлах
+            <span class="sep">{readyOrders().length} илгээхэд бэлэн</span>
+            <span class="sep">
+              {cutoffText(now(), queue().config.cutoffHourUb, queue().config.cutoffMinuteUb)}
+            </span>
+          </span>
+        }
+      >
+        <div class="mt-2 lg:mt-4">
+          <div class="seg seg-full lg:w-auto" role="tablist" aria-label="Савлах алхам">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={step() === "pick" ? "true" : "false"}
+              onClick={() => setStep("pick")}
+            >
+              1 · Авах
+              <span class="seg-n num">{unpickedCount()}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={step() === "bag" ? "true" : "false"}
+              onClick={() => setStep("bag")}
+            >
+              2 · Уутлах
+              <span class="seg-n num">{toPack().length}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={step() === "send" ? "true" : "false"}
+              onClick={() => setStep("send")}
+            >
+              3 · Илгээх
+              <span class="seg-n num">{readyOrders().length}</span>
+            </button>
+          </div>
+        </div>
+      </PageHead>
 
-            <Show when={current()} fallback={<Hand packed={packed()} total={orders().length} />}>
-              {(order) => (
-                <Parcel
-                  order={order()}
-                  isTicked={(productId) => isTicked(order(), productId)}
-                  allTicked={tickedCount(order()) === order().lines.length}
-                  onTick={(productId) => tick(order(), productId)}
-                  onNext={(done) => next(order(), done)}
-                />
-              )}
+      <Errored fallback={(error) => <Problem error={error()} />}>
+        <Loading fallback={<ListSkeleton />}>
+          <div class="enter lg:max-w-[900px]">
+            <Failed text={failed()} />
+            <Show when={step() === "pick"}>
+              <ShelfStep
+                rows={shelf()}
+                orderCount={toPack().length}
+                busy={busy()}
+                onPick={(entry) => {
+                  const target = entry.picked >= entry.needed ? 0 : null;
+                  const first = entry.orders[0];
+
+                  return first === undefined
+                    ? undefined
+                    : void write(
+                        ApiClient.use((api) =>
+                          api.setPackingTick({
+                            orderId: first.orderId,
+                            productId: entry.productId,
+                            pickedQty: target === 0 ? 0 : first.quantity,
+                            bagged: first.bagged,
+                          }),
+                        ),
+                        () => setFailed(undefined),
+                      );
+                }}
+                onShortage={(entry) => {
+                  const first = entry.orders[0];
+                  const shortageQty = Math.max(1, entry.needed - Math.max(entry.stock ?? 0, 0));
+
+                  return first === undefined
+                    ? undefined
+                    : void write(
+                        ApiClient.use((api) =>
+                          api.flagPackingShortage({
+                            orderId: first.orderId,
+                            productId: entry.productId,
+                            shortageQty,
+                          }),
+                        ),
+                        () => setFailed(undefined),
+                      );
+                }}
+                onNext={() => setStep("bag")}
+              />
+            </Show>
+
+            <Show when={step() === "bag"}>
+              <BagStep
+                orders={toPack()}
+                busy={busy()}
+                onToggleLine={(orderId, line) => {
+                  const nextBagged = !lineBagged(line);
+
+                  void write(
+                    ApiClient.use((api) =>
+                      api.setPackingTick({
+                        orderId,
+                        productId: line.productId,
+                        pickedQty: nextBagged ? line.quantity : linePicked(line),
+                        bagged: nextBagged,
+                      }),
+                    ),
+                    () => setFailed(undefined),
+                  );
+                }}
+                onReady={(orderId) =>
+                  void write(
+                    ApiClient.use((api) => api.markOrderReadyToPack({ orderId })),
+                    () => setFailed(undefined),
+                  )
+                }
+                onNext={() => setStep("send")}
+              />
+            </Show>
+
+            <Show when={step() === "send"}>
+              <DispatchStep
+                orders={readyOrders()}
+                busy={busy()}
+                onDispatchTu={(orderIds) =>
+                  void write(
+                    ApiClient.use((api) => api.dispatchTuBatch({ orderIds })),
+                    () => setFailed(undefined),
+                  )
+                }
+                onHandoffCourier={(orderIds) =>
+                  void write(
+                    ApiClient.use((api) => api.handoffToCourier({ orderIds })),
+                    () => setFailed(undefined),
+                  )
+                }
+              />
             </Show>
           </div>
         </Loading>
       </Errored>
-    </main>
+    </div>
   );
 }
 
-function Parcel(props: {
-  order: OrderSummary;
-  isTicked: (productId: ProductId) => boolean;
-  allTicked: boolean;
-  onTick: (productId: ProductId) => void;
-  onNext: (done: boolean) => void;
+function ShelfStep(props: {
+  rows: ReadonlyArray<ShelfEntry>;
+  orderCount: number;
+  busy: boolean;
+  onPick: (entry: ShelfEntry) => void;
+  onShortage: (entry: ShelfEntry) => void;
+  onNext: () => void;
 }) {
-  return (
-    <>
-      <div class={css({ px: "20px", pt: "14px" })}>
-        <div class={css({ display: "flex", alignItems: "center", gap: "8px" })}>
-          <b
-            class={css({
-              mr: "auto",
-              fontSize: "28px",
-              lineHeight: "34px",
-              fontWeight: "700",
-              fontVariantNumeric: "tabular-nums",
-            })}
-          >
-            {phoneText(props.order)}
-          </b>
-          <Money order={props.order} />
-        </div>
-        <div
-          class={css(sub, {
-            display: "flex",
-            gap: "6px",
-            alignItems: "flex-start",
-            mt: "6px",
-            textStyle: "body",
-            "& svg": { flex: "none", mt: "2px" },
-          })}
-        >
-          <MapPinIcon />
-          <span>{props.order.address ?? "Хаяггүй"}</span>
-        </div>
-        <Show when={props.order.notes}>
-          {(notes) => (
-            <div class={css({ mt: "12px" })}>
-              <Note large>{notes()}</Note>
-            </div>
-          )}
-        </Show>
-      </div>
-
-      <div class={css(panel, { mx: "16px", mt: "20px", overflow: "hidden" })}>
-        <For each={props.order.lines} keyed={(line) => line.productId}>
-          {(line) => (
-            <button
-              type="button"
-              aria-pressed={props.isTicked(line().productId) ? "true" : "false"}
-              onClick={() => props.onTick(line().productId)}
-              class={css({
-                display: "flex",
-                alignItems: "center",
-                gap: "14px",
-                width: "100%",
-                textAlign: "left",
-                p: "14px 16px 14px 14px",
-                cursor: "pointer",
-                transition: "background .2s ease",
-                _active: { bg: "ink/4" },
-                "& + &": { boxShadow: "inset 0 .5px 0 {colors.line}" },
-              })}
-            >
-              <span
-                class={css({ transition: "opacity .25s ease" })}
-                style={{ opacity: props.isTicked(line().productId) ? 0.5 : 1 }}
-              >
-                <Tile product={line()} size={112} still />
-              </span>
-              <span
-                class={css(
-                  {
-                    flex: 1,
-                    minWidth: 0,
-                    alignSelf: "stretch",
-                    display: "flex",
-                    flexDirection: "column",
-                    py: "4px",
-                  },
-                  props.isTicked(line().productId) && { color: "inkMuted" },
-                )}
-              >
-                <span
-                  class={css({
-                    fontSize: "18px",
-                    lineHeight: "23px",
-                    fontWeight: "650",
-                    letterSpacing: "-0.015em",
-                  })}
-                >
-                  {line().name}
-                </span>
-                <span class={css(sub, { mt: "3px" })}>
-                  {line().brand} · {line().count} ш
-                </span>
-                <span
-                  class={css({
-                    mt: "auto",
-                    fontSize: "30px",
-                    lineHeight: "34px",
-                    fontWeight: "750",
-                    letterSpacing: "-0.02em",
-                    fontVariantNumeric: "tabular-nums",
-                  })}
-                >
-                  <small
-                    class={css({
-                      fontSize: "20px",
-                      fontWeight: "600",
-                      color: "inkMuted",
-                      mr: "1px",
-                    })}
-                  >
-                    ×
-                  </small>
-                  {line().quantity}
-                </span>
-              </span>
-              <span
-                class={css(
-                  {
-                    width: "34px",
-                    height: "34px",
-                    flex: "none",
-                    borderRadius: "10px",
-                    display: "grid",
-                    placeItems: "center",
-                    fontSize: "20px",
-                    color: "transparent",
-                    boxShadow: "inset 0 0 0 2px {colors.line}",
-                    transition: "background .15s ease, box-shadow .15s ease, color .15s ease",
-                  },
-                  props.isTicked(line().productId) && {
-                    bg: "ink",
-                    boxShadow: "none",
-                    color: "white",
-                  },
-                )}
-              >
-                <CheckIcon />
-              </span>
-            </button>
-          )}
-        </For>
-      </div>
-
-      <Dock>
-        <div class={css({ display: "flex", gap: "10px" })}>
-          <button
-            type="button"
-            onClick={() => props.onNext(false)}
-            class={css(button.raw(), { flex: 1 })}
-          >
-            Алгасах
-          </button>
-          <button
-            type="button"
-            disabled={!props.allTicked}
-            onClick={() => props.onNext(true)}
-            class={css(button.raw({ tone: "butter" }), { flex: 1.6 })}
-          >
-            Савласан
-          </button>
-        </div>
-      </Dock>
-    </>
-  );
-}
-
-const disc = css.raw({
-  width: "64px",
-  height: "64px",
-  mx: "auto",
-  mb: "18px",
-  borderRadius: "50%",
-  display: "grid",
-  placeItems: "center",
-  fontSize: "32px",
-  bg: "okBg",
-  color: "ok",
-});
-
-function Hand(props: { packed: ReadonlyArray<OrderSummary>; total: number }) {
-  const { write, busy } = createWrite();
-  const [result, setResult] = createSignal<{ sent: number; failed: ReadonlyArray<OrderNumber> }>();
-
-  const collect = () =>
-    props.packed
-      .filter((order) => order.terms === "cod")
-      .reduce((total, order) => total + Math.max(order.balance, 0), 0);
-
-  const handAll = (parcels: ReadonlyArray<OrderSummary>) =>
-    void write(
-      Effect.forEach(
-        parcels,
-        (parcel) =>
-          advance(parcel.id, "ship").pipe(
-            Effect.exit,
-            Effect.map((exit) => ({ number: parcel.number, exit })),
-          ),
-        { concurrency: 4 },
-      ),
-      (handed) => {
-        const failed = handed.flatMap(({ number, exit }) => (Exit.isFailure(exit) ? [number] : []));
-        setResult({ sent: parcels.length - failed.length, failed });
-      },
-    );
+  const [confirmingShortage, setConfirmingShortage] = createSignal<ProductId>();
+  const pickedUnits = () => props.rows.reduce((sum, entry) => sum + entry.picked, 0);
+  const totalUnits = () => props.rows.reduce((sum, entry) => sum + entry.needed, 0);
+  const full = () => totalUnits() > 0 && pickedUnits() >= totalUnits();
 
   return (
     <Show
-      when={result()}
+      when={props.rows.length > 0}
       fallback={
-        <>
-          <div class={css({ px: "24px", pt: "40px", textAlign: "center" })}>
-            <span class={css(disc)}>
-              <CheckIcon />
-            </span>
-            <h1 class={css({ textStyle: "headline" })}>{props.packed.length} илгээмж савласан</h1>
-            <Show when={props.total > props.packed.length}>
-              <p class={css(sub, { mt: "6px" })}>
-                {props.total - props.packed.length} алгассан. Илгээх жагсаалтад үлдэнэ.
-              </p>
-            </Show>
-          </div>
-          <Show when={props.packed.length > 0}>
-            <div class={css(panel, { mx: "16px", mt: "24px", overflow: "hidden" })}>
-              <For each={props.packed} keyed={(order) => order.id}>
-                {(order) => (
-                  <div
-                    class={css({
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "12px",
-                      px: "16px",
-                      py: "14px",
-                      "& + &": { boxShadow: "inset 0 .5px 0 {colors.line}" },
-                    })}
-                  >
-                    <div class={css({ flex: 1, minWidth: 0 })}>
-                      <div
-                        class={css({ textStyle: "headline", fontVariantNumeric: "tabular-nums" })}
-                      >
-                        {phoneText(order())}
-                      </div>
-                      <div
-                        class={css(sub, {
-                          whiteSpace: "nowrap",
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                        })}
-                      >
-                        {order().address}
-                      </div>
-                    </div>
-                    <Money order={order()} />
-                  </div>
-                )}
-              </For>
-            </div>
-            <Dock>
-              <Show when={collect() > 0}>
-                <p class={css(sub, { textAlign: "center", color: "ink" })}>
-                  TU хүргэлтээр <b class={css({ color: "owe" })}>{money(collect())}</b> авна
-                </p>
-              </Show>
-              <button
-                type="button"
-                disabled={busy()}
-                onClick={() => handAll(props.packed)}
-                class={button({ tone: "butter", wide: true })}
-              >
-                <TruckIcon />
-                {props.packed.length} илгээмжийг TU-д өгөх
-              </button>
-            </Dock>
-          </Show>
-        </>
+        <div class="card">
+          <EmptyState
+            title="Савлах бараа алга"
+            note="Төлбөр батлагдсан болон COD захиалга энд автоматаар гарна."
+          >
+            <button type="button" class="btn btn-quiet btn-sm mt-2" onClick={() => props.onNext()}>
+              Илгээх рүү
+              <ArrowRightIcon class="size-4" />
+            </button>
+          </EmptyState>
+        </div>
       }
     >
-      {(done) => (
-        <div class={css({ px: "24px", pt: "40px", textAlign: "center" })}>
-          <span class={css(disc)}>
-            <TruckIcon />
-          </span>
-          <h1 class={css({ textStyle: "headline" })}>{done().sent} илгээмж TU-д өглөө</h1>
-          <Show when={done().failed.length > 0}>
-            <p class={css({ color: "owe", mt: "8px" })}>
-              {done()
-                .failed.map((number) => `#${number}`)
-                .join(", ")}{" "}
-              болсонгүй. Захиалга дотроос дахин оролдоно уу.
-            </p>
-          </Show>
-          <a href="/" class={css(button.raw({ tone: "butter" }), { mt: "28px", px: "32px" })}>
-            Нүүр рүү
-          </a>
+      <div class="card overflow-hidden">
+        <div class="pad pb-3">
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="text-[15px] font-bold">
+              <span class="num">
+                {pickedUnits()} / {totalUnits()}
+              </span>{" "}
+              сав авсан
+            </span>
+            <span class="num text-[13px] text-ink-3">
+              {props.rows.length} төрөл · {props.orderCount} захиалга
+            </span>
+          </div>
+          <div class="meter mt-2.5" data-full={full() ? "" : undefined}>
+            <i
+              style={{ transform: `scaleX(${totalUnits() ? pickedUnits() / totalUnits() : 0})` }}
+            />
+          </div>
         </div>
-      )}
+
+        <div class="divide hair-t">
+          <For each={props.rows} keyed={(entry) => entry.productId}>
+            {(entry) => {
+              const done = () => entry().picked >= entry().needed;
+
+              const short = () => {
+                const available = entry().stock;
+
+                return available !== null && available < entry().needed;
+              };
+
+              const arming = () => confirmingShortage() === entry().productId;
+
+              return (
+                <div class="px-pad py-3">
+                  <div class="flex items-center gap-3">
+                    <Tile
+                      product={{
+                        image: entry().image,
+                        name: entry().nameMn || entry().name,
+                        brand: entry().name,
+                        count: entry().count,
+                      }}
+                      size={68}
+                      done={done()}
+                      framed
+                      still
+                    />
+                    <div class={cx("min-w-0 flex-1", done() && "opacity-55")}>
+                      <div class="clamp-2 text-[15px] leading-snug font-semibold">
+                        {entry().nameMn || entry().name}
+                      </div>
+                      <div class="num mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-ink-3">
+                        <span>{entry().count} ш</span>
+                        <Show when={short()}>
+                          <span class="font-bold text-bad">
+                            {Math.max(entry().stock ?? 0, 0)}/{entry().needed} дутуу
+                          </span>
+                        </Show>
+                        <Show when={entry().shortageFlagged}>
+                          <Pill tone="owe">Мэдэгдсэн</Pill>
+                        </Show>
+                      </div>
+                      <div class="num mt-1 truncate text-[12.5px] font-semibold text-ink-2">
+                        {entry()
+                          .orders.map((ord) => `#${ord.number}`)
+                          .join("  ")}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={props.busy}
+                      role="checkbox"
+                      aria-checked={done() ? "true" : "false"}
+                      class="pickbtn"
+                      data-on={done() ? "" : undefined}
+                      onClick={() => props.onPick(entry())}
+                    >
+                      <Show when={done()} fallback={<span class="num">×{entry().needed}</span>}>
+                        <CheckIcon class="size-6" />
+                      </Show>
+                    </button>
+                  </div>
+
+                  <Show when={short() && !entry().shortageFlagged}>
+                    <div class="mt-2.5 flex items-center gap-2">
+                      <Show
+                        when={arming()}
+                        fallback={
+                          <button
+                            type="button"
+                            class="btn btn-line btn-sm text-bad"
+                            onClick={() => setConfirmingShortage(entry().productId)}
+                          >
+                            <WarningIcon class="size-4" />
+                            Тавиур дээр алга
+                          </button>
+                        }
+                      >
+                        <button
+                          type="button"
+                          disabled={props.busy}
+                          class="btn btn-bad btn-sm"
+                          onClick={() => {
+                            props.onShortage(entry());
+                            setConfirmingShortage(undefined);
+                          }}
+                        >
+                          Тийм, эзэнд мэдэгдэх
+                        </button>
+                        <button
+                          type="button"
+                          class="btn btn-ghost btn-sm"
+                          onClick={() => setConfirmingShortage(undefined)}
+                        >
+                          Болих
+                        </button>
+                      </Show>
+                    </div>
+                  </Show>
+                </div>
+              );
+            }}
+          </For>
+        </div>
+      </div>
+
+      <div class="dock flex items-center gap-3">
+        <div class="min-w-0 flex-1 text-[13.5px] leading-tight">
+          <div class="font-semibold">
+            {full() ? "Бүгдийг авсан" : `${totalUnits() - pickedUnits()} сав үлдсэн`}
+          </div>
+          <div class="text-ink-3">Дараа нь захиалга бүрээр уутална</div>
+        </div>
+        <button
+          type="button"
+          class={cx("btn", full() ? "btn-primary" : "btn-quiet")}
+          onClick={() => props.onNext()}
+        >
+          2 · Уутлах
+          <ArrowRightIcon class="size-4" />
+        </button>
+      </div>
+    </Show>
+  );
+}
+
+function BagStep(props: {
+  orders: ReadonlyArray<QueueOrder>;
+  busy: boolean;
+  onToggleLine: (orderId: OrderId, line: QueueLine) => void;
+  onReady: (orderId: OrderId) => void;
+  onNext: () => void;
+}) {
+  return (
+    <Show
+      when={props.orders.length > 0}
+      fallback={
+        <div class="card">
+          <EmptyState title="Бүх захиалга ууталсан" note="TU багц ба курьерийн уутаа илгээнэ үү.">
+            <button
+              type="button"
+              class="btn btn-primary btn-sm mt-2"
+              onClick={() => props.onNext()}
+            >
+              <ShoppingBagIcon class="size-4" />3 · Илгээх
+              <ArrowRightIcon class="size-4" />
+            </button>
+          </EmptyState>
+        </div>
+      }
+    >
+      <p class="mb-2.5 px-1 text-[13.5px] text-ink-2">
+        Савыг уутанд хийх бүрт зураг дээр дар. Бүх мөр хадгалагдана (Postgres).
+      </p>
+      <div class="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start">
+        <For each={props.orders} keyed={(order) => order.id}>
+          {(order) => {
+            const baggedCount = () => order().lines.filter(lineBagged).length;
+            const hasLegacyBlocker = () => order().unresolvedLegacyLines.length > 0;
+
+            const allBagged = () =>
+              order().lines.length > 0 && baggedCount() === order().lines.length;
+
+            const pieces = () => order().lines.reduce((sum, line) => sum + line.quantity, 0);
+
+            return (
+              <article class="card overflow-hidden">
+                <header class="px-pad pt-[var(--pad)]">
+                  <div class="flex items-center gap-2">
+                    <a
+                      href={`/orders/${order().id}`}
+                      class="num text-[16px] font-bold text-ink hover:underline"
+                    >
+                      #{order().number}
+                    </a>
+                    <span class="sep text-[13.5px] font-semibold text-ink-2">
+                      {order().deliveryZone ?? order().aimagName ?? "УБ"}
+                    </span>
+                    <span class="ml-auto">
+                      <Show
+                        when={isTuEligible(order())}
+                        fallback={<Pill tone="accent">Курьер · бэлнээр</Pill>}
+                      >
+                        <Pill tone="ok">ТУ · төлсөн</Pill>
+                      </Show>
+                    </span>
+                  </div>
+                  <div class="num mt-0.5 text-[13.5px] text-ink-2">
+                    {displayPhone(order().customerPhone)}
+                    <span class="sep font-semibold text-ink">{money(order().total)}</span>
+                  </div>
+                </header>
+
+                <Show when={order().notes}>
+                  {(notes) => (
+                    <div class="note mx-[var(--pad)] mt-2.5">
+                      <MessageIcon class="mt-0.5 size-4 flex-none" />
+                      <span>{notes()}</span>
+                    </div>
+                  )}
+                </Show>
+
+                <Show when={hasLegacyBlocker()}>
+                  <div class="mx-[var(--pad)] mt-2.5 flex items-start gap-2 rounded-[var(--radius)] bg-bad-soft px-3 py-2 text-[13px] font-semibold text-bad">
+                    <WarningIcon class="mt-0.5 size-4 flex-none" />
+                    <span>
+                      Шийдэгдээгүй хуучин мөр ({order().unresolvedLegacyLines.length}) — эзэн
+                      холбосны дараа уутлана.
+                    </span>
+                  </div>
+                </Show>
+
+                <div class="px-pad flex flex-wrap gap-3 py-3">
+                  <For each={order().lines} keyed={(line) => line.productId}>
+                    {(line) => (
+                      <button
+                        type="button"
+                        disabled={props.busy}
+                        aria-pressed={lineBagged(line()) ? "true" : "false"}
+                        class="flex w-[96px] flex-col items-center gap-1 text-center transition-transform duration-100 active:scale-[0.96]"
+                        onClick={() => props.onToggleLine(order().id, line())}
+                      >
+                        <Tile
+                          product={productImage(line())}
+                          size={88}
+                          quantity={line().quantity}
+                          done={lineBagged(line())}
+                          framed
+                          still
+                        />
+                        <span class="clamp-2 text-[12px] leading-tight text-ink-2">
+                          {(line().nameMn || line().name).split(",")[0]}
+                        </span>
+                      </button>
+                    )}
+                  </For>
+                </div>
+
+                <footer class="hair-t px-pad flex items-center gap-2 py-2.5">
+                  <span class="num text-[13.5px] font-semibold text-ink-2">
+                    {baggedCount()}/{order().lines.length} уутанд · {pieces()} ш
+                  </span>
+                  <button
+                    type="button"
+                    disabled={props.busy || !allBagged() || hasLegacyBlocker()}
+                    class={cx("btn btn-sm ml-auto", allBagged() ? "btn-primary" : "btn-quiet")}
+                    onClick={() => props.onReady(order().id)}
+                  >
+                    <CheckIcon class="size-4" />
+                    Уут бэлэн
+                  </button>
+                </footer>
+              </article>
+            );
+          }}
+        </For>
+      </div>
     </Show>
   );
 }

@@ -19,9 +19,6 @@ catalog:
   "@fontsource-variable/unbounded": 5.3.0
   "@iconify-json/ph": 1.2.2
   "@oxlint/plugins": 1.96.0
-  "@pandacss/dev": 2.2.0
-  "@pandacss/preset-base": 2.2.0
-  "@pandacss/preset-panda": 2.2.0
   "@solidjs/router": 2.0.1
   "@solidjs/vite-plugin": 3.0.1
   "@solidjs/web": 2.0.4

@@ -1,8 +1,9 @@
 import { createContext, createSignal, Show, useContext } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import { css } from "styled-system/css";
+import CheckIcon from "~icons/ph/check-bold";
 
 import { sized, srcset } from "./format";
+import { cx } from "./styles";
 
 type Product = { image: string | null; name: string; brand: string; count: number };
 
@@ -26,18 +27,7 @@ export function ZoomProvider(props: { children: JSX.Element }) {
         }}
         onClose={() => setShown(undefined)}
         onClick={() => dialog?.close()}
-        class={css({
-          m: "auto",
-          width: "100vw",
-          maxWidth: "100vw",
-          height: "100dvh",
-          maxHeight: "100dvh",
-          bg: "white",
-          border: "none",
-          p: "24px",
-          "&[open]": { display: "grid", placeContent: "center", gap: "16px", textAlign: "center" },
-          "&::backdrop": { bg: "scrim" },
-        })}
+        class="m-auto h-dvh max-h-dvh w-screen max-w-[100vw] border-0 bg-white p-6 text-ink backdrop:bg-black/40 open:grid open:place-content-center open:gap-4 open:text-center"
       >
         <Show when={shown()}>
           {(product) => (
@@ -48,12 +38,12 @@ export function ZoomProvider(props: { children: JSX.Element }) {
                     src={sized(src(), 1200)}
                     srcset={srcset(src(), 400)}
                     alt={`${product().brand} ${product().name}`}
-                    class={css({ width: "100%", maxHeight: "60dvh", objectFit: "contain" })}
+                    class="max-h-[60dvh] w-full object-contain"
                   />
                 )}
               </Show>
-              <b class={css({ textStyle: "headline" })}>{product().name}</b>
-              <span class={css({ textStyle: "body", color: "inkMuted" })}>
+              <b class="text-[18px] font-bold">{product().name}</b>
+              <span class="text-[14px] text-ink-2">
                 {product().brand} · {product().count} ш
               </span>
             </>
@@ -64,33 +54,14 @@ export function ZoomProvider(props: { children: JSX.Element }) {
   );
 }
 
-const tileBase = css.raw({
-  position: "relative",
-  display: "block",
-  flex: "none",
-  bg: "white",
-  borderRadius: "6px",
-  "& img": {
-    position: "absolute",
-    inset: 0,
-    width: "100%",
-    height: "100%",
-    objectFit: "contain",
-    borderRadius: "6px",
-  },
-});
-
-const rings = {
-  page: css.raw({ boxShadow: "0 0 0 2px {colors.page}" }),
-  card: css.raw({ boxShadow: "0 0 0 2px {colors.card}" }),
-};
-
 export function Tile(props: {
   product: Product;
   size?: number;
   quantity?: number;
-  ring?: keyof typeof rings;
+  ring?: "page" | "card";
+  done?: boolean;
   still?: boolean;
+  framed?: boolean;
 }) {
   const zoom = useContext(Zoom);
 
@@ -112,43 +83,27 @@ export function Tile(props: {
           />
         )}
       </Show>
-      <Show when={props.quantity}>
-        {(quantity) => (
-          <b
-            class={css(
-              {
-                position: "absolute",
-                zIndex: 2,
-                top: "-5px",
-                right: "-7px",
-                minWidth: "22px",
-                height: "20px",
-                px: "5px",
-                borderRadius: "10px",
-                bg: "ink",
-                color: "page",
-                fontSize: "12px",
-                lineHeight: "20px",
-                fontWeight: "700",
-                textAlign: "center",
-                fontVariantNumeric: "tabular-nums",
-                pointerEvents: "none",
-              },
-              rings[props.ring ?? "page"],
-            )}
-          >
-            ×{quantity()}
-          </b>
-        )}
+      <Show when={props.quantity !== undefined && props.quantity > 1}>
+        <span class="qty-tag">×{props.quantity}</span>
+      </Show>
+      <Show when={props.quantity === 1 && props.ring !== undefined}>
+        <span class="qty-tag">×1</span>
+      </Show>
+      <Show when={props.done}>
+        <span class="photo-check">
+          <CheckIcon class="size-5" />
+        </span>
       </Show>
     </>
   );
+
+  const classes = () => cx("photo", props.done && "photo-done", props.framed && "photo-framed");
 
   return (
     <Show
       when={!props.still && props.product.image}
       fallback={
-        <span class={css(tileBase)} style={box()}>
+        <span class={classes()} style={box()}>
           {inside()}
         </span>
       }
@@ -161,7 +116,7 @@ export function Tile(props: {
           event.stopPropagation();
           zoom(props.product);
         }}
-        class={css(tileBase, { zIndex: 1, cursor: "zoom-in" })}
+        class={cx(classes(), "z-[1] cursor-zoom-in")}
         style={box()}
       >
         {inside()}

@@ -1,6 +1,7 @@
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { fileRoutes } from "filesystem-routing/vite";
 import solid from "@solidjs/vite-plugin";
+import tailwindcss from "@tailwindcss/vite";
 import Icons from "unplugin-icons/vite";
 import { defineConfig } from "vite-plus";
 import type { Plugin } from "vite-plus";
@@ -43,6 +44,7 @@ export default defineConfig({
   plugins: [
     devSessionCookiePlugin(),
     ...workerSsr,
+    tailwindcss(),
     solid({
       extensions: [".jsx", ".tsx"],
       ssr: true,
@@ -51,9 +53,6 @@ export default defineConfig({
     fileRoutes({ httpMethods: true, types: true }),
     Icons({ compiler: "solid" }),
   ],
-  resolve: {
-    alias: { "styled-system": `${import.meta.dirname}/styled-system` },
-  },
   root: import.meta.dirname,
   server: {
     host: "127.0.0.1",
