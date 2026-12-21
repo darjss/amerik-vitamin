@@ -11,15 +11,21 @@ export const AssignTransfer = Schema.Struct({
 export type AssignTransfer = typeof AssignTransfer.Type;
 
 /** The order's balance is zero or below, so there is nothing to invoice. */
-export class NothingOwed extends Schema.TaggedError<NothingOwed>()("NothingOwed", {
+export class NothingOwed extends Schema.TaggedError<
+  NothingOwed,
+  { readonly brand: unique symbol }
+>()("NothingOwed", {
   orderId: OrderId,
 }) {}
 
 /** QPay didn't answer, or answered something we couldn't read. Offer a bank transfer instead. */
-export class QPayUnavailable extends Schema.TaggedError<QPayUnavailable>()("QPayUnavailable", {}) {}
+export class QPayUnavailable extends Schema.TaggedError<
+  QPayUnavailable,
+  { readonly brand: unique symbol }
+>()("QPayUnavailable", {}) {}
 
 /** The transfer doesn't exist, or it already belongs to a payment. */
-export class TransferUnavailable extends Schema.TaggedError<TransferUnavailable>()(
-  "TransferUnavailable",
-  { transferId: BankTransactionId },
-) {}
+export class TransferUnavailable extends Schema.TaggedError<
+  TransferUnavailable,
+  { readonly brand: unique symbol }
+>()("TransferUnavailable", { transferId: BankTransactionId }) {}

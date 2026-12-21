@@ -51,10 +51,10 @@ import {
   ReceiveBatch,
 } from "./supply.ts";
 
-export class DatabaseUnavailable extends Schema.TaggedError<DatabaseUnavailable>()(
-  "DatabaseUnavailable",
-  {},
-) {}
+export class DatabaseUnavailable extends Schema.TaggedError<
+  DatabaseUnavailable,
+  { readonly brand: unique symbol }
+>()("DatabaseUnavailable", {}) {}
 
 /**
  * Server side only. `RpcServer` sends a defect to the client with its message,

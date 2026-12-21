@@ -2,7 +2,6 @@ import { Api } from "@amerik/contracts";
 import { Database } from "@amerik/db";
 import { RuntimeContext } from "alchemy";
 import * as Cloudflare from "@alchemy.run/cloudflare";
-import * as Drizzle from "@alchemy.run/drizzle/Postgres";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http";
@@ -15,7 +14,6 @@ import { ProductImages } from "../infra/images";
 import { AuthenticatedLive, authRoute, authSettings } from "./auth";
 import { Drafts, ProductDraftWorkflow, servePhoto } from "./drafts";
 import { pingDatabase } from "./health";
-import { Khaan, khaanConfig, syncKhaan } from "./khaan";
 import { dispatchOutbox, Telegram, telegramConfig } from "./outbox";
 import { QPay, qpayCallback, qpayConfig, sweepQPayInvoices } from "./qpay";
 import { ApiHandlers, HideDefectsLive } from "./rpc";
@@ -34,11 +32,15 @@ export default ApiWorker.make(
     // This effect also runs at deploy time, when no binding exists. The
     // Drizzle handle connects on the first query and closes with the request.
     const hyperdrive = yield* Cloudflare.Hyperdrive.Connect(yield* Postgres);
-    const database = Layer.succeed(Database, yield* Drizzle.Postgres(hyperdrive.connectionString));
     const auth = yield* authSettings;
     const bucket = yield* Cloudflare.R2.ReadWriteBucket(yield* ProductImages);
     // Bucket calls resolve their binding through the runtime the Worker started with.
     const runtime = Layer.succeed(RuntimeContext, yield* Cloudflare.Worker);
+
+    const database = Layer.unwrap(Effect.map(hyperdrive.connectionString, Database.fromUrl)).pipe(
+      Layer.provide(runtime),
+      Layer.orDie,
+    );
 
     const drafts = Layer.merge(
       Layer.succeed(Drafts, { workflow: yield* ProductDraftWorkflow, bucket }),
@@ -51,7 +53,6 @@ export default ApiWorker.make(
     const services = Layer.mergeAll(
       database,
       QPay.layer(yield* qpayConfig, `${yield* apiOrigin}/qpay/callback`),
-      Khaan.layer(yield* khaanConfig),
       Telegram.layer(yield* telegramConfig),
     );
 
@@ -69,22 +70,14 @@ export default ApiWorker.make(
     // the next, and the dispatcher sends what the first two queued.
     yield* Cloudflare.Workers.cron("*/5 * * * *", () =>
       Effect.all(
-        [
-          syncKhaan().pipe(
-            Effect.tap((outcomes) => Effect.log("khaan sync", outcomes)),
-            Effect.provide(services),
-            logFailure("khaan sync"),
-          ),
-          sweepQPayInvoices().pipe(Effect.provide(services), logFailure("qpay sweep")),
-          dispatch,
-        ],
+        [sweepQPayInvoices().pipe(Effect.provide(services), logFailure("qpay sweep")), dispatch],
         { discard: true },
       ),
     );
 
     const health = pingDatabase.pipe(
       Effect.as(HttpServerResponse.jsonUnsafe({ ok: true })),
-      Effect.catch(() =>
+      Effect.catchTag("DatabaseUnavailable", () =>
         Effect.succeed(HttpServerResponse.jsonUnsafe({ ok: false }, { status: 503 })),
       ),
     );

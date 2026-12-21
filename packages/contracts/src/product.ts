@@ -150,13 +150,16 @@ export const ProductRow = Schema.Struct({
 export type ProductRow = typeof ProductRow.Type;
 
 /** The product doesn't exist, or it's archived and can't be added to an order. */
-export class ProductUnavailable extends Schema.TaggedError<ProductUnavailable>()(
-  "ProductUnavailable",
-  { productId: ProductId },
-) {}
+export class ProductUnavailable extends Schema.TaggedError<
+  ProductUnavailable,
+  { readonly brand: unique symbol }
+>()("ProductUnavailable", { productId: ProductId }) {}
 
 /** A product with the same identity (brand, line, potency, count, form, flavor, base), ASIN, GTIN or name exists. */
-export class DuplicateProduct extends Schema.TaggedError<DuplicateProduct>()("DuplicateProduct", {
+export class DuplicateProduct extends Schema.TaggedError<
+  DuplicateProduct,
+  { readonly brand: unique symbol }
+>()("DuplicateProduct", {
   productId: ProductId,
 }) {}
 
@@ -167,7 +170,10 @@ export const DraftId = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLe
 
 export type DraftId = typeof DraftId.Type;
 
-export class DraftNotFound extends Schema.TaggedError<DraftNotFound>()("DraftNotFound", {
+export class DraftNotFound extends Schema.TaggedError<
+  DraftNotFound,
+  { readonly brand: unique symbol }
+>()("DraftNotFound", {
   draftId: DraftId,
 }) {}
 

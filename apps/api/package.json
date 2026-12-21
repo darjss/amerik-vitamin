@@ -9,15 +9,13 @@
   },
   "dependencies": {
     "@alchemy.run/cloudflare": "catalog:",
-    "@alchemy.run/drizzle": "catalog:",
     "@amerik/contracts": "workspace:*",
     "@amerik/db": "workspace:*",
     "@better-auth/drizzle-adapter": "catalog:",
     "alchemy": "catalog:",
     "better-auth": "catalog:",
     "drizzle-orm": "catalog:",
-    "effect": "catalog:",
-    "khaan-client": "catalog:"
+    "effect": "catalog:"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "catalog:",

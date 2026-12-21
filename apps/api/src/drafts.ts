@@ -405,24 +405,23 @@ const keepPhotos = (bucket: Bucket, origin: string, page: AmazonPage, prefix: st
   });
 
 /** `GET /img/<key>`: one photo out of the bucket, for dev, where the bucket has no domain. */
-export const servePhoto = (bucket: Bucket) =>
-  Effect.gen(function* () {
-    const request = yield* HttpServerRequest.HttpServerRequest;
+export const servePhoto = Effect.fn("servePhoto")(function* servePhoto(bucket: Bucket) {
+  const request = yield* HttpServerRequest.HttpServerRequest;
 
-    const key = decodeURIComponent(new URL(request.url, "http://local").pathname).replace(
-      /^\/img\//u,
-      "",
-    );
+  const key = decodeURIComponent(new URL(request.url, "http://local").pathname).replace(
+    /^\/img\//u,
+    "",
+  );
 
-    const object = yield* bucket.get(key).pipe(Effect.orDie);
+  const object = yield* bucket.get(key).pipe(Effect.orDie);
 
-    if (object === null) return HttpServerResponse.empty({ status: 404 });
+  if (object === null) return HttpServerResponse.empty({ status: 404 });
 
-    return HttpServerResponse.uint8Array(yield* object.bytes().pipe(Effect.orDie), {
-      contentType: object.httpMetadata?.contentType ?? "image/jpeg",
-      headers: { "cache-control": "public, max-age=86400" },
-    });
+  return HttpServerResponse.uint8Array(yield* object.bytes().pipe(Effect.orDie), {
+    contentType: object.httpMetadata?.contentType ?? "image/jpeg",
+    headers: { "cache-control": "public, max-age=86400" },
   });
+});
 
 /** The running Workflow and the photo bucket, bound in the Worker's init. */
 export class Drafts extends Context.Service<

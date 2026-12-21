@@ -3,7 +3,7 @@ import { drizzle } from "drizzle-orm/pg-proxy";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import { Database, databaseFault } from "./database.ts";
+import { Database, dieOnDatabaseError } from "./database.ts";
 import { accounts, sessions, users, verifications } from "./schema.ts";
 
 /** better-auth's tables, keyed by its plural model names (`usePlural: true`). */
@@ -34,10 +34,10 @@ export const promiseDatabase = Effect.gen(function* promiseDatabase() {
         method === "all"
           ? statement.values.pipe(
               Effect.map((values) => [...values]),
-              Effect.catch(databaseFault),
+              dieOnDatabaseError,
             )
           : statement.raw.pipe(
-              Effect.catch(databaseFault),
+              dieOnDatabaseError,
               Effect.flatMap(Schema.decodeUnknownEffect(RawResult)),
               Effect.orDie,
               Effect.map((result) =>

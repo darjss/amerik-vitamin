@@ -1,0 +1,22 @@
+import { RuleTester } from "vite-plus/lint/plugins-dev";
+
+import { noRpcPermissionBypassRule } from "./no-rpc-permission-bypass.ts";
+
+new RuleTester().run("no-rpc-permission-bypass", noRpcPermissionBypassRule, {
+  valid: [
+    "export const Handlers = Api.toLayer({ health: () => Effect.succeed({ ok: true }) });",
+    "export const Handlers = Api.toLayer({ placeOrder: (input) => withActor((actor) => placeOrder(input, actor)) });",
+    "export const Handlers = Api.toLayer({ archiveProduct: (input) => requireOwner(() => archiveProduct(input)) });",
+    "export const Handlers = Api.toLayer({ listOrders: (input) => withRole('packer', () => listOrders(input)) });",
+  ],
+  invalid: [
+    {
+      code: "export const Handlers = Api.toLayer({ listOrders: (input) => listOrders(input) });",
+      errors: [{ messageId: "missingGuard", data: { name: "listOrders" } }],
+    },
+    {
+      code: "export const Handlers = Api.toLayer({ archiveProduct: (input) => archiveProduct(input) });",
+      errors: [{ messageId: "missingGuard", data: { name: "archiveProduct" } }],
+    },
+  ],
+});

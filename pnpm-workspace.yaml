@@ -6,49 +6,50 @@ packages:
 catalogMode: prefer
 
 catalog:
-  "@alchemy.run/cloudflare": 2.0.0-beta.86
-  "@alchemy.run/docker": 2.0.0-beta.86
-  "@alchemy.run/drizzle": 2.0.0-beta.86
-  "@better-auth/drizzle-adapter": 1.7.10
-  "@cloudflare/vite-plugin": 1.63.1
+  "@alchemy.run/cloudflare": 2.0.0-beta.88
+  "@alchemy.run/docker": 2.0.0-beta.88
+  "@better-auth/drizzle-adapter": 1.7.30
+  "@cloudflare/vite-plugin": 1.72.1
   "@cloudflare/workers-types": 5.20261012.1
-  "@effect/platform-node": 4.1.4
-  "@effect/sql-pg": 4.1.4
-  "@effect/tsgo": 0.51.1
-  "@effect/vitest": 4.1.4
+  "@effect/platform-node": 4.2.0
+  "@effect/sql-pg": 4.2.0
+  "@effect/tsgo": 0.76.0
+  "@effect/vitest": 4.2.0
   "@fontsource-variable/onest": 5.3.1
   "@fontsource-variable/unbounded": 5.3.0
   "@iconify-json/ph": 1.2.2
-  "@oxlint/plugins": 1.87.0
+  "@oxlint/plugins": 1.96.0
   "@pandacss/dev": 2.2.0
   "@pandacss/preset-base": 2.2.0
   "@pandacss/preset-panda": 2.2.0
-  "@solidjs/router": 2.0.0-next.38
-  "@solidjs/vite-plugin": 3.0.0-next.49
-  "@solidjs/web": 2.0.0-rc.15
+  "@solidjs/router": 2.0.1
+  "@solidjs/vite-plugin": 3.0.1
+  "@solidjs/web": 2.0.4
   "@types/node": 26.6.5
-  alchemy: 2.0.0-beta.86
-  better-auth: 1.7.10
-  drizzle-kit: 1.0.0-rc.5-5935859
-  drizzle-orm: 1.0.0-rc.5-5935859
-  effect: 4.1.4
-  eslint-plugin-solid: 0.18.1
+  alchemy: 2.0.0-beta.88
+  better-auth: 1.7.30
+  drizzle-kit: 1.0.0-rc.6
+  drizzle-orm: 1.0.0-rc.6
+  effect: 4.2.0
+  eslint-plugin-solid: 0.20.1
+  fast-check: 4.11.0
   filesystem-routing: 0.4.0
-  khaan-client: github:darjss/khaan-client#59061e6182c5698bc38c15401d99a2d20974c744
-  oxlint: 1.87.0
-  solid-js: 2.0.0-rc.15
+  knip: 6.55.0
+  oxlint: 1.96.0
+  playwright: 1.66.0
+  solid-js: 2.0.4
   typescript: 7.0.2
   unplugin-icons: 24.0.0
-  vite: npm:@voidzero-dev/vite-plus-core@1.1.0
-  vite-plus: 1.1.0
-  vitest: 5.0.3
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.0
+  vite-plus: 1.9.0
+  vitest: 5.1.2
 overrides:
   vite@*: "catalog:"
   "@effect/sql-pg": "catalog:"
   "@effect/platform-node": "catalog:"
   "@cloudflare/workers-types": "catalog:"
   effect: "catalog:"
-  # vite-plus 1.1.0 bundles vitest 5.0.3. A second copy splits the test runner.
+  # vite-plus bundles vitest. A second copy splits the test runner.
   vitest: "catalog:"
   typescript: "catalog:"
 peerDependencyRules:

@@ -100,11 +100,17 @@ export const CloseBatch = Schema.Struct({ productId: ProductId, batch: Day });
 export type CloseBatch = typeof CloseBatch.Type;
 
 /** No batch starts on that day, often because a newer import merged it into another. */
-export class BatchNotFound extends Schema.TaggedError<BatchNotFound>()("BatchNotFound", {
+export class BatchNotFound extends Schema.TaggedError<
+  BatchNotFound,
+  { readonly brand: unique symbol }
+>()("BatchNotFound", {
   batch: Day,
 }) {}
 
 /** The product has no open units in the batch, or in older ones for a receipt. */
-export class NothingOpen extends Schema.TaggedError<NothingOpen>()("NothingOpen", {
+export class NothingOpen extends Schema.TaggedError<
+  NothingOpen,
+  { readonly brand: unique symbol }
+>()("NothingOpen", {
   productId: ProductId,
 }) {}
