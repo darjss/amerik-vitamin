@@ -1,9 +1,9 @@
-import { Api, StoreProductNotFound } from "@amerik/contracts";
+import { Api } from "@amerik/contracts";
 import { Database } from "@amerik/db";
-import * as Alchemy from "alchemy";
-import * as Output from "alchemy/Output";
-import { RuntimeContext } from "alchemy";
 import * as Cloudflare from "@alchemy.run/cloudflare";
+import * as Alchemy from "alchemy";
+import { RuntimeContext } from "alchemy";
+import * as Output from "alchemy/Output";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -16,28 +16,21 @@ import * as RpcServer from "effect/rpc/RpcServer";
 import { Postgres } from "../infra/database";
 import { apiDevPort, apiDomain, apiOrigin } from "../infra/domain";
 import { ProductImages } from "../infra/images";
-import { AuthenticatedLive, authRoute, authSettings } from "./auth";
-import { Drafts, ProductDraftWorkflow, servePhoto } from "./drafts";
 import {
   cloudflareEdgeCacheLayer,
-  encodeCatalogResponse,
-  encodeProductResponse,
-  encodeSearchResponse,
   isSchemaBinaryHeader,
   NO_STORE_CACHE_CONTROL,
-  purgeCatalogCache,
-  STORE_CATALOG_PATH,
   withServerTiming,
-} from "./edge-cache";
-import { pingDatabase } from "./health";
-import { checkIphoneHeartbeat, khanHeartbeatRoute, khanSmsRoute } from "./khan-sms";
-import { legacyMirrorEnabled, runLegacyOrderMirror } from "./legacy-mirror";
-import { dispatchOutbox, telegramConfig, telegramLayer } from "./outbox";
-import { paymentLinkRoute } from "./payment-links";
-import { qpayCallback, qpayConfig, qpayLayer, sweepQPayInvoices } from "./qpay";
-import { ApiHandlers, domainServices, HideDefectsLive } from "./rpc";
-import { getStoreProduct, listStoreCatalog, searchStoreProducts } from "./storefront";
-import { tuConfig, tuLayer, tuWebhookRoute } from "./tu-delivery";
+} from "./http/edge-cache";
+import { apiRoutes } from "./http/routes";
+import { ApiHandlers, domainServices, HideDefectsLive } from "./http/rpc";
+import { AuthenticatedLive, authSettings } from "./providers/auth";
+import { Drafts, ProductDraftWorkflow } from "./providers/drafts";
+import { checkIphoneHeartbeat } from "./providers/khan-sms";
+import { legacyMirrorEnabled, runLegacyOrderMirror } from "./providers/legacy-mirror";
+import { dispatchOutbox, telegramConfig, telegramLayer } from "./providers/outbox";
+import { qpayConfig, qpayLayer, sweepQPayInvoices } from "./providers/qpay";
+import { tuConfig, tuLayer } from "./providers/tu-delivery";
 import { ApiWorker } from "./worker";
 
 const managedSecret = (envKey: string, randomKey: string) =>
@@ -66,6 +59,7 @@ export default ApiWorker.make(
       compatibility: { date: "2026-09-08", flags: ["nodejs_compat"] },
       dev: { port: apiDevPort, strictPort: true },
       domain,
+      placement: { region: "aws:ap-southeast-1" },
       env: {
         PAYMENT_LINK_SECRET: paymentLinkSecret,
         KHAN_SMS_SECRET: khanSmsSecret,
@@ -135,26 +129,6 @@ export default ApiWorker.make(
       ),
     );
 
-    const health = withServerTiming(
-      pingDatabase.pipe(
-        Effect.as(
-          HttpServerResponse.jsonUnsafe(
-            { ok: true },
-            { headers: { "cache-control": NO_STORE_CACHE_CONTROL } },
-          ),
-        ),
-        Effect.catchTag("DatabaseUnavailable", () =>
-          Effect.succeed(
-            HttpServerResponse.jsonUnsafe(
-              { ok: false },
-              { status: 503, headers: { "cache-control": NO_STORE_CACHE_CONTROL } },
-            ),
-          ),
-        ),
-      ),
-      "BYPASS",
-    );
-
     const rpcBaseLayer = Layer.mergeAll(ApiHandlers, AuthenticatedLive(auth), HideDefectsLive).pipe(
       Layer.provide(domainServices(paymentSecret)),
       Layer.provide(Layer.mergeAll(services, drafts, edgeCache)),
@@ -178,104 +152,18 @@ export default ApiWorker.make(
         : runRpc(RpcSerialization.layerJson);
     });
 
-    const storeCatalogRoute = withServerTiming(
-      listStoreCatalog().pipe(Effect.flatMap(encodeCatalogResponse), Effect.provide(database)),
-      "MISS",
-    );
-
-    const storeProductRoute = withServerTiming(
-      Effect.gen(function* handleProduct() {
-        const params = yield* HttpRouter.params;
-        const rawSlug = params.slug ?? "";
-
-        const slug = yield* Effect.try({
-          try: () => decodeURIComponent(rawSlug),
-          catch: () => new StoreProductNotFound({ slug: rawSlug }),
-        });
-
-        const detail = yield* getStoreProduct(slug);
-
-        return yield* encodeProductResponse(slug, detail);
-      }).pipe(
-        Effect.catchTag("StoreProductNotFound", ({ slug }) =>
-          Effect.succeed(
-            HttpServerResponse.jsonUnsafe(
-              { ok: false, error: "not_found", slug },
-              { status: 404, headers: { "cache-control": NO_STORE_CACHE_CONTROL } },
-            ),
-          ),
-        ),
-        Effect.provide(database),
-      ),
-      "MISS",
-    );
-
-    const storeSearchRoute = withServerTiming(
-      Effect.gen(function* handleSearch() {
-        const request = yield* HttpServerRequest.HttpServerRequest;
-        const query = new URL(request.url, "http://local").searchParams.get("q") ?? "";
-        const results = yield* searchStoreProducts(query);
-
-        return yield* encodeSearchResponse(results);
-      }).pipe(Effect.provide(database)),
-      "MISS",
-    );
-
     const routes = Layer.mergeAll(
       HttpRouter.add("POST", "/rpc", negotiatedRpc),
       HttpRouter.add("POST", "/rpc/binary", runRpc(RpcSerialization.layerSchemaBinary())),
-      HttpRouter.add("GET", STORE_CATALOG_PATH, storeCatalogRoute),
-      HttpRouter.add("GET", "/store/products/:slug", storeProductRoute),
-      HttpRouter.add("GET", "/store/search", storeSearchRoute),
-      HttpRouter.add(
-        "POST",
-        "/webhooks/tu",
-        Effect.addFinalizer(() => dispatch).pipe(
-          Effect.andThen(tuWebhookRoute(tuWebhookSecret)),
-          Effect.provide(database),
-        ),
-      ),
-      HttpRouter.add(
-        "GET",
-        "/img/*",
-        withServerTiming(servePhoto(bucket).pipe(Effect.provide(runtime)), "MISS"),
-      ),
-      HttpRouter.add("*", "/api/auth/*", authRoute(auth).pipe(Effect.provide(database))),
-      HttpRouter.add("GET", "/health", health.pipe(Effect.provide(database))),
-      HttpRouter.add(
-        "POST",
-        "/khan-sms",
-        Effect.addFinalizer(() => dispatch).pipe(
-          Effect.andThen(khanSmsRoute(khanSmsSecret)),
-          Effect.tap(() => purgeCatalogCache()),
-          Effect.provide(Layer.merge(services, edgeCache)),
-        ),
-      ),
-      HttpRouter.add(
-        "POST",
-        "/khan-sms/heartbeat",
-        khanHeartbeatRoute(khanSmsSecret).pipe(Effect.provide(services)),
-      ),
-      HttpRouter.add(
-        "GET",
-        "/pay/:code",
-        withServerTiming(paymentLinkRoute(paymentSecret).pipe(Effect.provide(services)), "BYPASS"),
-      ),
-      HttpRouter.add(
-        "*",
-        "/qpay/callback",
-        Effect.addFinalizer(() => dispatch).pipe(
-          Effect.andThen(qpayCallback),
-          Effect.map(HttpServerResponse.setHeader("cache-control", NO_STORE_CACHE_CONTROL)),
-          Effect.tap(() => purgeCatalogCache()),
-          Effect.provide(Layer.merge(services, edgeCache)),
-        ),
-      ),
+      apiRoutes({ auth, bucket, dispatch, khanSmsSecret, paymentSecret, tuWebhookSecret }),
     );
 
-    return {
-      fetch: yield* routes.pipe(Layer.provide(HttpServer.layerServices), HttpRouter.toHttpEffect),
-    };
+    const fetch = (yield* routes.pipe(
+      Layer.provide(HttpServer.layerServices),
+      HttpRouter.toHttpEffect,
+    )).pipe(Effect.provide(Layer.mergeAll(services, edgeCache, runtime)));
+
+    return { fetch };
   }).pipe(
     Effect.provide(
       Layer.mergeAll(

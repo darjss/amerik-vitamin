@@ -16,11 +16,11 @@ import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 
-import { sha256Hex } from "./crypto";
-import { creditTarget, matchesAccount } from "./khan-credit";
-import { loadStoreConfig } from "./store";
+import { sha256Hex } from "../http/crypto";
+import { creditTarget, matchesAccount } from "../domain/khan-credit";
+import { loadStoreConfig } from "../domain/store";
 import * as Match from "effect/Match";
-import { lockOrder, recordPaymentInTx, paidSum } from "./orders";
+import { lockOrder, recordPaymentInTx, paidSum } from "../domain/orders";
 import { tugrik } from "./outbox";
 
 const { orders, payments } = schema;

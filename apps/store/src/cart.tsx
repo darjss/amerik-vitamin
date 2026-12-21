@@ -1,8 +1,7 @@
-import { ProductId } from "@amerik/contracts";
-import type { StoreConfigView, StoreProductCard } from "@amerik/contracts";
+import type { ProductId, StoreConfigView, StoreProductCard } from "@amerik/contracts";
 import { createContext, createStore, useContext } from "solid-js";
 
-import { bundleDiscountPct, roundTo50 } from "./format";
+import { bundleDiscountPct, bundleLineUnitPrice } from "./format";
 
 type CartItem = {
   product: StoreProductCard;
@@ -78,9 +77,17 @@ export const createCartState = () => {
   const totals = (config: StoreConfigView) => {
     const totalBottles = state.items.reduce((sum, item) => sum + item.quantity, 0);
     const subtotal = state.items.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
-    const discountPct = bundleDiscountPct(totalBottles, config);
-    const discountedSubtotal = roundTo50(subtotal * (1 - discountPct / 100));
+
+    const discountedSubtotal = state.items.reduce(
+      (sum, item) =>
+        sum + bundleLineUnitPrice(item.product.price, item.quantity, config) * item.quantity,
+      0,
+    );
+
     const discountAmount = subtotal - discountedSubtotal;
+
+    const maxLineQty = state.items.reduce((max, item) => Math.max(max, item.quantity), 0);
+    const discountPct = bundleDiscountPct(maxLineQty, config);
     const deliveryFee = totalBottles > 0 ? config.deliveryFee : 0;
     const grandTotal = discountedSubtotal + deliveryFee;
 

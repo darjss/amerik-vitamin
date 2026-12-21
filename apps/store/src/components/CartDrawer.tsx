@@ -145,7 +145,7 @@ export function CartDrawer(props: { config?: StoreConfigView }) {
                     </div>
                     <Show when={s().discountAmount > 0}>
                       <div class="flex justify-between text-accent">
-                        <span class="font-medium">Багцын хөнгөлөлт (-{s().discountPct}%)</span>
+                        <span class="font-medium">Багцын хөнгөлөлт</span>
                         <span class="font-semibold tabular-nums">-{money(s().discountAmount)}</span>
                       </div>
                     </Show>

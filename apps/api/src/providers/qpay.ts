@@ -27,7 +27,7 @@ import {
   HttpServerResponse,
 } from "effect/http";
 
-import { owed, recordPayment } from "./orders";
+import { owed, recordPayment } from "../domain/orders";
 
 const { orders, qpayInvoices } = schema;
 

@@ -1,9 +1,13 @@
-import type { StoreConfigView } from "@amerik/contracts";
 import { Show } from "solid-js";
 
+import type { CutoffConfig } from "../format";
 import { formatCutoffTime, money } from "../format";
 
-export function Footer(props: { config?: StoreConfigView }) {
+type FooterConfig = CutoffConfig & {
+  readonly deliveryFee: number;
+};
+
+export function Footer(props: { config?: FooterConfig }) {
   return (
     <footer class="mt-14 border-t border-line bg-surface">
       <div class="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-8 text-[13px] text-ink-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
@@ -22,7 +26,7 @@ export function Footer(props: { config?: StoreConfigView }) {
         <Show when={props.config}>
           {(config) => (
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums">
-              <span>УБ хүргэлт: {money(config().deliveryFee)}</span>
+              <span>Хүргэлт: {money(config().deliveryFee)}</span>
               <span>Өдөр бүр {formatCutoffTime(config())} хүртэл захиалсан бол өнөөдөр</span>
             </div>
           )}

@@ -36,7 +36,7 @@ import {
   HttpServerRequest,
   HttpServerResponse,
 } from "effect/http";
-import { sha256Hex, verifyHmacSha256 } from "./crypto";
+import { sha256Hex, verifyHmacSha256 } from "../http/crypto";
 import {
   deductOrderStockOnce,
   ensureMutable,
@@ -44,7 +44,7 @@ import {
   owed,
   requirePackingLines,
   setStatus,
-} from "./orders";
+} from "../domain/orders";
 
 const { customers, orders, deliveryDispatches } = schema;
 
