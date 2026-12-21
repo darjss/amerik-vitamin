@@ -6,12 +6,20 @@ import { createSignal, createStore, For, Show, snapshot, untrack } from "solid-j
 import CaretRightIcon from "~icons/ph/caret-right-bold";
 import CloseIcon from "~icons/ph/x-bold";
 
-import { ApiClient } from "./api/client";
-import { createWrite } from "./api/solid-effect";
-import { digits, dollars, money, sized, srcset, thousands } from "./format";
-import { FactsTable } from "./products";
-import { Dock, Note, SaveButton } from "./ui";
-import { formText } from "./words";
+import {
+  ApiClient,
+  createWrite,
+  digits,
+  dollars,
+  money,
+  sized,
+  srcset,
+  thousands,
+} from "@amerik/sdk";
+
+import { Dock, Note, SaveButton } from "../../components/Ui";
+import { formText } from "../../lib/words";
+import { FactsTable } from "./ProductsView";
 
 const optionalInt = (text: string) => (digits(text) === "" ? null : Number(digits(text)));
 

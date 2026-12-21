@@ -23,12 +23,19 @@ import CheckCircleIcon from "~icons/ph/check-circle-fill";
 import MoneyIcon from "~icons/ph/money";
 import TruckIcon from "~icons/ph/truck-bold";
 
-import { ApiClient } from "./api/client";
-import { RuntimeContext } from "./api/solid-effect";
-import { digits, failureText, money, offline, thousands } from "./format";
-import { button, cx } from "./styles";
-import { Pill, SaveButton, Segmented, Sheet } from "./ui";
-import { methodText } from "./words";
+import {
+  ApiClient,
+  digits,
+  failureText,
+  money,
+  offline,
+  RuntimeContext,
+  thousands,
+} from "@amerik/sdk";
+
+import { button, cx } from "../../lib/styles";
+import { Pill, SaveButton, Segmented, Sheet } from "../../components/Ui";
+import { methodText } from "../../lib/words";
 
 export const nextStep = (order: { status: OrderStatus; terms: PaymentTerms }) =>
   order.status === "paid" ||

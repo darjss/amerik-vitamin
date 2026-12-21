@@ -16,6 +16,7 @@ This file holds only what no tool can check. When you see the same mistake twice
 
 - How a library works, before reading `node_modules`: [docs/LIBRARIES.md](docs/LIBRARIES.md).
 - Solid components or reactivity: [.agents/skills/solidjs-v2/SKILL.md](.agents/skills/solidjs-v2/SKILL.md), and the diagnostics list in LIBRARIES.
+- UI primitives (`@ui-sdk/solid`): before using ui-sdk, read `node_modules/@ui-sdk/solid/docs/llms.txt` (and `rendering.md` when composing new primitives).
 - Effect workflows, layers or schemas: [.agents/skills/effect/SKILL.md](.agents/skills/effect/SKILL.md). Installed package types win over examples.
 - Writing or reviewing any code (errors, unknown data, types, run edges, database, tests): [docs/CONVENTIONS.md](docs/CONVENTIONS.md).
 - Where code goes, request scope, adding an operation or table: [docs/STRUCTURE.md](docs/STRUCTURE.md).

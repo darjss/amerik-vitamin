@@ -1,3 +1,4 @@
+import { createRuntime, RuntimeContext, serverLayer, WebLayer } from "@amerik/sdk";
 import { isServer } from "@solidjs/web";
 import { createRouter, intentPreload, useLocation } from "@solidjs/router";
 import { fileRoutes } from "@solidjs/router/fs";
@@ -5,13 +6,10 @@ import type { JSX } from "@solidjs/web";
 import { Loading, Show } from "solid-js";
 import { pageRoutes } from "virtual:file-routes";
 
-import { serverLayer } from "./api/binding";
-import { WebLayer } from "./api/client";
-import { createRuntime, RuntimeContext } from "./api/solid-effect";
-import { createHeldSteps, HeldSteps } from "./orders";
-import { ZoomProvider } from "./photos";
-import { AppShell } from "./shell";
-import { ThemeProvider } from "./theme";
+import { ZoomProvider } from "./components/Photos";
+import { AppShell } from "./components/Shell";
+import { ThemeProvider } from "./components/Theme";
+import { createHeldSteps, HeldSteps } from "./features/orders/OrdersView";
 
 import "@fontsource-variable/onest/wght.css";
 import "@fontsource-variable/unbounded/wght.css";

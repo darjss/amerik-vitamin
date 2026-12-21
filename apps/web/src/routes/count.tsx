@@ -13,15 +13,14 @@ import {
 import CheckIcon from "~icons/ph/check-bold";
 import SearchIcon from "~icons/ph/magnifying-glass";
 
-import { ApiClient } from "../api/client";
-import { createWrite, runEffect } from "../api/solid-effect";
-import { matches } from "../format";
-import { Tile } from "../photos";
-import { Stepper, stockText } from "../products";
-import { PageHead } from "../shell";
-import { ListSkeleton } from "../skeletons";
-import { cx } from "../styles";
-import { EmptyState, Failed, Pill, Problem } from "../ui";
+import { ApiClient, createWrite, matches, runEffect } from "@amerik/sdk";
+
+import { Tile } from "../components/Photos";
+import { PageHead } from "../components/Shell";
+import { ListSkeleton } from "../components/Skeletons";
+import { EmptyState, Failed, Pill, Problem } from "../components/Ui";
+import { Stepper, stockText } from "../features/products/ProductsView";
+import { cx } from "../lib/styles";
 
 type Filter = "uncounted" | "diff" | "all";
 

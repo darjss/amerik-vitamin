@@ -26,17 +26,16 @@ import PhoneIcon from "~icons/ph/phone";
 import PlusIcon from "~icons/ph/plus-bold";
 import StoreIcon from "~icons/ph/storefront";
 
-import { ApiClient } from "../../api/client";
-import { createWrite, runEffect } from "../../api/solid-effect";
-import { NavBar } from "../../bars";
-import { Cart } from "../../cart";
-import { digits, matches, money } from "../../format";
-import { Tile } from "../../photos";
-import { GridSkeleton } from "../../skeletons";
-import { cx } from "../../styles";
-import { Dock, Pill, Problem, SaveButton, Segmented } from "../../ui";
-import type { Icon } from "../../ui";
-import { sourceText } from "../../words";
+import { ApiClient, createWrite, digits, matches, money, runEffect } from "@amerik/sdk";
+
+import { NavBar } from "../../components/Bars";
+import { Cart } from "../../components/Cart";
+import { Tile } from "../../components/Photos";
+import { GridSkeleton } from "../../components/Skeletons";
+import { Dock, Pill, Problem, SaveButton, Segmented } from "../../components/Ui";
+import type { Icon } from "../../components/Ui";
+import { cx } from "../../lib/styles";
+import { sourceText } from "../../lib/words";
 
 const sources = [
   ["messenger_human", sourceText.messenger_human, ChatIcon],

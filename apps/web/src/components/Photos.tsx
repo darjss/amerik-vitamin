@@ -1,9 +1,10 @@
 import { createContext, createSignal, Show, useContext } from "solid-js";
 import type { JSX } from "@solidjs/web";
+import { sized, srcset } from "@amerik/sdk";
+import { ProductImage } from "@amerik/ui";
 import CheckIcon from "~icons/ph/check-bold";
 
-import { sized, srcset } from "./format";
-import { cx } from "./styles";
+import { cx } from "../lib/styles";
 
 type Product = { image: string | null; name: string; brand: string; count: number };
 
@@ -74,12 +75,13 @@ export function Tile(props: {
     <>
       <Show when={props.product.image}>
         {(src) => (
-          <img
+          <ProductImage
             src={sized(src(), (props.size ?? 120) * 2)}
             srcset={srcset(src(), props.size ?? 120)}
             alt={`${props.product.brand} ${props.product.name}`}
+            width={props.size ?? 120}
+            height={props.size ?? 120}
             loading="lazy"
-            decoding="async"
           />
         )}
       </Show>

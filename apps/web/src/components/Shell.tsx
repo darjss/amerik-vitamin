@@ -19,10 +19,11 @@ import TruckIcon from "~icons/ph/truck";
 import TruckFillIcon from "~icons/ph/truck-fill";
 import XIcon from "~icons/ph/x-bold";
 
-import { cx } from "./styles";
-import { SCHEMES, useTheme } from "./theme";
-import type { Scheme } from "./theme";
-import type { Icon } from "./ui";
+import { cx } from "../lib/styles";
+import { SCHEMES, useTheme } from "./Theme";
+import type { Scheme } from "./Theme";
+import { Drawer } from "./Ui";
+import type { Icon } from "./Ui";
 
 const NAV_ITEMS: ReadonlyArray<{
   href: string;
@@ -246,65 +247,54 @@ function StylePicker() {
   const { density, pickerOpen, setDensity, setPickerOpen } = useTheme();
 
   return (
-    <Show when={pickerOpen()}>
-      <div
-        class="fixed inset-0 z-50 flex items-end justify-center bg-black/35 lg:items-stretch lg:justify-end"
-        onClick={(event) =>
-          event.target === event.currentTarget ? setPickerOpen(false) : undefined
-        }
-      >
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Өнгө ба загвар"
-          class="flex max-h-[90dvh] w-full max-w-[44rem] flex-col rounded-t-[18px] bg-bg text-ink shadow-2xl lg:h-dvh lg:max-h-none lg:w-[420px] lg:rounded-none"
+    <Drawer
+      open={pickerOpen()}
+      title="Өнгө ба загвар"
+      side="right"
+      onClose={() => setPickerOpen(false)}
+      class="bg-bg p-0"
+    >
+      <header class="flex items-center gap-2 px-4 pt-3 pb-2">
+        <div class="min-w-0 flex-1">
+          <h2 class="text-[19px] font-bold tracking-tight">Өнгө ба загвар</h2>
+          <p class="text-[13px] text-ink-2">Шууд солигдоно · энэ төхөөрөмжид хадгална</p>
+        </div>
+        <button
+          type="button"
+          class="btn btn-ghost btn-icon btn-sm btn-round"
+          aria-label="Хаах"
+          onClick={() => setPickerOpen(false)}
         >
-          <div class="flex justify-center pt-2 lg:hidden">
-            <span class="h-1 w-10 rounded-full bg-line-2" />
-          </div>
-          <header class="flex items-center gap-2 px-4 pt-3 pb-2">
-            <div class="min-w-0 flex-1">
-              <h2 class="text-[19px] font-bold tracking-tight">Өнгө ба загвар</h2>
-              <p class="text-[13px] text-ink-2">Шууд солигдоно · энэ төхөөрөмжид хадгална</p>
-            </div>
+          <XIcon class="size-[19px]" />
+        </button>
+      </header>
+      <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(env(safe-area-inset-bottom)+16px)]">
+        <div class="grid gap-2.5" role="radiogroup" aria-label="Өнгөний схем">
+          <For each={SCHEMES}>{(entry) => <SchemeCard s={entry} />}</For>
+        </div>
+        <div class="mt-5">
+          <p class="label mb-2">Нягтрал</p>
+          <div class="seg seg-full" role="tablist" aria-label="Нягтрал">
             <button
               type="button"
-              class="btn btn-ghost btn-icon btn-sm btn-round"
-              aria-label="Хаах"
-              onClick={() => setPickerOpen(false)}
+              role="tab"
+              aria-selected={density() === "comfy" ? "true" : "false"}
+              onClick={() => setDensity("comfy")}
             >
-              <XIcon class="size-[19px]" />
+              Тав тухтай
             </button>
-          </header>
-          <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(env(safe-area-inset-bottom)+16px)]">
-            <div class="grid gap-2.5" role="radiogroup" aria-label="Өнгөний схем">
-              <For each={SCHEMES}>{(entry) => <SchemeCard s={entry} />}</For>
-            </div>
-            <div class="mt-5">
-              <p class="label mb-2">Нягтрал</p>
-              <div class="seg seg-full" role="tablist" aria-label="Нягтрал">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={density() === "comfy" ? "true" : "false"}
-                  onClick={() => setDensity("comfy")}
-                >
-                  Тав тухтай
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={density() === "compact" ? "true" : "false"}
-                  onClick={() => setDensity("compact")}
-                >
-                  Нягт
-                </button>
-              </div>
-            </div>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={density() === "compact" ? "true" : "false"}
+              onClick={() => setDensity("compact")}
+            >
+              Нягт
+            </button>
           </div>
         </div>
       </div>
-    </Show>
+    </Drawer>
   );
 }
 

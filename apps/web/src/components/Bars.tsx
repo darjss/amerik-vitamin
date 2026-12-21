@@ -3,8 +3,8 @@ import { Loading, Show } from "solid-js";
 import CaretLeftIcon from "~icons/ph/caret-left-bold";
 import MoreIcon from "~icons/ph/dots-three-bold";
 
-import { BottomTabBar } from "./shell";
-import { cx } from "./styles";
+import { BottomTabBar } from "./Shell";
+import { cx } from "../lib/styles";
 
 export function NavBar(props: {
   back: string;

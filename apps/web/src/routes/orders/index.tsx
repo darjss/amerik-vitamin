@@ -22,16 +22,24 @@ import SearchIcon from "~icons/ph/magnifying-glass";
 import PlusIcon from "~icons/ph/plus-bold";
 import WarningIcon from "~icons/ph/warning-circle-fill";
 
-import { ApiClient } from "../../api/client";
-import { createWrite, runEffect } from "../../api/solid-effect";
-import { clock, dayTitle, daysBetween, money, phone } from "../../format";
-import { HeldSteps, nextStep, payment, StepButton } from "../../orders";
-import { Tile } from "../../photos";
-import { PageHead } from "../../shell";
-import { ListSkeleton } from "../../skeletons";
-import { cx } from "../../styles";
-import { EmptyState, Failed, Pill, Problem, Sheet } from "../../ui";
-import { statusText } from "../../words";
+import {
+  ApiClient,
+  clock,
+  createWrite,
+  daysBetween,
+  dayTitle,
+  money,
+  phone,
+  runEffect,
+} from "@amerik/sdk";
+
+import { Tile } from "../../components/Photos";
+import { PageHead } from "../../components/Shell";
+import { ListSkeleton } from "../../components/Skeletons";
+import { EmptyState, Failed, Pill, Problem, Sheet } from "../../components/Ui";
+import { HeldSteps, nextStep, payment, StepButton } from "../../features/orders/OrdersView";
+import { cx } from "../../lib/styles";
+import { statusText } from "../../lib/words";
 
 const views = [
   { key: "to_ship", label: "Илгээх", count: "toShip", input: { queue: "to_ship" } },

@@ -22,10 +22,12 @@ import LinkIcon from "~icons/ph/link-bold";
 import PhoneIcon from "~icons/ph/phone-fill";
 import WarningIcon from "~icons/ph/warning-circle-fill";
 
-import { ApiClient } from "../../api/client";
-import { createWrite, runEffect } from "../../api/solid-effect";
-import { NavBar } from "../../bars";
-import { clock, dayTitle, money, phone } from "../../format";
+import { ApiClient, clock, createWrite, dayTitle, money, phone, runEffect } from "@amerik/sdk";
+
+import { NavBar } from "../../components/Bars";
+import { Tile } from "../../components/Photos";
+import { DetailSkeleton } from "../../components/Skeletons";
+import { createCopied, Dock, Failed, Pill, Problem, Sheet } from "../../components/Ui";
 import {
   EditSheet,
   HeldSteps,
@@ -34,12 +36,9 @@ import {
   PaySheet,
   StepButton,
   Stepper,
-} from "../../orders";
-import { Tile } from "../../photos";
-import { DetailSkeleton } from "../../skeletons";
-import { button, cx, round } from "../../styles";
-import { createCopied, Dock, Failed, Pill, Problem, Sheet } from "../../ui";
-import { methodText, sourceText, statusText } from "../../words";
+} from "../../features/orders/OrdersView";
+import { button, cx, round } from "../../lib/styles";
+import { methodText, sourceText, statusText } from "../../lib/words";
 
 type SheetKind = "menu" | "pay" | "edit" | "cancel";
 

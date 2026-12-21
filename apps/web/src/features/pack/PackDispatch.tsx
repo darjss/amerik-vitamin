@@ -6,9 +6,10 @@ import PackageIcon from "~icons/ph/package-bold";
 import PaperPlaneIcon from "~icons/ph/paper-plane-right-bold";
 import TruckIcon from "~icons/ph/truck-bold";
 
-import { money, phone } from "./format";
-import { cx } from "./styles";
-import { Pill } from "./ui";
+import { money, phone } from "@amerik/sdk";
+
+import { cx } from "../../lib/styles";
+import { Pill } from "../../components/Ui";
 
 export type QueueOrder = PackingQueueResponse["orders"][number];
 

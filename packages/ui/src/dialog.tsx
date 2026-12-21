@@ -1,0 +1,90 @@
+import type { JSX } from "@solidjs/web";
+import {
+  Dialog,
+  DialogBackdrop,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@ui-sdk/solid/dialog";
+import { Show } from "solid-js";
+
+import { cx } from "./cx";
+
+export function Modal(props: {
+  open: boolean;
+  title: string;
+  description?: JSX.Element;
+  onClose: () => void;
+  class?: string;
+  children: JSX.Element;
+}) {
+  return (
+    <Dialog open={props.open} onOpenChange={(nextOpen) => (nextOpen ? undefined : props.onClose())}>
+      <DialogBackdrop class="fixed inset-0 z-40 bg-black/35" />
+      <DialogContent
+        class={cx(
+          "fixed inset-x-4 top-1/2 z-50 mx-auto max-h-[88dvh] w-auto max-w-[32rem] -translate-y-1/2 overflow-y-auto rounded-[var(--radius-lg)] bg-bg p-5 text-ink shadow-2xl outline-none",
+          props.class,
+        )}
+      >
+        <DialogTitle class="pb-3 text-[18px] font-bold tracking-tight">{props.title}</DialogTitle>
+        <Show when={props.description}>
+          {(description) => (
+            <DialogDescription class="-mt-1 pb-4 text-[13.5px] text-ink-2">
+              {description()}
+            </DialogDescription>
+          )}
+        </Show>
+        {props.children}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function Drawer(props: {
+  open: boolean;
+  title: string;
+  prompt?: JSX.Element;
+  onClose: () => void;
+  side?: "bottom" | "right";
+  class?: string;
+  children: JSX.Element;
+}) {
+  const isRight = () => props.side === "right";
+
+  return (
+    <Dialog open={props.open} onOpenChange={(nextOpen) => (nextOpen ? undefined : props.onClose())}>
+      <DialogBackdrop class="fixed inset-0 z-40 bg-black/35" />
+      <DialogContent
+        class={cx(
+          "fixed z-50 m-0 flex max-h-[90dvh] w-full flex-col overflow-y-auto bg-bg text-ink shadow-2xl outline-none",
+          isRight()
+            ? "inset-y-0 right-0 max-w-[420px] rounded-none"
+            : "inset-x-0 bottom-0 mx-auto max-w-[44rem] rounded-t-[18px] px-5 pt-0 pb-[calc(env(safe-area-inset-bottom)+20px)] lg:top-1/2 lg:bottom-auto lg:-translate-y-1/2 lg:rounded-[var(--radius-lg)]",
+          props.class,
+        )}
+      >
+        <Show when={!isRight()}>
+          <div class="mx-auto flex h-6 w-16 items-center justify-center lg:hidden">
+            <span class="block h-1 w-10 rounded-full bg-line-2" />
+          </div>
+        </Show>
+        <DialogTitle
+          class={cx("pt-3 pb-3 text-[18px] font-bold tracking-tight", isRight() && "sr-only")}
+        >
+          {props.title}
+        </DialogTitle>
+        <Show when={props.prompt}>
+          {(prompt) => (
+            <DialogDescription class="-mt-1 pb-4 text-[13.5px] text-ink-2">
+              {prompt()}
+            </DialogDescription>
+          )}
+        </Show>
+        {props.children}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export const Sheet = Drawer;

@@ -13,18 +13,32 @@ import PackageIcon from "~icons/ph/package";
 import BagIcon from "~icons/ph/shopping-bag-open";
 import TagIcon from "~icons/ph/tag";
 
-import { ApiClient } from "../../api/client";
-import { createWrite, runEffect } from "../../api/solid-effect";
-import { NavBar } from "../../bars";
-import { money, sized, srcset, when } from "../../format";
-import { Zoom } from "../../photos";
-import { FactsTable, NumberSheet, StockSheet, stockText, stockTone } from "../../products";
-import type { StockMode } from "../../products";
-import { DetailSkeleton } from "../../skeletons";
-import { button, cx } from "../../styles";
-import { createCopied, Failed, Note, Pill, Problem, SaveButton, Sheet, sheetRow } from "../../ui";
-import type { Icon } from "../../ui";
-import { copyText, formText, reasonText } from "../../words";
+import { ApiClient, createWrite, money, runEffect, sized, srcset, when } from "@amerik/sdk";
+
+import { NavBar } from "../../components/Bars";
+import { Zoom } from "../../components/Photos";
+import { DetailSkeleton } from "../../components/Skeletons";
+import {
+  createCopied,
+  Failed,
+  Note,
+  Pill,
+  Problem,
+  SaveButton,
+  Sheet,
+  sheetRow,
+} from "../../components/Ui";
+import type { Icon } from "../../components/Ui";
+import {
+  FactsTable,
+  NumberSheet,
+  StockSheet,
+  stockText,
+  stockTone,
+} from "../../features/products/ProductsView";
+import type { StockMode } from "../../features/products/ProductsView";
+import { button, cx } from "../../lib/styles";
+import { copyText, formText, reasonText } from "../../lib/words";
 
 type SheetKind = StockMode | "price" | "menu";
 

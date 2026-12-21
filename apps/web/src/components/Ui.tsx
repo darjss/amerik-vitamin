@@ -1,0 +1,115 @@
+import { Unauthorized } from "@amerik/contracts";
+import { Badge, Button, cx, Drawer, EmptyState, Problem as SharedProblem, Sheet } from "@amerik/ui";
+import type { BadgeTone } from "@amerik/ui";
+import type { JSX } from "@solidjs/web";
+import { createEffect, createSignal, createUniqueId, For, Show } from "solid-js";
+import WarningIcon from "~icons/ph/warning-circle-fill";
+
+export type Icon = (props: JSX.SvgSVGAttributes<SVGSVGElement>) => JSX.Element;
+
+export type Tone = BadgeTone;
+
+export { Drawer, EmptyState, Sheet };
+
+export const sheetRow =
+  "relative flex w-full min-h-[50px] items-center gap-3 px-4 py-2.5 text-left text-[15px] transition-colors hover:bg-sunk/60 active:bg-sunk disabled:text-ink-3 [&+&]:border-t [&+&]:border-line [&_svg]:size-5 [&_svg]:flex-none";
+
+export function Note(props: { children: JSX.Element; large?: boolean }) {
+  return (
+    <div class={cx("note", props.large && "px-3.5 py-2.5 text-[14.5px]")}>
+      <WarningIcon class="mt-0.5 size-4 flex-none text-hi-text" />
+      <span class="min-w-0 flex-1">{props.children}</span>
+    </div>
+  );
+}
+
+export function Pill(props: { tone: Tone; children: JSX.Element }) {
+  return <Badge tone={props.tone}>{props.children}</Badge>;
+}
+
+export function Segmented<T extends string>(props: {
+  options: ReadonlyArray<readonly [T, string, Icon?]>;
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  const name = createUniqueId();
+
+  return (
+    <div role="radiogroup" class="seg seg-full">
+      <For each={props.options}>
+        {([value, label, OptionIcon]) => (
+          <label
+            aria-selected={props.value === value ? "true" : "false"}
+            class={cx(
+              "inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[var(--radius)] h-9 px-2 text-[14px] font-semibold transition-colors",
+              props.value === value ? "bg-surface text-ink shadow-xs" : "text-ink-2 hover:text-ink",
+            )}
+          >
+            <input
+              type="radio"
+              name={name}
+              value={value}
+              checked={props.value === value}
+              onChange={() => props.onChange(value)}
+              class="sr-only"
+            />
+            {OptionIcon && <OptionIcon class="size-4 flex-none" />}
+            {label}
+          </label>
+        )}
+      </For>
+    </div>
+  );
+}
+
+export function Failed(props: { text: string | undefined }) {
+  return (
+    <Show when={props.text}>
+      {(text) => <p class="pb-2.5 text-center text-[13.5px] font-medium text-bad">{text()}</p>}
+    </Show>
+  );
+}
+
+export function SaveButton(props: {
+  failed: string | undefined;
+  disabled: boolean;
+  onClick: () => void;
+  children: JSX.Element;
+}) {
+  return (
+    <>
+      <Failed text={props.failed} />
+      <Button variant="primary" wide disabled={props.disabled} onClick={() => props.onClick()}>
+        {props.children}
+      </Button>
+    </>
+  );
+}
+
+export const createCopied = () => {
+  const [copied, setCopied] = createSignal<"copied" | "failed" | undefined>(undefined, {
+    equals: false,
+  });
+
+  createEffect(copied, (state) => {
+    const reset = state === undefined ? undefined : setTimeout(() => setCopied(undefined), 2000);
+
+    return reset === undefined ? undefined : () => clearTimeout(reset);
+  });
+
+  const copy = (text: string) =>
+    navigator.clipboard.writeText(text).then(
+      () => setCopied("copied"),
+      () => setCopied("failed"),
+    );
+
+  return { copied, copy };
+};
+
+export function Problem(props: { error: unknown }) {
+  return <SharedProblem unauthorized={props.error instanceof Unauthorized} />;
+}
+
+export function Dock(props: { children: JSX.Element }) {
+  return <div class="dock grid gap-2">{props.children}</div>;
+}

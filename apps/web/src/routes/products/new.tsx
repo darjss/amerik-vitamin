@@ -25,13 +25,13 @@ import LinkIcon from "~icons/ph/link-bold";
 import PencilIcon from "~icons/ph/pencil-simple";
 import SparkleIcon from "~icons/ph/sparkle";
 
-import { ApiClient } from "../../api/client";
-import { createWrite, runEffect } from "../../api/solid-effect";
-import { NavBar } from "../../bars";
-import { blank, DraftForm } from "../../product-form";
-import { FormSkeleton } from "../../skeletons";
-import { button, cx } from "../../styles";
-import { Failed, Note, Problem } from "../../ui";
+import { ApiClient, createWrite, runEffect } from "@amerik/sdk";
+
+import { NavBar } from "../../components/Bars";
+import { FormSkeleton } from "../../components/Skeletons";
+import { Failed, Note, Problem } from "../../components/Ui";
+import { blank, DraftForm } from "../../features/products/ProductForm";
+import { button, cx } from "../../lib/styles";
 
 const toJpeg = async (file: File) => {
   const bitmap = await createImageBitmap(file);

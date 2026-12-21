@@ -4,10 +4,11 @@ import { createSignal, For, Show, untrack } from "solid-js";
 import MinusIcon from "~icons/ph/minus-bold";
 import PlusIcon from "~icons/ph/plus-bold";
 
-import { digits, money, thousands } from "./format";
-import { cx } from "./styles";
-import { SaveButton, Segmented, Sheet } from "./ui";
-import type { Tone } from "./ui";
+import { digits, money, thousands } from "@amerik/sdk";
+
+import { cx } from "../../lib/styles";
+import { SaveButton, Segmented, Sheet } from "../../components/Ui";
+import type { Tone } from "../../components/Ui";
 
 export const stockText = (stock: number | null) =>
   Match.value(stock).pipe(

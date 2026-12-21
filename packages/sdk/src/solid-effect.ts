@@ -4,9 +4,12 @@ import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import type * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
+import * as Option from "effect/Option";
+import * as Predicate from "effect/Predicate";
 import {
   action,
   createContext,
+  createMemo,
   createOptimistic,
   createSignal,
   onCleanup,
@@ -15,8 +18,8 @@ import {
 } from "solid-js";
 import type { Refreshable } from "solid-js";
 
-import { failureText, offline } from "../format";
 import type { ApiClient } from "./client";
+import { failureText, offline } from "./format";
 
 export type AppServices = ApiClient;
 
@@ -29,6 +32,24 @@ export const createRuntime = <R>(layer: Layer.Layer<R>) => {
   });
 
   return runtime;
+};
+
+const sanitizeCause = (cause: Cause.Cause<unknown>): Error => {
+  const errorOption = Cause.findErrorOption(cause);
+
+  return Option.match(errorOption, {
+    onNone: () => {
+      const squashed = Cause.squash(cause);
+
+      return squashed instanceof Error ? squashed : new Error(String(squashed));
+    },
+    onSome: (error) =>
+      Predicate.isTagged("RpcClientError")(error)
+        ? new Error("Интернэт тасарсан. Дахин оролдоно уу.")
+        : error instanceof Error
+          ? error
+          : new Error(String(error)),
+  });
 };
 
 export const runEffect = <A, E>(effect: Effect.Effect<A, E, AppServices>): AsyncIterable<A> => {
@@ -55,7 +76,7 @@ export const runEffect = <A, E>(effect: Effect.Effect<A, E, AppServices>): Async
 
                     return Cause.hasInterruptsOnly(exit.cause)
                       ? DONE
-                      : Promise.reject(Cause.squash(exit.cause));
+                      : Promise.reject(sanitizeCause(exit.cause));
                   })();
           };
 
@@ -72,6 +93,9 @@ export const runEffect = <A, E>(effect: Effect.Effect<A, E, AppServices>): Async
     },
   };
 };
+
+export const createAsync = <A, E>(effect: () => Effect.Effect<A, E, AppServices>) =>
+  createMemo(() => runEffect(effect()));
 
 export const createWrite = (options: { source?: Refreshable<unknown>; fallback?: string } = {}) => {
   const runtime = useContext(RuntimeContext);
