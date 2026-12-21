@@ -57,6 +57,11 @@ export default function Home() {
             {date().weekday}, {date().date}
           </span>
         }
+        action={
+          <a href="/cockpit" class="btn btn-line btn-sm">
+            Кокпит
+          </a>
+        }
       />
 
       <Errored fallback={(error) => <Problem error={error()} />}>
