@@ -112,10 +112,15 @@ export default function Products() {
       <PageHead
         title="Бараа"
         action={
-          <a href="/products/new" class="btn btn-quiet btn-sm">
-            <PlusIcon class="size-4" />
-            Шинэ
-          </a>
+          <div class="flex items-center gap-1.5">
+            <a href="/count" class="btn btn-line btn-sm">
+              Тоолох
+            </a>
+            <a href="/products/new" class="btn btn-quiet btn-sm">
+              <PlusIcon class="size-4" />
+              Шинэ
+            </a>
+          </div>
         }
       >
         <div class="mt-2 space-y-2 lg:mt-4">

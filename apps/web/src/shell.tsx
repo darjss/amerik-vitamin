@@ -2,10 +2,14 @@ import { useLocation } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import { For, Show } from "solid-js";
 import CheckIcon from "~icons/ph/check-bold";
+import ChartLineUpIcon from "~icons/ph/chart-line-up";
+import ChartLineUpFillIcon from "~icons/ph/chart-line-up-fill";
 import ClipboardListIcon from "~icons/ph/clipboard-text";
 import ClipboardListFillIcon from "~icons/ph/clipboard-text-fill";
 import HouseIcon from "~icons/ph/house";
 import HouseFillIcon from "~icons/ph/house-fill";
+import ListChecksIcon from "~icons/ph/list-checks";
+import ListChecksFillIcon from "~icons/ph/list-checks-fill";
 import PackageIcon from "~icons/ph/package";
 import PackageFillIcon from "~icons/ph/package-fill";
 import PaletteIcon from "~icons/ph/palette";
@@ -31,6 +35,16 @@ const NAV_ITEMS: ReadonlyArray<{
   { href: "/orders", label: "Захиалга", Icon: ClipboardListIcon, Active: ClipboardListFillIcon },
   { href: "/products", label: "Бараа", Icon: PillIcon, Active: PillFillIcon },
   { href: "/arrivals", label: "Ачаа", Icon: TruckIcon, Active: TruckFillIcon },
+];
+
+const QUICK_ITEMS: ReadonlyArray<{
+  href: string;
+  label: string;
+  Icon: Icon;
+  Active: Icon;
+}> = [
+  { href: "/count", label: "Тооллого", Icon: ListChecksIcon, Active: ListChecksFillIcon },
+  { href: "/cockpit", label: "Кокпит", Icon: ChartLineUpIcon, Active: ChartLineUpFillIcon },
 ];
 
 const isCurrent = (pathname: string, href: string) =>
@@ -119,6 +133,24 @@ export function Sidebar() {
           }}
         </For>
       </nav>
+      <div class="hair-t mt-4 pt-4">
+        <div class="flex flex-col gap-0.5">
+          <For each={QUICK_ITEMS}>
+            {(item) => {
+              const active = () => isCurrent(location.pathname, item.href);
+
+              return (
+                <a href={item.href} class="navlink" aria-current={active() ? "page" : undefined}>
+                  <Show when={active()} fallback={<item.Icon class="size-[18px]" />}>
+                    <item.Active class="size-[18px]" />
+                  </Show>
+                  {item.label}
+                </a>
+              );
+            }}
+          </For>
+        </div>
+      </div>
       <div class="mt-auto flex flex-col gap-1 px-1 pt-4">
         <button type="button" class="navlink w-full" onClick={() => setPickerOpen(true)}>
           <PaletteIcon class="size-[18px]" />
