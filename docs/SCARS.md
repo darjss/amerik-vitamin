@@ -55,7 +55,7 @@ Every failure recorded here happened in production on `vit-store`. Before portin
   - Keep `getMoney: 0` **permanently** on TU dispatches (TU drivers never collect cash; COD is Messenger + local `/courier` only).
   - Strip the `AU-` prefix consistently.
   - Verify Dalai v3.2 HMAC signatures within a 5-minute window.
-  - Resolve all three delivery zones (GREEN, YELLOW, RED) plus aimag cargo (*замын унаа*).
+  - Resolve all three delivery zones (GREEN, YELLOW, RED) plus aimag cargo (_замын унаа_).
   - Enforce a unique constraint on `delivery_dispatches(order_id, fingerprint)` in SQL.
 
 ## Scar 06 — Freight cost overstated by ₮29,000 per tub

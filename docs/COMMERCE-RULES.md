@@ -18,6 +18,7 @@ cancel:  from new, paid, or ready_to_pack. Never after shipped.
 - **cancelled**: didn't happen.
 
 **Channel & payment terms split:**
+
 - **Website (`Сайт`)** = **100% prepay only** (QPay + Khan `7435` SMS) → shipped via **TU Delivery (`getMoney: 0`)**. TU drivers never collect cash.
 - **Messenger** = **COD by default** (`Бэлнээр · Курьер`, optional Khan transfer) → shipped via **local `/courier`**, **never TU**. Cash reconciliation is recorded via `Бэлэн мөнгө авсан`.
 - **Manual / phone / walk-in orders** can be COD or prepay.
@@ -64,10 +65,12 @@ cancel:  from new, paid, or ready_to_pack. Never after shipped.
 Every outbound message is written to `shop.outbox` inside the **same Postgres transaction** as the state change, with an idempotency key (`entity_id + event_type`). Rolled-back writes never ping. Failed sends retry up to 50 times (~4h) before flagging Axiom.
 
 **Telegram (Admin / Owner):**
+
 - **ON:** Website paid orders, Messenger order creation (once items + address + phone are captured), payment confirmations, unmatched Khan `7435` SMS, oversold stock (`stock < 0` crossing once), bot handoff/cancel/refund, forwarding iPhone silent `>2h` (09:00–22:00 UB), Mom packing shortage (`Тавиур дээр алга`), and the 08:00 UB daily morning digest.
 - **Silenced:** unpaid website abandoned checkouts.
 
 **Customer (WeSend SMS / Messenger):**
+
 - **Payment confirmed:** 1 message on the buyer's own channel with order `#` and delivery window.
 - **Dispatched to TU / Courier:** 1 message when Mom taps `TU руу илгээх` or `Курьерт өгсөн`.
 - **Abandoned `/pay/:order`:** 1 WeSend SMS reminder at **30 min** if still unpaid, guarded by **09:00–21:30 UB quiet hours**.
@@ -89,7 +92,7 @@ Every outbound message is written to `shop.outbox` inside the **same Postgres tr
 ## Prices, delivery fee, and bundles
 
 - **Prices are whole integers in `₮`.** Supplier prices are integers in USD cents, with the FX rate stored on the supplier order.
-- **Delivery fee:** **flat `7,000₮` on ALL deliveries** — both Ulaanbaatar and aimag (aimag parcels go to *замын унаа*). **No free delivery threshold.** Read from `shop.store_config` (never hardcoded).
+- **Delivery fee:** **flat `7,000₮` on ALL deliveries** — both Ulaanbaatar and aimag (aimag parcels go to _замын унаа_). **No free delivery threshold.** Read from `shop.store_config` (never hardcoded).
 - **Cutoff time:** `13:00` Ulaanbaatar time, read from `shop.store_config`.
 - **Storefront bundles:** 2 bottles **`8% off`**, 3-month supply **`12% off`**.
 - **A line keeps the price it was ordered at.** Changing a product's price later never touches old orders.
