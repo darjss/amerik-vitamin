@@ -11,8 +11,8 @@ import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import { HttpBody, HttpServerRequest, HttpServerResponse } from "effect/http";
 
-import { webOrigin } from "../infra/stage";
-import { constantTimeEqual } from "./crypto";
+import { webOrigin } from "../../infra/stage";
+import { constantTimeEqual } from "../http/crypto";
 
 const authConfig = Config.all({
   secret: Config.Redacted("BETTER_AUTH_SECRET"),

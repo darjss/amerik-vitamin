@@ -9,8 +9,8 @@ import * as Redacted from "effect/Redacted";
 import * as Base64Url from "effect/encoding/Base64Url";
 import { sha256Hex, randomCode, signHmacSha256, verifyHmacSha256 } from "./crypto";
 import { PRIVATE_NO_STORE_CACHE_CONTROL } from "./edge-cache";
-import { lockOrder, paidSum } from "./orders";
-import { loadStoreConfig } from "./store";
+import { lockOrder, paidSum } from "../domain/orders";
+import { loadStoreConfig } from "../domain/store";
 
 const { orderLines, orders, products, qpayInvoices } = schema;
 

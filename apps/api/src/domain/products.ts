@@ -5,13 +5,14 @@ import { and, asc, desc, eq, gte, inArray, isNull, or, sum } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
+import { sold30ByProduct, sold30Since } from "./sold30";
+
 const { brands, categories, orders, products, stockMoves, supplierOrderLines } = schema;
 
 export const listProducts = Effect.fn("listProducts")(function* listProducts() {
   const db = yield* Database;
-  const since = DateTime.toDateUtc(DateTime.subtract(yield* DateTime.now, { days: 30 }));
 
-  const [rows, soldRows] = yield* Effect.all([
+  const [rows, soldByProduct] = yield* Effect.all([
     db
       .select({
         id: products.id,
@@ -29,19 +30,8 @@ export const listProducts = Effect.fn("listProducts")(function* listProducts() {
       .from(products)
       .innerJoin(brands, eq(brands.id, products.brandId))
       .orderBy(asc(brands.name), asc(products.name)),
-    db
-      .select({
-        productId: stockMoves.productId,
-        change: sum(stockMoves.change).mapWith(Number),
-      })
-      .from(stockMoves)
-      .where(and(eq(stockMoves.reason, "sale"), gte(stockMoves.createdAt, since)))
-      .groupBy(stockMoves.productId),
+    sold30ByProduct(),
   ]).pipe(dieOnDatabaseError);
-
-  const soldByProduct = new Map<ProductId, number>(
-    soldRows.map((row) => [row.productId, Math.max(0, -(row.change ?? 0))]),
-  );
 
   return rows.map(({ images, ...product }) => ({
     ...product,
@@ -106,7 +96,7 @@ export const getProduct = Effect.fn("getProduct")(function* getProduct(productId
     .limit(MOVES_SHOWN)
     .pipe(dieOnDatabaseError);
 
-  const since = DateTime.toDateUtc(DateTime.subtract(yield* DateTime.now, { days: 30 }));
+  const since = yield* sold30Since();
 
   const [sold] = yield* db
     .select({ change: sum(stockMoves.change).mapWith(Number) })

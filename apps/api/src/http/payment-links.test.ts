@@ -13,12 +13,12 @@ import * as Scope from "effect/Scope";
 import * as TestClock from "effect/testing/TestClock";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 
-import { authenticateServiceToken } from "./auth.ts";
-import { placeOrder } from "./orders.ts";
+import { authenticateServiceToken } from "../providers/auth.ts";
+import { placeOrder } from "../domain/orders.ts";
 import { createPaymentLink, resolvePaymentLink } from "./payment-links.ts";
-import { receiveStock } from "./stock.ts";
-import { subscribeRestockWaitlist } from "./store.ts";
-import { getStoreProduct, placeStoreOrder, searchStoreProducts } from "./storefront.ts";
+import { receiveStock } from "../domain/stock.ts";
+import { subscribeRestockWaitlist } from "../domain/store.ts";
+import { getStoreProduct, placeStoreOrder, searchStoreProducts } from "../domain/storefront.ts";
 
 const secret = Redacted.make("test-only-key");
 

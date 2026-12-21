@@ -5,7 +5,7 @@ import { noUnscopedEffectPromiseRule } from "./no-unscoped-effect-promise.ts";
 new RuleTester().run("no-unscoped-effect-promise", noUnscopedEffectPromiseRule, {
   valid: [
     {
-      filename: "/repo/apps/api/src/crypto.ts",
+      filename: "/repo/apps/api/src/http/crypto.ts",
       code: 'Effect.promise(() => crypto.subtle.digest("SHA-256", data));',
     },
     {

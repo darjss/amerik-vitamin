@@ -40,7 +40,7 @@ import * as RpcServer from "effect/rpc/RpcServer";
 import * as TestClock from "effect/testing/TestClock";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 
-import { Drafts, servePhoto } from "./drafts.ts";
+import { Drafts, servePhoto } from "../providers/drafts.ts";
 import {
   CATALOG_CACHE_CONTROL,
   CATALOG_CACHE_TAG,
@@ -69,7 +69,7 @@ import {
   listStoreCatalog,
   placeStoreOrder,
   searchStoreProducts,
-} from "./storefront.ts";
+} from "../domain/storefront.ts";
 
 const PAYMENT_SECRET = Redacted.make("edge-cache-test-secret");
 

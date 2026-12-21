@@ -3,16 +3,16 @@ import { defineRule } from "vite-plus/lint/plugins";
 export const noUnscopedEffectPromiseRule = defineRule({
   meta: {
     type: "problem",
-    docs: { description: "Disallow Effect.promise outside apps/api/src/crypto.ts." },
+    docs: { description: "Disallow Effect.promise outside apps/api/src/http/crypto.ts." },
     messages: {
       unscopedEffectPromise:
-        "Do not use `Effect.promise` outside `apps/api/src/crypto.ts`. Use `HttpClient`, `Effect.tryPromise`, or Effect-native APIs.",
+        "Do not use `Effect.promise` outside `apps/api/src/http/crypto.ts`. Use `HttpClient`, `Effect.tryPromise`, or Effect-native APIs.",
     },
   },
   create(context) {
     const filename = context.filename.replaceAll("\\", "/");
 
-    if (filename.endsWith("/apps/api/src/crypto.ts")) return {};
+    if (filename.endsWith("/apps/api/src/http/crypto.ts")) return {};
 
     return {
       CallExpression(node) {
