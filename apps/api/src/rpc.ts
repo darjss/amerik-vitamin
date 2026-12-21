@@ -19,8 +19,15 @@ import {
 } from "./packing";
 import { dispatchTuBatch } from "./tu-delivery";
 import { listUnmatchedKhanCredits, assignKhanCredit } from "./khan-sms";
-import { createPaymentLink } from "./payment-links";
+import { createPaymentLink, resolvePaymentLink } from "./payment-links";
 import { loadStoreConfig, subscribeRestockWaitlist } from "./store";
+import {
+  createQPayForLink,
+  getStoreProduct,
+  listStoreCatalog,
+  placeStoreOrder,
+  searchStoreProducts,
+} from "./storefront";
 import { Api, CurrentUser, HideDefects } from "@amerik/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -48,6 +55,10 @@ import {
 import { countStock, receiveStock } from "./stock";
 import { closeBatch, getBatch, listBatches, receiveBatch } from "./supply";
 
+class StorefrontSecret extends Context.Service<StorefrontSecret, Redacted.Redacted<string>>()(
+  "amerik/StorefrontSecret",
+) {}
+
 export const domainServices = (secret: Redacted.Redacted<string>) =>
   Layer.effectContext(
     Effect.gen(function* services() {
@@ -56,6 +67,7 @@ export const domainServices = (secret: Redacted.Redacted<string>) =>
       const provide = Effect.provideService(Database, database);
 
       return Context.empty().pipe(
+        Context.add(StorefrontSecret, secret),
         Context.add(
           OrderService,
           OrderService.of({
@@ -202,6 +214,14 @@ export const ApiHandlers = Api.toLayer({
   getDraft: ({ draftId }) => withActor(() => getDraft(draftId)),
   storeConfig: () => loadStoreConfig(),
   subscribeRestockWaitlist: (input) => subscribeRestockWaitlist(input),
+  listStoreCatalog: () => listStoreCatalog(),
+  getStoreProduct: ({ slug }) => getStoreProduct(slug),
+  searchStoreProducts: ({ query }) => searchStoreProducts(query),
+  placeStoreOrder: (input) => StorefrontSecret.use((secret) => placeStoreOrder(input, secret)),
+  resolvePaymentLink: ({ code }) =>
+    StorefrontSecret.use((secret) => resolvePaymentLink(code, secret)),
+  createQPayForLink: ({ code }) =>
+    StorefrontSecret.use((secret) => createQPayForLink(code, secret)),
 });
 
 export const HideDefectsLive = Layer.succeed(

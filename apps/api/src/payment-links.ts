@@ -17,45 +17,51 @@ const { paymentLinks } = schema;
 
 const LINK_TTL_DAYS = 7;
 
+export const createPaymentLinkInTx = Effect.fn("createPaymentLinkInTx")(
+  function* createPaymentLinkInTx(orderId: OrderId, secret: Redacted.Redacted<string>) {
+    const db = yield* Database;
+    yield* lockOrder(orderId);
+    const nowDt = yield* DateTime.now;
+    const nowDate = DateTime.toDateUtc(nowDt);
+
+    const [latest] = yield* db
+      .select()
+      .from(paymentLinks)
+      .where(
+        and(
+          eq(paymentLinks.orderId, orderId),
+          or(isNull(paymentLinks.expiresAt), gt(paymentLinks.expiresAt, nowDate)),
+        ),
+      )
+      .orderBy(desc(paymentLinks.createdAt))
+      .limit(1);
+
+    const existing = latest && /^[A-Za-z0-9_-]{24}$/u.test(latest.code) ? latest : undefined;
+    const nonce = existing?.code ?? (yield* randomCode);
+    const id = existing?.id ?? (yield* newId(PaymentLinkId));
+
+    const expiresAt =
+      existing === undefined
+        ? DateTime.toDateUtc(DateTime.add(nowDt, { days: LINK_TTL_DAYS }))
+        : existing.expiresAt;
+
+    const signature = Base64Url.encode(yield* signHmacSha256(Redacted.value(secret), nonce));
+    const tokenHash = yield* sha256Hex(signature);
+    yield* db
+      .insert(paymentLinks)
+      .values({ id, orderId, code: nonce, tokenHash, expiresAt, createdAt: nowDate })
+      .onConflictDoUpdate({ target: paymentLinks.id, set: { tokenHash } })
+      .pipe(Effect.when(Effect.succeed(existing?.tokenHash !== tokenHash)));
+
+    return { id, code: `${nonce}.${signature}`, expiresAt };
+  },
+);
+
 export const createPaymentLink = Effect.fn("createPaymentLink")(function* createPaymentLink(
   orderId: OrderId,
   secret: Redacted.Redacted<string>,
 ) {
-  const db = yield* Database;
-  yield* lockOrder(orderId);
-  const nowDt = yield* DateTime.now;
-  const nowDate = DateTime.toDateUtc(nowDt);
-
-  const [latest] = yield* db
-    .select()
-    .from(paymentLinks)
-    .where(
-      and(
-        eq(paymentLinks.orderId, orderId),
-        or(isNull(paymentLinks.expiresAt), gt(paymentLinks.expiresAt, nowDate)),
-      ),
-    )
-    .orderBy(desc(paymentLinks.createdAt))
-    .limit(1);
-
-  const existing = latest && /^[A-Za-z0-9_-]{24}$/u.test(latest.code) ? latest : undefined;
-  const nonce = existing?.code ?? (yield* randomCode);
-  const id = existing?.id ?? (yield* newId(PaymentLinkId));
-
-  const expiresAt =
-    existing === undefined
-      ? DateTime.toDateUtc(DateTime.add(nowDt, { days: LINK_TTL_DAYS }))
-      : existing.expiresAt;
-
-  const signature = Base64Url.encode(yield* signHmacSha256(Redacted.value(secret), nonce));
-  const tokenHash = yield* sha256Hex(signature);
-  yield* db
-    .insert(paymentLinks)
-    .values({ id, orderId, code: nonce, tokenHash, expiresAt, createdAt: nowDate })
-    .onConflictDoUpdate({ target: paymentLinks.id, set: { tokenHash } })
-    .pipe(Effect.when(Effect.succeed(existing?.tokenHash !== tokenHash)));
-
-  return { id, code: `${nonce}.${signature}`, expiresAt };
+  return yield* createPaymentLinkInTx(orderId, secret);
 }, transaction);
 
 export const resolvePaymentLink = Effect.fn("resolvePaymentLink")(function* resolvePaymentLink(

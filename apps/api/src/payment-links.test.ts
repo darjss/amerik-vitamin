@@ -1,23 +1,39 @@
-import { BrandId, CategoryId, ProductId, QPayInvoiceId } from "@amerik/contracts";
+import { BrandId, CategoryId, Phone, ProductId, QPayInvoiceId } from "@amerik/contracts";
 import { Database, schema } from "@amerik/db";
 import { testDatabase } from "@amerik/db/testing";
+import { eq } from "drizzle-orm";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Redacted from "effect/Redacted";
 import * as Scope from "effect/Scope";
 import * as TestClock from "effect/testing/TestClock";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 
-import * as Redacted from "effect/Redacted";
-
+import { authenticateServiceToken } from "./auth.ts";
 import { placeOrder } from "./orders.ts";
 import { createPaymentLink, resolvePaymentLink } from "./payment-links.ts";
+import { receiveStock } from "./stock.ts";
+import { subscribeRestockWaitlist } from "./store.ts";
+import { getStoreProduct, placeStoreOrder, searchStoreProducts } from "./storefront.ts";
 
 const secret = Redacted.make("test-only-key");
 
-const { brands, categories, orderLines, orders, outbox, payments, products, qpayInvoices } = schema;
+const {
+  brands,
+  categories,
+  orderLines,
+  orders,
+  outbox,
+  payments,
+  products,
+  qpayInvoices,
+  restockWaitlists,
+  slugHistory,
+} = schema;
 
 const { paymentLinks } = schema;
 
@@ -29,6 +45,7 @@ describe("payment-links", () => {
   let scope: Scope.Closeable;
   let db: typeof Database.Service;
   let productId: ProductId;
+  let magProductId: ProductId;
   let config: typeof schema.storeConfig.$inferSelect;
 
   const run = <A, E>(
@@ -64,6 +81,7 @@ describe("payment-links", () => {
     const brandId = BrandId.make("01940000-2000-7123-8000-000000000001");
     const categoryId = CategoryId.make("01940000-2000-7123-8000-000000000002");
     productId = ProductId.make("01940000-2000-7123-8000-000000000003");
+    magProductId = ProductId.make("01940000-2000-7123-8000-000000000004");
     const createdAt = DateTime.toDateUtc(DateTime.makeUnsafe(FIXED_ISO));
 
     await Effect.runPromise(
@@ -86,24 +104,49 @@ describe("payment-links", () => {
     );
 
     await Effect.runPromise(
-      db.insert(products).values({
-        id: productId,
-        brandId,
-        categoryId,
-        line: "D3",
-        count: 120,
-        form: "softgel",
-        name: "Vitamin D3 120",
-        nameMn: "Витамин D3 120",
-        slug: "paylink-d3-120",
-        price: 45000,
-        stock: 10,
-        createdAt,
+      db.insert(products).values([
+        {
+          id: productId,
+          brandId,
+          categoryId,
+          line: "D3",
+          count: 120,
+          form: "softgel",
+          name: "Vitamin D3 120",
+          nameMn: "Витамин D3 120",
+          slug: "paylink-d3-120",
+          price: 45000,
+          stock: 10,
+          createdAt,
+        },
+        {
+          id: magProductId,
+          brandId,
+          categoryId,
+          line: "Magnesium",
+          count: 90,
+          form: "capsule",
+          name: "Magnesium Glycinate 90",
+          nameMn: "Магни глицинат 90",
+          slug: "paylink-magnesium-90",
+          price: 50000,
+          stock: 0,
+          createdAt,
+        },
+      ]),
+    );
+
+    await Effect.runPromise(
+      db.insert(slugHistory).values({
+        slug: "old-magnesium-slug",
+        productId: magProductId,
       }),
     );
   });
 
   beforeEach(async () => {
+    await Effect.runPromise(db.delete(restockWaitlists));
+    await Effect.runPromise(db.delete(schema.stockMoves));
     await Effect.runPromise(db.delete(paymentLinks));
     await Effect.runPromise(db.delete(qpayInvoices));
     await Effect.runPromise(db.delete(outbox));
@@ -111,6 +154,9 @@ describe("payment-links", () => {
     await Effect.runPromise(db.delete(schema.orderEvents));
     await Effect.runPromise(db.delete(orderLines));
     await Effect.runPromise(db.delete(orders));
+    await Effect.runPromise(
+      db.update(products).set({ stock: 0 }).where(eq(products.id, magProductId)),
+    );
   });
 
   afterAll(async () => {
@@ -175,5 +221,109 @@ describe("payment-links", () => {
     expect(Exit.isFailure(wrongKey)).toBe(true);
     const expiredExit = await runExit(resolvePaymentLink(expiredCode, secret), AFTER_EXPIRY_ISO);
     expect(Exit.isFailure(expiredExit)).toBe(true);
+  });
+
+  it("places storefront orders with bundle discounts, delivery fee, payment link, and zero telegram outbox", async () => {
+    const order2 = await run(
+      placeStoreOrder(
+        {
+          phone: Phone.make("99112233"),
+          fulfillment: "courier",
+          lines: [{ productId, quantity: 2 }],
+        },
+        secret,
+      ),
+    );
+
+    const unit2 = Math.round((45000 * (100 - config.bundle2DiscountPct)) / 100);
+    expect(order2.deliveryFee).toBe(config.deliveryFee);
+    expect(order2.discountTotal).toBe((45000 - unit2) * 2);
+    expect(order2.total).toBe(unit2 * 2 + config.deliveryFee);
+
+    const resolved = await run(resolvePaymentLink(order2.paymentCode, secret));
+    expect(resolved.order.id).toBe(order2.orderId);
+    expect(resolved.order.total).toBe(order2.total);
+
+    const order3 = await run(
+      placeStoreOrder(
+        {
+          phone: Phone.make("99112234"),
+          fulfillment: "pickup",
+          lines: [{ productId, quantity: 3 }],
+        },
+        secret,
+      ),
+    );
+
+    const unit3 = Math.round((45000 * (100 - config.bundle3DiscountPct)) / 100);
+    expect(order3.deliveryFee).toBe(0);
+    expect(order3.discountTotal).toBe((45000 - unit3) * 3);
+    expect(order3.total).toBe(unit3 * 3);
+
+    const outboxRows = await Effect.runPromise(db.select().from(outbox));
+    expect(outboxRows).toHaveLength(0);
+  });
+
+  it("supports storefront product lookup, slug redirects, and Mongolian-English search synonyms", async () => {
+    const active = await run(getStoreProduct("paylink-magnesium-90"));
+    expect(active._tag).toBe("Product");
+
+    const redirect = await run(getStoreProduct("old-magnesium-slug"));
+    expect(redirect._tag).toBe("Redirect");
+    expect("targetSlug" in redirect ? redirect.targetSlug : null).toBe("paylink-magnesium-90");
+
+    const matches = await run(searchStoreProducts("магни"));
+    expect(matches.map((item) => item.id)).toContain(magProductId);
+  });
+
+  it("authenticates valid service tokens and rejects invalid tokens", async () => {
+    const token = Option.some(Redacted.make("svc-secret-123"));
+
+    const accepted = await Effect.runPromise(
+      authenticateServiceToken(token, {
+        "x-service-token": "svc-secret-123",
+        "x-actor": "messenger-bot",
+      }),
+    );
+
+    expect(accepted).toBe("messenger-bot@amerikvitamin.mn");
+
+    const legacyHeader = await Effect.runPromise(
+      authenticateServiceToken(token, {
+        "x-admin-bot-token": "svc-secret-123",
+        "x-actor": "unknown-actor",
+      }),
+    );
+
+    expect(legacyHeader).toBe("service@amerikvitamin.mn");
+
+    const rejected = await Effect.runPromise(
+      authenticateServiceToken(token, {
+        "x-service-token": "wrong-token",
+        "x-actor": "telegram-admin",
+      }),
+    );
+
+    expect(rejected).toBeNull();
+  });
+
+  it("wakes restock waitlist once when receiveStock crosses from 0 to positive", async () => {
+    await run(subscribeRestockWaitlist({ productId: magProductId, phone: Phone.make("88112233") }));
+
+    await run(receiveStock({ productId: magProductId, received: 5 }, "admin"));
+    await run(receiveStock({ productId: magProductId, received: 3 }, "admin"));
+
+    const waitlistRows = await Effect.runPromise(
+      db.select().from(restockWaitlists).where(eq(restockWaitlists.productId, magProductId)),
+    );
+
+    expect(waitlistRows).toHaveLength(1);
+    expect(waitlistRows[0]?.notifiedAt).not.toBeNull();
+
+    const notified = await Effect.runPromise(
+      db.select().from(outbox).where(eq(outbox.kind, "restock_waitlist")),
+    );
+
+    expect(notified).toHaveLength(1);
   });
 });

@@ -9,26 +9,45 @@ const { brands, categories, orders, products, stockMoves, supplierOrderLines } =
 
 export const listProducts = Effect.fn("listProducts")(function* listProducts() {
   const db = yield* Database;
+  const since = DateTime.toDateUtc(DateTime.subtract(yield* DateTime.now, { days: 30 }));
 
-  const rows = yield* db
-    .select({
-      id: products.id,
-      name: products.name,
-      nameMn: products.nameMn,
-      brand: brands.name,
-      count: products.count,
-      form: products.form,
-      images: products.images,
-      price: products.price,
-      stock: products.stock,
-      archivedAt: products.archivedAt,
-    })
-    .from(products)
-    .innerJoin(brands, eq(brands.id, products.brandId))
-    .orderBy(asc(brands.name), asc(products.name))
-    .pipe(dieOnDatabaseError);
+  const [rows, soldRows] = yield* Effect.all([
+    db
+      .select({
+        id: products.id,
+        name: products.name,
+        nameMn: products.nameMn,
+        brand: brands.name,
+        count: products.count,
+        form: products.form,
+        images: products.images,
+        price: products.price,
+        cost: products.cost,
+        stock: products.stock,
+        archivedAt: products.archivedAt,
+      })
+      .from(products)
+      .innerJoin(brands, eq(brands.id, products.brandId))
+      .orderBy(asc(brands.name), asc(products.name)),
+    db
+      .select({
+        productId: stockMoves.productId,
+        change: sum(stockMoves.change).mapWith(Number),
+      })
+      .from(stockMoves)
+      .where(and(eq(stockMoves.reason, "sale"), gte(stockMoves.createdAt, since)))
+      .groupBy(stockMoves.productId),
+  ]).pipe(dieOnDatabaseError);
 
-  return rows.map(({ images, ...product }) => ({ ...product, image: images[0] ?? null }));
+  const soldByProduct = new Map<ProductId, number>(
+    soldRows.map((row) => [row.productId, Math.max(0, -(row.change ?? 0))]),
+  );
+
+  return rows.map(({ images, ...product }) => ({
+    ...product,
+    image: images[0] ?? null,
+    sold30: soldByProduct.get(product.id) ?? 0,
+  }));
 });
 
 const MOVES_SHOWN = 30;

@@ -52,3 +52,27 @@ export const verifyHmacSha256 = (
 export const randomCode = Effect.sync(() =>
   Base64Url.encode(crypto.getRandomValues(new Uint8Array(18))),
 );
+
+export const constantTimeEqual = (expected: string, provided: string) =>
+  Effect.promise(async () => {
+    const key = await crypto.subtle.importKey(
+      "raw",
+      crypto.getRandomValues(new Uint8Array(32)),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"],
+    );
+
+    const [expectedMac, providedMac] = await Promise.all([
+      crypto.subtle.sign("HMAC", key, encoder.encode(expected)),
+      crypto.subtle.sign("HMAC", key, encoder.encode(provided)),
+    ]);
+
+    const a = new Uint8Array(expectedMac);
+    const b = new Uint8Array(providedMac);
+    let diff = a.length ^ b.length;
+
+    for (let i = 0; i < a.length; i += 1) diff |= (a[i] ?? 0) ^ (b[i] ?? 0);
+
+    return diff === 0;
+  });

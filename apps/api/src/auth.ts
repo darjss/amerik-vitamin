@@ -6,20 +6,47 @@ import * as Config from "effect/Config";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import { HttpBody, HttpServerRequest, HttpServerResponse } from "effect/http";
 
 import { webOrigin } from "../infra/stage";
+import { constantTimeEqual } from "./crypto";
 
 const authConfig = Config.all({
   secret: Config.Redacted("BETTER_AUTH_SECRET"),
   googleClientId: Config.String("GOOGLE_CLIENT_ID"),
   googleClientSecret: Config.Redacted("GOOGLE_CLIENT_SECRET"),
+  serviceToken: Config.Redacted("API_SERVICE_TOKEN").pipe(Config.option),
   admins: Config.Array(Schema.Trim, "DASHBOARD_EMAILS").pipe(
     Config.map((emails) => new Set(emails.map((email) => email.toLowerCase()))),
   ),
 });
+
+const SERVICE_ACTORS = new Set(["messenger-bot", "telegram-admin", "ops-cli"]);
+
+const resolveServiceActor = (header: string | undefined) =>
+  header !== undefined && SERVICE_ACTORS.has(header) ? header : "service";
+
+export const authenticateServiceToken = Effect.fn("Auth.serviceToken")(
+  function* authenticateServiceToken(
+    serviceToken: Option.Option<Redacted.Redacted<string>>,
+    headers: Readonly<Record<string, string | undefined>>,
+  ) {
+    const providedToken = headers["x-service-token"] ?? headers["x-admin-bot-token"];
+
+    const matched = yield* Option.match(serviceToken, {
+      onNone: () => Effect.succeed(false),
+      onSome: (expected) =>
+        providedToken === undefined
+          ? Effect.succeed(false)
+          : constantTimeEqual(Redacted.value(expected), providedToken),
+    });
+
+    return matched ? `${resolveServiceActor(headers["x-actor"])}@amerikvitamin.mn` : null;
+  },
+);
 
 export const authSettings = Effect.gen(function* authSettings() {
   return { ...(yield* authConfig), baseURL: yield* webOrigin };
@@ -109,18 +136,26 @@ export const AuthenticatedLive = (settings: AuthSettings) =>
 
       return Authenticated.of(
         Effect.fn("Authenticated")(function* authenticate(effect, { headers }) {
-          const found = yield* nativeCall(() =>
+          const sessionAuth = nativeCall(() =>
             auth.api.getSession({
               headers: new Headers(headers),
               query: { disableRefresh: true, disableCookieCache: true },
             }),
+          ).pipe(
+            Effect.flatMap((found) =>
+              found === null || !isAdmin(settings, found.user)
+                ? Effect.fail(new Unauthorized())
+                : Effect.provideService(effect, CurrentUser, {
+                    email: found.user.email.toLowerCase(),
+                  }),
+            ),
           );
 
-          return yield* found === null || !isAdmin(settings, found.user)
-            ? Effect.fail(new Unauthorized())
-            : Effect.provideService(effect, CurrentUser, {
-                email: found.user.email.toLowerCase(),
-              });
+          const serviceEmail = yield* authenticateServiceToken(settings.serviceToken, headers);
+
+          return yield* serviceEmail !== null
+            ? Effect.provideService(effect, CurrentUser, { email: serviceEmail })
+            : sessionAuth;
         }),
       );
     }),

@@ -18,6 +18,8 @@ import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 
+import { wakeRestockWaitlist } from "./store";
+
 const { brands, products, supplierOrderLines, supplierOrders } = schema;
 
 export const importSupplierOrders = Effect.fn("importSupplierOrders")(
@@ -334,6 +336,12 @@ export const receiveBatch = Effect.fn("receiveBatch")(function* receiveBatch(
       );
   }
 
+  const [beforeProduct] = yield* db
+    .select({ stock: products.stock })
+    .from(products)
+    .where(eq(products.id, input.productId))
+    .for("update");
+
   const moved = yield* moveStock({
     productId: input.productId,
     change: input.received,
@@ -342,7 +350,10 @@ export const receiveBatch = Effect.fn("receiveBatch")(function* receiveBatch(
     actor,
   });
 
-  return { received: input.received, stock: moved.stock ?? input.received };
+  const nextStock = moved.stock ?? input.received;
+  yield* wakeRestockWaitlist(input.productId, beforeProduct?.stock ?? null, nextStock);
+
+  return { received: input.received, stock: nextStock };
 }, transaction);
 
 export const closeBatch = Effect.fn("closeBatch")(function* closeBatch(input: CloseBatch) {
