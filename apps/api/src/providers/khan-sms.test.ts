@@ -17,7 +17,7 @@ import {
   ingestKhanSms,
   recordDeviceHeartbeat,
 } from "./khan-sms.ts";
-import { markShipped, placeOrder, recordPayment } from "./orders.ts";
+import { markShipped, placeOrder, recordPayment } from "../domain/orders.ts";
 import { dispatchOutbox } from "./outbox.ts";
 import { MetaCapiPort, TelegramPort, WeSendPort } from "@amerik/core";
 

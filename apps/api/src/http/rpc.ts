@@ -10,33 +10,33 @@ import {
 import { Database } from "@amerik/db";
 import type * as Redacted from "effect/Redacted";
 import * as Context from "effect/Context";
-import { handoffToCourier, collectCourierCash } from "./courier";
+import { handoffToCourier, collectCourierCash } from "../domain/courier";
 import {
   listPackingQueue,
   markOrderReadyToPack,
   setPackingTick,
   flagPackingShortage,
-} from "./packing";
-import { dispatchTuBatch } from "./tu-delivery";
-import { listUnmatchedKhanCredits, assignKhanCredit } from "./khan-sms";
+} from "../domain/packing";
+import { dispatchTuBatch } from "../providers/tu-delivery";
+import { listUnmatchedKhanCredits, assignKhanCredit } from "../providers/khan-sms";
 import { createPaymentLink, resolvePaymentLink } from "./payment-links";
-import { loadStoreConfig, subscribeRestockWaitlist } from "./store";
+import { loadStoreConfig, subscribeRestockWaitlist } from "../domain/store";
 import {
   createQPayForLink,
   getStoreProduct,
   listStoreCatalog,
   placeStoreOrder,
   searchStoreProducts,
-} from "./storefront";
+} from "../domain/storefront";
 import { Api, CurrentUser, HideDefects } from "@amerik/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
-import { findCustomer } from "./customers";
+import { findCustomer } from "../domain/customers";
 import { EdgeCache, purgeCatalogCache } from "./edge-cache";
 import { pingDatabase } from "./health";
-import { getOrder, home, listOrders, orderCounts } from "./inbox";
+import { getOrder, home, listOrders, orderCounts } from "../domain/inbox";
 import {
   cancelOrder,
   editOrder,
@@ -44,8 +44,8 @@ import {
   markShipped,
   placeOrder,
   recordPayment,
-} from "./orders";
-import { getDraft, startDraft } from "./drafts";
+} from "../domain/orders";
+import { getDraft, startDraft } from "../providers/drafts";
 import {
   archiveProduct,
   catalogOptions,
@@ -53,9 +53,9 @@ import {
   getProduct,
   listProducts,
   setPrice,
-} from "./products";
-import { countStock, receiveStock } from "./stock";
-import { closeBatch, getBatch, listBatches, receiveBatch } from "./supply";
+} from "../domain/products";
+import { countStock, receiveStock } from "../domain/stock";
+import { closeBatch, getBatch, listBatches, receiveBatch } from "../domain/supply";
 
 class StorefrontSecret extends Context.Service<StorefrontSecret, Redacted.Redacted<string>>()(
   "amerik/StorefrontSecret",

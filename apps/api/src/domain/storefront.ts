@@ -4,34 +4,25 @@ import {
   OrderEventId,
   OrderId,
   type PlaceStoreOrder,
-  type ProductId,
   ProductUnavailable,
   QPayUnavailable,
   StoreProductNotFound,
 } from "@amerik/contracts";
 import { QPayPort } from "@amerik/core";
 import { customerByPhone, Database, dieOnDatabaseError, schema, transaction } from "@amerik/db";
-import { and, asc, eq, gte, inArray, isNull, sum } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import type * as Redacted from "effect/Redacted";
 
-import { createPaymentLinkInTx, resolvePaymentLink } from "./payment-links";
-import { createQPayInvoice } from "./qpay";
+import { createPaymentLinkInTx, resolvePaymentLink } from "../http/payment-links";
+import { createQPayInvoice } from "../providers/qpay";
+import { sold30ByProduct, sold30Since, sold30Subquery } from "./sold30";
 import { loadStoreConfig } from "./store";
 
-const {
-  brands,
-  categories,
-  orderEvents,
-  orderLines,
-  orders,
-  products,
-  productTwins,
-  slugHistory,
-  stockMoves,
-} = schema;
+const { brands, categories, orderEvents, orderLines, orders, products, productTwins, slugHistory } =
+  schema;
 
 const SYNONYM_PAIRS: ReadonlyArray<readonly [string, string]> = [
   ["магни", "magnesium"],
@@ -88,46 +79,6 @@ const cardColumns = {
   dailyUnits: products.dailyUnits,
 };
 
-const sold30Subquery = (db: typeof Database.Service, since: Date) =>
-  db
-    .select({
-      productId: stockMoves.productId,
-      change: sum(stockMoves.change).mapWith(Number).as("sold_change"),
-    })
-    .from(stockMoves)
-    .where(and(eq(stockMoves.reason, "sale"), gte(stockMoves.createdAt, since)))
-    .groupBy(stockMoves.productId)
-    .as("sold30");
-
-const sold30ForProducts = Effect.fn("sold30ForProducts")(function* sold30ForProducts(
-  productIds: ReadonlyArray<ProductId>,
-) {
-  const db = yield* Database;
-  const since = DateTime.toDateUtc(DateTime.subtract(yield* DateTime.now, { days: 30 }));
-
-  const rows =
-    productIds.length === 0
-      ? []
-      : yield* db
-          .select({
-            productId: stockMoves.productId,
-            change: sum(stockMoves.change).mapWith(Number),
-          })
-          .from(stockMoves)
-          .where(
-            and(
-              eq(stockMoves.reason, "sale"),
-              gte(stockMoves.createdAt, since),
-              inArray(stockMoves.productId, productIds),
-            ),
-          )
-          .groupBy(stockMoves.productId);
-
-  return new Map<ProductId, number>(
-    rows.map((row) => [row.productId, Math.max(0, -(row.change ?? 0))]),
-  );
-});
-
 const bundleUnitPrice = (basePrice: number, qty: number, bundle2Pct: number, bundle3Pct: number) =>
   qty >= 3
     ? Math.round((basePrice * (100 - bundle3Pct)) / 100)
@@ -137,7 +88,7 @@ const bundleUnitPrice = (basePrice: number, qty: number, bundle2Pct: number, bun
 
 export const listStoreCatalog = Effect.fn("listStoreCatalog")(function* listStoreCatalog() {
   const db = yield* Database;
-  const since = DateTime.toDateUtc(DateTime.subtract(yield* DateTime.now, { days: 30 }));
+  const since = yield* sold30Since();
   const sold30 = sold30Subquery(db, since);
 
   const [productRows, brandRows, categoryRows, twinRows, storeConfig] = yield* Effect.all(
@@ -249,7 +200,7 @@ export const getStoreProduct = Effect.fn("getStoreProduct")(function* getStorePr
                       isNull(products.archivedAt),
                     ),
                   ),
-            sold30ForProducts([product.id, ...twinIds]),
+            sold30ByProduct([product.id, ...twinIds]),
           ],
           { concurrency: 2 },
         ).pipe(dieOnDatabaseError);
@@ -294,7 +245,7 @@ export const searchStoreProducts = Effect.fn("searchStoreProducts")(function* se
 ) {
   const db = yield* Database;
   const terms = expandQueryTerms(query);
-  const since = DateTime.toDateUtc(DateTime.subtract(yield* DateTime.now, { days: 30 }));
+  const since = yield* sold30Since();
   const sold30 = sold30Subquery(db, since);
 
   const productRows = yield* db
