@@ -1,212 +1,61 @@
 import { Unauthorized } from "@amerik/contracts";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createSignal, createUniqueId, For, Show } from "solid-js";
-import { css } from "styled-system/css";
 import WarningIcon from "~icons/ph/warning-circle-fill";
 
-import { button } from "./styles";
+import { button, cx } from "./styles";
 
 export type Icon = (props: JSX.SvgSVGAttributes<SVGSVGElement>) => JSX.Element;
 
-export const top = css.raw({ pt: "calc(env(safe-area-inset-top) + 14px)" });
+export const top = "pt-[calc(env(safe-area-inset-top)+10px)]";
 
-export const muted = css.raw({ color: "inkMuted" });
+export const muted = "text-ink-3";
 
-export const sub = css.raw({ textStyle: "subhead", color: "inkMuted" });
+export const sub = "text-[13.5px] text-ink-2";
 
-export const section = css.raw({ px: "20px", mt: "34px" });
+export const section = "mt-5";
 
-export const sectionHead = css.raw({
-  display: "flex",
-  alignItems: "baseline",
-  justifyContent: "space-between",
-  mb: "14px",
-});
+export const sectionHead = "flex items-baseline justify-between mb-2.5";
 
-export const appear = css.raw({
-  animation: "appear .25s ease-out",
-  _motionReduce: { animation: "none" },
-});
+export const appear = "enter";
 
-export const spinner = css.raw({
-  flex: "none",
-  width: "22px",
-  height: "22px",
-  borderRadius: "50%",
-  border: "3px solid {colors.line}",
-  borderTopColor: "ink",
-  animation: "spin 0.9s linear infinite",
-  _motionReduce: { animation: "none" },
-});
+export const panel = "card overflow-hidden";
 
-export const panel = css.raw({
-  bg: "card",
-  borderRadius: "14px",
-  boxShadow: "card",
-  overflow: "hidden",
-});
+export const hairline = "relative [&+&]:border-t [&+&]:border-line";
 
-export const hairline = css.raw({
-  position: "relative",
-  "& + &": {
-    _before: {
-      content: '""',
-      position: "absolute",
-      zIndex: 1,
-      top: 0,
-      left: "16px",
-      right: 0,
-      height: "1px",
-      bg: "line",
-    },
-  },
-});
+export const oneLine = "min-w-0 truncate";
 
-export const oneLine = css.raw({
-  minWidth: 0,
-  whiteSpace: "nowrap",
-  overflow: "hidden",
-  textOverflow: "ellipsis",
-});
+export const sheetRow =
+  "relative flex w-full min-h-[50px] items-center gap-3 px-4 py-2.5 text-left text-[15px] transition-colors hover:bg-sunk/60 active:bg-sunk disabled:text-ink-3 [&+&]:border-t [&+&]:border-line [&_svg]:size-5 [&_svg]:flex-none";
 
-export const sheetRow = css.raw(hairline, {
-  display: "flex",
-  alignItems: "center",
-  gap: "14px",
-  width: "100%",
-  minHeight: "52px",
-  px: "16px",
-  textStyle: "body",
-  textAlign: "left",
-  cursor: "pointer",
-  transition: "background-color 120ms ease",
-  _active: { bg: "fill" },
-  _disabled: { color: "inkMuted", cursor: "default" },
-  "& svg": { flex: "none", fontSize: "22px" },
-});
+export const groupHead =
+  "flex items-baseline gap-2 mt-5 mb-2 mx-0.5 text-[14.5px] font-bold [&_small]:ml-auto [&_small]:text-[12.5px] [&_small]:font-semibold [&_small]:text-ink-3";
 
-export const groupHead = css.raw({
-  display: "flex",
-  alignItems: "baseline",
-  gap: "8px",
-  mt: "20px",
-  mb: "8px",
-  mx: "2px",
-  textStyle: "headline",
-  fontWeight: "700",
-  "& small": { ml: "auto", textStyle: "subhead", fontWeight: "500", color: "inkMuted" },
-});
+export const field = "input";
 
-export const frosted = css.raw({
-  bg: "page/84",
-  backdropFilter: "blur(16px) saturate(160%)",
-});
-
-export const glassBar = css.raw(frosted, {
-  position: "sticky",
-  top: 0,
-  zIndex: 5,
-  px: "14px",
-  pt: "calc(env(safe-area-inset-top) + 8px)",
-  pb: "8px",
-});
-
-export const chipRow = css.raw({
-  display: "flex",
-  gap: "8px",
-  px: "16px",
-  py: "4px",
-  overflowX: "auto",
-  scrollbarWidth: "none",
-});
-
-export const field = css.raw({
-  width: "100%",
-  bg: "card",
-  borderRadius: "12px",
-  boxShadow: "inset 0 0 0 1px {colors.line}",
-  px: "14px",
-  py: "12px",
-  textStyle: "body",
-  color: "ink",
-  outline: "none",
-  _focus: { boxShadow: "inset 0 0 0 2px {colors.ink}" },
-});
-
-export const searchBox = css.raw({
-  height: "42px",
-  borderRadius: "12px",
-  bg: "fill",
-  display: "flex",
-  alignItems: "center",
-  gap: "8px",
-  px: "12px",
-  color: "inkMuted",
-  "& svg": { fontSize: "18px", flex: "none" },
-  "& input": {
-    flex: 1,
-    minWidth: 0,
-    bg: "transparent",
-    outline: "none",
-    color: "ink",
-    textStyle: "body",
-    _placeholder: { color: "inkMuted" },
-  },
-});
+export const searchBox = "field";
 
 export function Note(props: { children: JSX.Element; large?: boolean }) {
   return (
-    <div
-      class={css(
-        {
-          display: "flex",
-          gap: "8px",
-          alignItems: "flex-start",
-          px: "12px",
-          py: "10px",
-          borderRadius: "12px",
-          bg: "waitBg",
-          color: "waitInk",
-          textStyle: "subhead",
-          fontWeight: "600",
-          textAlign: "left",
-          "& svg": { fontSize: "19px", color: "wait", flex: "none" },
-        },
-        props.large && { textStyle: "body", px: "14px", py: "12px" },
-      )}
-    >
-      <WarningIcon />
-      <span>{props.children}</span>
+    <div class={cx("note", props.large && "px-3.5 py-2.5 text-[14.5px]")}>
+      <WarningIcon class="mt-0.5 size-4 flex-none text-hi-text" />
+      <span class="min-w-0 flex-1">{props.children}</span>
     </div>
   );
 }
 
-const pillBase = css.raw({
-  display: "inline-flex",
-  alignItems: "center",
-  gap: "5px",
-  flex: "none",
-  height: "26px",
-  px: "10px",
-  borderRadius: "13px",
-  textStyle: "footnote",
-  fontWeight: "600",
-  whiteSpace: "nowrap",
-  fontVariantNumeric: "tabular-nums",
-  "& svg": { fontSize: "14px" },
-});
+const pillToneClasses = {
+  owe: "pill-bad",
+  ok: "pill-ok",
+  wait: "pill-warn",
+  accent: "pill-accent",
+  neutral: "",
+} as const;
 
-export const tones = {
-  owe: css.raw({ bg: "oweBg", color: "owe" }),
-  ok: css.raw({ bg: "okBg", color: "ok" }),
-  wait: css.raw({ bg: "waitBg", color: "wait" }),
-  neutral: css.raw({ bg: "fill", color: "ink" }),
-};
-
-export type Tone = keyof typeof tones;
+export type Tone = keyof typeof pillToneClasses;
 
 export function Pill(props: { tone: Tone; children: JSX.Element }) {
-  return <span class={css(pillBase, tones[props.tone])}>{props.children}</span>;
+  return <span class={cx("pill", pillToneClasses[props.tone])}>{props.children}</span>;
 }
 
 export function Segmented<T extends string>(props: {
@@ -216,63 +65,15 @@ export function Segmented<T extends string>(props: {
 }) {
   const name = createUniqueId();
 
-  const index = () => props.options.findIndex(([value]) => value === props.value);
-
   return (
-    <div
-      role="radiogroup"
-      class={css({
-        position: "relative",
-        display: "grid",
-        gridAutoFlow: "column",
-        gridAutoColumns: "1fr",
-        height: "44px",
-        p: "3px",
-        borderRadius: "12px",
-        bg: "fill",
-      })}
-    >
-      <span
-        class={css({
-          position: "absolute",
-          top: "3px",
-          bottom: "3px",
-          left: "3px",
-          borderRadius: "9px",
-          bg: "card",
-          boxShadow: "card",
-          transition: "transform 250ms {easings.move}",
-          _motionReduce: { transition: "none" },
-        })}
-        style={{
-          width: `calc((100% - 6px) / ${props.options.length})`,
-          transform: `translateX(${index() * 100}%)`,
-        }}
-      />
+    <div role="radiogroup" class="seg seg-full">
       <For each={props.options}>
         {([value, label, OptionIcon]) => (
           <label
-            class={css(
-              {
-                position: "relative",
-                zIndex: 1,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: "6px",
-                textStyle: "body",
-                fontWeight: "600",
-                color: "inkMuted",
-                cursor: "pointer",
-                transition: "color .2s ease",
-                "& svg": { fontSize: "18px" },
-                "&:has(:focus-visible)": {
-                  outline: "2px solid {colors.ink}",
-                  outlineOffset: "-2px",
-                  borderRadius: "9px",
-                },
-              },
-              props.value === value && { color: "ink" },
+            aria-selected={props.value === value ? "true" : "false"}
+            class={cx(
+              "inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[var(--radius)] h-9 px-2 text-[14px] font-semibold transition-colors",
+              props.value === value ? "bg-surface text-ink shadow-xs" : "text-ink-2 hover:text-ink",
             )}
           >
             <input
@@ -281,9 +82,9 @@ export function Segmented<T extends string>(props: {
               value={value}
               checked={props.value === value}
               onChange={() => props.onChange(value)}
-              class={css({ srOnly: true })}
+              class="sr-only"
             />
-            {OptionIcon && <OptionIcon />}
+            {OptionIcon && <OptionIcon class="size-4 flex-none" />}
             {label}
           </label>
         )}
@@ -295,11 +96,7 @@ export function Segmented<T extends string>(props: {
 export function Failed(props: { text: string | undefined }) {
   return (
     <Show when={props.text}>
-      {(text) => (
-        <p class={css({ pb: "12px", color: "owe", textStyle: "subhead", textAlign: "center" })}>
-          {text()}
-        </p>
-      )}
+      {(text) => <p class="pb-2.5 text-center text-[13.5px] font-medium text-bad">{text()}</p>}
     </Show>
   );
 }
@@ -317,7 +114,7 @@ export function SaveButton(props: {
         type="button"
         disabled={props.disabled}
         onClick={() => props.onClick()}
-        class={button({ tone: "butter", wide: true })}
+        class={button({ tone: "primary", wide: true })}
       >
         {props.children}
       </button>
@@ -349,18 +146,16 @@ export function Problem(props: { error: unknown }) {
   const unauthorized = () => props.error instanceof Unauthorized;
 
   return (
-    <div class={css(panel, { m: "16px", p: "20px", display: "grid", gap: "14px" })}>
+    <div class="card m-4 grid gap-3.5 p-5">
       <Show when={unauthorized()} fallback={<p>Ачаалж чадсангүй. Дахин оролдоно уу.</p>}>
         <p>Дахин нэвтэрнэ үү.</p>
-        <a href="/login" class={button({ tone: "butter" })}>
+        <a href="/login" class={button({ tone: "primary" })}>
           Нэвтрэх
         </a>
       </Show>
     </div>
   );
 }
-
-export const sheetPrompt = css.raw(sub, { pb: "18px", mt: "-10px" });
 
 export function Sheet(props: {
   open: boolean;
@@ -383,65 +178,36 @@ export function Sheet(props: {
       }}
       onClose={() => (props.open ? props.onClose() : undefined)}
       onClick={(event) => (event.target === dialog ? dialog.close() : undefined)}
-      class={css({
-        mt: "auto",
-        mx: 0,
-        mb: 0,
-        width: "100%",
-        maxWidth: "100%",
-        bg: "page",
-        color: "ink",
-        border: "none",
-        borderRadius: "20px 20px 0 0",
-        boxShadow: "0 -8px 30px oklch(0.2 0.02 60 / .12)",
-        p: "0 20px calc(env(safe-area-inset-bottom) + 20px)",
-        "&::backdrop": { bg: "scrim" },
-      })}
+      class="mx-auto mt-auto mb-0 w-full max-w-[44rem] rounded-t-[18px] border-0 bg-bg px-5 pt-0 pb-[calc(env(safe-area-inset-bottom)+20px)] text-ink shadow-2xl backdrop:bg-black/35 lg:my-auto lg:rounded-[var(--radius-lg)]"
     >
       <button
         type="button"
         aria-label="Хаах"
         onClick={() => dialog?.close()}
-        class={css({
-          display: "block",
-          mx: "auto",
-          width: "60px",
-          height: "22px",
-          cursor: "pointer",
-          _after: {
-            content: '""',
-            display: "block",
-            width: "38px",
-            height: "5px",
-            mx: "auto",
-            borderRadius: "3px",
-            bg: "line",
-          },
-        })}
-      />
-      <h2 class={css({ textStyle: "headline", pt: "6px", pb: "18px" })}>{props.title}</h2>
-      <Show when={props.prompt}>{(prompt) => <div class={css(sheetPrompt)}>{prompt()}</div>}</Show>
+        class="mx-auto flex h-6 w-16 items-center justify-center lg:hidden"
+      >
+        <span class="block h-1 w-10 rounded-full bg-line-2" />
+      </button>
+      <h2 class="pt-3 pb-3 text-[18px] font-bold tracking-tight">{props.title}</h2>
+      <Show when={props.prompt}>
+        {(prompt) => <div class="-mt-1 pb-4 text-[13.5px] text-ink-2">{prompt()}</div>}
+      </Show>
       {props.children}
     </dialog>
   );
 }
 
 export function Dock(props: { children: JSX.Element }) {
+  return <div class="dock grid gap-2">{props.children}</div>;
+}
+
+export function EmptyState(props: { title: string; note?: string; children?: JSX.Element }) {
   return (
-    <div
-      class={css(frosted, {
-        position: "fixed",
-        zIndex: 10,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        display: "grid",
-        gap: "10px",
-        px: "max(16px, calc((100% - 608px) / 2))",
-        pt: "12px",
-        pb: "calc(env(safe-area-inset-bottom) + 16px)",
-      })}
-    >
+    <div class="flex flex-col items-center gap-1.5 px-6 py-10 text-center">
+      <p class="font-semibold text-ink">{props.title}</p>
+      <Show when={props.note}>
+        <p class="max-w-xs text-[14px] text-ink-2">{props.note}</p>
+      </Show>
       {props.children}
     </div>
   );

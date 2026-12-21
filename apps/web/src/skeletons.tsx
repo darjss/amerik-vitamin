@@ -1,148 +1,54 @@
-import { Repeat, Show } from "solid-js";
-import { css } from "styled-system/css";
-
-import { panel } from "./ui";
-
-const bone = css.raw({
-  display: "block",
-  flex: "none",
-  borderRadius: "10px",
-  backgroundImage:
-    "linear-gradient(90deg, {colors.fill} 30%, {colors.card} 50%, {colors.fill} 70%)",
-  backgroundAttachment: "fixed",
-  backgroundSize: "200% 100%",
-  animation: "shimmer 1.6s ease-in-out infinite",
-  _motionReduce: { animation: "none" },
-});
-
-const delayed = css.raw({
-  animation: "appear .3s ease-out .15s both",
-  _motionReduce: { animation: "none" },
-});
-
-function Bone(props: { width: string; height: string; round?: boolean }) {
+export function HomeSkeleton() {
   return (
-    <span
-      class={css(bone)}
-      style={{
-        width: props.width,
-        height: props.height,
-        "border-radius": props.round ? "999px" : undefined,
-      }}
-    />
-  );
-}
-
-function Row(props: { tile: number }) {
-  return (
-    <div
-      class={css({ display: "flex", alignItems: "center", gap: "12px", px: "12px", py: "10px" })}
-    >
-      <span
-        class={css(bone, { borderRadius: "6px" })}
-        style={{ width: `${props.tile}px`, height: `${props.tile}px` }}
-      />
-      <div class={css({ flex: 1, display: "grid", gap: "7px" })}>
-        <Bone width="82%" height="16px" />
-        <Bone width="46%" height="13px" />
-        <Bone width="84px" height="26px" round />
-      </div>
-      <Bone width="64px" height="44px" round />
+    <div class="grid gap-3 pt-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:gap-5">
+      <div class="skeleton h-44 rounded-[var(--radius-lg)]" />
+      <div class="skeleton h-32 rounded-[var(--radius-lg)]" />
+      <div class="skeleton h-52 rounded-[var(--radius-lg)]" />
+      <div class="skeleton h-52 rounded-[var(--radius-lg)]" />
     </div>
   );
 }
 
 export function ListSkeleton() {
   return (
-    <div class={css(delayed, panel, { mt: "12px" })} aria-busy="true">
-      <Repeat count={7}>{() => <Row tile={76} />}</Repeat>
+    <div class="card divide overflow-hidden">
+      <div class="skeleton m-4 h-16" />
+      <div class="skeleton m-4 h-16" />
+      <div class="skeleton m-4 h-16" />
+      <div class="skeleton m-4 h-16" />
     </div>
   );
 }
 
-export function DetailSkeleton(props: { photo?: boolean }) {
+export function DetailSkeleton() {
   return (
-    <div class={css(delayed)} aria-busy="true">
-      <div class={css({ display: "flex", justifyContent: "space-between", px: "14px", pt: "8px" })}>
-        <Bone width="44px" height="44px" round />
-        <Bone width="44px" height="44px" round />
-      </div>
-      <div class={css({ display: "grid", gap: "12px", px: "20px", pt: "14px" })}>
-        <Show when={props.photo}>
-          <span
-            class={css(bone, { borderRadius: "22px", width: "min(78vw, 340px)", aspectRatio: "1" })}
-          />
-        </Show>
-        <Bone width="72%" height="30px" />
-        <Bone width="40%" height="18px" />
-      </div>
-      <div class={css({ display: "grid", gap: "14px", px: "16px", pt: "22px" })}>
-        <span class={css(bone, { borderRadius: "22px", height: "96px" })} />
-        <div class={css({ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "10px" })}>
-          <Repeat count={4}>
-            {() => <span class={css(bone, { borderRadius: "18px", height: "76px" })} />}
-          </Repeat>
-        </div>
-        <span class={css(bone, { borderRadius: "22px", height: "180px" })} />
-      </div>
-    </div>
-  );
-}
-
-export function HomeSkeleton() {
-  return (
-    <div class={css(delayed)} aria-busy="true">
-      <div class={css({ px: "20px", pt: "28px" })}>
-        <Bone width="70%" height="34px" />
-      </div>
-      <div class={css(panel, { mx: "16px", mt: "20px", p: "20px", display: "grid", gap: "14px" })}>
-        <Bone width="50%" height="22px" />
-        <div class={css({ display: "flex", gap: "10px" })}>
-          <Repeat count={3}>
-            {() => (
-              <span class={css(bone, { borderRadius: "17px", width: "68px", height: "68px" })} />
-            )}
-          </Repeat>
-        </div>
-        <Bone width="100%" height="52px" round />
-      </div>
-      <div class={css({ display: "grid", gap: "4px", px: "16px", pt: "24px" })}>
-        <Repeat count={3}>{() => <Row tile={56} />}</Repeat>
-      </div>
+    <div class="grid gap-3 pt-4">
+      <div class="skeleton h-12 rounded-[var(--radius-lg)]" />
+      <div class="skeleton h-40 rounded-[var(--radius-lg)]" />
+      <div class="skeleton h-56 rounded-[var(--radius-lg)]" />
     </div>
   );
 }
 
 export function GridSkeleton() {
   return (
-    <div
-      class={css(delayed, { px: "16px", pt: "28px", display: "grid", gap: "14px" })}
-      aria-busy="true"
-    >
-      <Bone width="100%" height="46px" round />
-      <div class={css({ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "12px" })}>
-        <Repeat count={9}>
-          {() => <span class={css(bone, { borderRadius: "20px", aspectRatio: "1" })} />}
-        </Repeat>
-      </div>
+    <div class="grid grid-cols-3 gap-3 pt-4">
+      <div class="skeleton aspect-square rounded-[var(--radius)]" />
+      <div class="skeleton aspect-square rounded-[var(--radius)]" />
+      <div class="skeleton aspect-square rounded-[var(--radius)]" />
+      <div class="skeleton aspect-square rounded-[var(--radius)]" />
+      <div class="skeleton aspect-square rounded-[var(--radius)]" />
+      <div class="skeleton aspect-square rounded-[var(--radius)]" />
     </div>
   );
 }
 
-export function FormSkeleton(props: { fields?: number }) {
+export function FormSkeleton() {
   return (
-    <div
-      class={css(delayed, { display: "grid", gap: "16px", px: "20px", pt: "20px" })}
-      aria-busy="true"
-    >
-      <Repeat count={props.fields ?? 5}>
-        {() => (
-          <div class={css({ display: "grid", gap: "8px" })}>
-            <Bone width="30%" height="14px" />
-            <Bone width="100%" height="48px" />
-          </div>
-        )}
-      </Repeat>
+    <div class="grid gap-3 pt-4">
+      <div class="skeleton h-12 rounded-[var(--radius)]" />
+      <div class="skeleton h-28 rounded-[var(--radius-lg)]" />
+      <div class="skeleton h-20 rounded-[var(--radius-lg)]" />
     </div>
   );
 }

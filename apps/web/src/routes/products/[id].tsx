@@ -5,7 +5,6 @@ import * as DateTime from "effect/DateTime";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { createMemo, createSignal, Errored, For, Loading, Show, useContext } from "solid-js";
-import { css } from "styled-system/css";
 import ArchiveIcon from "~icons/ph/archive";
 import CaretRightIcon from "~icons/ph/caret-right-bold";
 import CopyIcon from "~icons/ph/copy-bold";
@@ -22,46 +21,12 @@ import { Zoom } from "../../photos";
 import { FactsTable, NumberSheet, StockSheet, stockText, stockTone } from "../../products";
 import type { StockMode } from "../../products";
 import { DetailSkeleton } from "../../skeletons";
-import { button, press } from "../../styles";
-import {
-  appear,
-  createCopied,
-  Failed,
-  groupHead,
-  hairline,
-  Note,
-  panel,
-  Pill,
-  Problem,
-  SaveButton,
-  Sheet,
-  sheetRow,
-  sub,
-  tones,
-} from "../../ui";
+import { button, cx } from "../../styles";
+import { createCopied, Failed, Note, Pill, Problem, SaveButton, Sheet, sheetRow } from "../../ui";
 import type { Icon } from "../../ui";
 import { copyText, formText, reasonText } from "../../words";
 
 type SheetKind = StockMode | "price" | "menu";
-
-const row = css.raw(hairline, {
-  display: "flex",
-  alignItems: "center",
-  gap: "12px",
-  width: "100%",
-  minHeight: "52px",
-  px: "16px",
-  py: "10px",
-  textAlign: "left",
-  fontVariantNumeric: "tabular-nums",
-});
-
-const tapRow = css.raw(row, {
-  cursor: "pointer",
-  transition: "background-color 120ms ease",
-  _active: { bg: "fill" },
-  "& > svg": { flex: "none", fontSize: "16px", color: "inkMuted" },
-});
 
 export default function ProductPage() {
   const params = useParams();
@@ -100,10 +65,10 @@ export default function ProductPage() {
   };
 
   return (
-    <main class={css({ maxWidth: "640px", mx: "auto", pb: "60px" })}>
+    <div class="pb-16 lg:max-w-[760px]">
       <Errored fallback={(error) => <Problem error={error()} />}>
-        <Loading fallback={<DetailSkeleton photo />}>
-          <div class={css(appear)}>
+        <Loading fallback={<DetailSkeleton />}>
+          <div class="enter">
             <NavBar
               back={back()}
               backLabel="Бараа"
@@ -111,7 +76,7 @@ export default function ProductPage() {
               onMore={() => open("menu")}
             />
 
-            <div class={css({ px: "16px" })}>
+            <div class="space-y-4">
               <Gallery product={product()} />
               <Heading product={product()} />
               <StockPanel product={product()} onOpen={open} />
@@ -174,7 +139,7 @@ export default function ProductPage() {
           </div>
         </Loading>
       </Errored>
-    </main>
+    </div>
   );
 }
 
@@ -185,46 +150,18 @@ function Gallery(props: { product: ProductDetail }) {
   return (
     <Show
       when={props.product.images.length > 0}
-      fallback={
-        <div
-          class={css(panel, {
-            mt: "6px",
-            height: "160px",
-            display: "grid",
-            placeItems: "center",
-            color: "inkMuted",
-          })}
-        >
-          Зураггүй
-        </div>
-      }
+      fallback={<div class="card grid h-40 place-items-center bg-white text-ink-3">Зураггүй</div>}
     >
-      <div
-        class={css(panel, {
-          mt: "6px",
-          display: "flex",
-          overflowX: "auto",
-          scrollSnapType: "x mandatory",
-          scrollbarWidth: "none",
-        })}
-      >
+      <div class="card scroll-x flex snap-x snap-mandatory bg-white">
         <For each={props.product.images}>
           {(src, index) => (
             <button
               type="button"
               aria-label={`Зураг ${index() + 1} томоор харах`}
               onClick={() => zoom({ ...props.product, image: src })}
-              class={css(
-                {
-                  flex: "none",
-                  width: "100%",
-                  height: "300px",
-                  p: "16px",
-                  scrollSnapAlign: "start",
-                  cursor: "zoom-in",
-                  "& img": { width: "100%", height: "100%", objectFit: "contain" },
-                },
-                several() && { width: "80%", px: "8px" },
+              class={cx(
+                "h-[280px] flex-none cursor-zoom-in snap-start p-4",
+                several() ? "w-[80%]" : "w-full",
               )}
             >
               <img
@@ -233,6 +170,7 @@ function Gallery(props: { product: ProductDetail }) {
                 alt={`${props.product.brand} ${props.product.name}`}
                 loading={index() === 0 ? "eager" : "lazy"}
                 decoding="async"
+                class="h-full w-full object-contain"
               />
             </button>
           )}
@@ -244,66 +182,45 @@ function Gallery(props: { product: ProductDetail }) {
 
 function Heading(props: { product: ProductDetail }) {
   return (
-    <div class={css({ px: "4px", pt: "16px" })}>
+    <div class="px-1">
       <Show when={props.product.archivedAt !== null}>
-        <div class={css({ mb: "8px" })}>
+        <div class="mb-2">
           <Pill tone="neutral">
-            <ArchiveIcon />
+            <ArchiveIcon class="size-3.5" />
             Архивласан
           </Pill>
         </div>
       </Show>
-      <h1
-        class={css({
-          fontSize: "22px",
-          lineHeight: "28px",
-          fontWeight: "700",
-          letterSpacing: "-0.01em",
-          textWrap: "balance",
-        })}
-      >
-        {props.product.nameMn}
-      </h1>
-      <p class={css(sub, { mt: "4px" })}>{props.product.name}</p>
+      <h1 class="text-[22px] leading-7 font-bold tracking-tight">{props.product.nameMn}</h1>
+      <p class="mt-1 text-[14px] text-ink-2">{props.product.name}</p>
     </div>
   );
 }
-
-const quickAction = css.raw(press, {
-  display: "grid",
-  justifyItems: "center",
-  gap: "6px",
-  py: "12px",
-  textStyle: "footnote",
-  fontWeight: "600",
-  "& span": {
-    display: "grid",
-    placeItems: "center",
-    width: "44px",
-    height: "44px",
-    borderRadius: "50%",
-    bg: "fill",
-    fontSize: "22px",
-  },
-});
 
 function QuickAction(props: { icon: Icon; label: string; onClick?: () => void; href?: string }) {
   return (
     <Show
       when={props.href}
       fallback={
-        <button type="button" onClick={() => props.onClick?.()} class={css(quickAction)}>
-          <span>
-            <props.icon />
+        <button
+          type="button"
+          onClick={() => props.onClick?.()}
+          class="grid justify-items-center gap-1.5 py-3 text-[12.5px] font-semibold transition-transform active:scale-95"
+        >
+          <span class="grid size-11 place-items-center rounded-full bg-sunk">
+            <props.icon class="size-5" />
           </span>
           {props.label}
         </button>
       }
     >
       {(href) => (
-        <a href={href()} class={css(quickAction)}>
-          <span>
-            <props.icon />
+        <a
+          href={href()}
+          class="grid justify-items-center gap-1.5 py-3 text-[12.5px] font-semibold transition-transform active:scale-95"
+        >
+          <span class="grid size-11 place-items-center rounded-full bg-sunk">
+            <props.icon class="size-5" />
           </span>
           {props.label}
         </a>
@@ -317,42 +234,34 @@ function StockPanel(props: { product: ProductDetail; onOpen: (sheet: SheetKind) 
   const level = () => stockLevel(props.product.stock);
 
   return (
-    <>
-      <div class={css(panel, { mt: "16px" })}>
-        <button type="button" onClick={() => props.onOpen("price")} class={css(tapRow)}>
-          <span class={css({ flex: 1, textStyle: "body" })}>Үнэ</span>
-          <b class={css({ textStyle: "headline", fontWeight: "700" })}>
-            {money(props.product.price)}
-          </b>
-          <CaretRightIcon />
+    <div class="space-y-2.5">
+      <div class="card divide overflow-hidden">
+        <button
+          type="button"
+          onClick={() => props.onOpen("price")}
+          class="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-sunk/40"
+        >
+          <span class="flex-1 text-[15px]">Үнэ</span>
+          <b class="num text-[16px] font-bold">{money(props.product.price)}</b>
+          <CaretRightIcon class="size-4 text-ink-3" />
         </button>
-        <button type="button" onClick={() => props.onOpen("count")} class={css(tapRow)}>
-          <span class={css({ flex: 1 })}>
-            <span class={css({ display: "block", textStyle: "body" })}>Үлдэгдэл</span>
-            <span class={css(sub, { display: "block" })}>
+        <button
+          type="button"
+          onClick={() => props.onOpen("count")}
+          class="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-sunk/40"
+        >
+          <span class="flex-1">
+            <span class="block text-[15px]">Үлдэгдэл</span>
+            <span class="num block text-[13px] text-ink-3">
               {props.product.sold30 > 0
                 ? `30 хоногт ${props.product.sold30} зарсан`
                 : "30 хоногт зараагүй"}
             </span>
           </span>
-          <b
-            class={css(tones[stockTone[level()]], {
-              bg: "transparent",
-              textStyle: "headline",
-              fontWeight: "700",
-            })}
-          >
-            {stockText(props.product.stock)}
-          </b>
-          <CaretRightIcon />
+          <Pill tone={stockTone[level()]}>{stockText(props.product.stock)}</Pill>
+          <CaretRightIcon class="size-4 text-ink-3" />
         </button>
-        <div
-          class={css(hairline, {
-            display: "grid",
-            gridTemplateColumns: "repeat(4, 1fr)",
-            px: "4px",
-          })}
-        >
+        <div class="grid grid-cols-4 px-1">
           <QuickAction icon={HashIcon} label="Тоолох" onClick={() => props.onOpen("count")} />
           <QuickAction icon={PackageIcon} label="Ирсэн" onClick={() => props.onOpen("receive")} />
           <QuickAction icon={TagIcon} label="Үнэ" onClick={() => props.onOpen("price")} />
@@ -379,16 +288,12 @@ function StockPanel(props: { product: ProductDetail; onOpen: (sheet: SheetKind) 
         onClick={() =>
           void copy(`${props.product.brand} ${props.product.name}\n${money(props.product.price)}`)
         }
-        class={css(
-          button.raw({ wide: true }),
-          { mt: "10px" },
-          copied() === "copied" && { bg: "okBg", color: "ok" },
-        )}
+        class={cx(button({ tone: copied() === "copied" ? "ok" : "plain", wide: true }))}
       >
-        <CopyIcon />
+        <CopyIcon class="size-4" />
         {copyText[copied() ?? "idle"]}
       </button>
-    </>
+    </div>
   );
 }
 
@@ -409,19 +314,13 @@ const facts = (product: ProductDetail) =>
 function Facts(props: { product: ProductDetail }) {
   return (
     <section>
-      <h2 class={css(groupHead, { mt: "28px" })}>Мэдээлэл</h2>
-      <dl class={css(panel)}>
+      <h2 class="label mb-1.5 px-1">Мэдээлэл</h2>
+      <dl class="card divide overflow-hidden">
         <For each={facts(props.product)} keyed={(fact) => fact.label}>
           {(fact) => (
-            <div class={css(row, { minHeight: "46px" })}>
-              <dt class={css({ flex: "none", textStyle: "body", color: "inkMuted" })}>
-                {fact().label}
-              </dt>
-              <dd
-                class={css({ flex: 1, textStyle: "body", fontWeight: "550", textAlign: "right" })}
-              >
-                {fact().value}
-              </dd>
+            <div class="flex items-center gap-3 px-4 py-2.5">
+              <dt class="flex-none text-[14px] text-ink-2">{fact().label}</dt>
+              <dd class="num flex-1 text-right text-[14.5px] font-semibold">{fact().value}</dd>
             </div>
           )}
         </For>
@@ -442,21 +341,19 @@ const labelParts = (label: ProductLabel) =>
 function Label(props: { label: ProductLabel }) {
   return (
     <section>
-      <h2 class={css(groupHead)}>Найрлага</h2>
-      <div class={css(panel, { p: "16px", display: "grid", gap: "16px" })}>
+      <h2 class="label mb-1.5 px-1">Найрлага</h2>
+      <div class="card grid gap-4 p-4">
         <FactsTable label={props.label} />
         <For each={labelParts(props.label)} keyed={(part) => part.title}>
           {(part) => (
             <div>
-              <h3 class={css({ textStyle: "subhead", fontWeight: "650", mb: "2px" })}>
-                {part().title}
-              </h3>
-              <p class={css({ textStyle: "body" })}>{part().text}</p>
+              <h3 class="mb-0.5 text-[13.5px] font-bold">{part().title}</h3>
+              <p class="text-[14px] text-ink-2">{part().text}</p>
             </div>
           )}
         </For>
         <Show when={props.label.certifications.length > 0}>
-          <div class={css({ display: "flex", flexWrap: "wrap", gap: "6px" })}>
+          <div class="flex flex-wrap gap-1.5">
             <For each={props.label.certifications} keyed={false}>
               {(certification) => <Pill tone="neutral">{certification()}</Pill>}
             </For>
@@ -466,7 +363,7 @@ function Label(props: { label: ProductLabel }) {
           href={props.label.source}
           target="_blank"
           rel="noreferrer"
-          class={css(sub, { textStyle: "footnote", textDecoration: "underline" })}
+          class="text-[12.5px] text-ink-3 underline"
         >
           Эх сурвалж: {URL.parse(props.label.source)?.hostname ?? props.label.source}
         </a>
@@ -478,16 +375,8 @@ function Label(props: { label: ProductLabel }) {
 function Description(props: { text: string }) {
   return (
     <section>
-      <h2 class={css(groupHead)}>Тайлбар</h2>
-      <div
-        class={css(panel, {
-          p: "16px",
-          display: "grid",
-          gap: "12px",
-          textStyle: "body",
-          lineHeight: "1.45",
-        })}
-      >
+      <h2 class="label mb-1.5 px-1">Тайлбар</h2>
+      <div class="card grid gap-3 p-4 text-[14.5px] leading-relaxed">
         <For each={props.text.split(/\n+/u)}>{(paragraph) => <p>{paragraph}</p>}</For>
       </div>
     </section>
@@ -497,12 +386,12 @@ function Description(props: { text: string }) {
 function History(props: { moves: ReadonlyArray<StockMove>; now: Date }) {
   return (
     <section>
-      <h2 class={css(groupHead)}>Түүх</h2>
+      <h2 class="label mb-1.5 px-1">Түүх</h2>
       <Show
         when={props.moves.length > 0}
-        fallback={<p class={css(sub, { mx: "2px" })}>Хөдөлгөөн алга</p>}
+        fallback={<p class="px-1 text-[13.5px] text-ink-3">Хөдөлгөөн алга</p>}
       >
-        <div class={css(panel)}>
+        <div class="card divide overflow-hidden">
           <For each={props.moves} keyed={(move) => move.id}>
             {(move) => <MoveRow move={move()} now={props.now} />}
           </For>
@@ -515,22 +404,17 @@ function History(props: { moves: ReadonlyArray<StockMove>; now: Date }) {
 function MoveRow(props: { move: StockMove; now: Date }) {
   const body = () => (
     <>
-      <span class={css({ flex: 1, minWidth: 0 })}>
-        <span class={css({ display: "block", textStyle: "body" })}>
+      <span class="min-w-0 flex-1">
+        <span class="block text-[14.5px] font-medium">
           {reasonText[props.move.reason]}
           <Show when={props.move.orderNumber}>{(number) => <> #{number()}</>}</Show>
         </span>
-        <span class={css(sub, { display: "block" })}>
+        <span class="num block text-[12.5px] text-ink-3">
           {when(props.move.createdAt, props.now)}
           <Show when={props.move.note}>{(note) => <> · {note()}</>}</Show>
         </span>
       </span>
-      <b
-        class={css(
-          { textStyle: "headline", fontWeight: "700" },
-          props.move.change > 0 && { color: "ok" },
-        )}
-      >
+      <b class={cx("num text-[15px] font-bold", props.move.change > 0 && "text-ok")}>
         {props.move.change > 0
           ? `+${props.move.change}`
           : props.move.change < 0
@@ -541,11 +425,14 @@ function MoveRow(props: { move: StockMove; now: Date }) {
   );
 
   return (
-    <Show when={props.move.orderId} fallback={<div class={css(row)}>{body()}</div>}>
+    <Show
+      when={props.move.orderId}
+      fallback={<div class="flex items-center gap-3 px-4 py-3">{body()}</div>}
+    >
       {(orderId) => (
-        <a href={`/orders/${orderId()}`} class={css(tapRow)}>
+        <a href={`/orders/${orderId()}`} class="flex items-center gap-3 px-4 py-3 hover:bg-sunk/40">
           {body()}
-          <CaretRightIcon />
+          <CaretRightIcon class="size-4 text-ink-3" />
         </a>
       )}
     </Show>
@@ -586,14 +473,14 @@ function MenuSheet(props: {
         }
       >
         <Failed text={props.failed} />
-        <div class={css(panel)}>
+        <div class="card overflow-hidden">
           <button
             type="button"
             disabled={props.busy}
             onClick={() => props.onArchive(true)}
-            class={css(sheetRow, { color: "owe" })}
+            class={cx(sheetRow, "text-bad")}
           >
-            <ArchiveIcon />
+            <ArchiveIcon class="size-5" />
             Архивлах
           </button>
         </div>

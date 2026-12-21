@@ -1,12 +1,10 @@
 import type { ProductRow } from "@amerik/contracts";
 import { For, Show } from "solid-js";
-import { css } from "styled-system/css";
 import MinusIcon from "~icons/ph/minus-bold";
 import PlusIcon from "~icons/ph/plus-bold";
 
 import { money } from "./format";
 import { Tile } from "./photos";
-import { section, sectionHead, sub } from "./ui";
 
 export function Cart(props: {
   lines: ReadonlyArray<{ product: ProductRow; quantity: number }>;
@@ -16,83 +14,54 @@ export function Cart(props: {
   onAdd: (product: ProductRow, change: number) => void;
 }) {
   return (
-    <section class={css(section)}>
-      <div class={css(sectionHead)}>
-        <h2 class={css({ textStyle: "headline" })}>Сагс</h2>
+    <section class="mt-5">
+      <div class="mb-2.5 flex items-baseline justify-between">
+        <h2 class="h-sec">Сагс</h2>
       </div>
       <Show
         when={props.lines.length > 0}
-        fallback={<p class={css(sub)}>Дээрээс бараа сонгоно уу</p>}
+        fallback={<p class="text-[13.5px] text-ink-2">Дээрээс бараа сонгоно уу</p>}
       >
-        <div class={css({ display: "grid", gap: "14px" })}>
+        <div class="card divide overflow-hidden">
           <For each={props.lines} keyed={(line) => line.product.id}>
             {(line) => (
-              <div class={css({ display: "flex", alignItems: "center", gap: "12px" })}>
+              <div class="flex items-center gap-3 px-4 py-3">
                 <Tile product={line().product} size={52} />
-                <div class={css({ flex: 1, minWidth: 0 })}>
-                  <div class={css({ textStyle: "headline", fontSize: "16px" })}>
-                    {line().product.name}
-                  </div>
-                  <div class={css(sub, { fontVariantNumeric: "tabular-nums" })}>
+                <div class="min-w-0 flex-1">
+                  <div class="truncate text-[15px] font-semibold">{line().product.name}</div>
+                  <div class="num text-[13px] text-ink-2">
                     {money(line().product.price * line().quantity)}
                   </div>
                 </div>
-                <div
-                  class={css({
-                    display: "flex",
-                    alignItems: "center",
-                    flex: "none",
-                    height: "44px",
-                    borderRadius: "22px",
-                    bg: "card",
-                    boxShadow: "card",
-                    "& button": {
-                      width: "44px",
-                      height: "44px",
-                      display: "grid",
-                      placeItems: "center",
-                      fontSize: "18px",
-                      cursor: "pointer",
-                    },
-                  })}
-                >
+                <div class="stepper stepper-sm">
                   <button
                     type="button"
                     aria-label="Хасах"
                     onClick={() => props.onAdd(line().product, -1)}
                   >
-                    <MinusIcon />
+                    <MinusIcon class="size-4" />
                   </button>
-                  <b
-                    class={css({
-                      minWidth: "18px",
-                      textAlign: "center",
-                      fontWeight: "700",
-                      fontVariantNumeric: "tabular-nums",
-                    })}
-                  >
-                    {line().quantity}
-                  </b>
+                  <span class="v num">{line().quantity}</span>
                   <button
                     type="button"
                     aria-label="Нэмэх"
                     onClick={() => props.onAdd(line().product, 1)}
                   >
-                    <PlusIcon />
+                    <PlusIcon class="size-4" />
                   </button>
                 </div>
               </div>
             )}
           </For>
         </div>
-        <div class={css({ mt: "18px", color: "inkMuted", fontVariantNumeric: "tabular-nums" })}>
-          <div class={css({ display: "flex", justifyContent: "space-between", py: "5px" })}>
+        <div class="num mt-3 space-y-1 px-1 text-[14px] text-ink-2">
+          <div class="flex justify-between">
             <span>Бараа</span>
-            <span class={css({ color: "ink", fontWeight: "600" })}>{money(props.subtotal)}</span>
+            <span class="font-semibold text-ink">{money(props.subtotal)}</span>
           </div>
-          <div class={css({ display: "flex", justifyContent: "space-between", py: "5px" })}>
+          <div class="flex justify-between">
             <span>{props.walkIn ? "Хүргэлтгүй" : "Хүргэлт"}</span>
-            <span class={css({ color: "ink", fontWeight: "600" })}>{money(props.fee)}</span>
+            <span class="font-semibold text-ink">{money(props.fee)}</span>
           </div>
         </div>
       </Show>

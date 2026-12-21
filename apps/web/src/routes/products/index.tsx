@@ -1,240 +1,178 @@
-import { stockLevel } from "@amerik/contracts";
-import type { ProductRow } from "@amerik/contracts";
-import { useLocation, useSearchParams } from "@solidjs/router";
-import { createMemo, createSignal, Errored, For, Loading, Show } from "solid-js";
-import { css } from "styled-system/css";
-import ArchiveIcon from "~icons/ph/archive";
-import CheckIcon from "~icons/ph/check-bold";
-import CopyIcon from "~icons/ph/copy-bold";
-import MoreIcon from "~icons/ph/dots-three-bold";
-import FunnelIcon from "~icons/ph/funnel-simple-bold";
-import HashIcon from "~icons/ph/hash";
-import InfoIcon from "~icons/ph/info";
+import { LOW_STOCK } from "@amerik/contracts";
+import type { ProductId, ProductRow } from "@amerik/contracts";
+import { useSearchParams } from "@solidjs/router";
+import * as Match from "effect/Match";
+import { createMemo, createOptimistic, createSignal, Errored, For, Loading, Show } from "solid-js";
+import ChevronRightIcon from "~icons/ph/caret-right-bold";
 import SearchIcon from "~icons/ph/magnifying-glass";
-import PackageIcon from "~icons/ph/package";
+import MinusIcon from "~icons/ph/minus-bold";
 import PlusIcon from "~icons/ph/plus-bold";
-import BagIcon from "~icons/ph/shopping-bag-open";
-import TagIcon from "~icons/ph/tag";
 
 import { ApiClient } from "../../api/client";
 import { createWrite, runEffect } from "../../api/solid-effect";
 import { matches, money } from "../../format";
 import { Tile } from "../../photos";
-import { NumberSheet, StockSheet, stockText, stockTone } from "../../products";
-import type { StockMode } from "../../products";
-import { press, round } from "../../styles";
-import {
-  appear,
-  createCopied,
-  Failed,
-  hairline,
-  oneLine,
-  panel,
-  Problem,
-  searchBox,
-  Sheet,
-  sheetRow,
-  sub,
-  tones,
-  top,
-} from "../../ui";
-import { copyText, formText } from "../../words";
+import { marginLabel, PRICE_STEP } from "../../products";
+import { PageHead } from "../../shell";
 import { ListSkeleton } from "../../skeletons";
-import { StickyBar, Tab, TabBar, Tabs } from "../../bars";
+import { cx } from "../../styles";
+import { EmptyState, Failed, Problem } from "../../ui";
 
 const views = [
-  { key: "all", label: "Бүгд", tone: undefined },
-  { key: "out", label: "Дууссан", tone: "owe" },
-  { key: "low", label: "Дуусаж байна", tone: "wait" },
-  { key: "unknown", label: "Тоолоогүй", tone: undefined },
-  { key: "archived", label: "Архив", tone: undefined },
+  { key: "attention", label: "Анхаарах" },
+  { key: "top", label: "Их зарагддаг" },
+  { key: "all", label: "Бүгд" },
+  { key: "archived", label: "Архив" },
 ] as const;
 
 type View = (typeof views)[number]["key"];
 
-const inView = (view: View, product: ProductRow) =>
-  view === "archived"
-    ? product.archivedAt !== null
-    : product.archivedAt === null && (view === "all" || stockLevel(product.stock) === view);
+const isAttention = (product: ProductRow) =>
+  product.archivedAt === null && product.stock !== null && product.stock <= LOW_STOCK;
 
-const rowButton = css.raw(press, {
-  position: "relative",
-  zIndex: 1,
-  display: "inline-grid",
-  placeItems: "center",
-  flex: "none",
-  height: "32px",
-  px: "10px",
-  borderRadius: "9px",
-  textStyle: "subhead",
-  fontWeight: "650",
-  fontVariantNumeric: "tabular-nums",
-});
+const inView = (view: View, product: ProductRow) =>
+  Match.value(view).pipe(
+    Match.when("archived", () => product.archivedAt !== null),
+    Match.when("attention", () => isAttention(product)),
+    Match.when("top", () => product.archivedAt === null && product.sold30 > 0),
+    Match.orElse(() => product.archivedAt === null),
+  );
 
 export default function Products() {
   const products = createMemo(() => runEffect(ApiClient.use((api) => api.listProducts())));
-  const [params, setParams] = useSearchParams<{ view?: string; brand?: string; q?: string }>();
-  const location = useLocation();
-  const [stocking, setStocking] = createSignal<ProductRow>();
-  const [stockMode, setStockMode] = createSignal<StockMode>("count");
-  const [pricing, setPricing] = createSignal<ProductRow>();
-  const [acting, setActing] = createSignal<ProductRow>();
-  const [picking, setPicking] = createSignal(false);
+  const [params, setParams] = useSearchParams<{ view?: string; q?: string }>();
   const { write, busy, failed, setFailed } = createWrite({ source: products });
+  const [pendingId, setPendingId] = createOptimistic<ProductId | undefined>(undefined);
 
-  const view = () => views.find((candidate) => candidate.key === params.view)?.key ?? "all";
+  const view = () => views.find((candidate) => candidate.key === params.view)?.key ?? "attention";
+  const query = () => params.q ?? "";
 
-  const ofBrand = (product: ProductRow) =>
-    params.brand === undefined || product.brand === params.brand;
+  const searched = createMemo(() => products().filter((product) => matches(product, query())));
 
-  const searched = createMemo(() =>
-    products().filter((product) => matches(product, params.q ?? "")),
-  );
+  const counts = createMemo(() => ({
+    attention: searched().filter((product) => inView("attention", product)).length,
+    top: searched().filter((product) => inView("top", product)).length,
+    all: searched().filter((product) => inView("all", product)).length,
+    archived: searched().filter((product) => inView("archived", product)).length,
+  }));
 
-  const counts = createMemo(() =>
-    Object.fromEntries(
-      views.map(({ key }) => [
-        key,
-        searched().filter((product) => ofBrand(product) && inView(key, product)).length,
-      ]),
-    ),
-  );
+  const shown = createMemo(() => {
+    const current = view();
 
-  const brands = createMemo(() => {
-    const tally = [
-      ...Map.groupBy(
-        searched().filter((product) => inView(view(), product)),
-        (product) => product.brand,
+    const list =
+      query().trim().length > 0
+        ? searched()
+        : searched().filter((product) => inView(current, product));
+
+    return Match.value(current).pipe(
+      Match.when("top", () => [...list].sort((a, b) => b.sold30 - a.sold30)),
+      Match.when("attention", () =>
+        [...list].sort((a, b) => (a.stock ?? 0) - (b.stock ?? 0) || b.sold30 - a.sold30),
       ),
-    ].map(([name, list]) => ({ name, count: list.length }));
-
-    const selected = params.brand;
-
-    return selected === undefined || tally.some((brand) => brand.name === selected)
-      ? tally
-      : [...tally, { name: selected, count: 0 }];
+      Match.orElse(() => list),
+    );
   });
 
-  const shown = createMemo(() =>
-    searched().filter((product) => inView(view(), product) && ofBrand(product)),
-  );
-
-  const viewHref = (key: View) => {
-    const next = new URLSearchParams(location.search);
-
-    const _changed = key === "all" ? next.delete("view") : next.set("view", key);
-
-    return next.size === 0 ? "/products" : `/products?${next}`;
-  };
-
-  const back = () => JSON.stringify({ back: `/products${location.search}` });
-
-  const close = () => {
-    setStocking(undefined);
-    setPricing(undefined);
-    setActing(undefined);
-  };
-
-  const openStock = (product: ProductRow, mode: StockMode = "count") => {
-    close();
+  const adjustStock = (product: ProductRow, delta: number) => {
+    const next = Math.max(0, (product.stock ?? 0) + delta);
+    setPendingId(product.id);
     setFailed(undefined);
-    setStockMode(mode);
-    setStocking(product);
+
+    void write(
+      ApiClient.use((api) => api.countStock({ productId: product.id, counted: next })),
+      () => setPendingId(undefined),
+    );
   };
 
-  const openPrice = (product: ProductRow) => {
-    close();
+  const adjustPrice = (product: ProductRow, delta: number) => {
+    const next = Math.max(PRICE_STEP, product.price + delta);
+    setPendingId(product.id);
     setFailed(undefined);
-    setPricing(product);
+
+    void write(
+      ApiClient.use((api) => api.setPrice({ productId: product.id, price: next })),
+      () => setPendingId(undefined),
+    );
   };
 
-  const openActions = (product: ProductRow) => {
+  const toggleArchive = (product: ProductRow) => {
+    setPendingId(product.id);
     setFailed(undefined);
-    setActing(product);
+
+    void write(
+      ApiClient.use((api) =>
+        api.archiveProduct({ productId: product.id, archived: product.archivedAt === null }),
+      ),
+      () => setPendingId(undefined),
+    );
   };
 
   return (
-    <main class={css(top, { maxWidth: "640px", mx: "auto", px: "16px", pb: "104px" })}>
-      <header class={css({ display: "flex", alignItems: "center", gap: "10px", pb: "10px" })}>
-        <h1 class={css({ flex: 1, textStyle: "title" })}>Бараа</h1>
-        <a href="/products/new" aria-label="Шинэ бараа" class={round({ tone: "butter" })}>
-          <PlusIcon />
-        </a>
-      </header>
-
-      <StickyBar>
-        <div class={css({ display: "flex", gap: "8px" })}>
-          <label class={css(searchBox, { flex: 1, minWidth: 0 })}>
-            <SearchIcon />
+    <div>
+      <PageHead
+        title="Бараа"
+        action={
+          <a href="/products/new" class="btn btn-quiet btn-sm">
+            <PlusIcon class="size-4" />
+            Шинэ
+          </a>
+        }
+      >
+        <div class="mt-2 space-y-2 lg:mt-4">
+          <div class="scroll-x -mx-4 flex gap-1.5 px-4 lg:mx-0 lg:px-0" role="tablist">
+            <For each={views}>
+              {(candidate) => (
+                <a
+                  href={
+                    candidate.key === "attention" ? "/products" : `/products?view=${candidate.key}`
+                  }
+                  role="tab"
+                  class="chip"
+                  aria-pressed={view() === candidate.key && !query() ? "true" : "false"}
+                >
+                  {candidate.label}
+                  <Loading fallback={null}>
+                    <span class="chip-n">{counts()[candidate.key]}</span>
+                  </Loading>
+                </a>
+              )}
+            </For>
+          </div>
+          <label class="field max-w-xl">
+            <SearchIcon class="size-4 flex-none text-ink-3" />
             <input
               type="search"
-              placeholder="Нэр эсвэл брэнд"
-              value={params.q ?? ""}
+              placeholder="Нэр эсвэл брэнд хайх…"
+              value={query()}
               onInput={(event) =>
                 setParams({ q: event.currentTarget.value || undefined }, { replace: true })
               }
             />
           </label>
-          <button
-            type="button"
-            onClick={() => setPicking(true)}
-            class={css(
-              press,
-              {
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "6px",
-                flex: "none",
-                maxWidth: "45%",
-                height: "42px",
-                px: "12px",
-                borderRadius: "12px",
-                bg: "fill",
-                textStyle: "subhead",
-                fontWeight: "600",
-                "& svg": { flex: "none", fontSize: "17px" },
-              },
-              params.brand !== undefined && { bg: "ink", color: "page" },
-            )}
-          >
-            <FunnelIcon />
-            <span class={css(oneLine)}>{params.brand ?? "Брэнд"}</span>
-          </button>
         </div>
-
-        <Tabs current={view()}>
-          <For each={views}>
-            {(candidate) => (
-              <Tab
-                href={viewHref(candidate.key)}
-                current={view() === candidate.key}
-                label={candidate.label}
-                count={counts()[candidate.key]}
-                tone={candidate.tone}
-              />
-            )}
-          </For>
-        </Tabs>
-      </StickyBar>
+      </PageHead>
 
       <Errored fallback={(error) => <Problem error={error()} />}>
         <Loading fallback={<ListSkeleton />}>
-          <div class={css(appear, { pt: "12px" })}>
+          <div class="enter lg:max-w-[1040px]">
+            <Failed text={failed()} />
             <Show
               when={shown().length > 0}
               fallback={
-                <p class={css(sub, { py: "48px", textAlign: "center" })}>Бараа олдсонгүй</p>
+                <div class="card">
+                  <EmptyState title="Бараа олдсонгүй" />
+                </div>
               }
             >
-              <div class={css(panel)}>
+              <div class="card divide overflow-hidden">
                 <For each={shown()} keyed={(product) => product.id}>
                   {(product) => (
-                    <Row
+                    <CardRow
                       product={product()}
-                      back={back()}
-                      onPrice={() => openPrice(product())}
-                      onStock={() => openStock(product())}
-                      onMore={() => openActions(product())}
+                      busy={busy() && pendingId() === product().id}
+                      onStock={(delta) => adjustStock(product(), delta)}
+                      onPrice={(delta) => adjustPrice(product(), delta)}
+                      onToggleArchive={() => toggleArchive(product())}
                     />
                   )}
                 </For>
@@ -243,266 +181,146 @@ export default function Products() {
           </div>
         </Loading>
       </Errored>
-
-      <Sheet open={picking()} title="Брэнд" onClose={() => setPicking(false)}>
-        <Loading fallback={null}>
-          <div class={css(panel)}>
-            <For
-              each={[
-                {
-                  name: undefined,
-                  count: brands().reduce((sum, brand) => sum + brand.count, 0),
-                },
-                ...brands(),
-              ]}
-            >
-              {(brand) => (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setParams({ brand: brand.name });
-                    setPicking(false);
-                  }}
-                  class={css(sheetRow)}
-                >
-                  <span class={css(oneLine, { flex: 1 })}>{brand.name ?? "Бүх брэнд"}</span>
-                  <span class={css(sub, { fontVariantNumeric: "tabular-nums" })}>
-                    {brand.count}
-                  </span>
-                  <span class={css({ width: "20px", display: "grid", placeItems: "center" })}>
-                    <Show when={params.brand === brand.name}>
-                      <CheckIcon />
-                    </Show>
-                  </span>
-                </button>
-              )}
-            </For>
-          </div>
-        </Loading>
-      </Sheet>
-
-      <ActionsSheet
-        product={acting()}
-        busy={busy()}
-        failed={failed()}
-        onClose={() => setActing(undefined)}
-        onStock={openStock}
-        onPrice={openPrice}
-        onArchive={(product) => {
-          const productId = product.id;
-          const archived = product.archivedAt === null;
-
-          void write(
-            ApiClient.use((api) => api.archiveProduct({ productId, archived })),
-            close,
-          );
-        }}
-      />
-      <StockSheet
-        product={stocking()}
-        mode={stockMode()}
-        busy={busy()}
-        failed={failed()}
-        onClose={close}
-        onCount={(counted) => {
-          const product = stocking();
-
-          return product === undefined
-            ? undefined
-            : void write(
-                ApiClient.use((api) => api.countStock({ productId: product.id, counted })),
-                close,
-              );
-        }}
-        onReceive={(received) => {
-          const product = stocking();
-
-          return product === undefined
-            ? undefined
-            : void write(
-                ApiClient.use((api) => api.receiveStock({ productId: product.id, received })),
-                close,
-              );
-        }}
-      />
-      <NumberSheet
-        open={pricing() !== undefined}
-        title={pricing()?.nameMn ?? ""}
-        prompt={`Одоо ${money(pricing()?.price ?? 0)}. Хуучин захиалгын үнэ өөрчлөгдөхгүй.`}
-        start={pricing()?.price ?? 0}
-        price
-        busy={busy()}
-        failed={failed()}
-        onClose={close}
-        onSave={(price) => {
-          const product = pricing();
-
-          return product === undefined
-            ? undefined
-            : void write(
-                ApiClient.use((api) => api.setPrice({ productId: product.id, price })),
-                close,
-              );
-        }}
-      />
-      <TabBar />
-    </main>
-  );
-}
-
-function Row(props: {
-  product: ProductRow;
-  back: string;
-  onPrice: () => void;
-  onStock: () => void;
-  onMore: () => void;
-}) {
-  return (
-    <div
-      class={css(hairline, {
-        display: "flex",
-        gap: "12px",
-        px: "12px",
-        py: "8px",
-        bg: "card",
-        transition: "background-color 120ms ease",
-        "&:has(> a:active)": { bg: "fill" },
-      })}
-    >
-      <a
-        href={`/products/${props.product.id}`}
-        state={props.back}
-        aria-label={props.product.nameMn}
-        class={css({ position: "absolute", inset: 0 })}
-      />
-      <Tile product={props.product} size={76} />
-      <div class={css({ flex: 1, minWidth: 0 })}>
-        <div class={css({ textStyle: "subhead", fontWeight: "600", lineClamp: 2 })}>
-          {props.product.nameMn}
-        </div>
-        <div class={css(oneLine, { mt: "2px", textStyle: "footnote", color: "inkMuted" })}>
-          {props.product.brand} · {props.product.count} ш · {formText[props.product.form]}
-        </div>
-        <div class={css({ display: "flex", alignItems: "center", gap: "6px", mt: "6px" })}>
-          <button
-            type="button"
-            aria-label={`${props.product.nameMn} үнэ өөрчлөх`}
-            onClick={() => props.onPrice()}
-            class={css(rowButton, { bg: "fill" })}
-          >
-            {money(props.product.price)}
-          </button>
-          <button
-            type="button"
-            aria-label={`${props.product.nameMn} үлдэгдэл`}
-            onClick={() => props.onStock()}
-            class={css(
-              rowButton,
-              { minWidth: "52px" },
-              tones[stockTone[stockLevel(props.product.stock)]],
-            )}
-          >
-            {stockText(props.product.stock)}
-          </button>
-          <button
-            type="button"
-            aria-label={`${props.product.nameMn} үйлдэл`}
-            onClick={() => props.onMore()}
-            class={css(rowButton, {
-              ml: "auto",
-              width: "36px",
-              px: 0,
-              color: "inkMuted",
-              fontSize: "20px",
-            })}
-          >
-            <MoreIcon />
-          </button>
-        </div>
-      </div>
     </div>
   );
 }
 
-function ActionsSheet(props: {
-  product: ProductRow | undefined;
+function CardRow(props: {
+  product: ProductRow;
   busy: boolean;
-  failed: string | undefined;
-  onClose: () => void;
-  onStock: (product: ProductRow, mode: StockMode) => void;
-  onPrice: (product: ProductRow) => void;
-  onArchive: (product: ProductRow) => void;
+  onStock: (delta: number) => void;
+  onPrice: (delta: number) => void;
+  onToggleArchive: () => void;
 }) {
-  const { copied, copy } = createCopied();
+  const [priceOpen, setPriceOpen] = createSignal(false);
+  const active = () => props.product.archivedAt === null;
+  const stock = () => props.product.stock ?? 0;
 
   return (
-    <Sheet
-      open={props.product !== undefined}
-      title={props.product?.nameMn ?? ""}
-      onClose={props.onClose}
-    >
-      <Show when={props.product}>
-        {(product) => (
-          <div class={css({ display: "grid", gap: "16px" })}>
-            <div class={css(panel)}>
-              <Show when={product().archivedAt === null}>
-                <a href={`/orders/new?add=${product().id}`} class={css(sheetRow)}>
-                  <BagIcon />
-                  Захиалга үүсгэх
-                </a>
-              </Show>
-              <button
-                type="button"
-                class={css(sheetRow)}
-                onClick={() => props.onStock(product(), "receive")}
-              >
-                <PackageIcon />
-                Ирсэн бараа нэмэх
-              </button>
-              <button
-                type="button"
-                class={css(sheetRow)}
-                onClick={() => props.onStock(product(), "count")}
-              >
-                <HashIcon />
-                Тоолох
-              </button>
-              <button type="button" class={css(sheetRow)} onClick={() => props.onPrice(product())}>
-                <TagIcon />
-                Үнэ өөрчлөх
-              </button>
-              <button
-                type="button"
-                class={css(sheetRow, copied() === "copied" && { color: "ok" })}
-                onClick={() =>
-                  void copy(`${product().brand} ${product().name}\n${money(product().price)}`)
-                }
-              >
-                <CopyIcon />
-                {copyText[copied() ?? "idle"]}
-              </button>
-              <a href={`/products/${product().id}`} class={css(sheetRow)}>
-                <InfoIcon />
-                Дэлгэрэнгүй
-              </a>
-            </div>
-            <div>
-              <Failed text={props.failed} />
-              <div class={css(panel)}>
-                <button
-                  type="button"
-                  disabled={props.busy}
-                  class={css(sheetRow, product().archivedAt === null && { color: "owe" })}
-                  onClick={() => props.onArchive(product())}
-                >
-                  <ArchiveIcon />
-                  {product().archivedAt === null ? "Архивлах" : "Сэргээх"}
-                </button>
-              </div>
+    <div class={cx("px-pad py-3.5 transition-opacity", props.busy && "opacity-65")}>
+      <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-4">
+        <div class="flex min-w-0 flex-1 items-center gap-3">
+          <a
+            href={`/products/${props.product.id}`}
+            class={cx("flex-none", !active() && "opacity-50")}
+          >
+            <Tile product={props.product} size={64} still framed />
+          </a>
+          <div class="min-w-0 flex-1">
+            <a
+              href={`/products/${props.product.id}`}
+              class="clamp-2 block text-[15px] leading-snug font-semibold text-ink hover:underline"
+            >
+              {props.product.nameMn}
+            </a>
+            <div class="num mt-0.5 flex flex-wrap items-center gap-x-2 text-[12.5px] text-ink-3">
+              <span>{props.product.brand}</span>
+              <span class="sep">{props.product.count} ш</span>
+              <span class="sep">сард {props.product.sold30}</span>
+              <span class="sep">
+                ашиг{" "}
+                <b class="text-ink-2">{marginLabel(props.product.price, props.product.cost)}</b>
+              </span>
             </div>
           </div>
-        )}
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 lg:flex-none">
+          <button
+            type="button"
+            class={cx(
+              "num inline-flex h-9 items-center gap-1.5 rounded-[var(--radius)] px-2.5 text-[14.5px] font-bold transition-colors",
+              priceOpen() ? "bg-accent-soft text-accent-text" : "bg-sunk text-ink hover:opacity-85",
+            )}
+            onClick={() => setPriceOpen((open) => !open)}
+          >
+            {money(props.product.price)}
+          </button>
+
+          <div
+            class="stepper stepper-sm"
+            role="group"
+            aria-label={`${props.product.nameMn} үлдэгдэл`}
+          >
+            <button
+              type="button"
+              aria-label="Хасах"
+              disabled={props.busy || stock() <= 0}
+              onClick={() => props.onStock(-1)}
+            >
+              <MinusIcon class="size-3.5" />
+            </button>
+            <span
+              class={cx(
+                "v num",
+                props.product.stock !== null && props.product.stock <= 0
+                  ? "text-bad"
+                  : props.product.stock !== null && props.product.stock <= LOW_STOCK
+                    ? "text-warn"
+                    : "text-ink",
+              )}
+            >
+              {props.product.stock === null ? "—" : props.product.stock}
+            </span>
+            <button
+              type="button"
+              aria-label="Нэмэх"
+              disabled={props.busy}
+              onClick={() => props.onStock(1)}
+            >
+              <PlusIcon class="size-3.5" />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={active() ? "true" : "false"}
+            aria-label={active() ? "Идэвхтэй" : "Архивласан"}
+            disabled={props.busy}
+            class="toggle"
+            data-on={active() ? "" : undefined}
+            onClick={() => props.onToggleArchive()}
+          >
+            <span />
+          </button>
+
+          <a
+            href={`/products/${props.product.id}`}
+            aria-label="Дэлгэрэнгүй"
+            class="btn btn-ghost btn-icon btn-sm"
+          >
+            <ChevronRightIcon class="size-4" />
+          </a>
+        </div>
+      </div>
+
+      <Show when={priceOpen()}>
+        <div class="mt-2.5 flex flex-wrap items-center gap-2 rounded-[var(--radius)] bg-sunk/60 px-3 py-2">
+          <button
+            type="button"
+            disabled={props.busy || props.product.price <= PRICE_STEP}
+            class="btn btn-line btn-sm num"
+            onClick={() => props.onPrice(-PRICE_STEP)}
+          >
+            −5,000₮
+          </button>
+          <span class="num flex-1 text-center text-[15px] font-bold">
+            {money(props.product.price)}
+            <span class="ml-2 text-[13px] font-semibold text-ink-3">
+              ашиг {marginLabel(props.product.price, props.product.cost)}
+            </span>
+          </span>
+          <button
+            type="button"
+            disabled={props.busy}
+            class="btn btn-line btn-sm num"
+            onClick={() => props.onPrice(PRICE_STEP)}
+          >
+            +5,000₮
+          </button>
+        </div>
       </Show>
-    </Sheet>
+    </div>
   );
 }

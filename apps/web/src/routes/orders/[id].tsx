@@ -14,15 +14,17 @@ import {
   Show,
   useContext,
 } from "solid-js";
-import { css } from "styled-system/css";
+import BanknoteIcon from "~icons/ph/money-bold";
 import CheckIcon from "~icons/ph/check-bold";
 import CheckCircleIcon from "~icons/ph/check-circle-fill";
 import CopyIcon from "~icons/ph/copy-bold";
+import LinkIcon from "~icons/ph/link-bold";
 import PhoneIcon from "~icons/ph/phone-fill";
 import WarningIcon from "~icons/ph/warning-circle-fill";
 
 import { ApiClient } from "../../api/client";
 import { createWrite, runEffect } from "../../api/solid-effect";
+import { NavBar } from "../../bars";
 import { clock, dayTitle, money, phone } from "../../format";
 import {
   EditSheet,
@@ -35,21 +37,8 @@ import {
 } from "../../orders";
 import { Tile } from "../../photos";
 import { DetailSkeleton } from "../../skeletons";
-import { NavBar } from "../../bars";
-import { button, round } from "../../styles";
-import {
-  appear,
-  createCopied,
-  Dock,
-  Failed,
-  groupHead,
-  hairline,
-  panel,
-  Pill,
-  Problem,
-  Sheet,
-  sub,
-} from "../../ui";
+import { button, cx, round } from "../../styles";
+import { createCopied, Dock, Failed, Pill, Problem, Sheet } from "../../ui";
 import { methodText, sourceText, statusText } from "../../words";
 
 type SheetKind = "menu" | "pay" | "edit" | "cancel";
@@ -57,30 +46,9 @@ type SheetKind = "menu" | "pay" | "edit" | "cancel";
 const shownStatus = (order: OrderDetail) =>
   order.status === "new" && order.terms === "cod" ? "paid" : order.status;
 
-const dots = {
-  new: css.raw({ bg: "status.new" }),
-  paid: css.raw({ bg: "status.paid" }),
-  ready_to_pack: css.raw({ bg: "status.paid" }),
-  shipped: css.raw({ bg: "status.shipped" }),
-  delivered: css.raw({ bg: "status.delivered" }),
-  cancelled: css.raw({ bg: "status.cancelled" }),
-};
-
 const editable = (order: OrderDetail) => order.status === "new" || order.status === "paid";
 
 const owing = (order: OrderDetail) => order.balance > 0 && order.status !== "cancelled";
-
-const row = css.raw(hairline, {
-  display: "flex",
-  alignItems: "center",
-  gap: "12px",
-  minHeight: "52px",
-  px: "16px",
-  py: "10px",
-  width: "100%",
-  textAlign: "left",
-  fontVariantNumeric: "tabular-nums",
-});
 
 export default function OrderPage() {
   const params = useParams();
@@ -95,7 +63,9 @@ export default function OrderPage() {
   const now = createMemo(() => runEffect(DateTime.nowAsDate));
   const { failure } = useContext(HeldSteps);
   const [sheet, setSheet] = createSignal<SheetKind>();
+  const [payLink, setPayLink] = createSignal<string>();
   const { write, busy, failed, setFailed } = createWrite({ source: order });
+  const { copied: linkCopied, copy: copyLink } = createCopied();
 
   const open = (next: SheetKind | undefined) => {
     setFailed(undefined);
@@ -128,11 +98,33 @@ export default function OrderPage() {
         );
   };
 
+  const makePaymentLink = () => {
+    void write(
+      ApiClient.use((api) => api.createPaymentLink({ orderId: orderId() })),
+      (link) => {
+        const url = `${window.location.origin}/pay/${link.code}`;
+        setPayLink(url);
+        void copyLink(url);
+      },
+    );
+  };
+
+  const collectCash = () => {
+    const current = order();
+
+    void write(
+      ApiClient.use((api) =>
+        api.collectCourierCash({ orderId: current.id, amount: current.balance }),
+      ),
+      () => undefined,
+    );
+  };
+
   return (
-    <main class={css({ maxWidth: "640px", mx: "auto", pb: "120px" })}>
+    <div class="lg:max-w-[760px]">
       <Errored fallback={(error) => <Problem error={error()} />}>
         <Loading fallback={<DetailSkeleton />}>
-          <div class={css(appear)}>
+          <div class="enter pb-28">
             <NavBar
               back="/orders"
               backLabel="Захиалга"
@@ -140,43 +132,38 @@ export default function OrderPage() {
               onMore={() => open("menu")}
             />
 
-            <div class={css({ px: "16px" })}>
-              <div
-                class={css({
-                  display: "flex",
-                  flexWrap: "wrap",
-                  alignItems: "center",
-                  gap: "6px",
-                  mt: "6px",
-                })}
-              >
-                <Pill tone="neutral">
-                  <span
-                    class={css(
-                      { width: "8px", height: "8px", borderRadius: "50%" },
-                      dots[shownStatus(order())],
-                    )}
-                  />
-                  {statusText[shownStatus(order())]}
-                </Pill>
+            <div class="space-y-4">
+              <div class="flex flex-wrap items-center gap-2">
+                <Pill tone="neutral">{statusText[shownStatus(order())]}</Pill>
                 <Show when={payment(order())}>
                   {(paid) => <Pill tone={paid().tone}>{paid().text}</Pill>}
                 </Show>
-                <span class={css(sub, { ml: "auto", whiteSpace: "nowrap" })}>
+                <span class="num ml-auto text-[13px] whitespace-nowrap text-ink-3">
                   {sourceText[order().source]} · {dayTitle(order().createdAt, now())}{" "}
                   {clock.format(order().createdAt)}
                 </span>
               </div>
 
               <Show when={order().status !== "cancelled"}>
-                <div class={css(panel, { mt: "12px" })}>
+                <div class="card">
                   <Stepper order={order()} />
                 </div>
               </Show>
 
               <Customer order={order()} onEdit={() => open("edit")} />
               <Lines order={order()} />
-              <Payment order={order()} now={now()} onPay={() => open("pay")} />
+              <Payment
+                order={order()}
+                now={now()}
+                busy={busy()}
+                failed={failed()}
+                payLink={payLink()}
+                linkCopied={linkCopied()}
+                onPay={() => open("pay")}
+                onCollectCash={collectCash}
+                onCreateLink={makePaymentLink}
+                onCopyLink={(url) => void copyLink(url)}
+              />
             </div>
 
             <Show when={nextStep(order()) !== undefined || failure(order().id) !== undefined}>
@@ -187,7 +174,7 @@ export default function OrderPage() {
             </Show>
 
             <Sheet open={sheet() === "menu"} title={`#${order().number}`} onClose={close}>
-              <div class={css({ display: "grid", gap: "10px" })}>
+              <div class="grid gap-2.5">
                 <button
                   type="button"
                   disabled={!editable(order())}
@@ -200,7 +187,7 @@ export default function OrderPage() {
                   <button
                     type="button"
                     onClick={() => open("cancel")}
-                    class={css(button.raw(), { width: "100%", bg: "oweBg", color: "owe" })}
+                    class={cx(button({ wide: true }), "bg-bad-soft text-bad")}
                   >
                     Захиалга цуцлах
                   </button>
@@ -246,7 +233,7 @@ export default function OrderPage() {
           </div>
         </Loading>
       </Errored>
-    </main>
+    </div>
   );
 }
 
@@ -255,57 +242,37 @@ function Customer(props: { order: OrderDetail; onEdit: () => void }) {
 
   return (
     <section>
-      <h2 class={css(groupHead)}>Захиалагч</h2>
-      <div class={css(panel)}>
+      <h2 class="label mb-1.5 px-1">Захиалагч</h2>
+      <div class="card divide overflow-hidden">
         <Show when={props.order.customerPhone}>
           {(digits) => (
-            <div class={css(row)}>
-              <div class={css({ flex: 1, minWidth: 0 })}>
-                <div
-                  class={css({
-                    fontSize: "20px",
-                    lineHeight: "26px",
-                    fontWeight: "700",
-                    letterSpacing: "0.01em",
-                  })}
-                >
-                  {phone(digits())}
-                </div>
+            <div class="flex items-center gap-3 px-4 py-3">
+              <div class="min-w-0 flex-1">
+                <div class="num text-[19px] font-bold tracking-tight">{phone(digits())}</div>
                 <Show
                   when={props.order.customerOrders > 1}
-                  fallback={<span class={css(sub)}>Анхны захиалга</span>}
+                  fallback={<span class="text-[13px] text-ink-3">Анхны захиалга</span>}
                 >
                   <a
                     href={`/orders?view=all&q=${digits()}`}
-                    class={css(sub, {
-                      textDecoration: "underline",
-                      textUnderlineOffset: "3px",
-                      textDecorationColor: "line",
-                    })}
+                    class="text-[13px] text-ink-2 underline underline-offset-4"
                   >
                     Нийт {props.order.customerOrders} захиалга
                   </a>
                 </Show>
               </div>
               <a href={`tel:${digits()}`} aria-label="Залгах" class={round({ tone: "butter" })}>
-                <PhoneIcon />
+                <PhoneIcon class="size-4" />
               </a>
             </div>
           )}
         </Show>
-        <div class={css(row)}>
+        <div class="flex items-center gap-3 px-4 py-3">
           <button
             type="button"
             disabled={!editable(props.order)}
             onClick={() => props.onEdit()}
-            class={css({
-              flex: 1,
-              minWidth: 0,
-              textAlign: "left",
-              textStyle: "body",
-              cursor: "pointer",
-              _disabled: { cursor: "default" },
-            })}
+            class="min-w-0 flex-1 text-left text-[15px] disabled:cursor-default"
           >
             {props.order.address ?? "Хаяггүй"}
           </button>
@@ -315,14 +282,10 @@ function Customer(props: { order: OrderDetail; onEdit: () => void }) {
                 type="button"
                 aria-label="Хаяг хуулах"
                 onClick={() => void copy(address())}
-                class={css(
-                  round.raw(),
-                  { bg: "transparent", color: "inkMuted" },
-                  copied() === "copied" && { color: "ok" },
-                )}
+                class={cx(round({ tone: "ghost" }), copied() === "copied" && "text-ok")}
               >
-                <Show when={copied() === "copied"} fallback={<CopyIcon />}>
-                  <CheckIcon />
+                <Show when={copied() === "copied"} fallback={<CopyIcon class="size-4" />}>
+                  <CheckIcon class="size-4" />
                 </Show>
               </button>
             )}
@@ -334,16 +297,10 @@ function Customer(props: { order: OrderDetail; onEdit: () => void }) {
               type="button"
               disabled={!editable(props.order)}
               onClick={() => props.onEdit()}
-              class={css(row, {
-                color: "waitInk",
-                fontWeight: "600",
-                cursor: "pointer",
-                _disabled: { cursor: "default" },
-                "& svg": { flex: "none", fontSize: "20px", color: "wait" },
-              })}
+              class="flex w-full items-start gap-2 bg-hi-soft px-4 py-3 text-left text-[14px] font-semibold text-hi-text"
             >
-              <WarningIcon />
-              {notes()}
+              <WarningIcon class="mt-0.5 size-4 flex-none" />
+              <span>{notes()}</span>
             </button>
           )}
         </Show>
@@ -353,86 +310,136 @@ function Customer(props: { order: OrderDetail; onEdit: () => void }) {
 }
 
 function Lines(props: { order: OrderDetail }) {
+  const pieceCount = () => props.order.lines.reduce((total, line) => total + line.quantity, 0);
+
   return (
     <section>
-      <h2 class={css(groupHead)}>
-        Бараа
-        <small>{props.order.lines.reduce((total, line) => total + line.quantity, 0)} ш</small>
+      <h2 class="label mb-1.5 flex items-baseline px-1">
+        <span>Бараа</span>
+        <span class="num ml-auto">{pieceCount()} ш</span>
       </h2>
-      <div class={css(panel)}>
+      <div class="card divide overflow-hidden">
         <For each={props.order.lines} keyed={(line) => line.productId}>
           {(line) => (
-            <div class={css(row)}>
-              <Tile product={line()} size={48} />
-              <div class={css({ flex: 1, minWidth: 0 })}>
-                <b class={css({ display: "block", fontWeight: "600", lineClamp: 2 })}>
-                  {line().name}
-                </b>
-                <span class={css(sub, { display: "block", whiteSpace: "nowrap" })}>
+            <div class="flex items-center gap-3 px-4 py-3">
+              <Tile product={line()} size={48} still framed />
+              <div class="min-w-0 flex-1">
+                <b class="clamp-2 block text-[15px] font-semibold">{line().name}</b>
+                <span class="num block text-[13px] text-ink-3">
                   {line().quantity} × {money(line().unitPrice)}
                 </span>
               </div>
-              <b class={css({ fontWeight: "700", whiteSpace: "nowrap" })}>
+              <b class="num text-[15px] font-bold whitespace-nowrap">
                 {money(line().unitPrice * line().quantity)}
               </b>
             </div>
           )}
         </For>
-        <div class={css(row)}>
-          <div class={css({ flex: 1 })}>
-            <b class={css({ display: "block", fontWeight: "600" })}>Нийт</b>
+        <div class="flex items-center gap-3 px-4 py-3">
+          <div class="flex-1">
+            <b class="block font-semibold">Нийт</b>
             <Show when={props.order.deliveryFee > 0}>
-              <span class={css(sub, { display: "block" })}>
+              <span class="num block text-[13px] text-ink-3">
                 Хүргэлт {money(props.order.deliveryFee)} орсон
               </span>
             </Show>
           </div>
-          <b class={css({ fontSize: "20px", fontWeight: "700" })}>{money(props.order.total)}</b>
+          <b class="num text-[20px] font-bold">{money(props.order.total)}</b>
         </div>
       </div>
     </section>
   );
 }
 
-function Payment(props: { order: OrderDetail; now: Date; onPay: () => void }) {
+function Payment(props: {
+  order: OrderDetail;
+  now: Date;
+  busy: boolean;
+  failed: string | undefined;
+  payLink: string | undefined;
+  linkCopied: "copied" | "failed" | undefined;
+  onPay: () => void;
+  onCollectCash: () => void;
+  onCreateLink: () => void;
+  onCopyLink: (url: string) => void;
+}) {
   return (
     <Show when={props.order.payments.length > 0 || owing(props.order)}>
       <section>
-        <h2 class={css(groupHead)}>Төлбөр</h2>
-        <div class={css(panel)}>
+        <h2 class="label mb-1.5 px-1">Төлбөр</h2>
+        <div class="card divide overflow-hidden">
           <For each={props.order.payments} keyed={(paid) => paid.id}>
             {(paid) => (
-              <div class={css(row, { "& svg": { flex: "none", fontSize: "20px", color: "ok" } })}>
-                <CheckCircleIcon />
-                <div class={css({ flex: 1, minWidth: 0 })}>
-                  <b class={css({ display: "block", fontWeight: "600", color: "ok" })}>
-                    {methodText[paid().method]}
-                  </b>
-                  <span class={css(sub, { display: "block" })}>
+              <div class="flex items-center gap-3 px-4 py-3">
+                <CheckCircleIcon class="size-5 flex-none text-ok" />
+                <div class="min-w-0 flex-1">
+                  <b class="block font-semibold text-ok">{methodText[paid().method]}</b>
+                  <span class="num block text-[13px] text-ink-3">
                     {dayTitle(paid().createdAt, props.now)} {clock.format(paid().createdAt)}
                   </span>
                 </div>
-                <b class={css({ fontWeight: "700", color: "ok" })}>{money(paid().amount)}</b>
+                <b class="num font-bold text-ok">{money(paid().amount)}</b>
               </div>
             )}
           </For>
           <Show when={owing(props.order)}>
-            <div class={css(row, { color: "owe", fontWeight: "600" })}>
-              <span class={css({ flex: 1 })}>
+            <div class="flex items-center gap-3 px-4 py-3 font-semibold text-bad">
+              <span class="flex-1">
                 {props.order.terms === "cod" ? "Хүргэлтээр авах" : "Төлбөр хүлээж"}
               </span>
-              <b class={css({ fontWeight: "700" })}>{money(props.order.balance)}</b>
+              <b class="num font-bold">{money(props.order.balance)}</b>
             </div>
           </Show>
         </div>
+
         <Show when={owing(props.order)}>
-          <button
-            type="button"
-            onClick={() => props.onPay()}
-            class={css(button.raw(), { width: "100%", mt: "10px" })}
-          >
-            Мөнгө авсан
-          </button>
+          <div class="mt-2.5 space-y-2">
+            <Failed text={props.failed} />
+            <div class="flex flex-wrap gap-2">
+              <Show when={props.order.terms === "cod"}>
+                <button
+                  type="button"
+                  disabled={props.busy}
+                  onClick={() => props.onCollectCash()}
+                  class={cx(button({ tone: "ok" }), "flex-1")}
+                >
+                  <BanknoteIcon class="size-4" />
+                  Бэлэн мөнгө авсан
+                </button>
+              </Show>
+              <button
+                type="button"
+                disabled={props.busy}
+                onClick={() => props.onPay()}
+                class={cx(button({ tone: "plain" }), "flex-1")}
+              >
+                Мөнгө бүртгэх
+              </button>
+              <button
+                type="button"
+                disabled={props.busy}
+                onClick={() => props.onCreateLink()}
+                class={cx(button({ tone: "line" }), "flex-1")}
+              >
+                <LinkIcon class="size-4" />
+                Төлбөрийн линк
+              </button>
+            </div>
+            <Show when={props.payLink}>
+              {(url) => (
+                <div class="card flex items-center gap-2 px-3 py-2 text-[13px]">
+                  <span class="min-w-0 flex-1 truncate font-mono text-ink-2">{url()}</span>
+                  <button
+                    type="button"
+                    class="btn btn-quiet btn-sm"
+                    onClick={() => props.onCopyLink(url())}
+                  >
+                    {props.linkCopied === "copied" ? "Хуулсан" : "Хуулах"}
+                  </button>
+                </div>
+              )}
+            </Show>
+          </div>
         </Show>
       </section>
     </Show>
@@ -448,23 +455,19 @@ function CancelSheet(props: {
 }) {
   return (
     <Sheet open={props.open} title="Захиалга цуцлах уу?" onClose={props.onClose}>
-      <p class={css(sub, { pb: "18px" })}>
+      <p class="pb-4 text-[14px] text-ink-2">
         Цуцалсан захиалгыг буцааж сэргээх боломжгүй. Төлсөн мөнгийг өөрөө буцааж өгнө.
       </p>
       <Failed text={props.failed} />
-      <div class={css({ display: "flex", gap: "10px" })}>
-        <button
-          type="button"
-          onClick={() => props.onClose()}
-          class={css(button.raw(), { flex: 1 })}
-        >
+      <div class="flex gap-2.5">
+        <button type="button" onClick={() => props.onClose()} class={button({ wide: true })}>
           Үгүй
         </button>
         <button
           type="button"
           disabled={props.busy}
           onClick={() => props.onCancel()}
-          class={css(button.raw(), { flex: 1, bg: "owe", color: "white" })}
+          class={button({ tone: "bad", wide: true })}
         >
           Цуцлах
         </button>

@@ -17,7 +17,6 @@ import {
   Show,
   untrack,
 } from "solid-js";
-import { css } from "styled-system/css";
 import CameraIcon from "~icons/ph/camera";
 import CaretRightIcon from "~icons/ph/caret-right-bold";
 import CheckIcon from "~icons/ph/check-bold";
@@ -28,11 +27,11 @@ import SparkleIcon from "~icons/ph/sparkle";
 
 import { ApiClient } from "../../api/client";
 import { createWrite, runEffect } from "../../api/solid-effect";
+import { NavBar } from "../../bars";
 import { blank, DraftForm } from "../../product-form";
 import { FormSkeleton } from "../../skeletons";
-import { NavBar } from "../../bars";
-import { button, press } from "../../styles";
-import { Failed, field, Note, panel, Problem, spinner, sub } from "../../ui";
+import { button, cx } from "../../styles";
+import { Failed, Note, Problem } from "../../ui";
 
 const toJpeg = async (file: File) => {
   const bitmap = await createImageBitmap(file);
@@ -64,7 +63,7 @@ export default function NewProductPage() {
     file === undefined ? undefined : await start(PhotoSource.make({ jpeg: await toJpeg(file) }));
 
   return (
-    <main class={css({ maxWidth: "640px", mx: "auto", pb: "140px" })}>
+    <div class="pb-28 lg:max-w-[700px]">
       <NavBar back="/products" backLabel="Бараа" title="Шинэ бараа" />
 
       <Errored fallback={(error) => <Problem error={error()} />}>
@@ -75,64 +74,34 @@ export default function NewProductPage() {
             <Show
               when={params.manual}
               fallback={
-                <div class={css({ px: "16px", pt: "8px", display: "grid", gap: "14px" })}>
-                  <h1 class={css({ textStyle: "title", px: "4px" })}>Юунаас унших вэ?</h1>
-                  <p class={css(sub, { px: "4px", mt: "-6px" })}>
-                    AI Amazon-оос мэдээлэл, зураг олж, тайлбар бичээд маягтыг бөглөнө. Та шалгаад
-                    үнээ оруулна.
+                <div class="grid gap-3.5 pt-2">
+                  <h1 class="display px-1 text-[22px] font-semibold">Юунаас унших вэ?</h1>
+                  <p class="px-1 text-[14px] text-ink-2">
+                    AI Amazon-оос мэдээлэл, зураг олж, тайлбар бичээд маягтыг бөглөнө.
                   </p>
 
-                  <label
-                    class={css(panel, press, {
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "14px",
-                      p: "16px",
-                      "& > span:first-child": {
-                        display: "grid",
-                        placeItems: "center",
-                        flex: "none",
-                        width: "52px",
-                        height: "52px",
-                        borderRadius: "50%",
-                        bg: "butter",
-                        boxShadow: "butter",
-                        fontSize: "26px",
-                      },
-                    })}
-                  >
-                    <span>
-                      <CameraIcon />
+                  <label class="card flex cursor-pointer items-center gap-3.5 p-4 transition-colors hover:bg-sunk/40">
+                    <span class="grid size-12 flex-none place-items-center rounded-full bg-accent-soft text-accent-text">
+                      <CameraIcon class="size-6" />
                     </span>
-                    <span class={css({ flex: 1 })}>
-                      <b class={css({ display: "block", textStyle: "headline" })}>
-                        Савны зураг авах
-                      </b>
-                      <span class={css(sub)}>Шошго нь харагдаж байвал болно</span>
+                    <span class="flex-1">
+                      <b class="block text-[15.5px] font-bold">Савны зураг авах</b>
+                      <span class="text-[13px] text-ink-2">Шошго нь харагдаж байвал болно</span>
                     </span>
-                    <CaretRightIcon class={css({ color: "inkMuted", flex: "none" })} />
+                    <CaretRightIcon class="size-4 flex-none text-ink-3" />
                     <input
                       type="file"
                       accept="image/*"
                       capture="environment"
                       disabled={busy()}
                       onChange={(event) => void pickPhoto(event.currentTarget.files?.[0])}
-                      class={css({ srOnly: true })}
+                      class="sr-only"
                     />
                   </label>
 
-                  <div class={css(panel, { p: "16px", display: "grid", gap: "12px" })}>
-                    <span
-                      class={css({
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "8px",
-                        textStyle: "body",
-                        fontWeight: "650",
-                        "& svg": { color: "ink", fontSize: "20px" },
-                      })}
-                    >
-                      <LinkIcon />
+                  <div class="card grid gap-3 p-4">
+                    <span class="flex items-center gap-2 text-[15px] font-semibold">
+                      <LinkIcon class="size-5" />
                       Amazon холбоос
                     </span>
                     <input
@@ -141,15 +110,15 @@ export default function NewProductPage() {
                       placeholder="https://www.amazon.com/dp/…"
                       value={url()}
                       onInput={(event) => setUrl(event.currentTarget.value.trim())}
-                      class={css(field)}
+                      class="input"
                     />
                     <button
                       type="button"
                       disabled={busy() || !/amazon\.|amzn\./iu.test(url())}
                       onClick={() => void start(AmazonSource.make({ url: url() }))}
-                      class={button({ tone: "butter", wide: true })}
+                      class={button({ tone: "primary", wide: true })}
                     >
-                      <SparkleIcon />
+                      <SparkleIcon class="size-4" />
                       Унших
                     </button>
                   </div>
@@ -159,9 +128,9 @@ export default function NewProductPage() {
                   <button
                     type="button"
                     onClick={() => setParams({ manual: "1" })}
-                    class={css(button.raw(), { justifySelf: "center" })}
+                    class={cx(button(), "justify-self-center")}
                   >
-                    <PencilIcon />
+                    <PencilIcon class="size-4" />
                     Гараар бөглөх
                   </button>
                 </div>
@@ -176,7 +145,7 @@ export default function NewProductPage() {
           {(id) => <DraftRun id={id} options={options()} />}
         </Show>
       </Errored>
-    </main>
+    </div>
   );
 }
 
@@ -204,7 +173,7 @@ function DraftRun(props: { id: DraftId; options: CatalogOptions }) {
           <DraftForm initial={ready.draft} existing={ready.existing} options={props.options} />
         ),
         failed: (failure) => (
-          <div class={css({ px: "16px", pt: "12px", display: "grid", gap: "14px" })}>
+          <div class="grid gap-3.5 pt-3">
             <Note large>
               {failure.reason === "not_a_product_page"
                 ? "Энэ холбоос Amazon-ий барааны хуудас биш байна."
@@ -233,6 +202,7 @@ const steps = [
 
 function Progress() {
   const [seconds, setSeconds] = createSignal(0);
+
   onSettled(() => {
     const timer = setInterval(() => setSeconds((value) => value + 1), 1000);
 
@@ -242,33 +212,34 @@ function Progress() {
   const step = () => Math.min(steps.length - 1, Math.floor(seconds() / 20));
 
   return (
-    <div class={css({ px: "16px", pt: "12px" })}>
-      <div class={css(panel, { p: "22px", display: "grid", gap: "16px" })}>
-        <div class={css({ display: "flex", alignItems: "center", gap: "12px" })}>
-          <span class={css(spinner)} />
-          <b class={css({ textStyle: "headline", flex: 1 })}>{steps[step()]}</b>
-          <span class={css(sub, { fontVariantNumeric: "tabular-nums" })}>{seconds()} сек</span>
+    <div class="pt-3">
+      <div class="card grid gap-4 p-5">
+        <div class="flex items-center gap-3">
+          <span class="size-5 flex-none animate-spin rounded-full border-2 border-line border-t-ink" />
+          <b class="flex-1 text-[16px] font-bold">{steps[step()]}</b>
+          <span class="num text-[13px] text-ink-3">{seconds()} сек</span>
         </div>
-        <div class={css({ display: "grid", gap: "8px" })}>
+        <div class="grid gap-2">
           <For each={steps}>
             {(name, index) => (
               <div
-                class={css(
-                  sub,
-                  { display: "flex", alignItems: "center", gap: "10px", "& svg": { flex: "none" } },
-                  index() < step() && { color: "ink" },
-                  index() === step() && { color: "ink", fontWeight: "600" },
+                class={cx(
+                  "flex items-center gap-2.5 text-[14px]",
+                  index() < step()
+                    ? "text-ink"
+                    : index() === step()
+                      ? "font-semibold text-ink"
+                      : "text-ink-3",
                 )}
               >
-                <Show when={index() < step()} fallback={<DotIcon />}>
-                  <CheckIcon />
+                <Show when={index() < step()} fallback={<DotIcon class="size-4 flex-none" />}>
+                  <CheckIcon class="size-4 flex-none text-ok" />
                 </Show>
                 {name}
               </div>
             )}
           </For>
         </div>
-        <p class={css(sub)}>Ихэвчлэн 1 минут орчим. Энэ хуудсыг хаасан ч ажил үргэлжилнэ.</p>
       </div>
     </div>
   );
