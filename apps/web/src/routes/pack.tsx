@@ -1,5 +1,6 @@
 import type { OrderId, ProductId } from "@amerik/contracts";
 import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
 import { createMemo, createSignal, Errored, For, Loading, Show } from "solid-js";
 import ArrowRightIcon from "~icons/ph/arrow-right-bold";
 import MessageIcon from "~icons/ph/chat-text-bold";
@@ -206,18 +207,22 @@ export default function PackPage() {
                 busy={busy()}
                 onPick={(entry) => {
                   const target = entry.picked >= entry.needed ? 0 : null;
-                  const first = entry.orders[0];
 
-                  return first === undefined
+                  return entry.orders.length === 0
                     ? undefined
                     : void write(
                         ApiClient.use((api) =>
-                          api.setPackingTick({
-                            orderId: first.orderId,
-                            productId: entry.productId,
-                            pickedQty: target === 0 ? 0 : first.quantity,
-                            bagged: first.bagged,
-                          }),
+                          Effect.forEach(
+                            entry.orders,
+                            (ord) =>
+                              api.setPackingTick({
+                                orderId: ord.orderId,
+                                productId: entry.productId,
+                                pickedQty: target === 0 ? 0 : ord.quantity,
+                                bagged: ord.bagged,
+                              }),
+                            { concurrency: 4, discard: true },
+                          ),
                         ),
                         () => setFailed(undefined),
                       );
