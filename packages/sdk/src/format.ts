@@ -19,8 +19,6 @@ export const thousands = (amount: number) => amount.toLocaleString("en-US");
 
 export const money = (amount: number) => `${thousands(amount)}₮`;
 
-export const mnt = money;
-
 const imageOrigin = `https://${IMAGE_HOST}/`;
 
 export const imageUrl = (url: string, width: number) =>
@@ -28,12 +26,8 @@ export const imageUrl = (url: string, width: number) =>
     ? `${imageOrigin}cdn-cgi/image/width=${width},format=auto,quality=80/${url.slice(imageOrigin.length)}`
     : url;
 
-export const sized = imageUrl;
-
 export const imageSrcset = (url: string, width: number) =>
   [1, 2, 3].map((density) => `${imageUrl(url, width * density)} ${density}x`).join(", ");
-
-export const srcset = imageSrcset;
 
 export const devImageFallback = (url: string) =>
   url.startsWith(imageOrigin) ? `/img/${url.slice(imageOrigin.length)}` : url;

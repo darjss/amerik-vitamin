@@ -36,7 +36,7 @@ import {
 import { Tile } from "../../components/Photos";
 import { PageHead } from "../../components/Shell";
 import { ListSkeleton } from "../../components/Skeletons";
-import { EmptyState, Failed, Pill, Problem, Sheet } from "../../components/Ui";
+import { Drawer, EmptyState, Failed, Pill, Problem } from "../../components/Ui";
 import { HeldSteps, nextStep, payment, StepButton } from "../../features/orders/OrdersView";
 import { cx } from "../../lib/styles";
 import { statusText } from "../../lib/words";
@@ -277,7 +277,7 @@ function KhanPanel(props: {
         </div>
       </Show>
 
-      <Sheet
+      <Drawer
         open={matching() !== undefined}
         title={matching() ? `${money(matching()?.amount ?? 0)} холбох` : ""}
         prompt={matching()?.description}
@@ -335,7 +335,7 @@ function KhanPanel(props: {
             </For>
           </div>
         </Show>
-      </Sheet>
+      </Drawer>
     </>
   );
 }

@@ -13,19 +13,19 @@ import PackageIcon from "~icons/ph/package";
 import BagIcon from "~icons/ph/shopping-bag-open";
 import TagIcon from "~icons/ph/tag";
 
-import { ApiClient, createWrite, money, runEffect, sized, srcset, when } from "@amerik/sdk";
+import { ApiClient, createWrite, imageSrcset, imageUrl, money, runEffect, when } from "@amerik/sdk";
 
 import { NavBar } from "../../components/Bars";
 import { Zoom } from "../../components/Photos";
 import { DetailSkeleton } from "../../components/Skeletons";
 import {
   createCopied,
+  Drawer,
   Failed,
   Note,
   Pill,
   Problem,
   SaveButton,
-  Sheet,
   sheetRow,
 } from "../../components/Ui";
 import type { Icon } from "../../components/Ui";
@@ -179,8 +179,8 @@ function Gallery(props: { product: ProductDetail }) {
               )}
             >
               <img
-                src={sized(src, 640)}
-                srcset={srcset(src, 320)}
+                src={imageUrl(src, 640)}
+                srcset={imageSrcset(src, 320)}
                 alt={`${props.product.brand} ${props.product.name}`}
                 loading={index() === 0 ? "eager" : "lazy"}
                 decoding="async"
@@ -462,7 +462,7 @@ function MenuSheet(props: {
   onArchive: (archived: boolean) => void;
 }) {
   return (
-    <Sheet
+    <Drawer
       open={props.open}
       title={props.product.nameMn}
       prompt={
@@ -499,6 +499,6 @@ function MenuSheet(props: {
           </button>
         </div>
       </Show>
-    </Sheet>
+    </Drawer>
   );
 }

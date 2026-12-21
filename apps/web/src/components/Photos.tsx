@@ -1,6 +1,6 @@
 import { createContext, createSignal, Show, useContext } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import { sized, srcset } from "@amerik/sdk";
+import { imageSrcset, imageUrl } from "@amerik/sdk";
 import { ProductImage } from "@amerik/ui";
 import CheckIcon from "~icons/ph/check-bold";
 
@@ -36,8 +36,8 @@ export function ZoomProvider(props: { children: JSX.Element }) {
               <Show when={product().image}>
                 {(src) => (
                   <img
-                    src={sized(src(), 1200)}
-                    srcset={srcset(src(), 400)}
+                    src={imageUrl(src(), 1200)}
+                    srcset={imageSrcset(src(), 400)}
                     alt={`${product().brand} ${product().name}`}
                     class="max-h-[60dvh] w-full object-contain"
                   />
@@ -76,8 +76,8 @@ export function Tile(props: {
       <Show when={props.product.image}>
         {(src) => (
           <ProductImage
-            src={sized(src(), (props.size ?? 120) * 2)}
-            srcset={srcset(src(), props.size ?? 120)}
+            src={imageUrl(src(), (props.size ?? 120) * 2)}
+            srcset={imageSrcset(src(), props.size ?? 120)}
             alt={`${props.product.brand} ${props.product.name}`}
             width={props.size ?? 120}
             height={props.size ?? 120}

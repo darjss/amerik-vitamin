@@ -15,12 +15,9 @@ export {
   imageUrl,
   longDate,
   matches,
-  mnt,
   money,
   offline,
   phone,
-  sized,
-  srcset,
   thousands,
   when,
 } from "./format";

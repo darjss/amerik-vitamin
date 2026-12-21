@@ -8,7 +8,7 @@ export type { ButtonSize, ButtonVariant } from "./button";
 
 export { cx } from "./cx";
 
-export { Drawer, Modal, Sheet } from "./dialog";
+export { Drawer, Modal } from "./dialog";
 
 export { EmptyState, Problem, ProgressBar, Skeleton } from "./feedback";
 

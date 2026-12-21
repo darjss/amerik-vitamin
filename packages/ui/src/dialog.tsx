@@ -86,5 +86,3 @@ export function Drawer(props: {
     </Dialog>
   );
 }
-
-export const Sheet = Drawer;

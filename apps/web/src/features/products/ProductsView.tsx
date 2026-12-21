@@ -7,7 +7,7 @@ import PlusIcon from "~icons/ph/plus-bold";
 import { digits, money, thousands } from "@amerik/sdk";
 
 import { cx } from "../../lib/styles";
-import { SaveButton, Segmented, Sheet } from "../../components/Ui";
+import { Drawer, SaveButton, Segmented } from "../../components/Ui";
 import type { Tone } from "../../components/Ui";
 
 export const stockText = (stock: number | null) =>
@@ -91,11 +91,11 @@ export function NumberSheet(
   props: NumberProps & { open: boolean; title: string; prompt: string; onClose: () => void },
 ) {
   return (
-    <Sheet open={props.open} title={props.title} prompt={props.prompt} onClose={props.onClose}>
+    <Drawer open={props.open} title={props.title} prompt={props.prompt} onClose={props.onClose}>
       <Show when={props.open}>
         <NumberInput {...props} />
       </Show>
-    </Sheet>
+    </Drawer>
   );
 }
 
@@ -118,7 +118,7 @@ export function StockSheet(
   },
 ) {
   return (
-    <Sheet
+    <Drawer
       open={props.product !== undefined}
       title={props.product?.nameMn ?? ""}
       onClose={props.onClose}
@@ -126,7 +126,7 @@ export function StockSheet(
       <Show when={props.product} keyed>
         {(product) => <StockBody {...props} product={product} />}
       </Show>
-    </Sheet>
+    </Drawer>
   );
 }
 

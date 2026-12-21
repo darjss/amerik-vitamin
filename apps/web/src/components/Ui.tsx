@@ -1,5 +1,5 @@
 import { Unauthorized } from "@amerik/contracts";
-import { Badge, Button, cx, Drawer, EmptyState, Problem as SharedProblem, Sheet } from "@amerik/ui";
+import { Badge, Button, cx, Drawer, EmptyState, Problem as SharedProblem } from "@amerik/ui";
 import type { BadgeTone } from "@amerik/ui";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createSignal, createUniqueId, For, Show } from "solid-js";
@@ -9,7 +9,7 @@ export type Icon = (props: JSX.SvgSVGAttributes<SVGSVGElement>) => JSX.Element;
 
 export type Tone = BadgeTone;
 
-export { Drawer, EmptyState, Sheet };
+export { Drawer, EmptyState };
 
 export const sheetRow =
   "relative flex w-full min-h-[50px] items-center gap-3 px-4 py-2.5 text-left text-[15px] transition-colors hover:bg-sunk/60 active:bg-sunk disabled:text-ink-3 [&+&]:border-t [&+&]:border-line [&_svg]:size-5 [&_svg]:flex-none";

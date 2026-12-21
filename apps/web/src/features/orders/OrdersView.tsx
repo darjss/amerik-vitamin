@@ -34,7 +34,7 @@ import {
 } from "@amerik/sdk";
 
 import { button, cx } from "../../lib/styles";
-import { Pill, SaveButton, Segmented, Sheet } from "../../components/Ui";
+import { Drawer, Pill, SaveButton, Segmented } from "../../components/Ui";
 import { methodText } from "../../lib/words";
 
 export const nextStep = (order: { status: OrderStatus; terms: PaymentTerms }) =>
@@ -270,7 +270,7 @@ export function PaySheet(props: {
   const amount = () => Number(digits(typed() ?? String(props.balance)));
 
   return (
-    <Sheet open={props.open} title="Мөнгө авсан" onClose={() => props.onClose()}>
+    <Drawer open={props.open} title="Мөнгө авсан" onClose={() => props.onClose()}>
       <Segmented
         options={[
           ["cash", methodText.cash, MoneyIcon],
@@ -295,7 +295,7 @@ export function PaySheet(props: {
       >
         {money(amount())} бүртгэх
       </SaveButton>
-    </Sheet>
+    </Drawer>
   );
 }
 
@@ -311,7 +311,7 @@ export function EditSheet(props: {
   const [notes, setNotes] = createSignal<string>();
 
   return (
-    <Sheet open={props.open} title="Хаяг, тэмдэглэл" onClose={() => props.onClose()}>
+    <Drawer open={props.open} title="Хаяг, тэмдэглэл" onClose={() => props.onClose()}>
       <label class="block pb-3.5">
         <span class="label mb-1.5 block">Хаяг</span>
         <textarea
@@ -338,6 +338,6 @@ export function EditSheet(props: {
       >
         Хадгалах
       </SaveButton>
-    </Sheet>
+    </Drawer>
   );
 }

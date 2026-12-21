@@ -23,7 +23,7 @@ import { ApiClient, createWrite, dayRange, dollars, money, runEffect } from "@am
 import { NavBar, Tab, Tabs } from "../../components/Bars";
 import { Tile } from "../../components/Photos";
 import { ListSkeleton } from "../../components/Skeletons";
-import { EmptyState, Failed, Pill, Problem, SaveButton, Sheet } from "../../components/Ui";
+import { Drawer, EmptyState, Failed, Pill, Problem, SaveButton } from "../../components/Ui";
 import { Stepper } from "../../features/products/ProductsView";
 import { button, cx } from "../../lib/styles";
 
@@ -411,7 +411,7 @@ function PricesSheet(props: {
   onSave: (changes: ReadonlyArray<{ productId: ProductId; price: number }>) => void;
 }) {
   return (
-    <Sheet
+    <Drawer
       open={props.open}
       title="Үнэ"
       prompt="Санал нь Amazon-ы үнээс бодсон. 5,000₮-өөр алхана."
@@ -420,7 +420,7 @@ function PricesSheet(props: {
       <Show when={props.open}>
         <PriceList {...props} />
       </Show>
-    </Sheet>
+    </Drawer>
   );
 }
 

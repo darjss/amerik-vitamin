@@ -11,9 +11,9 @@ import {
   createWrite,
   digits,
   dollars,
+  imageSrcset,
+  imageUrl,
   money,
-  sized,
-  srcset,
   thousands,
 } from "@amerik/sdk";
 
@@ -198,8 +198,8 @@ export function DraftForm(props: {
             {(src, index) => (
               <div class="card relative size-[132px] flex-none bg-white p-2.5">
                 <img
-                  src={sized(src, 264)}
-                  srcset={srcset(src, 132)}
+                  src={imageUrl(src, 264)}
+                  srcset={imageSrcset(src, 132)}
                   alt=""
                   decoding="async"
                   class="h-full w-full object-contain"
