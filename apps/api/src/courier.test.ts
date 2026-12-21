@@ -1,5 +1,5 @@
 import { BrandId, CategoryId, CustomerId, newId, OrderId, ProductId } from "@amerik/contracts";
-import { Database, schema, schemaV22 } from "@amerik/db";
+import { Database, schema } from "@amerik/db";
 import { testDatabase } from "@amerik/db/testing";
 import { and, eq } from "drizzle-orm";
 import * as Context from "effect/Context";
@@ -25,7 +25,7 @@ const {
   storeConfig,
 } = schema;
 
-const { deliveryDispatches } = schemaV22;
+const { deliveryDispatches } = schema;
 
 const FIXED_DATE = DateTime.toDateUtc(DateTime.makeUnsafe(1_766_300_000_000));
 

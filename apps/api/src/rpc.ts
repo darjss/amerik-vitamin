@@ -1,3 +1,26 @@
+import {
+  OrderService,
+  PaymentService,
+  StockService,
+  CatalogService,
+  SupplyService,
+  DeliveryService,
+  TuDeliveryPort,
+} from "@amerik/core";
+import { Database } from "@amerik/db";
+import type * as Redacted from "effect/Redacted";
+import * as Context from "effect/Context";
+import { handoffToCourier, collectCourierCash } from "./courier";
+import {
+  listPackingQueue,
+  markOrderReadyToPack,
+  setPackingTick,
+  flagPackingShortage,
+} from "./packing";
+import { dispatchTuBatch } from "./tu-delivery";
+import { listUnmatchedKhanCredits, assignKhanCredit } from "./khan-sms";
+import { createPaymentLink } from "./payment-links";
+import { loadStoreConfig, subscribeRestockWaitlist } from "./store";
 import { Api, CurrentUser, HideDefects } from "@amerik/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -25,7 +48,83 @@ import {
 import { countStock, receiveStock } from "./stock";
 import { closeBatch, getBatch, listBatches, receiveBatch } from "./supply";
 
-/** Every write's actor is the signed-in admin, never a value from the client. */
+export const domainServices = (secret: Redacted.Redacted<string>) =>
+  Layer.effectContext(
+    Effect.gen(function* services() {
+      const database = yield* Database;
+      const tu = yield* TuDeliveryPort;
+      const provide = Effect.provideService(Database, database);
+
+      return Context.empty().pipe(
+        Context.add(
+          OrderService,
+          OrderService.of({
+            placeOrder: (input, actor) => placeOrder(input, actor).pipe(provide),
+            editOrder: (input, actor) => editOrder(input, actor).pipe(provide),
+            cancelOrder: (input, actor) => cancelOrder(input.orderId, actor).pipe(provide),
+            markShipped: (input, actor) => markShipped(input.orderId, actor).pipe(provide),
+            markDelivered: (input, actor) => markDelivered(input.orderId, actor).pipe(provide),
+            listPackingQueue: () => listPackingQueue().pipe(provide),
+            markOrderReadyToPack: (input, actor) =>
+              markOrderReadyToPack(input.orderId, actor).pipe(provide),
+            setPackingTick: (input, actor) => setPackingTick(input, actor).pipe(provide),
+            flagPackingShortage: (input, actor) => flagPackingShortage(input, actor).pipe(provide),
+          }),
+        ),
+        Context.add(
+          StockService,
+          StockService.of({
+            countStock: (input, actor) => countStock(input, actor).pipe(provide),
+            receiveStock: (input, actor) => receiveStock(input, actor).pipe(provide),
+          }),
+        ),
+        Context.add(
+          CatalogService,
+          CatalogService.of({
+            listProducts: () => listProducts().pipe(provide),
+            getProduct: (input) => getProduct(input.productId).pipe(provide),
+            setPrice: (input) => setPrice(input).pipe(provide),
+            createProduct: (input, actor) => createProduct(input, actor).pipe(provide),
+            archiveProduct: (input) => archiveProduct(input).pipe(provide),
+            catalogOptions: () => catalogOptions().pipe(provide),
+          }),
+        ),
+        Context.add(
+          PaymentService,
+          PaymentService.of({
+            recordPayment: (input, actor) => recordPayment(input, actor).pipe(provide),
+            listUnmatchedKhanCredits: () => listUnmatchedKhanCredits().pipe(provide),
+            assignKhanCredit: (input, actor) =>
+              assignKhanCredit(input.creditId, input.orderId, actor).pipe(provide),
+            createPaymentLink: (input) => createPaymentLink(input.orderId, secret).pipe(provide),
+          }),
+        ),
+        Context.add(
+          DeliveryService,
+          DeliveryService.of({
+            dispatchTuBatch: (input, actor) =>
+              dispatchTuBatch(input.orderIds, actor).pipe(
+                provide,
+                Effect.provideService(TuDeliveryPort, tu),
+              ),
+            handoffToCourier: (input, actor) =>
+              handoffToCourier(input.orderIds, actor).pipe(provide),
+            collectCourierCash: (input, actor) => collectCourierCash(input, actor).pipe(provide),
+          }),
+        ),
+        Context.add(
+          SupplyService,
+          SupplyService.of({
+            listBatches: () => listBatches().pipe(provide),
+            getBatch: (input) => getBatch(input.batch).pipe(provide),
+            receiveBatch: (input, actor) => receiveBatch(input, actor).pipe(provide),
+            closeBatch: (input) => closeBatch(input).pipe(provide),
+          }),
+        ),
+      );
+    }),
+  );
+
 const withActor = <A, E, R>(write: (actor: string) => Effect.Effect<A, E, R>) =>
   Effect.flatMap(
     CurrentUser.useSync((user) => user.email),
@@ -33,32 +132,76 @@ const withActor = <A, E, R>(write: (actor: string) => Effect.Effect<A, E, R>) =>
   );
 
 export const ApiHandlers = Api.toLayer({
-  health: () => Effect.as(pingDatabase, { database: "ok" as const }),
+  health: () => Effect.as(pingDatabase, { database: "ok" } satisfies { database: "ok" }),
   listOrders: (input) => withActor(() => listOrders(input)),
   getOrder: ({ orderId }) => withActor(() => getOrder(orderId)),
   findCustomer: ({ phone }) => withActor(() => findCustomer(phone)),
   home: () => withActor(() => home()),
   orderCounts: () => withActor(() => orderCounts()),
-  listProducts: () => withActor(() => listProducts()),
-  placeOrder: (input) => withActor((actor) => placeOrder(input, actor)),
-  editOrder: (input) => withActor((actor) => editOrder(input, actor)),
-  recordPayment: (input) => withActor((actor) => recordPayment(input, actor)),
-  markShipped: ({ orderId }) => withActor((actor) => markShipped(orderId, actor)),
-  markDelivered: ({ orderId }) => withActor((actor) => markDelivered(orderId, actor)),
-  cancelOrder: ({ orderId }) => withActor((actor) => cancelOrder(orderId, actor)),
-  countStock: (input) => withActor((actor) => countStock(input, actor)),
-  getProduct: ({ productId }) => withActor(() => getProduct(productId)),
-  receiveStock: (input) => withActor((actor) => receiveStock(input, actor)),
-  setPrice: (input) => withActor(() => setPrice(input)),
-  catalogOptions: () => withActor(() => catalogOptions()),
+  placeOrder: (input) =>
+    withActor((actor) => OrderService.use((service) => service.placeOrder(input, actor))),
+  editOrder: (input) =>
+    withActor((actor) => OrderService.use((service) => service.editOrder(input, actor))),
+  cancelOrder: (input) =>
+    withActor((actor) => OrderService.use((service) => service.cancelOrder(input, actor))),
+  markShipped: (input) =>
+    withActor((actor) => OrderService.use((service) => service.markShipped(input, actor))),
+  markDelivered: (input) =>
+    withActor((actor) => OrderService.use((service) => service.markDelivered(input, actor))),
+  listPackingQueue: (input) =>
+    withActor((actor) => OrderService.use((service) => service.listPackingQueue(input, actor))),
+  markOrderReadyToPack: (input) =>
+    withActor((actor) => OrderService.use((service) => service.markOrderReadyToPack(input, actor))),
+  setPackingTick: (input) =>
+    withActor((actor) => OrderService.use((service) => service.setPackingTick(input, actor))),
+  flagPackingShortage: (input) =>
+    withActor((actor) => OrderService.use((service) => service.flagPackingShortage(input, actor))),
+  countStock: (input) =>
+    withActor((actor) => StockService.use((service) => service.countStock(input, actor))),
+  receiveStock: (input) =>
+    withActor((actor) => StockService.use((service) => service.receiveStock(input, actor))),
+  listProducts: (input) =>
+    withActor((actor) => CatalogService.use((service) => service.listProducts(input, actor))),
+  getProduct: (input) =>
+    withActor((actor) => CatalogService.use((service) => service.getProduct(input, actor))),
+  setPrice: (input) =>
+    withActor((actor) => CatalogService.use((service) => service.setPrice(input, actor))),
+  createProduct: (input) =>
+    withActor((actor) => CatalogService.use((service) => service.createProduct(input, actor))),
+  archiveProduct: (input) =>
+    withActor((actor) => CatalogService.use((service) => service.archiveProduct(input, actor))),
+  catalogOptions: (input) =>
+    withActor((actor) => CatalogService.use((service) => service.catalogOptions(input, actor))),
+  recordPayment: (input) =>
+    withActor((actor) => PaymentService.use((service) => service.recordPayment(input, actor))),
+  listUnmatchedKhanCredits: (input) =>
+    withActor((actor) =>
+      PaymentService.use((service) => service.listUnmatchedKhanCredits(input, actor)),
+    ),
+  assignKhanCredit: (input) =>
+    withActor((actor) => PaymentService.use((service) => service.assignKhanCredit(input, actor))),
+  createPaymentLink: (input) =>
+    withActor((actor) => PaymentService.use((service) => service.createPaymentLink(input, actor))),
+  dispatchTuBatch: (input) =>
+    withActor((actor) => DeliveryService.use((service) => service.dispatchTuBatch(input, actor))),
+  handoffToCourier: (input) =>
+    withActor((actor) => DeliveryService.use((service) => service.handoffToCourier(input, actor))),
+  collectCourierCash: (input) =>
+    withActor((actor) =>
+      DeliveryService.use((service) => service.collectCourierCash(input, actor)),
+    ),
+  listBatches: (input) =>
+    withActor((actor) => SupplyService.use((service) => service.listBatches(input, actor))),
+  getBatch: (input) =>
+    withActor((actor) => SupplyService.use((service) => service.getBatch(input, actor))),
+  receiveBatch: (input) =>
+    withActor((actor) => SupplyService.use((service) => service.receiveBatch(input, actor))),
+  closeBatch: (input) =>
+    withActor((actor) => SupplyService.use((service) => service.closeBatch(input, actor))),
   startDraft: ({ source }) => withActor(() => startDraft(source)),
   getDraft: ({ draftId }) => withActor(() => getDraft(draftId)),
-  createProduct: (input) => withActor((actor) => createProduct(input, actor)),
-  archiveProduct: (input) => withActor(() => archiveProduct(input)),
-  listBatches: () => withActor(() => listBatches()),
-  getBatch: ({ batch }) => withActor(() => getBatch(batch)),
-  receiveBatch: (input) => withActor((actor) => receiveBatch(input, actor)),
-  closeBatch: (input) => withActor(() => closeBatch(input)),
+  storeConfig: () => loadStoreConfig(),
+  subscribeRestockWaitlist: (input) => subscribeRestockWaitlist(input),
 });
 
 export const HideDefectsLive = Layer.succeed(

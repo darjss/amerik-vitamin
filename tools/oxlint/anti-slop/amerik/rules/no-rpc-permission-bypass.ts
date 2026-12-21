@@ -2,7 +2,7 @@ import { defineRule } from "vite-plus/lint/plugins";
 
 import type { ESTree } from "vite-plus/lint/plugins";
 
-const PUBLIC_ROUTES = new Set(["health"]);
+const PUBLIC_ROUTES = new Set(["health", "storeConfig", "subscribeRestockWaitlist"]);
 
 const GUARD_NAMES = new Set([
   "withActor",
@@ -15,52 +15,46 @@ const GUARD_NAMES = new Set([
 ]);
 
 const keyName = (key: ESTree.Node) => {
-  if (key.type === "Identifier") return key.name;
-
-  return key.type === "Literal" ? String(key.value) : undefined;
+  switch (key.type) {
+    case "Identifier":
+      return key.name;
+    case "Literal":
+      return String(key.value);
+    default:
+      return undefined;
+  }
 };
 
 const callsGuard = (node: ESTree.Node | null | undefined): boolean => {
-  if (!node) return false;
+  switch (node?.type) {
+    case "CallExpression": {
+      const callee = node.callee;
 
-  if (node.type === "CallExpression") {
-    if (node.callee.type === "Identifier" && GUARD_NAMES.has(node.callee.name)) {
-      return true;
+      const guarded =
+        (callee.type === "Identifier" && GUARD_NAMES.has(callee.name)) ||
+        (callee.type === "MemberExpression" &&
+          callee.property.type === "Identifier" &&
+          GUARD_NAMES.has(callee.property.name));
+
+      return guarded || callsGuard(callee) || node.arguments.some(callsGuard);
     }
 
-    if (
-      node.callee.type === "MemberExpression" &&
-      node.callee.property.type === "Identifier" &&
-      GUARD_NAMES.has(node.callee.property.name)
-    ) {
-      return true;
-    }
-
-    if (callsGuard(node.callee)) return true;
-
-    return node.arguments.some((arg) => callsGuard(arg));
+    case "ArrowFunctionExpression":
+    case "FunctionExpression":
+      return callsGuard(node.body);
+    case "BlockStatement":
+      return node.body.some(callsGuard);
+    case "ReturnStatement":
+      return callsGuard(node.argument);
+    case "ExpressionStatement":
+      return callsGuard(node.expression);
+    case "ConditionalExpression":
+      return callsGuard(node.consequent) && callsGuard(node.alternate);
+    default:
+      return false;
   }
-
-  if (node.type === "ArrowFunctionExpression" || node.type === "FunctionExpression") {
-    return callsGuard(node.body);
-  }
-
-  if (node.type === "BlockStatement") {
-    return node.body.some((statement) => callsGuard(statement));
-  }
-
-  if (node.type === "ReturnStatement") return callsGuard(node.argument);
-
-  if (node.type === "ExpressionStatement") return callsGuard(node.expression);
-
-  if (node.type === "ConditionalExpression") {
-    return callsGuard(node.consequent) && callsGuard(node.alternate);
-  }
-
-  return false;
 };
 
-/** Every non-public RPC handler must explicitly invoke an actor, role, or permission guard. */
 export const noRpcPermissionBypassRule = defineRule({
   meta: {
     type: "problem",
@@ -76,32 +70,29 @@ export const noRpcPermissionBypassRule = defineRule({
   create(context) {
     return {
       CallExpression(node) {
-        if (
-          node.callee.type !== "MemberExpression" ||
-          node.callee.property.type !== "Identifier" ||
-          node.callee.property.name !== "toLayer"
-        ) {
-          return;
-        }
+        const first = node.arguments[0];
 
-        const firstArg = node.arguments[0];
+        const handlers =
+          node.callee.type === "MemberExpression" &&
+          node.callee.property.type === "Identifier" &&
+          node.callee.property.name === "toLayer" &&
+          first?.type === "ObjectExpression"
+            ? first.properties
+            : [];
 
-        if (!firstArg || firstArg.type !== "ObjectExpression") return;
+        const unguarded = handlers.flatMap((prop) => {
+          const name = prop.type === "Property" ? keyName(prop.key) : undefined;
 
-        for (const prop of firstArg.properties) {
-          if (prop.type !== "Property") continue;
-          const name = keyName(prop.key);
+          return prop.type === "Property" &&
+            name !== undefined &&
+            !PUBLIC_ROUTES.has(name) &&
+            !callsGuard(prop.value)
+            ? [{ prop, name }]
+            : [];
+        });
 
-          if (name === undefined || PUBLIC_ROUTES.has(name)) continue;
-
-          if (!callsGuard(prop.value)) {
-            context.report({
-              node: prop,
-              messageId: "missingGuard",
-              data: { name },
-            });
-          }
-        }
+        for (const { prop, name } of unguarded)
+          context.report({ node: prop, messageId: "missingGuard", data: { name } });
       },
     };
   },

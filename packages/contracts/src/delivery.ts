@@ -131,3 +131,18 @@ export const CourierCashResult = Schema.Struct({
   balance: Schema.Int,
   idempotent: Schema.Boolean,
 });
+
+export class TelegramUnavailable extends Schema.TaggedError<
+  TelegramUnavailable,
+  { readonly brand: unique symbol }
+>()("TelegramUnavailable", { status: Schema.optional(Schema.Int) }) {}
+
+export class WeSendUnavailable extends Schema.TaggedError<
+  WeSendUnavailable,
+  { readonly brand: unique symbol }
+>()("WeSendUnavailable", { status: Schema.optional(Schema.Int) }) {}
+
+export class MetaCapiUnavailable extends Schema.TaggedError<
+  MetaCapiUnavailable,
+  { readonly brand: unique symbol }
+>()("MetaCapiUnavailable", { status: Schema.optional(Schema.Int) }) {}

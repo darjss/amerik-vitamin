@@ -1,5 +1,6 @@
+import { listPackingQueue, markOrderReadyToPack } from "./packing.ts";
 import { BrandId, CategoryId, OrderEventId, PaymentId, ProductId } from "@amerik/contracts";
-import { Database, schema, schemaV22 } from "@amerik/db";
+import { Database, schema } from "@amerik/db";
 import { testDatabase } from "@amerik/db/testing";
 import { asc, eq } from "drizzle-orm";
 import * as Context from "effect/Context";
@@ -13,21 +14,21 @@ import { MIRROR_ACTOR, runLegacyOrderMirror } from "./legacy-mirror.ts";
 const { brands, categories, customers, orderEvents, orders, payments, products, slugHistory } =
   schema;
 
-const { legacyOrderLines } = schemaV22;
+const { legacyOrderLines } = schema;
 
 const FIXED_DATE = DateTime.toDateUtc(DateTime.makeUnsafe("2026-12-01T08:00:00Z"));
 
-const BRAND_ID = BrandId.make("01940000-0100-7000-8000-000000000001");
+const BRAND_ID = BrandId.make("01940000-0100-7123-8000-000000000001");
 
-const CATEGORY_ID = CategoryId.make("01940000-0101-7000-8000-000000000001");
+const CATEGORY_ID = CategoryId.make("01940000-0101-7123-8000-000000000001");
 
-const DIRECT_PRODUCT_ID = ProductId.make("01940000-0102-7000-8000-000000000001");
+const DIRECT_PRODUCT_ID = ProductId.make("01940000-0102-7123-8000-000000000001");
 
-const HISTORY_PRODUCT_ID = ProductId.make("01940000-0102-7000-8000-000000000002");
+const HISTORY_PRODUCT_ID = ProductId.make("01940000-0102-7123-8000-000000000002");
 
-const MOM_EVENT_ID = OrderEventId.make("01940000-0103-7000-8000-000000000001");
+const MOM_EVENT_ID = OrderEventId.make("01940000-0103-7123-8000-000000000001");
 
-const EXISTING_PAYMENT_ID = PaymentId.make("01940000-0104-7000-8000-000000000001");
+const EXISTING_PAYMENT_ID = PaymentId.make("01940000-0104-7123-8000-000000000001");
 
 const SETUP_LEGACY_SCHEMA_STATEMENTS = [
   `CREATE TABLE public.ecom_vit_customer (
@@ -79,7 +80,7 @@ const SETUP_LEGACY_SCHEMA_STATEMENTS = [
     payment_number text NOT NULL,
     fingerprint text NOT NULL
   )`,
-] as const;
+];
 
 const SEED_LEGACY_DATA_STATEMENTS = [
   `INSERT INTO public.ecom_vit_customer (id, phone, address, created_at, deleted_at) VALUES
@@ -110,7 +111,7 @@ const SEED_LEGACY_DATA_STATEMENTS = [
     (2004, 1001, 51000, 'qpay', 'qpay-inv-deleted', 'PAY-1001-DEL', 'success', '2026-12-01 06:00:30', '2026-12-01 06:00:30', '2026-12-01 06:10:00')`,
   `INSERT INTO public.ecom_vit_khaan_consumed_transaction (id, payment_number, fingerprint) VALUES
     (4001, 'PAY-1001-B', 'khan-fp-1001-b')`,
-] as const;
+];
 
 const seedCatalogAndLegacy = Effect.fn("LegacyMirrorTest.seedCatalogAndLegacy")(
   function* seedCatalogAndLegacy() {
@@ -225,7 +226,6 @@ describe("legacy-mirror (Postgres 17)", () => {
 
     expect(result.mirroredCustomers.map((row) => row.phone)).toEqual(["99110001", "99110002"]);
 
-    // Soft-deleted order 1003 is skipped.
     expect(result.mirroredOrders.map((row) => row.legacyId)).toEqual([1001, 1002]);
     expect(result.mirroredOrders.map((row) => row.legacyNumber)).toEqual(["ORD1001", "ORD1002"]);
     expect(result.mirroredOrders[0]?.status).toBe("paid");
@@ -237,7 +237,6 @@ describe("legacy-mirror (Postgres 17)", () => {
     expect(result.mirroredOrders[1]?.source).toBe("messenger_human");
     expect(result.mirroredOrders[1]?.deliveryFee).toBe(0);
 
-    // Split payments (Scar #7): both successful payments on order 1001 imported; failed & deleted skipped.
     expect(result.mirroredPayments.map((row) => row.legacyId)).toEqual([2001, 2002]);
     expect(result.mirroredPayments.map((row) => row.legacyNumber)).toEqual([
       "PAY-1001-A",
@@ -249,7 +248,6 @@ describe("legacy-mirror (Postgres 17)", () => {
     ]);
     expect(result.mirroredPayments.map((row) => row.actor)).toEqual([MIRROR_ACTOR, MIRROR_ACTOR]);
 
-    // Order 1002 lines: direct slug match, slug_history match, unresolved null.
     const order1002Lines = result.mirroredLines.filter(
       (row) => row.legacyOrderNumber === "ORD1002",
     );
@@ -265,6 +263,70 @@ describe("legacy-mirror (Postgres 17)", () => {
       HISTORY_PRODUCT_ID,
     ]);
     expect(order1002Lines.every((row) => row.unitCost === null)).toBe(true);
+  });
+
+  it("keeps partial payments open and blocks unresolved legacy bags", async () => {
+    const result = await withTestDb(
+      Effect.gen(function* partial() {
+        const db = yield* Database;
+        yield* db.$client.unsafe("UPDATE public.ecom_vit_payment SET amount = 100 WHERE id = 2002");
+        yield* runLegacyOrderMirror();
+        const [partialOrder] = yield* db.select().from(orders).where(eq(orders.legacyId, 1001));
+        const { orders: queue } = yield* listPackingQueue();
+        const [bag] = queue;
+        const ready = yield* Effect.result(markOrderReadyToPack(bag.id, "mom"));
+
+        return { partialOrder, bag, ready };
+      }),
+    );
+
+    expect(result.partialOrder.status).toBe("new");
+    expect(result.bag.lines).toHaveLength(2);
+    expect(result.bag.unresolvedLegacyLines.map((line) => line.legacySlug)).toEqual([
+      "discontinued-zinc-60",
+    ]);
+    expect(result.ready._tag).toBe("Failure");
+  });
+
+  it("resolves a missing SKU on the next mirror and preserves a human edit on a paid order", async () => {
+    await withTestDb(
+      Effect.gen(function* resolveLater() {
+        const db = yield* Database;
+        yield* runLegacyOrderMirror();
+        const [paid] = yield* db.select().from(orders).where(eq(orders.legacyId, 1001));
+        yield* db.update(orders).set({ notes: "edited" }).where(eq(orders.id, paid.id));
+        yield* db.insert(orderEvents).values({
+          id: MOM_EVENT_ID,
+          orderId: paid.id,
+          type: "edited",
+          actor: "mom",
+          createdAt: FIXED_DATE,
+        });
+
+        const [product] = yield* db
+          .select()
+          .from(products)
+          .where(eq(products.id, DIRECT_PRODUCT_ID));
+
+        const zinc = ProductId.make("01940000-0102-7123-8000-000000000003");
+        yield* db.insert(products).values({
+          ...product,
+          id: zinc,
+          slug: "discontinued-zinc-60",
+          line: "Zinc",
+          name: "Zinc",
+          nameMn: "Цайр",
+        });
+        const summary = yield* runLegacyOrderMirror();
+        expect(summary.ordersPreserved).toBe(1);
+        const [after] = yield* db.select().from(orders).where(eq(orders.id, paid.id));
+        expect(after.notes).toBe("edited");
+        const queue = yield* listPackingQueue();
+        const bag = queue.orders.find((row) => row.legacyNumber === "ORD1002");
+        expect(bag?.lines.map((line) => line.productId)).toContain(zinc);
+        expect(bag?.unresolvedLegacyLines).toHaveLength(0);
+      }),
+    );
   });
 
   it("is idempotent on double run with zero drift and no burned order numbers", async () => {
@@ -316,10 +378,6 @@ describe("legacy-mirror (Postgres 17)", () => {
 
         const [order1001] = yield* db.select().from(orders).where(eq(orders.legacyId, 1001));
 
-        if (order1001 === undefined) {
-          return yield* Effect.die("expected mirrored order 1001");
-        }
-
         yield* db.update(orders).set({ status: "shipped" }).where(eq(orders.id, order1001.id));
         yield* db.insert(orderEvents).values({
           id: MOM_EVENT_ID,
@@ -351,10 +409,6 @@ describe("legacy-mirror (Postgres 17)", () => {
 
         const [order1001] = yield* db.select().from(orders).where(eq(orders.legacyId, 1001));
 
-        if (order1001 === undefined) {
-          return yield* Effect.die("expected mirrored order 1001");
-        }
-
         yield* db.update(orders).set({ status: "shipped" }).where(eq(orders.id, order1001.id));
         yield* db.insert(orderEvents).values({
           id: MOM_EVENT_ID,
@@ -365,7 +419,6 @@ describe("legacy-mirror (Postgres 17)", () => {
           createdAt: FIXED_DATE,
         });
 
-        // Simulate a newly arrived successful legacy payment in public.ecom_vit_payment.
         yield* db.$client.unsafe(`
           INSERT INTO public.ecom_vit_payment
             (id, order_id, amount, provider, invoice_id, payment_number, status, created_at, updated_at, deleted_at)
@@ -401,11 +454,6 @@ describe("legacy-mirror (Postgres 17)", () => {
 
         const [order1001] = yield* db.select().from(orders).where(eq(orders.legacyId, 1001));
 
-        if (order1001 === undefined) {
-          return yield* Effect.die("expected mirrored order 1001");
-        }
-
-        // Pre-record a live payment in shop.payments with the same provider_ref.
         yield* db.insert(payments).values({
           id: EXISTING_PAYMENT_ID,
           orderId: order1001.id,
@@ -418,7 +466,6 @@ describe("legacy-mirror (Postgres 17)", () => {
           createdAt: FIXED_DATE,
         });
 
-        // Legacy payment 2006 arrives with the same provider_ref.
         yield* db.$client.unsafe(`
           INSERT INTO public.ecom_vit_payment
             (id, order_id, amount, provider, invoice_id, payment_number, status, created_at, updated_at, deleted_at)

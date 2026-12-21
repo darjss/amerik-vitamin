@@ -1,48 +1,32 @@
-import {
-  newId,
-  OrderId,
-  OrderNotFound,
-  PaymentLinkId,
-  PaymentLinkNotFound,
-} from "@amerik/contracts";
-import { Database, dieOnDatabaseError, schema, schemaV22 } from "@amerik/db";
-import { and, asc, desc, eq, gt, isNull, or, sum } from "drizzle-orm";
+import { newId, OrderId, PaymentLinkId, PaymentLinkNotFound } from "@amerik/contracts";
+import { Database, dieOnDatabaseError, schema, transaction } from "@amerik/db";
+import { and, asc, desc, eq, gt, isNull, or } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import { HttpRouter, HttpServerResponse } from "effect/http";
 
-import { sha256Hex } from "./khan-sms";
+import * as Redacted from "effect/Redacted";
+import * as Base64Url from "effect/encoding/Base64Url";
+import { sha256Hex, randomCode, signHmacSha256, verifyHmacSha256 } from "./crypto";
+import { lockOrder, paidSum } from "./orders";
+import { loadStoreConfig } from "./store";
 
-const { orderLines, orders, payments, products, qpayInvoices, storeConfig } = schema;
+const { orderLines, orders, products, qpayInvoices } = schema;
 
-const { paymentLinks } = schemaV22;
+const { paymentLinks } = schema;
 
 const LINK_TTL_DAYS = 7;
 
-const randomCode = () =>
-  Effect.sync(() => {
-    const bytes = new Uint8Array(12);
-    crypto.getRandomValues(bytes);
-
-    return Array.from(bytes)
-      .map((byte) => byte.toString(36).padStart(2, "0"))
-      .join("")
-      .slice(0, 12);
-  });
-
-/** Creates a signed `/pay/:code` link or returns the existing non-expired link for the order. */
 export const createPaymentLink = Effect.fn("createPaymentLink")(function* createPaymentLink(
   orderId: OrderId,
+  secret: Redacted.Redacted<string>,
 ) {
   const db = yield* Database;
-  const [order] = yield* db.select({ id: orders.id }).from(orders).where(eq(orders.id, orderId));
-
-  if (order === undefined) return yield* new OrderNotFound({ orderId });
-
+  yield* lockOrder(orderId);
   const nowDt = yield* DateTime.now;
   const nowDate = DateTime.toDateUtc(nowDt);
 
-  const [existing] = yield* db
+  const [latest] = yield* db
     .select()
     .from(paymentLinks)
     .where(
@@ -54,49 +38,55 @@ export const createPaymentLink = Effect.fn("createPaymentLink")(function* create
     .orderBy(desc(paymentLinks.createdAt))
     .limit(1);
 
-  if (existing !== undefined) {
-    return { id: existing.id, code: existing.code, expiresAt: existing.expiresAt };
-  }
+  const existing = latest && /^[A-Za-z0-9_-]{24}$/u.test(latest.code) ? latest : undefined;
+  const nonce = existing?.code ?? (yield* randomCode);
+  const id = existing?.id ?? (yield* newId(PaymentLinkId));
 
-  const code = yield* randomCode();
-  const tokenHash = yield* sha256Hex(code);
-  const id = yield* newId(PaymentLinkId);
-  const expiresAt = DateTime.toDateUtc(DateTime.add(nowDt, { days: LINK_TTL_DAYS }));
+  const expiresAt =
+    existing === undefined
+      ? DateTime.toDateUtc(DateTime.add(nowDt, { days: LINK_TTL_DAYS }))
+      : existing.expiresAt;
 
-  yield* db.insert(paymentLinks).values({
-    id,
-    orderId,
-    code,
-    tokenHash,
-    expiresAt,
-    createdAt: nowDate,
-  });
+  const signature = Base64Url.encode(yield* signHmacSha256(Redacted.value(secret), nonce));
+  const tokenHash = yield* sha256Hex(signature);
+  yield* db
+    .insert(paymentLinks)
+    .values({ id, orderId, code: nonce, tokenHash, expiresAt, createdAt: nowDate })
+    .onConflictDoUpdate({ target: paymentLinks.id, set: { tokenHash } })
+    .pipe(Effect.when(Effect.succeed(existing?.tokenHash !== tokenHash)));
 
-  return { id, code, expiresAt };
-}, dieOnDatabaseError);
+  return { id, code: `${nonce}.${signature}`, expiresAt };
+}, transaction);
 
-/** Resolves `/pay/:code` with order lines, payments, QPay invoices, and live store config. */
 export const resolvePaymentLink = Effect.fn("resolvePaymentLink")(function* resolvePaymentLink(
   code: string,
+  secret: Redacted.Redacted<string>,
 ) {
   const db = yield* Database;
+  const [nonce, signature] = code.split(".");
+  const missing = () => new PaymentLinkNotFound({ code });
+  yield* Effect.succeed(/^[A-Za-z0-9_-]{24}\.[A-Za-z0-9_-]{43}$/u.test(code)).pipe(
+    Effect.filterOrFail(Boolean, missing),
+  );
+  yield* verifyHmacSha256(Redacted.value(secret), nonce, signature, "base64url").pipe(
+    Effect.filterOrFail(Boolean, missing),
+  );
   const nowDate = DateTime.toDateUtc(yield* DateTime.now);
-  const tokenHash = yield* sha256Hex(code);
 
-  const [link] = yield* db
+  const [found] = yield* db
     .select()
     .from(paymentLinks)
-    .where(and(eq(paymentLinks.code, code), eq(paymentLinks.tokenHash, tokenHash)));
+    .where(
+      and(
+        eq(paymentLinks.code, nonce),
+        eq(paymentLinks.tokenHash, yield* sha256Hex(signature)),
+        or(isNull(paymentLinks.expiresAt), gt(paymentLinks.expiresAt, nowDate)),
+      ),
+    );
 
-  if (link === undefined) {
-    return yield* new PaymentLinkNotFound({ code });
-  }
+  const link = yield* Effect.fromNullishOr(found).pipe(Effect.mapError(missing));
 
-  if (link.expiresAt !== null && link.expiresAt <= nowDate) {
-    return yield* new PaymentLinkNotFound({ code });
-  }
-
-  const [[order], lines, [paidRow], invoices, [config]] = yield* Effect.all([
+  const [[row], lines, paid, invoices, config] = yield* Effect.all([
     db.select().from(orders).where(eq(orders.id, link.orderId)),
     db
       .select({
@@ -110,10 +100,7 @@ export const resolvePaymentLink = Effect.fn("resolvePaymentLink")(function* reso
       .innerJoin(products, eq(products.id, orderLines.productId))
       .where(eq(orderLines.orderId, link.orderId))
       .orderBy(asc(products.name)),
-    db
-      .select({ paid: sum(payments.amount).mapWith(Number) })
-      .from(payments)
-      .where(eq(payments.orderId, link.orderId)),
+    paidSum(link.orderId),
     db
       .select({
         id: qpayInvoices.id,
@@ -123,21 +110,13 @@ export const resolvePaymentLink = Effect.fn("resolvePaymentLink")(function* reso
       .from(qpayInvoices)
       .where(eq(qpayInvoices.orderId, link.orderId))
       .orderBy(desc(qpayInvoices.createdAt)),
-    db.select().from(storeConfig).where(eq(storeConfig.id, 1)),
+    loadStoreConfig(),
   ]);
 
-  if (order === undefined) {
-    return yield* new PaymentLinkNotFound({ code });
-  }
-
-  if (config === undefined) {
-    return yield* Effect.die("shop.store_config row 1 is missing");
-  }
-
-  const paid = paidRow?.paid ?? 0;
+  const order = yield* Effect.fromNullishOr(row).pipe(Effect.mapError(missing));
 
   return {
-    code: link.code,
+    code,
     expiresAt: link.expiresAt?.toISOString() ?? null,
     order: {
       id: order.id,
@@ -167,18 +146,17 @@ export const resolvePaymentLink = Effect.fn("resolvePaymentLink")(function* reso
   };
 }, dieOnDatabaseError);
 
-/** Public `GET /pay/:code` JSON handler. */
-export const paymentLinkRoute = Effect.gen(function* handlePaymentLink() {
-  const params = yield* HttpRouter.params;
-  const code = params.code ?? "";
-  const resolved = yield* resolvePaymentLink(code);
+export const paymentLinkRoute = Effect.fn("paymentLinkRoute")(
+  function* handlePaymentLink(secret: Redacted.Redacted<string>) {
+    const params = yield* HttpRouter.params;
+    const code = params.code ?? "";
+    const resolved = yield* resolvePaymentLink(code, secret);
 
-  return HttpServerResponse.jsonUnsafe(resolved);
-}).pipe(
+    return HttpServerResponse.jsonUnsafe(resolved);
+  },
   Effect.catchTag("PaymentLinkNotFound", () =>
     Effect.succeed(
       HttpServerResponse.jsonUnsafe({ ok: false, error: "not_found" }, { status: 404 }),
     ),
   ),
-  Effect.withSpan("paymentLinkRoute"),
 );

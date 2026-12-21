@@ -1,5 +1,5 @@
 import { BrandId, CategoryId, CustomerId, newId, OrderId, ProductId } from "@amerik/contracts";
-import { Database, schema, schemaV22 } from "@amerik/db";
+import { Database, schema } from "@amerik/db";
 import { testDatabase } from "@amerik/db/testing";
 import { and, eq } from "drizzle-orm";
 import * as Context from "effect/Context";
@@ -10,6 +10,7 @@ import * as Layer from "effect/Layer";
 import * as Scope from "effect/Scope";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
+import { subscribeRestockWaitlist } from "./store.ts";
 import { handoffToCourier } from "./courier.ts";
 import {
   flagPackingShortage,
@@ -20,7 +21,7 @@ import {
 
 const { brands, categories, customers, orderLines, orders, outbox, products, storeConfig } = schema;
 
-const { packingTicks } = schemaV22;
+const { packingTicks } = schema;
 
 const YESTERDAY_MS = 1_766_200_000_000;
 
@@ -184,6 +185,11 @@ describe("cross-midnight Postgres packing queue and ticks", () => {
       }),
     );
 
+    const empty = await Effect.runPromiseExit(
+      markOrderReadyToPack(orderId, "mom").pipe(Effect.provide(dbLayer)),
+    );
+
+    expect(Exit.isFailure(empty) ? String(empty.cause) : "").toContain("IncompletePackingLines");
     await Effect.runPromise(
       db.insert(orderLines).values({
         orderId,
@@ -213,6 +219,12 @@ describe("cross-midnight Postgres packing queue and ticks", () => {
     expect(readyReplay.idempotent).toBe(true);
     expect(readyReplay.stockDeducted).toBe(false);
 
+    const events = await Effect.runPromise(
+      db.select().from(schema.orderEvents).where(eq(schema.orderEvents.orderId, orderId)),
+    );
+
+    expect(events.map((event) => event.type)).toEqual(["ready_to_pack"]);
+
     await Effect.runPromise(handoffToCourier([orderId], "mom").pipe(Effect.provide(dbLayer)));
 
     const [stockAfterHandoff] = await Effect.runPromise(
@@ -220,6 +232,22 @@ describe("cross-midnight Postgres packing queue and ticks", () => {
     );
 
     expect(stockAfterHandoff?.stock).toBe(4);
+  });
+
+  it("keeps a single active subscription for a sold-out product", async () => {
+    const productId = await createProduct("waitlist", 0, 40_000);
+
+    const subscribe = subscribeRestockWaitlist({ productId, phone: "99110011" }).pipe(
+      Effect.provideService(Database, db),
+    );
+
+    await Effect.runPromise(subscribe);
+    await Effect.runPromise(subscribe);
+    expect(await Effect.runPromise(db.select().from(schema.restockWaitlists))).toHaveLength(1);
+    await Effect.runPromise(
+      db.update(products).set({ stock: 1 }).where(eq(products.id, productId)),
+    );
+    expect(Exit.isFailure(await Effect.runPromiseExit(subscribe))).toBe(true);
   });
 
   it("persists packing ticks and shortage flags + outbox row in Postgres", async () => {

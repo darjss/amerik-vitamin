@@ -1,4 +1,5 @@
 import type { OrderId, OrderNumber, PaymentId } from "@amerik/contracts";
+import * as Match from "effect/Match";
 import * as Data from "effect/Data";
 
 import { reducerErr, reducerOk } from "./ports.ts";
@@ -22,6 +23,7 @@ export interface MatcherPayment {
 }
 
 export interface KhanCredit {
+  readonly proposedPaymentId: PaymentId;
   readonly sha256: string;
   readonly amount: number;
   readonly description: string;
@@ -34,7 +36,7 @@ export interface MatcherState {
   readonly orders: ReadonlyMap<OrderId, MatcherOrder>;
   readonly payments: ReadonlyArray<MatcherPayment>;
   readonly credits: ReadonlyMap<string, KhanCredit>;
-  /** Partial split credits accumulated per unambiguous order before balance clears. */
+
   readonly splitPool: ReadonlyMap<OrderId, ReadonlyArray<string>>;
 }
 
@@ -117,440 +119,274 @@ export type MatcherError = Data.TaggedEnum<{
 
 export const MatcherError = Data.taggedEnum<MatcherError>();
 
-export const matcherOrderPaid = (state: MatcherState, orderId: OrderId): number => {
-  let paid = 0;
+export const matcherOrderPaid = (state: MatcherState, orderId: OrderId) =>
+  state.payments.reduce((sum, p) => sum + (p.orderId === orderId ? p.amount : 0), 0);
 
-  for (const payment of state.payments) {
-    if (payment.orderId === orderId) paid += payment.amount;
-  }
+export const hasStandaloneToken = (description: string, token: string) =>
+  token.length > 0 && description.split(/[^0-9]+/u).includes(token);
 
-  return paid;
-};
-
-const matcherPooledAmount = (state: MatcherState, orderId: OrderId): number => {
-  const hashes = state.splitPool.get(orderId);
-
-  if (!hashes) return 0;
-
-  let sum = 0;
-
-  for (const hash of hashes) {
-    const credit = state.credits.get(hash);
-
-    if (credit) sum += credit.amount;
-  }
-
-  return sum;
-};
-
-/** Checks standalone digit token so `10234` never matches inside `102345`. */
-export const hasStandaloneToken = (description: string, token: string): boolean => {
-  if (token.length === 0) return false;
-
-  const escaped = token.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
-  const pattern = new RegExp(`(?<![0-9])${escaped}(?![0-9])`, "u");
-
-  return pattern.test(description);
-};
-
-const findMatchingOrders = (
-  state: MatcherState,
-  description: string,
-  happenedAtMs: number,
+export const khanCandidates = <
+  Order extends Pick<MatcherOrder, "number" | "phone" | "createdAtMs" | "cancelled">,
+>(
+  orders: Iterable<Order>,
+  credit: Pick<KhanCredit, "description" | "happenedAtMs">,
   config: StoreConfig,
-): ReadonlyArray<MatcherOrder> => {
-  const minCreated = happenedAtMs - config.smsWindowBeforeDays * 86_400_000;
-  const maxCreated = happenedAtMs + config.smsWindowAfterMinutes * 60_000;
-  const matches: Array<MatcherOrder> = [];
-
-  for (const order of state.orders.values()) {
-    if (order.cancelled) continue;
-
-    if (order.createdAtMs < minCreated || order.createdAtMs > maxCreated) continue;
-
-    const matchesOrderNumber = hasStandaloneToken(description, String(order.number));
-    const matchesPhone = order.phone !== null && hasStandaloneToken(description, order.phone);
-
-    if (matchesOrderNumber || matchesPhone) {
-      matches.push(order);
-    }
-  }
-
-  return matches;
-};
-
-const findUnbackedManualPayment = (
-  payments: ReadonlyArray<MatcherPayment>,
-  orderId: OrderId,
-  amount: number,
-): MatcherPayment | undefined =>
-  payments.find(
-    (payment) =>
-      payment.orderId === orderId &&
-      payment.method === "transfer" &&
-      payment.providerRef === null &&
-      payment.amount === amount,
+) =>
+  Array.from(orders).filter(
+    (order) =>
+      !order.cancelled &&
+      order.createdAtMs >= credit.happenedAtMs - config.smsWindowBeforeDays * 86_400_000 &&
+      order.createdAtMs <= credit.happenedAtMs + config.smsWindowAfterMinutes * 60_000 &&
+      (hasStandaloneToken(credit.description, String(order.number)) ||
+        (order.phone?.length === 8 && hasStandaloneToken(credit.description, order.phone))),
   );
 
-const findUnmatchedCreditForOrder = (
+export const decideKhanMatch = (
+  amount: number,
+  remaining: number,
+  manual: ReadonlyArray<PaymentId>,
+) =>
+  Match.value(manual).pipe(
+    Match.when(
+      ([first, ...rest]) => first !== undefined && rest.length === 0,
+      ([paymentId]) =>
+        ({ kind: "attach", paymentId }) satisfies { kind: "attach"; paymentId: PaymentId },
+    ),
+    Match.when(
+      (rows) => rows.length === 0 && amount === remaining,
+      () => ({ kind: "record" }) satisfies { kind: "record" },
+    ),
+    Match.orElse(() => ({ kind: "unmatched" }) satisfies { kind: "unmatched" }),
+  );
+
+const manualPayments = (state: MatcherState, orderId: OrderId, amount: number) =>
+  state.payments.filter(
+    (p) =>
+      p.orderId === orderId &&
+      p.amount === amount &&
+      p.method === "transfer" &&
+      p.providerRef === null,
+  );
+
+const applyCredits = (
   state: MatcherState,
   order: MatcherOrder,
-  amount: number,
-): KhanCredit | undefined => {
-  for (const credit of state.credits.values()) {
-    if (credit.matchedOrderId !== null || credit.amount !== amount) continue;
-
-    const matchesNumber = hasStandaloneToken(credit.description, String(order.number));
-
-    const matchesPhone =
-      order.phone !== null && hasStandaloneToken(credit.description, order.phone);
-
-    if (matchesNumber || matchesPhone) return credit;
-  }
-
-  return undefined;
-};
-
-const attachCreditToManualPayment = (
-  state: MatcherState,
-  credit: KhanCredit,
-  orderId: OrderId,
-  manualPayment: MatcherPayment,
-): MatcherState => {
-  const payments = state.payments.map((payment) =>
-    payment.id === manualPayment.id ? { ...payment, providerRef: credit.sha256 } : payment,
-  );
-
+  items: ReadonlyArray<KhanCredit>,
+  manual?: PaymentId,
+) => {
+  const payments = [...state.payments];
   const credits = new Map(state.credits);
-  credits.set(credit.sha256, {
-    ...credit,
-    matchedOrderId: orderId,
-    matchedPaymentId: manualPayment.id,
+  const remainingPool = new Map(state.splitPool);
+  const used = new Set(items.map((item) => item.sha256));
+  const pending = (remainingPool.get(order.id) ?? []).filter((hash) => !used.has(hash));
+  remainingPool.delete(order.id);
+  const splitPool = pending.length === 0 ? remainingPool : remainingPool.set(order.id, pending);
+
+  const events = items.map((credit) => {
+    const paymentId = manual ?? credit.proposedPaymentId;
+    credits.set(credit.sha256, {
+      ...credit,
+      matchedOrderId: order.id,
+      matchedPaymentId: paymentId,
+    });
+
+    const payment: MatcherPayment = {
+      id: paymentId,
+      orderId: order.id,
+      amount: credit.amount,
+      method: "transfer",
+      providerRef: credit.sha256,
+    };
+
+    const index = payments.findIndex((row) => row.id === paymentId);
+    payments.splice(index < 0 ? payments.length : index, index < 0 ? 0 : 1, payment);
+
+    return MatcherEvent.CreditMatched({
+      sha256: credit.sha256,
+      orderId: order.id,
+      paymentId,
+      attachedToManual: manual !== undefined,
+    });
   });
 
-  return { ...state, payments, credits };
+  return reducerOk({ ...state, payments, credits, splitPool }, events);
 };
 
-/** Pure synchronous Khan `7435` SMS matcher reducer (`SCARS.md` #1, Decision #10). */
+const ingest = (
+  state: MatcherState,
+  input: Extract<MatcherCommand, { _tag: "IngestSms" }>,
+  config: StoreConfig,
+) => {
+  const { sha256, amount, description, happenedAtMs, paymentId } = input;
+
+  const credit: KhanCredit = {
+    sha256,
+    amount,
+    description,
+    happenedAtMs,
+    proposedPaymentId: paymentId,
+    matchedOrderId: null,
+    matchedPaymentId: null,
+  };
+
+  const saved = { ...state, credits: new Map(state.credits).set(sha256, credit) };
+
+  const unmatched = (reason: "no_match" | "ambiguous" | "amount_mismatch") =>
+    reducerOk(saved, [MatcherEvent.UnmatchedTransfer({ sha256, amount, reason })]);
+
+  const candidates = khanCandidates(state.orders.values(), credit, config);
+
+  return Match.value(candidates).pipe(
+    Match.when(
+      (rows) => rows.length === 0,
+      () => unmatched("no_match"),
+    ),
+    Match.when(
+      (rows) => rows.length > 1,
+      () => unmatched("ambiguous"),
+    ),
+    Match.orElse(([order]) => {
+      const remaining = order.total - matcherOrderPaid(state, order.id);
+      const manual = manualPayments(state, order.id, amount);
+
+      const decision = decideKhanMatch(
+        amount,
+        remaining,
+        manual.map((p) => p.id),
+      );
+
+      return Match.value(decision).pipe(
+        Match.when({ kind: "attach" }, ({ paymentId: existing }) =>
+          applyCredits(state, order, [credit], existing),
+        ),
+        Match.when({ kind: "record" }, () => applyCredits(state, order, [credit])),
+        Match.when({ kind: "unmatched" }, () => {
+          const hashes = [...(state.splitPool.get(order.id) ?? []), sha256];
+          const items = hashes.flatMap((hash) => saved.credits.get(hash) ?? []);
+          const pooledTotal = items.reduce((sum, item) => sum + item.amount, 0);
+
+          return Match.value(pooledTotal).pipe(
+            Match.when(
+              (total) =>
+                manual.length > 0 ||
+                !hasStandaloneToken(description, String(order.number)) ||
+                total > remaining,
+              () => unmatched("amount_mismatch"),
+            ),
+            Match.when(remaining, () => applyCredits(state, order, items)),
+            Match.orElse(() =>
+              reducerOk({ ...saved, splitPool: new Map(state.splitPool).set(order.id, hashes) }, [
+                MatcherEvent.CreditSplitPooled({
+                  sha256,
+                  orderId: order.id,
+                  pooledTotal,
+                  remainingBalance: remaining - pooledTotal,
+                }),
+              ]),
+            ),
+          );
+        }),
+        Match.exhaustive,
+      );
+    }),
+  );
+};
+
 export const reduceKhanMatcher = (
   state: MatcherState,
   cmd: MatcherCommand,
   config: StoreConfig,
 ): ReducerResult<MatcherState, MatcherEvent, MatcherError> =>
   MatcherCommand.$match(cmd, {
-    IngestSms: (input) => {
-      if (state.credits.has(input.sha256)) {
-        return reducerOk(state, [MatcherEvent.CreditDuplicate({ sha256: input.sha256 })]);
-      }
-
-      if (input.amount <= 0) {
-        return reducerOk(state, [
-          MatcherEvent.CreditSkipped({ sha256: input.sha256, reason: "non_positive" }),
-        ]);
-      }
-
-      if (!Number.isInteger(input.amount)) {
-        return reducerOk(state, [
-          MatcherEvent.CreditSkipped({ sha256: input.sha256, reason: "fractional" }),
-        ]);
-      }
-
-      const credit: KhanCredit = {
-        sha256: input.sha256,
-        amount: input.amount,
-        description: input.description,
-        happenedAtMs: input.happenedAtMs,
-        matchedOrderId: null,
-        matchedPaymentId: null,
-      };
-
-      const candidates = findMatchingOrders(state, input.description, input.happenedAtMs, config);
-
-      if (candidates.length === 0) {
-        const credits = new Map(state.credits);
-        credits.set(credit.sha256, credit);
-
-        return reducerOk({ ...state, credits }, [
-          MatcherEvent.UnmatchedTransfer({
-            sha256: input.sha256,
-            amount: input.amount,
-            reason: "no_match",
-          }),
-        ]);
-      }
-
-      if (candidates.length > 1) {
-        const credits = new Map(state.credits);
-        credits.set(credit.sha256, credit);
-
-        return reducerOk({ ...state, credits }, [
-          MatcherEvent.UnmatchedTransfer({
-            sha256: input.sha256,
-            amount: input.amount,
-            reason: "ambiguous",
-          }),
-        ]);
-      }
-
-      const order = candidates[0];
-
-      if (!order) return reducerOk(state, []);
-
-      // Check unbacked manual transfer first so we NEVER double-count.
-      const manual = findUnbackedManualPayment(state.payments, order.id, input.amount);
-
-      if (manual) {
-        const credits = new Map(state.credits);
-        credits.set(credit.sha256, credit);
-
-        const nextState = attachCreditToManualPayment(
-          { ...state, credits },
-          credit,
-          order.id,
-          manual,
-        );
-
-        return reducerOk(nextState, [
-          MatcherEvent.CreditMatched({
-            sha256: input.sha256,
-            orderId: order.id,
-            paymentId: manual.id,
-            attachedToManual: true,
-          }),
-        ]);
-      }
-
-      const paid = matcherOrderPaid(state, order.id);
-      const remaining = order.total - paid;
-
-      if (input.amount === remaining) {
-        const payment: MatcherPayment = {
-          id: input.paymentId,
-          orderId: order.id,
-          amount: input.amount,
-          method: "transfer",
-          providerRef: input.sha256,
-        };
-
-        const credits = new Map(state.credits);
-        credits.set(credit.sha256, {
-          ...credit,
-          matchedOrderId: order.id,
-          matchedPaymentId: payment.id,
-        });
-
-        return reducerOk({ ...state, payments: [...state.payments, payment], credits }, [
-          MatcherEvent.CreditMatched({
-            sha256: input.sha256,
-            orderId: order.id,
-            paymentId: payment.id,
-            attachedToManual: false,
-          }),
-        ]);
-      }
-
-      // Split-payment pool for unambiguous single order identified by standalone order #.
-      const hasOrderNumber = hasStandaloneToken(input.description, String(order.number));
-      const existingPool = state.splitPool.get(order.id) ?? [];
-      const pooledBefore = matcherPooledAmount(state, order.id);
-      const pooledAfter = pooledBefore + input.amount;
-
-      if (hasOrderNumber && input.amount > 0 && pooledAfter <= remaining) {
-        const credits = new Map(state.credits);
-        const splitPool = new Map(state.splitPool);
-
-        if (pooledAfter === remaining) {
-          const allHashes = [...existingPool, input.sha256];
-          const newPayments: Array<MatcherPayment> = [];
-          const events: Array<MatcherEvent> = [];
-
-          for (const hash of allHashes) {
-            const pooledCredit = hash === input.sha256 ? credit : credits.get(hash);
-
-            if (!pooledCredit) continue;
-
-            const pid = input.paymentId;
-            credits.set(hash, {
-              ...pooledCredit,
-              matchedOrderId: order.id,
-              matchedPaymentId: pid,
-            });
-            newPayments.push({
-              id: pid,
-              orderId: order.id,
-              amount: pooledCredit.amount,
-              method: "transfer",
-              providerRef: hash,
-            });
-            events.push(
-              MatcherEvent.CreditMatched({
-                sha256: hash,
-                orderId: order.id,
-                paymentId: pid,
-                attachedToManual: false,
+    IngestSms: (input) =>
+      Match.value(input).pipe(
+        Match.when(
+          ({ sha256 }) => state.credits.has(sha256),
+          ({ sha256 }) => reducerOk(state, [MatcherEvent.CreditDuplicate({ sha256 })]),
+        ),
+        Match.when(
+          ({ amount }) => amount <= 0 || !Number.isInteger(amount),
+          ({ sha256, amount }) =>
+            reducerOk(state, [
+              MatcherEvent.CreditSkipped({
+                sha256,
+                reason: amount <= 0 ? "non_positive" : "fractional",
               }),
+            ]),
+        ),
+        Match.orElse(() => ingest(state, input, config)),
+      ),
+    RecordManualTransfer: ({ orderId, paymentId, amount }) =>
+      Match.value(state.orders.get(orderId)).pipe(
+        Match.when(undefined, () => reducerErr(MatcherError.OrderNotFound({ orderId }))),
+        Match.orElse((order) => {
+          const candidates = Array.from(state.credits.values()).filter((credit) => {
+            const matches = khanCandidates(state.orders.values(), credit, config);
+
+            return (
+              credit.matchedOrderId === null &&
+              credit.amount === amount &&
+              matches.length === 1 &&
+              matches[0]?.id === orderId
             );
-          }
+          });
 
-          splitPool.delete(order.id);
+          const credit = candidates.length === 1 ? candidates[0] : undefined;
 
-          return reducerOk(
-            { ...state, payments: [...state.payments, ...newPayments], credits, splitPool },
-            events,
+          const prior = state.payments.find(
+            (p) =>
+              p.orderId === orderId &&
+              p.method === "transfer" &&
+              p.amount === amount &&
+              p.providerRef !== null,
           );
-        }
 
-        credits.set(credit.sha256, credit);
-        splitPool.set(order.id, [...existingPool, input.sha256]);
+          const duplicate =
+            credit === undefined &&
+            prior !== undefined &&
+            matcherOrderPaid(state, orderId) >= order.total;
 
-        return reducerOk({ ...state, credits, splitPool }, [
-          MatcherEvent.CreditSplitPooled({
-            sha256: input.sha256,
-            orderId: order.id,
-            pooledTotal: pooledAfter,
-            remainingBalance: remaining - pooledAfter,
-          }),
-        ]);
-      }
+          const payment: MatcherPayment = {
+            id: paymentId,
+            orderId,
+            amount,
+            method: "transfer",
+            providerRef: null,
+          };
 
-      const credits = new Map(state.credits);
-      credits.set(credit.sha256, credit);
+          const next = { ...state, payments: [...state.payments, payment] };
 
-      return reducerOk({ ...state, credits }, [
-        MatcherEvent.UnmatchedTransfer({
-          sha256: input.sha256,
-          amount: input.amount,
-          reason: "amount_mismatch",
+          const recorded =
+            credit === undefined ? next : applyCredits(next, order, [credit], paymentId).state;
+
+          return reducerOk(duplicate ? state : recorded, [
+            MatcherEvent.ManualTransferRecorded({
+              paymentId: duplicate ? prior.id : paymentId,
+              orderId,
+              amount,
+              backedByCredit: duplicate ? prior.providerRef : (credit?.sha256 ?? null),
+            }),
+          ]);
         }),
-      ]);
-    },
+      ),
+    AssignUnmatched: ({ sha256, orderId, paymentId }) =>
+      Match.value(state.credits.get(sha256)).pipe(
+        Match.when(undefined, () => reducerErr(MatcherError.CreditNotFound({ sha256 }))),
+        Match.when(
+          (credit) => credit.matchedOrderId !== null,
+          () => reducerErr(MatcherError.CreditAlreadyMatched({ sha256 })),
+        ),
+        Match.orElse((credit) => {
+          const order = state.orders.get(orderId);
 
-    RecordManualTransfer: (input) => {
-      const order = state.orders.get(input.orderId);
-
-      if (!order) return reducerErr(LedgerOrderMissing(input.orderId));
-
-      // Symmetric reordering: if an unmatched credit with matching order/phone and amount already
-      // arrived, attach it to this manual payment instead of leaving both unlinked.
-      const existingCredit = findUnmatchedCreditForOrder(state, order, input.amount);
-
-      if (existingCredit) {
-        const payment: MatcherPayment = {
-          id: input.paymentId,
-          orderId: order.id,
-          amount: input.amount,
-          method: "transfer",
-          providerRef: existingCredit.sha256,
-        };
-
-        const credits = new Map(state.credits);
-        credits.set(existingCredit.sha256, {
-          ...existingCredit,
-          matchedOrderId: order.id,
-          matchedPaymentId: payment.id,
-        });
-
-        return reducerOk({ ...state, payments: [...state.payments, payment], credits }, [
-          MatcherEvent.ManualTransferRecorded({
-            paymentId: payment.id,
-            orderId: order.id,
-            amount: input.amount,
-            backedByCredit: existingCredit.sha256,
-          }),
-        ]);
-      }
-
-      // If the SMS already auto-matched and cleared this order with the same transfer amount,
-      // treat the manual confirmation click as an idempotent no-op instead of double-counting.
-      const alreadyMatched = state.payments.find(
-        (payment) =>
-          payment.orderId === order.id &&
-          payment.method === "transfer" &&
-          payment.providerRef !== null &&
-          payment.amount === input.amount,
-      );
-
-      if (alreadyMatched && matcherOrderPaid(state, order.id) >= order.total) {
-        return reducerOk(state, [
-          MatcherEvent.ManualTransferRecorded({
-            paymentId: alreadyMatched.id,
-            orderId: order.id,
-            amount: alreadyMatched.amount,
-            backedByCredit: alreadyMatched.providerRef,
-          }),
-        ]);
-      }
-
-      const payment: MatcherPayment = {
-        id: input.paymentId,
-        orderId: order.id,
-        amount: input.amount,
-        method: "transfer",
-        providerRef: null,
-      };
-
-      return reducerOk({ ...state, payments: [...state.payments, payment] }, [
-        MatcherEvent.ManualTransferRecorded({
-          paymentId: payment.id,
-          orderId: order.id,
-          amount: input.amount,
-          backedByCredit: null,
+          return order === undefined
+            ? reducerErr(MatcherError.OrderNotFound({ orderId }))
+            : applyCredits(
+                state,
+                order,
+                [{ ...credit, proposedPaymentId: paymentId }],
+                manualPayments(state, orderId, credit.amount)[0]?.id,
+              );
         }),
-      ]);
-    },
-
-    AssignUnmatched: (input) => {
-      const credit = state.credits.get(input.sha256);
-
-      if (!credit) return reducerErr(MatcherError.CreditNotFound({ sha256: input.sha256 }));
-
-      if (credit.matchedOrderId !== null) {
-        return reducerErr(MatcherError.CreditAlreadyMatched({ sha256: input.sha256 }));
-      }
-
-      const order = state.orders.get(input.orderId);
-
-      if (!order) return reducerErr(MatcherError.OrderNotFound({ orderId: input.orderId }));
-
-      const manual = findUnbackedManualPayment(state.payments, order.id, credit.amount);
-
-      if (manual) {
-        const nextState = attachCreditToManualPayment(state, credit, order.id, manual);
-
-        return reducerOk(nextState, [
-          MatcherEvent.CreditMatched({
-            sha256: credit.sha256,
-            orderId: order.id,
-            paymentId: manual.id,
-            attachedToManual: true,
-          }),
-        ]);
-      }
-
-      const payment: MatcherPayment = {
-        id: input.paymentId,
-        orderId: order.id,
-        amount: credit.amount,
-        method: "transfer",
-        providerRef: credit.sha256,
-      };
-
-      const credits = new Map(state.credits);
-      credits.set(credit.sha256, {
-        ...credit,
-        matchedOrderId: order.id,
-        matchedPaymentId: payment.id,
-      });
-
-      return reducerOk({ ...state, payments: [...state.payments, payment], credits }, [
-        MatcherEvent.CreditMatched({
-          sha256: credit.sha256,
-          orderId: order.id,
-          paymentId: payment.id,
-          attachedToManual: false,
-        }),
-      ]);
-    },
+      ),
   });
-
-const LedgerOrderMissing = (orderId: OrderId) => MatcherError.OrderNotFound({ orderId });

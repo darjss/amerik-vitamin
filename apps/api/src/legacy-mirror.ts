@@ -11,9 +11,9 @@ import {
   PaymentMethod,
   PaymentTerms,
 } from "@amerik/contracts";
-import type { OrderEventData, OrderId as OrderIdType, ProductId } from "@amerik/contracts";
-import { Database, dieOnDatabaseError, schema, schemaV22, transaction } from "@amerik/db";
-import { eq, isNotNull, notInArray } from "drizzle-orm";
+import type { ProductId } from "@amerik/contracts";
+import { Database, dieOnDatabaseError, schema, transaction } from "@amerik/db";
+import { and, eq, isNull, isNotNull, notInArray, notExists, inArray } from "drizzle-orm";
 import * as Config from "effect/Config";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -22,24 +22,18 @@ import * as Schema from "effect/Schema";
 
 const { customers, orderEvents, orders, payments, products, slugHistory } = schema;
 
-const { legacyOrderLines } = schemaV22;
+const { legacyOrderLines, orderLines, deliveryDispatches } = schema;
 
-/** Actor tags written by automated legacy ingestion; any other actor signals a human transition. */
 export const MIRROR_ACTOR = "legacy-mirror";
 
 const LEGACY_IMPORT_ACTOR = "legacy-import";
 
-const MIRROR_ACTORS = [MIRROR_ACTOR, LEGACY_IMPORT_ACTOR] as const;
+const MIRROR_ACTORS = [MIRROR_ACTOR, LEGACY_IMPORT_ACTOR];
 
-/** Feature flag gating the temporary 2-minute mirror cron in `apps/api/src/index.ts`. */
 export const legacyMirrorEnabled = Config.Boolean("LEGACY_MIRROR_ENABLED").pipe(
   Config.withDefault(false),
 );
 
-/**
- * Statuses Mom or the fulfillment pipeline owns in Admin v5. Once a mirrored
- * order enters any of these, the mirror never overwrites its fields.
- */
 const PRESERVED_STATUSES = new Set<OrderStatus>([
   "ready_to_pack",
   "shipped",
@@ -92,8 +86,6 @@ const LegacyOrderLine = Schema.Struct({
 const decodeRows = <S extends Schema.Top>(schemaDef: S) =>
   Schema.decodeUnknownEffect(Schema.Array(schemaDef));
 
-// Strictly read-only SELECT statements against `public.ecom_vit_*`.
-// No INSERT, UPDATE, or DELETE may ever target `public.*`.
 const SELECT_CUSTOMERS_SQL = `
   SELECT
     id AS "legacyId",
@@ -108,9 +100,9 @@ const SELECT_CUSTOMERS_SQL = `
 
 const SELECT_ORDERS_SQL = `
   WITH paid AS (
-    SELECT DISTINCT order_id
+    SELECT order_id,sum(amount) AS paid_amount
     FROM public.ecom_vit_payment
-    WHERE status = 'success' AND deleted_at IS NULL
+    WHERE status = 'success' AND deleted_at IS NULL GROUP BY order_id
   ),
   line_totals AS (
     SELECT
@@ -125,7 +117,7 @@ const SELECT_ORDERS_SQL = `
     SELECT
       o.*,
       c.id AS customer_legacy_id,
-      paid.order_id IS NOT NULL AS is_paid,
+      coalesce(paid.paid_amount,0) >= o.total AS is_paid,
       coalesce(l.priced AND l.amount = o.total, false) AS manual,
       coalesce(l.priced, false) AS lines_priced,
       coalesce(l.amount, 0) AS line_amount
@@ -235,53 +227,32 @@ const mirrorCustomers = Effect.fn("LegacyMirror.mirrorCustomers")(function* mirr
     .from(customers)
     .where(isNotNull(customers.legacyId));
 
-  const known = new Map<number, (typeof existingRows)[number]>();
+  const known = new Map(existingRows.map((row) => [row.legacyId, row]));
 
-  for (const row of existingRows) {
-    if (row.legacyId !== null) known.set(row.legacyId, row);
-  }
-
-  const freshCustomers = [];
-  const changedCustomers = [];
-
-  for (const row of legacyCustomers) {
-    const current = known.get(row.legacyId);
-
-    if (current === undefined) {
-      freshCustomers.push({
-        id: yield* newId(CustomerId),
-        legacyId: row.legacyId,
-        phone: row.phone,
-        address: row.address,
-        createdAt: row.createdAt,
-      });
-    } else if (current.phone !== row.phone || current.address !== row.address) {
-      changedCustomers.push({ id: current.id, phone: row.phone, address: row.address });
-    }
-  }
-
-  if (freshCustomers.length > 0) {
-    yield* db.insert(customers).values(freshCustomers);
-  }
-
-  yield* Effect.forEach(changedCustomers, ({ id, phone, address }) =>
-    db.update(customers).set({ phone, address }).where(eq(customers.id, id)),
+  const fresh = yield* Effect.forEach(
+    legacyCustomers.filter((row) => !known.has(row.legacyId)),
+    (row) => newId(CustomerId).pipe(Effect.map((id) => ({ ...row, id }))),
   );
 
+  const changed = legacyCustomers.flatMap((row) => {
+    const current = known.get(row.legacyId);
+
+    return current !== undefined && (current.phone !== row.phone || current.address !== row.address)
+      ? [{ id: current.id, phone: row.phone, address: row.address }]
+      : [];
+  });
+
+  yield* fresh.length === 0 ? Effect.void : db.insert(customers).values(fresh);
+  yield* Effect.forEach(changed, ({ id, phone, address }) =>
+    db.update(customers).set({ phone, address }).where(eq(customers.id, id)),
+  );
   const customerIds = new Map<number, CustomerId>();
 
-  for (const row of existingRows) {
-    if (row.legacyId !== null) customerIds.set(row.legacyId, row.id);
+  for (const row of [...existingRows, ...fresh].filter((row) => row.legacyId !== null)) {
+    customerIds.set(yield* Effect.fromNullishOr(row.legacyId).pipe(Effect.orDie), row.id);
   }
 
-  for (const row of freshCustomers) {
-    customerIds.set(row.legacyId, row.id);
-  }
-
-  return {
-    customerIds,
-    customersUpserted: freshCustomers.length + changedCustomers.length,
-  };
+  return { customerIds, customersUpserted: fresh.length + changed.length };
 });
 
 const mirrorOrders = Effect.fn("LegacyMirror.mirrorOrders")(function* mirrorOrders(
@@ -290,10 +261,10 @@ const mirrorOrders = Effect.fn("LegacyMirror.mirrorOrders")(function* mirrorOrde
 ) {
   const db = yield* Database;
 
-  const existingOrderRows = yield* db
+  const existing = yield* db
     .select({
-      legacyId: orders.legacyId,
       id: orders.id,
+      legacyId: orders.legacyId,
       customerId: orders.customerId,
       status: orders.status,
       terms: orders.terms,
@@ -307,190 +278,151 @@ const mirrorOrders = Effect.fn("LegacyMirror.mirrorOrders")(function* mirrorOrde
     .from(orders)
     .where(isNotNull(orders.legacyId));
 
-  const knownOrders = new Map<
-    number,
-    {
-      readonly id: OrderIdType;
-      readonly fields: {
-        readonly customerId: CustomerId | null;
-        readonly status: OrderStatus;
-        readonly terms: typeof PaymentTerms.Type;
-        readonly source: typeof OrderSource.Type;
-        readonly fulfillment: typeof Fulfillment.Type;
-        readonly address: string | null;
-        readonly notes: string | null;
-        readonly deliveryFee: number;
-        readonly total: number;
-      };
-    }
-  >();
+  const known = new Map(existing.map(({ id, legacyId, ...fields }) => [legacyId, { id, fields }]));
 
-  for (const { legacyId, id, ...fields } of existingOrderRows) {
-    if (legacyId !== null) knownOrders.set(legacyId, { id, fields });
-  }
-
-  // Any event written by an actor other than the mirror or legacy-import marks
-  // an order as owned by Admin v5 / Mom and freezes its mirrored fields.
-  const humanEventRows = yield* db
-    .select({ orderId: orderEvents.orderId })
+  const human = db
+    .select({ id: orderEvents.orderId })
     .from(orderEvents)
-    .where(notInArray(orderEvents.actor, [...MIRROR_ACTORS]));
+    .where(and(eq(orderEvents.orderId, orders.id), notInArray(orderEvents.actor, MIRROR_ACTORS)));
 
-  const preservedOrderIds = new Set<OrderIdType>(humanEventRows.map((row) => row.orderId));
+  const pending = db
+    .select({ id: deliveryDispatches.orderId })
+    .from(deliveryDispatches)
+    .where(
+      and(eq(deliveryDispatches.orderId, orders.id), eq(deliveryDispatches.status, "pending")),
+    );
 
-  const freshOrders = [];
-  const changedOrders = [];
-  const freshOrderLegacyIds = new Set<number>();
-  const skippedPreservedIds = new Set<OrderIdType>();
-  let ordersPreserved = 0;
-
-  for (const row of legacyOrders) {
-    const customerId = customerIds.get(row.customerLegacyId);
-
-    if (customerId === undefined) {
-      return yield* Effect.die(`legacy order ${row.legacyId} has no mirrored customer`);
-    }
-
-    const fields = {
-      customerId,
-      status: row.status,
-      terms: row.terms,
-      source: row.source,
-      fulfillment: row.fulfillment,
-      address: row.address,
-      notes: row.notes,
-      deliveryFee: row.deliveryFee,
-      total: row.total,
-    };
-
-    const current = knownOrders.get(row.legacyId);
-
-    if (current === undefined) {
-      freshOrders.push({
-        id: yield* newId(OrderId),
-        legacyId: row.legacyId,
-        legacyNumber: row.legacyNumber,
-        createdAt: row.createdAt,
-        ...fields,
-      });
-      freshOrderLegacyIds.add(row.legacyId);
-    } else if (PRESERVED_STATUSES.has(current.fields.status) || preservedOrderIds.has(current.id)) {
-      ordersPreserved += 1;
-      skippedPreservedIds.add(current.id);
-    } else if (!Equal.equals(current.fields, fields)) {
-      changedOrders.push({ id: current.id, fields });
-    }
-  }
-
-  // Single VALUES insert ordered by `createdAt, legacyId`: avoids burning identity
-  // order numbers on conflicts and numbers orders chronologically.
-  if (freshOrders.length > 0) {
-    yield* db.insert(orders).values(freshOrders);
-  }
-
-  yield* Effect.forEach(changedOrders, ({ id, fields }) =>
-    db.update(orders).set(fields).where(eq(orders.id, id)),
+  const mutable = and(
+    notInArray(orders.status, [...PRESERVED_STATUSES]),
+    notExists(human),
+    notExists(pending),
   );
 
-  const orderIds = new Map<number, OrderIdType>();
+  const entries = yield* Effect.forEach(legacyOrders, (row) =>
+    Effect.gen(function* prepare() {
+      const {
+        customerLegacyId,
+        legacyId,
+        legacyNumber,
+        createdAt,
+        changedAt,
+        legacyStatus,
+        ...rest
+      } = row;
 
-  for (const row of existingOrderRows) {
-    if (row.legacyId !== null) orderIds.set(row.legacyId, row.id);
-  }
+      const customerId = yield* Effect.fromNullishOr(customerIds.get(customerLegacyId)).pipe(
+        Effect.orDie,
+      );
 
-  for (const row of freshOrders) {
-    orderIds.set(row.legacyId, row.id);
-  }
+      const current = known.get(legacyId);
+      const fields = { ...rest, customerId };
 
-  // Record initial mirror events for non-preserved orders, avoiding duplicates.
-  const existingEventKeys = new Set(
-    (yield* db
-      .select({ orderId: orderEvents.orderId, type: orderEvents.type })
-      .from(orderEvents)
-      .where(eq(orderEvents.actor, MIRROR_ACTOR))).map(({ orderId, type }) => `${orderId} ${type}`),
+      return {
+        id: current?.id ?? (yield* newId(OrderId)),
+        legacyId,
+        legacyNumber,
+        createdAt,
+        changedAt,
+        legacyStatus,
+        fields,
+        current,
+      };
+    }),
   );
 
-  const existingImportKeys = new Set(
-    (yield* db
-      .select({ orderId: orderEvents.orderId, type: orderEvents.type })
-      .from(orderEvents)
-      .where(eq(orderEvents.actor, LEGACY_IMPORT_ACTOR))).map(
-      ({ orderId, type }) => `${orderId} ${type}`,
-    ),
+  const fresh = entries
+    .filter((row) => row.current === undefined)
+    .map(({ id, legacyId, legacyNumber, createdAt, fields }) => ({
+      id,
+      legacyId,
+      legacyNumber,
+      createdAt,
+      ...fields,
+    }));
+
+  yield* fresh.length === 0 ? Effect.void : db.insert(orders).values(fresh);
+
+  const open = entries.filter(
+    (row) => row.current !== undefined && !PRESERVED_STATUSES.has(row.current.fields.status),
   );
 
-  const freshEvents: Array<{
-    readonly id: OrderEventId;
-    readonly orderId: OrderIdType;
-    readonly type: "placed" | "paid" | "shipped" | "delivered" | "cancelled";
-    readonly actor: string;
-    readonly data: OrderEventData | null;
-    readonly createdAt: Date;
-  }> = [];
+  const locked = yield* db
+    .select({ id: orders.id })
+    .from(orders)
+    .where(
+      and(
+        inArray(
+          orders.id,
+          open.map((row) => row.id),
+        ),
+        mutable,
+      ),
+    )
+    .orderBy(orders.id)
+    .for("update");
 
-  for (const row of legacyOrders) {
-    const orderId = orderIds.get(row.legacyId);
+  const eligible = new Set([...fresh, ...locked].map((row) => row.id));
 
-    if (orderId === undefined) continue;
+  const changes = open.filter(
+    (row) => eligible.has(row.id) && !Equal.equals(row.current?.fields, row.fields),
+  );
 
-    if (!freshOrderLegacyIds.has(row.legacyId) && skippedPreservedIds.has(orderId)) continue;
+  const updates = yield* Effect.forEach(changes, ({ id, fields }) =>
+    db
+      .update(orders)
+      .set(fields)
+      .where(and(eq(orders.id, id), mutable))
+      .returning({ id: orders.id }),
+  );
 
-    const finalEvents =
-      row.status === "new" || row.status === "ready_to_pack"
-        ? []
-        : [
-            {
-              type: row.status,
-              data: { legacyStatus: row.legacyStatus },
-              createdAt: row.changedAt,
-            },
-          ];
+  const events = yield* db
+    .select({ orderId: orderEvents.orderId, type: orderEvents.type })
+    .from(orderEvents)
+    .where(inArray(orderEvents.actor, MIRROR_ACTORS));
 
-    for (const event of [
-      { type: "placed" as const, data: null, createdAt: row.createdAt },
-      ...finalEvents,
-    ]) {
-      const key = `${orderId} ${event.type}`;
+  const keys = new Set(events.map((event) => `${event.orderId} ${event.type}`));
+  const rows: Array<typeof orderEvents.$inferInsert> = [];
 
-      if (existingEventKeys.has(key) || existingImportKeys.has(key)) continue;
+  for (const { id: orderId, createdAt, changedAt, legacyStatus, fields } of entries.filter((row) =>
+    eligible.has(row.id),
+  )) {
+    const status = fields.status;
 
-      freshEvents.push({
+    const types: Array<typeof orderEvents.$inferInsert.type> =
+      status === "new" || status === "ready_to_pack" ? ["placed"] : ["placed", status];
+
+    for (const type of types.filter((value) => !keys.has(`${orderId} ${value}`))) {
+      rows.push({
         id: yield* newId(OrderEventId),
         orderId,
         actor: MIRROR_ACTOR,
-        ...event,
+        type,
+        data: type === "placed" ? null : { legacyStatus },
+        createdAt: type === "placed" ? createdAt : changedAt,
       });
     }
   }
 
-  if (freshEvents.length > 0) {
-    yield* db.insert(orderEvents).values(freshEvents);
-  }
+  yield* rows.length === 0 ? Effect.void : db.insert(orderEvents).values(rows);
 
   return {
-    orderIds,
-    ordersInserted: freshOrders.length,
-    ordersUpdated: changedOrders.length,
-    ordersPreserved,
+    orderIds: new Map(entries.map((row) => [row.legacyId, row.id])),
+    eligible,
+    ordersInserted: fresh.length,
+    ordersUpdated: updates.flat().length,
+    ordersPreserved: entries.length - eligible.size,
   };
 });
 
 const mirrorPayments = Effect.fn("LegacyMirror.mirrorPayments")(function* mirrorPayments(
   legacyPayments: ReadonlyArray<typeof LegacyPayment.Type>,
-  orderIds: ReadonlyMap<number, OrderIdType>,
+  orderIds: ReadonlyMap<number, OrderId>,
 ) {
   const db = yield* Database;
   const paymentRows = [];
 
   for (const row of legacyPayments) {
-    const orderId = orderIds.get(row.orderLegacyId);
-
-    if (orderId === undefined) {
-      return yield* Effect.die(
-        `legacy payment ${row.legacyId} references missing order ${row.orderLegacyId}`,
-      );
-    }
-
+    const orderId = yield* Effect.fromNullishOr(orderIds.get(row.orderLegacyId)).pipe(Effect.orDie);
     paymentRows.push({
       id: yield* newId(PaymentId),
       orderId,
@@ -504,20 +436,22 @@ const mirrorPayments = Effect.fn("LegacyMirror.mirrorPayments")(function* mirror
     });
   }
 
-  if (paymentRows.length === 0) return 0;
-
-  const inserted = yield* db
-    .insert(payments)
-    .values(paymentRows)
-    .onConflictDoNothing()
-    .returning({ id: payments.id });
+  const inserted =
+    paymentRows.length === 0
+      ? []
+      : yield* db
+          .insert(payments)
+          .values(paymentRows)
+          .onConflictDoNothing()
+          .returning({ id: payments.id });
 
   return inserted.length;
 });
 
 const mirrorLines = Effect.fn("LegacyMirror.mirrorLines")(function* mirrorLines(
   legacyLines: ReadonlyArray<typeof LegacyOrderLine.Type>,
-  orderIds: ReadonlyMap<number, OrderIdType>,
+  eligible: ReadonlySet<OrderId>,
+  orderIds: ReadonlyMap<number, OrderId>,
 ) {
   const db = yield* Database;
   const importedAt = DateTime.toDateUtc(yield* DateTime.now);
@@ -541,7 +475,7 @@ const mirrorLines = Effect.fn("LegacyMirror.mirrorLines")(function* mirrorLines(
     const productId =
       productBySlug.get(row.legacySlug) ?? historyBySlug.get(row.legacySlug) ?? null;
 
-    if (productId === null) unresolvedLines += 1;
+    unresolvedLines += Number(productId === null);
 
     lineRows.push({
       id: yield* newId(LegacyOrderLineId),
@@ -551,31 +485,69 @@ const mirrorLines = Effect.fn("LegacyMirror.mirrorLines")(function* mirrorLines(
       productId,
       quantity: row.quantity,
       unitPrice: row.unitPrice,
-      // Unknown legacy cost stays NULL; DB CHECK rejects 0.
+
       unitCost: null,
       importedAt,
     });
   }
 
-  if (lineRows.length === 0) return { linesInserted: 0, unresolvedLines: 0 };
+  const missing = yield* db
+    .select({ id: legacyOrderLines.id, slug: legacyOrderLines.legacySlug })
+    .from(legacyOrderLines)
+    .where(
+      and(isNull(legacyOrderLines.productId), inArray(legacyOrderLines.orderId, [...eligible])),
+    );
 
-  const inserted = yield* db
-    .insert(legacyOrderLines)
-    .values(lineRows)
-    .onConflictDoNothing({
-      target: [legacyOrderLines.legacyOrderNumber, legacyOrderLines.legacySlug],
-    })
-    .returning({ id: legacyOrderLines.id });
+  yield* Effect.forEach(
+    missing,
+    ({ id, slug }) => {
+      const productId = productBySlug.get(slug) ?? historyBySlug.get(slug);
+
+      return productId === undefined
+        ? Effect.void
+        : db
+            .update(legacyOrderLines)
+            .set({ productId })
+            .where(and(eq(legacyOrderLines.id, id), isNull(legacyOrderLines.productId)))
+            .pipe(Effect.asVoid);
+    },
+    { discard: true },
+  );
+
+  const resolved = lineRows.flatMap(({ orderId, productId, quantity, unitPrice }) =>
+    orderId !== null && productId !== null && eligible.has(orderId)
+      ? [{ orderId, productId, quantity, unitPrice }]
+      : [],
+  );
+
+  const grouped = Map.groupBy(resolved, (line) => `${line.orderId}:${line.productId}`);
+
+  const bottles = Array.from(grouped.values(), (lines) => ({
+    ...lines[0],
+    quantity: lines.reduce((count, line) => count + line.quantity, 0),
+  }));
+
+  yield* bottles.length === 0
+    ? Effect.void
+    : db
+        .insert(orderLines)
+        .values(bottles)
+        .onConflictDoNothing({ target: [orderLines.orderId, orderLines.productId] });
+
+  const inserted =
+    lineRows.length === 0
+      ? []
+      : yield* db
+          .insert(legacyOrderLines)
+          .values(lineRows)
+          .onConflictDoNothing({
+            target: [legacyOrderLines.legacyOrderNumber, legacyOrderLines.legacySlug],
+          })
+          .returning({ id: legacyOrderLines.id });
 
   return { linesInserted: inserted.length, unresolvedLines };
 });
 
-/**
- * Copies live Messenger and website orders from read-only `public.ecom_vit_*`
- * tables into `shop.*` inside one transaction. Safe to run every 2 minutes:
- * idempotent on re-run, never burns order sequence numbers, and never
- * overwrites orders already transitioned in Admin v5.
- */
 export const runLegacyOrderMirror = Effect.fn("LegacyMirror.runLegacyOrderMirror")(
   function* runLegacyOrderMirror() {
     const legacy = yield* readLegacySnapshot();
@@ -584,14 +556,16 @@ export const runLegacyOrderMirror = Effect.fn("LegacyMirror.runLegacyOrderMirror
       Effect.gen(function* applyMirror() {
         const { customerIds, customersUpserted } = yield* mirrorCustomers(legacy.customers);
 
-        const { orderIds, ordersInserted, ordersUpdated, ordersPreserved } = yield* mirrorOrders(
-          legacy.orders,
-          customerIds,
-        );
+        const { orderIds, eligible, ordersInserted, ordersUpdated, ordersPreserved } =
+          yield* mirrorOrders(legacy.orders, customerIds);
 
         const paymentsInserted = yield* mirrorPayments(legacy.payments, orderIds);
 
-        const { linesInserted, unresolvedLines } = yield* mirrorLines(legacy.lines, orderIds);
+        const { linesInserted, unresolvedLines } = yield* mirrorLines(
+          legacy.lines,
+          eligible,
+          orderIds,
+        );
 
         return {
           customersUpserted,

@@ -161,7 +161,10 @@ const Dashboard = RpcGroup.make(
 
     error: Schema.Union([OrderNotFound, RefundExceedsPaid, PaymentConflict]),
   }),
-  Rpc.make("markShipped", { payload: OrderAction, error: OrderWrite }),
+  Rpc.make("markShipped", {
+    payload: OrderAction,
+    error: Schema.Union([OrderWrite, IncompletePackingLines]),
+  }),
   Rpc.make("markDelivered", { payload: OrderAction, error: OrderWrite }),
   Rpc.make("cancelOrder", { payload: OrderAction, error: OrderWrite }),
   Rpc.make("countStock", {

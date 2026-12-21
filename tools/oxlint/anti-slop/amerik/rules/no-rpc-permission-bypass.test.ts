@@ -4,12 +4,17 @@ import { noRpcPermissionBypassRule } from "./no-rpc-permission-bypass.ts";
 
 new RuleTester().run("no-rpc-permission-bypass", noRpcPermissionBypassRule, {
   valid: [
+    "Api.toLayer({ storeConfig: () => loadStoreConfig(), subscribeRestockWaitlist: input => subscribeRestockWaitlist(input) });",
     "export const Handlers = Api.toLayer({ health: () => Effect.succeed({ ok: true }) });",
     "export const Handlers = Api.toLayer({ placeOrder: (input) => withActor((actor) => placeOrder(input, actor)) });",
     "export const Handlers = Api.toLayer({ archiveProduct: (input) => requireOwner(() => archiveProduct(input)) });",
     "export const Handlers = Api.toLayer({ listOrders: (input) => withRole('packer', () => listOrders(input)) });",
   ],
   invalid: [
+    {
+      code: "Api.toLayer({ assignKhanCredit: input => assignKhanCredit(input) });",
+      errors: [{ messageId: "missingGuard", data: { name: "assignKhanCredit" } }],
+    },
     {
       code: "export const Handlers = Api.toLayer({ listOrders: (input) => listOrders(input) });",
       errors: [{ messageId: "missingGuard", data: { name: "listOrders" } }],
