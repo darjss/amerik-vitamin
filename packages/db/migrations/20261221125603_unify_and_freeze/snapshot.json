@@ -1,0 +1,232 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "fe83a8a7-08b4-4a8c-9957-c7f004a5f88e",
+  "prevIds": [
+    "eccbfb65-e3ce-4800-9dc4-ca7567fea923"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_enum",
+      "statementTarget": [
+        "enum",
+        "shop",
+        "order_event_type"
+      ],
+      "writes": [
+        "s|enum|shop.order_event_type"
+      ],
+      "reads": [
+        "n|sch|shop"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "shop",
+        "store_config",
+        "auto_cancel_prepay_hours"
+      ],
+      "writes": [
+        "s|col|shop.store_config.auto_cancel_prepay_hours",
+        "n|col|shop.store_config.auto_cancel_prepay_hours",
+        "e|col|shop.store_config.auto_cancel_prepay_hours"
+      ],
+      "reads": [
+        "n|tbl|shop.store_config",
+        "n|sch|shop"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "shop",
+        "store_config",
+        "sms_window_before_days"
+      ],
+      "writes": [
+        "s|col|shop.store_config.sms_window_before_days",
+        "n|col|shop.store_config.sms_window_before_days",
+        "e|col|shop.store_config.sms_window_before_days"
+      ],
+      "reads": [
+        "n|tbl|shop.store_config",
+        "n|sch|shop"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "shop",
+        "store_config",
+        "sms_window_after_minutes"
+      ],
+      "writes": [
+        "s|col|shop.store_config.sms_window_after_minutes",
+        "n|col|shop.store_config.sms_window_after_minutes",
+        "e|col|shop.store_config.sms_window_after_minutes"
+      ],
+      "reads": [
+        "n|tbl|shop.store_config",
+        "n|sch|shop"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "shop",
+        "store_config"
+      ],
+      "writes": [
+        "s|ck|shop.store_config.auto_cancel_prepay_hours_positive",
+        "n|ck|shop.store_config.auto_cancel_prepay_hours_positive",
+        "e|ck|shop.store_config.auto_cancel_prepay_hours_positive",
+        "n|con|shop.store_config.auto_cancel_prepay_hours_positive"
+      ],
+      "reads": [
+        "n|tbl|shop.store_config",
+        "n|sch|shop",
+        "n|col|shop.store_config.auto_cancel_prepay_hours"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "shop",
+        "store_config"
+      ],
+      "writes": [
+        "s|ck|shop.store_config.sms_window_before_days_positive",
+        "n|ck|shop.store_config.sms_window_before_days_positive",
+        "e|ck|shop.store_config.sms_window_before_days_positive",
+        "n|con|shop.store_config.sms_window_before_days_positive"
+      ],
+      "reads": [
+        "n|tbl|shop.store_config",
+        "n|sch|shop",
+        "n|col|shop.store_config.sms_window_before_days"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "shop",
+        "store_config"
+      ],
+      "writes": [
+        "s|ck|shop.store_config.sms_window_after_minutes_nonnegative",
+        "n|ck|shop.store_config.sms_window_after_minutes_nonnegative",
+        "e|ck|shop.store_config.sms_window_after_minutes_nonnegative",
+        "n|con|shop.store_config.sms_window_after_minutes_nonnegative"
+      ],
+      "reads": [
+        "n|tbl|shop.store_config",
+        "n|sch|shop",
+        "n|col|shop.store_config.sms_window_after_minutes"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "store_config",
+        "name": "auto_cancel_prepay_hours",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "24",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "store_config",
+        "name": "sms_window_before_days",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "14",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "store_config",
+        "name": "sms_window_after_minutes",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "10",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "store_config",
+        "name": "auto_cancel_prepay_hours_positive",
+        "value": "\"auto_cancel_prepay_hours\" > 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "store_config",
+        "name": "sms_window_before_days_positive",
+        "value": "\"sms_window_before_days\" > 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "store_config",
+        "name": "sms_window_after_minutes_nonnegative",
+        "value": "\"sms_window_after_minutes\" >= 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"shop\",\"order_event_type\"]",
+      "set": {
+        "values": [
+          "placed",
+          "edited",
+          "payment_recorded",
+          "paid",
+          "shipped",
+          "delivered",
+          "cancelled",
+          "ready_to_pack"
+        ]
+      }
+    }
+  ]
+}

@@ -3,13 +3,16 @@ import {
   OrderId,
   OrderNotFound,
   QPayInvoiceId,
+  QPayInvoiceResult,
+  QPayPaymentStatus,
   QPayUnavailable,
   WrongOrderStatus,
 } from "@amerik/contracts";
 import { Database, dieOnDatabaseError, schema } from "@amerik/db";
 import { eq, gt } from "drizzle-orm";
 import * as Config from "effect/Config";
-import * as Context from "effect/Context";
+import { QPayPort } from "@amerik/core";
+import * as Option from "effect/Option";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -28,7 +31,6 @@ import { owed, recordPayment } from "./orders";
 
 const { orders, qpayInvoices } = schema;
 
-/** QPay's merchant API v2. Every response is decoded; the callback body is never read. */
 export const qpayConfig = Config.all({
   url: Config.String("QPAY_URL"),
   username: Config.String("QPAY_USERNAME"),
@@ -37,43 +39,8 @@ export const qpayConfig = Config.all({
 
 const Token = Schema.Struct({ access_token: Schema.String });
 
-const Invoice = Schema.Struct({
-  invoice_id: QPayInvoiceId,
-  qr_text: Schema.String,
-  qr_image: Schema.String,
-  qPay_shortUrl: Schema.String,
-  urls: Schema.Array(
-    Schema.Struct({
-      name: Schema.String,
-      description: Schema.String,
-      logo: Schema.String,
-      link: Schema.String,
-    }),
-  ),
-});
-
-/** Amounts arrive as decimal strings, "125000.00". Money here is whole tugriks. */
-const Amount = Schema.NumberFromString.check(Schema.isInt());
-
-const PaymentCheck = Schema.Struct({
-  count: Schema.Number,
-  rows: Schema.Array(
-    Schema.Struct({
-      payment_id: Schema.NonEmptyString,
-      payment_status: Schema.String,
-      payment_amount: Amount,
-      payment_currency: Schema.String,
-    }),
-  ),
-});
-
-/** vit-store's merchant settings, registered with QPay. */
 const INVOICE_CODE = "AMERIK_VITAMIN_INVOICE";
 
-/**
- * `callbackUrl` is where QPay reports a payment: the stage's own API origin,
- * so a dev stage never sends callbacks to production.
- */
 const make = Effect.fn("QPay.make")(function* make(
   config: Effect.Success<typeof qpayConfig>,
   callbackUrl: string,
@@ -85,7 +52,6 @@ const make = Effect.fn("QPay.make")(function* make(
     HttpClient.filterStatusOk,
   );
 
-  /** One POST: status checked, body decoded. The cause is logged here and never leaves. */
   const post = <A, I>(
     operation: string,
     path: string,
@@ -94,7 +60,7 @@ const make = Effect.fn("QPay.make")(function* make(
   ) =>
     http.execute(request(HttpClientRequest.post(`${base}${path}`))).pipe(
       Effect.flatMap(HttpClientResponse.schemaBodyJson(output)),
-      // QPay says why it refused in the body.
+
       Effect.catchReason("HttpClientError", "StatusCodeError", ({ response }, error) =>
         response.text.pipe(
           Effect.flatMap((body) =>
@@ -110,8 +76,6 @@ const make = Effect.fn("QPay.make")(function* make(
       Effect.withSpan(`QPay.${operation}`),
     );
 
-  // A token lives as long as this layer: one request or one cron run, far
-  // inside its expiry, so a stale token never reaches QPay.
   const token = yield* Effect.cached(
     post(
       "token",
@@ -136,15 +100,9 @@ const make = Effect.fn("QPay.make")(function* make(
       ),
     );
 
-  return {
-    /** The order id in the callback URL lets the callback find the invoices to re-check. */
-    createInvoice: (input: {
-      readonly orderId: OrderId;
-      readonly senderInvoiceNo: string;
-      readonly amount: number;
-      readonly description: string;
-    }) =>
-      authed("createInvoice", "invoice", Invoice, {
+  return QPayPort.of({
+    createInvoice: (input) =>
+      authed("createInvoice", "invoice", QPayInvoiceResult, {
         invoice_code: INVOICE_CODE,
         sender_invoice_no: input.senderInvoiceNo,
         invoice_receiver_code: "terminal",
@@ -155,43 +113,41 @@ const make = Effect.fn("QPay.make")(function* make(
       }),
 
     checkInvoice: (invoiceId: QPayInvoiceId) =>
-      authed("checkInvoice", "payment/check", PaymentCheck, {
+      authed("checkInvoice", "payment/check", QPayPaymentStatus, {
         object_type: "INVOICE",
         object_id: invoiceId,
         offset: { page_number: 1, page_limit: 100 },
       }),
-  };
+  });
 });
 
-export class QPay extends Context.Service<QPay, Effect.Success<ReturnType<typeof make>>>()(
-  "amerik/QPay",
-) {
-  /** Built per request or cron run, so the token cache never outlives it. */
-  static readonly layer = (config: Effect.Success<typeof qpayConfig>, callbackUrl: string) =>
-    Layer.effect(QPay, make(config, callbackUrl)).pipe(Layer.provide(FetchHttpClient.layer));
-}
+export const qpayLayer = (config: Effect.Success<typeof qpayConfig>, callbackUrl: string) =>
+  Layer.effect(QPayPort, make(config, callbackUrl)).pipe(Layer.provide(FetchHttpClient.layer));
 
-/**
- * A QPay invoice for what the order still owes. A cancelled order can't be
- * invoiced. Creating a second invoice is harmless: each one is re-checked.
- */
 export const createQPayInvoice = Effect.fn("createQPayInvoice")(function* createQPayInvoice(
   orderId: OrderId,
 ) {
   const db = yield* Database;
-  const qpay = yield* QPay;
+  const qpay = yield* QPayPort;
 
-  const [order] = yield* db.select().from(orders).where(eq(orders.id, orderId));
+  const [found] = yield* db.select().from(orders).where(eq(orders.id, orderId));
 
-  if (order === undefined) return yield* new OrderNotFound({ orderId });
+  const order = yield* Effect.fromOption(
+    Option.fromNullishOr(found),
+    () => new OrderNotFound({ orderId }),
+  ).pipe(
+    Effect.filterOrFail(
+      (row) => row.status !== "cancelled",
+      (row) => new WrongOrderStatus({ orderId, status: row.status }),
+    ),
+  );
 
-  if (order.status === "cancelled") {
-    return yield* new WrongOrderStatus({ orderId, status: order.status });
-  }
-
-  const amount = yield* owed(order);
-
-  if (amount <= 0) return yield* new NothingOwed({ orderId });
+  const amount = yield* owed(order).pipe(
+    Effect.filterOrFail(
+      (value) => value > 0,
+      () => new NothingOwed({ orderId }),
+    ),
+  );
 
   const createdAt = DateTime.toDateUtc(yield* DateTime.now);
 
@@ -214,16 +170,11 @@ export const createQPayInvoice = Effect.fn("createQPayInvoice")(function* create
   };
 }, dieOnDatabaseError);
 
-/**
- * Asks QPay about every invoice of the order and records each PAID payment
- * with its QPay payment id, for the amount QPay says was paid. A payment
- * already recorded is a no-op, so a replayed callback changes nothing.
- */
 export const checkQPayInvoices = Effect.fn("checkQPayInvoices")(function* checkQPayInvoices(
   orderId: OrderId,
 ) {
   const db = yield* Database;
-  const qpay = yield* QPay;
+  const qpay = yield* QPayPort;
 
   const invoices = yield* db
     .select({ id: qpayInvoices.id })
@@ -240,14 +191,13 @@ export const checkQPayInvoices = Effect.fn("checkQPayInvoices")(function* checkQ
         { orderId, amount: row.payment_amount, method: "qpay", providerRef: row.payment_id },
         "qpay",
       ).pipe(
-        // The same QPay payment id on another order or for another amount: a human looks.
         Effect.catchTag("PaymentConflict", (error) =>
           Effect.logError("qpay payment conflicts with a recorded one", {
             providerRef: error.providerRef,
             orderId,
           }),
         ),
-        // The invoice row's foreign key keeps the order, and a QPay payment is positive.
+
         Effect.catchTags({ OrderNotFound: Effect.die, RefundExceedsPaid: Effect.die }),
       ),
     { discard: true },
@@ -256,10 +206,8 @@ export const checkQPayInvoices = Effect.fn("checkQPayInvoices")(function* checkQ
   return { invoices: invoices.length, paid: paid.length };
 }, dieOnDatabaseError);
 
-/** Invoices younger than this get re-checked by the cron, in case a callback never came. */
 const SWEEP_WINDOW_HOURS = 2;
 
-/** Re-checks recent invoices on orders that still owe money. Covers a lost or early callback. */
 export const sweepQPayInvoices = Effect.fn("sweepQPayInvoices")(function* sweepQPayInvoices() {
   const db = yield* Database;
 
@@ -281,11 +229,6 @@ export const sweepQPayInvoices = Effect.fn("sweepQPayInvoices")(function* sweepQ
   );
 }, dieOnDatabaseError);
 
-/**
- * QPay calls `callback_url` when an invoice is paid. Its body is ignored:
- * the order id in our own URL says which invoices to re-check with QPay.
- * QPay down answers 503, and the sweep tries again within five minutes.
- */
 export const qpayCallback = HttpServerRequest.schemaSearchParams(
   Schema.Struct({ order: OrderId }),
 ).pipe(

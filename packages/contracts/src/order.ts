@@ -2,7 +2,6 @@ import * as Schema from "effect/Schema";
 
 import { CustomerId, OrderEventId, OrderId, OrderNumber, PaymentId, ProductId } from "./ids.ts";
 
-/** docs/COMMERCE-RULES.md: status only moves forward, cancel only from new or paid. */
 export const OrderStatus = Schema.Literals([
   "new",
   "paid",
@@ -46,6 +45,7 @@ export const OrderEventType = Schema.Literals([
   "shipped",
   "delivered",
   "cancelled",
+  "ready_to_pack",
 ]);
 
 export type OrderEventType = typeof OrderEventType.Type;
@@ -54,13 +54,10 @@ export const StockMoveReason = Schema.Literals(["sale", "cancel", "edit", "recei
 
 export type StockMoveReason = typeof StockMoveReason.Type;
 
-/** Whole tugriks. */
 export const Tugrik = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
 
-/** Mongolian mobile numbers are 8 digits. The UI strips spaces and the +976 prefix. */
 export const Phone = Schema.String.check(Schema.isPattern(/^[0-9]{8}$/u));
 
-/** `unitPrice` overrides the product's price, on manual orders only. That's the discount system. */
 export const OrderLineInput = Schema.Struct({
   productId: ProductId,
   quantity: Schema.Int.check(Schema.isGreaterThan(0)),
@@ -81,7 +78,6 @@ export const PlaceOrder = Schema.Struct({
 
 export type PlaceOrder = typeof PlaceOrder.Type;
 
-/** The order's full new line list. Lines left out are removed. */
 export const EditOrder = Schema.Struct({
   orderId: OrderId,
   address: Schema.optional(Schema.String),
@@ -92,7 +88,6 @@ export const EditOrder = Schema.Struct({
 
 export type EditOrder = typeof EditOrder.Type;
 
-/** A negative amount is a refund. `providerRef` is the QPay payment id or the Khaan fingerprint. */
 export const RecordPayment = Schema.Struct({
   orderId: OrderId,
   amount: Schema.Int.check(Schema.makeFilter((amount: number) => amount !== 0)),
@@ -102,7 +97,6 @@ export const RecordPayment = Schema.Struct({
 
 export type RecordPayment = typeof RecordPayment.Type;
 
-/** What mom records by hand. QPay and Khaan payments come from their own callbacks, never the dashboard. */
 export const ManualPayment = Schema.Struct({
   orderId: OrderId,
   amount: RecordPayment.fields.amount,
@@ -111,30 +105,23 @@ export const ManualPayment = Schema.Struct({
 
 export type ManualPayment = typeof ManualPayment.Type;
 
-/** Ship, deliver and cancel take only the order. */
 export const OrderAction = Schema.Struct({ orderId: OrderId });
 
-/** `to_ship`: paid, or new on COD. `awaiting_payment`: new on prepay. */
 export const OrderQueue = Schema.Literals(["to_ship", "awaiting_payment"]);
 
 export type OrderQueue = typeof OrderQueue.Type;
 
-/**
- * The inbox: every filter given must match. `phone` matches anywhere in the number. `today` is since midnight in
- * Ulaanbaatar. Newest first, at most 100 rows.
- */
 export const ListOrders = Schema.Struct({
   queue: Schema.optional(OrderQueue),
   status: Schema.optional(OrderStatus),
   today: Schema.optional(Schema.Boolean),
-  // Any 3 to 8 digits of the phone: she often remembers only the last four.
+
   phone: Schema.optional(Schema.String.check(Schema.isPattern(/^[0-9]{3,8}$/u))),
   number: Schema.optional(OrderNumber),
 });
 
 export type ListOrders = typeof ListOrders.Type;
 
-/** A line as the dashboard shows it. The photo tells look-alike products apart. */
 export const OrderLineView = Schema.Struct({
   productId: ProductId,
   name: Schema.String,
@@ -147,7 +134,6 @@ export const OrderLineView = Schema.Struct({
 
 export type OrderLineView = typeof OrderLineView.Type;
 
-/** Balance is `total - paid`: above 0 the customer owes, below 0 a refund is due. */
 export const OrderSummary = Schema.Struct({
   id: OrderId,
   number: OrderNumber,
@@ -167,7 +153,6 @@ export const OrderSummary = Schema.Struct({
 
 export type OrderSummary = typeof OrderSummary.Type;
 
-/** How many orders sit behind each filter chip on the orders list. */
 export const OrderCounts = Schema.Struct({
   toShip: Schema.Int,
   awaitingPayment: Schema.Int,
@@ -188,10 +173,6 @@ const OrderSnapshot = Schema.Struct({
   total: Schema.Int,
 });
 
-/**
- * `order_events.data`, per event type: a payment, an edit's before and
- * after, or the vit-store status a legacy order was imported with.
- */
 export const OrderEventData = Schema.NullOr(
   Schema.Union([
     Schema.Struct({ paymentId: PaymentId, amount: Schema.Int, method: PaymentMethod }),
@@ -206,7 +187,7 @@ export const OrderDetail = Schema.Struct({
   ...OrderSummary.fields,
   customerId: Schema.NullOr(CustomerId),
   deliveryFee: Schema.Int,
-  /** Every order the same customer placed, this one included. */
+
   customerOrders: Schema.Int,
   payments: Schema.Array(
     Schema.Struct({
@@ -230,7 +211,6 @@ export const OrderDetail = Schema.Struct({
 
 export type OrderDetail = typeof OrderDetail.Type;
 
-/** A known customer, for the manual-order draft: "existing customer, 3 past orders". */
 export const Customer = Schema.Struct({
   id: CustomerId,
   phone: Schema.NullOr(Schema.String),
@@ -255,7 +235,6 @@ export class OrderNotFound extends Schema.TaggedError<
   orderId: OrderId,
 }) {}
 
-/** The action isn't allowed from the order's current status. */
 export class WrongOrderStatus extends Schema.TaggedError<
   WrongOrderStatus,
   { readonly brand: unique symbol }
@@ -264,11 +243,6 @@ export class WrongOrderStatus extends Schema.TaggedError<
   status: OrderStatus,
 }) {}
 
-/**
- * - `duplicate_line`: the same product twice. Change the quantity instead.
- * - `cod_not_allowed`: the bot and the websites are prepay only.
- * - `price_override`: only manual orders set their own line prices.
- */
 export class InvalidOrder extends Schema.TaggedError<
   InvalidOrder,
   { readonly brand: unique symbol }
@@ -276,13 +250,11 @@ export class InvalidOrder extends Schema.TaggedError<
   reason: Schema.Literals(["duplicate_line", "cod_not_allowed", "price_override"]),
 }) {}
 
-/** A refund larger than what the order has been paid. */
 export class RefundExceedsPaid extends Schema.TaggedError<
   RefundExceedsPaid,
   { readonly brand: unique symbol }
 >()("RefundExceedsPaid", { orderId: OrderId, paid: Tugrik }) {}
 
-/** The provider transaction is already recorded, for another order or another amount. */
 export class PaymentConflict extends Schema.TaggedError<
   PaymentConflict,
   { readonly brand: unique symbol }

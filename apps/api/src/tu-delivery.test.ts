@@ -1,3 +1,5 @@
+import { TuDeliveryPort } from "@amerik/core";
+import { TuDeliveryUnavailable, type TuDispatchRequest, TuExternalId } from "@amerik/contracts";
 import {
   BrandId,
   CategoryId,
@@ -7,7 +9,7 @@ import {
   PaymentId,
   ProductId,
 } from "@amerik/contracts";
-import { Database, schema, schemaV22 } from "@amerik/db";
+import { Database, schema } from "@amerik/db";
 import { testDatabase } from "@amerik/db/testing";
 import { and, eq } from "drizzle-orm";
 import * as Context from "effect/Context";
@@ -24,9 +26,6 @@ import {
   dispatchTuBatch,
   handleTuWebhook,
   stripAuPrefix,
-  TuDeliveryClient,
-  type TuDispatchRequest,
-  TuExternalId,
   verifyTuWebhookSignature,
 } from "./tu-delivery.ts";
 
@@ -42,7 +41,7 @@ const {
   storeConfig,
 } = schema;
 
-const { deliveryDispatches } = schemaV22;
+const { deliveryDispatches } = schema;
 
 const FIXED_MS = 1_766_300_000_000;
 
@@ -81,7 +80,7 @@ describe("TU Delivery v3.2", () => {
   const makeMockClient = () => {
     const calls: Array<TuDispatchRequest> = [];
 
-    const layer = Layer.succeed(TuDeliveryClient, {
+    const layer = Layer.succeed(TuDeliveryPort, {
       dispatchOrder: (request) =>
         Effect.sync(() => {
           calls.push(request);
@@ -123,9 +122,13 @@ describe("TU Delivery v3.2", () => {
         .returning({ number: orders.number }),
     );
 
-    if (opts.paidAmount > 0) {
-      await Effect.runPromise(
-        db.insert(payments).values({
+    await Effect.runPromise(
+      db.insert(schema.orderLines).values({ orderId, productId, quantity: 1, unitPrice }),
+    );
+    await Effect.runPromise(
+      db
+        .insert(payments)
+        .values({
           id: await Effect.runPromise(newId(PaymentId)),
           orderId,
           amount: opts.paidAmount,
@@ -133,9 +136,9 @@ describe("TU Delivery v3.2", () => {
           providerRef: `qpay-${orderId}`,
           actor: "test",
           createdAt: FIXED_DATE,
-        }),
-      );
-    }
+        })
+        .pipe(Effect.when(Effect.succeed(opts.paidAmount > 0))),
+    );
 
     return { orderId, orderNumber: inserted.number, total };
   };
@@ -379,6 +382,73 @@ describe("TU Delivery v3.2", () => {
     );
   });
 
+  it("commits pending claims before calling TU and confirms successful siblings independently", async () => {
+    const paidAmount = 55_000 + feeFromConfig;
+    const first = await insertOrder({ terms: "prepay", status: "paid", paidAmount });
+    const second = await insertOrder({ terms: "prepay", status: "paid", paidAmount });
+    const ids = [first.orderId, second.orderId];
+
+    const client = Layer.succeed(TuDeliveryPort, {
+      dispatchOrder: (request) =>
+        Effect.gen(function* checkClaim() {
+          const [claim] = yield* db
+            .select()
+            .from(deliveryDispatches)
+            .where(eq(deliveryDispatches.fingerprint, request.fingerprint))
+            .pipe(Effect.orDie);
+
+          expect(claim.status).toBe("pending");
+
+          return yield* request.externalOrderNumber === `AU-${first.orderNumber}`
+            ? Effect.fail(new TuDeliveryUnavailable())
+            : Effect.succeed({ externalId: TuExternalId.make("accepted") });
+        }),
+    });
+
+    const batch = await Effect.runPromise(
+      dispatchTuBatch(ids, "mom").pipe(Effect.provide(Layer.merge(dbLayer, client))),
+    );
+
+    expect(batch.find((row) => row.orderId === first.orderId)?.status).toBe("pending");
+    expect(batch.find((row) => row.orderId === second.orderId)?.status).toBe("dispatched");
+
+    const [order] = await Effect.runPromise(
+      db.select().from(orders).where(eq(orders.id, second.orderId)),
+    );
+
+    expect(order.status).toBe("shipped");
+  });
+
+  it("confirms once when the delivered webhook beats the HTTP response", async () => {
+    const order = await insertOrder({
+      terms: "prepay",
+      status: "paid",
+      paidAmount: 55_000 + feeFromConfig,
+    });
+
+    const client = Layer.succeed(TuDeliveryPort, {
+      dispatchOrder: ({ externalOrderNumber }) =>
+        handleTuWebhook({ orderNumber: externalOrderNumber, status: "delivered" }).pipe(
+          Effect.provideService(Database, db),
+          Effect.orDie,
+          Effect.as({ externalId: TuExternalId.make("early") }),
+        ),
+    });
+
+    const [result] = await Effect.runPromise(
+      dispatchTuBatch([order.orderId], "mom").pipe(Effect.provide(Layer.merge(dbLayer, client))),
+    );
+
+    expect(result.status).toBe("delivered");
+    expect(result.externalId).toBe("early");
+
+    const events = await Effect.runPromise(
+      db.select().from(orderEvents).where(eq(orderEvents.orderId, order.orderId)),
+    );
+
+    expect(events.map((event) => event.type).toSorted()).toEqual(["delivered", "shipped"]);
+  });
+
   it("handles AU-prefixed delivered webhook idempotently", async () => {
     const mock = makeMockClient();
     const total = 55_000 + feeFromConfig;
@@ -414,6 +484,13 @@ describe("TU Delivery v3.2", () => {
       }).pipe(Effect.provide(dbLayer)),
     );
 
+    const stale = await Effect.runPromise(
+      handleTuWebhook({ orderNumber: String(order.orderNumber), status: "on_transit" }).pipe(
+        Effect.provide(dbLayer),
+      ),
+    );
+
+    expect(stale.status).toBe("delivered");
     expect(replay.ok).toBe(true);
     expect(replay.idempotent).toBe(true);
 

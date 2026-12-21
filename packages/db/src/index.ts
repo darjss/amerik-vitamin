@@ -15,6 +15,4 @@ export { claimOutbox, markFailed, markSent, notify } from "./outbox.ts";
 
 export * as schema from "./schema.ts";
 
-export * as schemaV22 from "./schema-v22.ts";
-
 export { moveStock } from "./stock.ts";

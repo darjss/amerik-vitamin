@@ -28,17 +28,8 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
-import { customers, deliveryProvider, orders, payments, products, shop } from "./schema.ts";
+import { customers, deliveryProvider, orders, payments, products, shop } from "./schema-base.ts";
 
-/**
- * Additive Schema v2.2 tables on `shop.*` (PR-03). Re-exported from
- * `schema.ts` so Drizzle and callers see one unified schema module.
- */
-
-/**
- * Incoming Khan Bank SMS credits forwarded from the dedicated iPhone Shortcut
- * (Scar #1). Deduplicated by `sha256`. `payment_id` is null until matched.
- */
 export const khanBankCredits = shop.table(
   "khan_bank_credits",
   {
@@ -67,7 +58,6 @@ export const khanBankCredits = shop.table(
   ],
 );
 
-/** Heartbeats for external devices such as the SMS-forwarding iPhone (Decision #3). */
 export const deviceHeartbeats = shop.table("device_heartbeats", {
   deviceKey: text("device_key").primaryKey(),
   lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull(),
@@ -75,10 +65,6 @@ export const deviceHeartbeats = shop.table("device_heartbeats", {
   meta: jsonb("meta"),
 });
 
-/**
- * Outbound courier/TU dispatches (Scar #5). TU Delivery drivers never collect
- * cash, enforced at the database layer via CHECK constraint.
- */
 export const deliveryDispatches = shop.table(
   "delivery_dispatches",
   {
@@ -108,7 +94,6 @@ export const deliveryDispatches = shop.table(
   ],
 );
 
-/** Short shareable payment links for `/pay/:code` (Decision #6, Scar #2). */
 export const paymentLinks = shop.table(
   "payment_links",
   {
@@ -125,7 +110,6 @@ export const paymentLinks = shop.table(
   (table) => [index("payment_links_order_idx").on(table.orderId)],
 );
 
-/** Persistent packing checkmarks (Scar #4: never in localStorage). */
 export const packingTicks = shop.table(
   "packing_ticks",
   {
@@ -155,7 +139,6 @@ export const packingTicks = shop.table(
   ],
 );
 
-/** Product bundles for tiered discounts (Decision #15). */
 export const bundles = shop.table(
   "bundles",
   {
@@ -197,7 +180,6 @@ export const bundleItems = shop.table(
   ],
 );
 
-/** Customer restock notifications via WeSend SMS or Messenger (Decision #4). */
 export const restockWaitlists = shop.table(
   "restock_waitlists",
   {
@@ -224,10 +206,6 @@ export const restockWaitlists = shop.table(
   ],
 );
 
-/**
- * Raw imported line items from vit-store (Scar #7). `product_id` stays null
- * when a legacy slug cannot be resolved automatically.
- */
 export const legacyOrderLines = shop.table(
   "legacy_order_lines",
   {
@@ -258,7 +236,6 @@ export const legacyOrderLines = shop.table(
   ],
 );
 
-/** Daily ad spend snapshots synced from Meta / other platforms (Decision #18). */
 export const adSpendDaily = shop.table(
   "ad_spend_daily",
   {
@@ -284,7 +261,6 @@ export const adSpendDaily = shop.table(
   ],
 );
 
-/** Maps a Messenger `(page_id, psid)` pair to a `shop.customers` row. */
 export const messengerIdentities = shop.table(
   "messenger_identities",
   {

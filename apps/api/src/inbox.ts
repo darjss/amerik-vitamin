@@ -20,7 +20,6 @@ import {
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
-// What mom reads: the order inbox, one order, and the home screen.
 const { brands, customers, orderEvents, orderLines, orders, payments, products } = schema;
 
 const summary = {
@@ -44,7 +43,6 @@ const withBalance = <Row extends { total: number; paid: number | null }>(row: Ro
   return { ...row, paid, balance: row.total - paid };
 };
 
-/** Mongolia keeps UTC+8 all year, so "today" starts at midnight there. */
 const startOfToday = DateTime.now.pipe(
   Effect.map((now) =>
     DateTime.toDateUtc(
@@ -53,13 +51,14 @@ const startOfToday = DateTime.now.pipe(
   ),
 );
 
-/** COMMERCE-RULES: a paid order ships, and so does a COD order still `new`. */
 const inQueue = (queue: OrderQueue) =>
   queue === "to_ship"
-    ? or(eq(orders.status, "paid"), and(eq(orders.status, "new"), eq(orders.terms, "cod")))
+    ? or(
+        inArray(orders.status, ["paid", "ready_to_pack"]),
+        and(eq(orders.status, "new"), eq(orders.terms, "cod")),
+      )
     : and(eq(orders.status, "new"), eq(orders.terms, "prepay"));
 
-/** Each order's lines with brand, count and photo, by product name. */
 const lineViews = Effect.fn("lineViews")(function* lineViews(orderIds: ReadonlyArray<OrderId>) {
   const db = yield* Database;
 
@@ -117,11 +116,10 @@ export const listOrders = Effect.fn("listOrders")(function* listOrders(input: Li
   return rows.map((row) => ({ ...withBalance(row), lines: lines.get(row.id) ?? [] }));
 });
 
-/** One order with its lines, payments and timeline, oldest event first. */
 export const getOrder = Effect.fn("getOrder")(function* getOrder(orderId: OrderId) {
   const db = yield* Database;
 
-  const [[order], lines, paid, events] = yield* Effect.all([
+  const [[found], lines, paid, events] = yield* Effect.all([
     db
       .select({
         ...summary,
@@ -158,10 +156,10 @@ export const getOrder = Effect.fn("getOrder")(function* getOrder(orderId: OrderI
       .orderBy(asc(orderEvents.createdAt)),
   ]).pipe(dieOnDatabaseError);
 
-  if (order === undefined) return yield* new OrderNotFound({ orderId });
+  const order = yield* Effect.fromNullishOr(found).pipe(
+    Effect.mapError(() => new OrderNotFound({ orderId })),
+  );
 
-  // The customer's order count rides along, so the page needs no second round
-  // trip from her phone. (A subquery inside inArray renders empty here.)
   const [history] =
     order.customerId === null
       ? [{ orders: 0 }]
@@ -176,13 +174,11 @@ export const getOrder = Effect.fn("getOrder")(function* getOrder(orderId: OrderI
     lines: lines.get(orderId) ?? [],
     payments: paid,
     customerOrders: history?.orders ?? 0,
-    // RpcServer encodes the result against `OrderEventData`, so a row the
-    // schema rejects still dies there instead of reaching the client.
+
     events,
   };
 });
 
-/** The two queues behind home's numbers and the orders list's chips. */
 const queueCounts = Effect.fn("queueCounts")(function* queueCounts() {
   const db = yield* Database;
 
@@ -211,12 +207,14 @@ export const home = Effect.fn("home")(function* home() {
       .select({ amount: sum(payments.amount).mapWith(Number) })
       .from(payments)
       .where(and(gte(payments.createdAt, today), gt(payments.amount, 0))),
-    // COD money is still out until the courier hands it over.
+
     db
       .select({ total: orders.total, paid: sum(payments.amount).mapWith(Number) })
       .from(orders)
       .leftJoin(payments, eq(payments.orderId, orders.id))
-      .where(and(eq(orders.terms, "cod"), inArray(orders.status, ["new", "shipped"])))
+      .where(
+        and(eq(orders.terms, "cod"), inArray(orders.status, ["new", "ready_to_pack", "shipped"])),
+      )
       .groupBy(orders.id),
     db
       .select({ ...card, quantity: sum(orderLines.quantity).mapWith(Number) })

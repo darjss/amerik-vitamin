@@ -14,10 +14,10 @@ import type { MatcherOrder } from "./khan-matcher.ts";
 import type { StoreConfig } from "./ports.ts";
 
 const TEST_CONFIG: StoreConfig = {
-  deliveryFee: 7000,
+  deliveryFee: 3500,
   cutoffHourUb: 13,
   cutoffMinuteUb: 0,
-  khanAccount: "5003007435",
+  khanAccount: "12345678",
   bundle2DiscountPct: 8,
   bundle3DiscountPct: 12,
   autoCancelPrepayHours: 72,
@@ -32,10 +32,10 @@ const DAY_MS = 86_400_000;
 const MIN_MS = 60_000;
 
 const orderIdAt = (index: number): OrderId =>
-  OrderId.make(`01940000-0010-7000-8000-${String(index).padStart(12, "0")}`);
+  OrderId.make(`01940000-0010-7123-8000-${String(index).padStart(12, "0")}`);
 
 const paymentIdAt = (index: number): PaymentId =>
-  PaymentId.make(`01940000-0011-7000-8000-${String(index).padStart(12, "0")}`);
+  PaymentId.make(`01940000-0011-7123-8000-${String(index).padStart(12, "0")}`);
 
 const isUnmatched = Predicate.isTagged("UnmatchedTransfer");
 
@@ -94,10 +94,8 @@ describe("khan-matcher pure reducer", () => {
           for (let i = 0; i < duplicateCount; i += 1) {
             const replay = reduceKhanMatcher(state, smsCmd, TEST_CONFIG);
 
-            if (replay.ok && replay.events.some(isDuplicate)) {
-              dupFlags += 1;
-              state = replay.state;
-            }
+            dupFlags += Number(replay.ok && replay.events.some(isDuplicate));
+            state = replay.ok ? replay.state : state;
           }
 
           expect(dupFlags).toBe(duplicateCount);
@@ -220,6 +218,10 @@ describe("khan-matcher pure reducer", () => {
       TEST_CONFIG,
     );
 
+    expect(split2.ok && split2.state.payments.map((payment) => payment.id)).toEqual([
+      paymentIdAt(14),
+      paymentIdAt(15),
+    ]);
     expect(split2.ok ? matcherOrderPaid(split2.state, o1.id) : -1).toBe(100_000);
   });
 });
