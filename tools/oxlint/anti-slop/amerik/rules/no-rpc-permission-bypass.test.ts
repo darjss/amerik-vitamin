@@ -5,6 +5,7 @@ import { noRpcPermissionBypassRule } from "./no-rpc-permission-bypass.ts";
 new RuleTester().run("no-rpc-permission-bypass", noRpcPermissionBypassRule, {
   valid: [
     "Api.toLayer({ storeConfig: () => loadStoreConfig(), subscribeRestockWaitlist: input => subscribeRestockWaitlist(input) });",
+    "Api.toLayer({ listStoreCatalog: () => listStoreCatalog(), getStoreProduct: input => getStoreProduct(input.slug), searchStoreProducts: input => searchStoreProducts(input.query), placeStoreOrder: input => placeStoreOrder(input), resolvePaymentLink: input => resolvePaymentLink(input.code), createQPayForLink: input => createQPayForLink(input.code) });",
     "export const Handlers = Api.toLayer({ health: () => Effect.succeed({ ok: true }) });",
     "export const Handlers = Api.toLayer({ placeOrder: (input) => withActor((actor) => placeOrder(input, actor)) });",
     "export const Handlers = Api.toLayer({ archiveProduct: (input) => requireOwner(() => archiveProduct(input)) });",

@@ -4,6 +4,8 @@ import { Database, moveStock, schema, transaction } from "@amerik/db";
 import { eq } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 
+import { wakeRestockWaitlist } from "./store";
+
 const { products } = schema;
 
 export const countStock = Effect.fn("countStock")(function* countStock(
@@ -42,12 +44,12 @@ export const receiveStock = Effect.fn("receiveStock")(function* receiveStock(
   const db = yield* Database;
 
   const [selectedProduct] = yield* db
-    .select({ id: products.id })
+    .select({ id: products.id, stock: products.stock })
     .from(products)
     .where(eq(products.id, input.productId))
     .for("update");
 
-  yield* selectedProduct === undefined
+  const product = yield* selectedProduct === undefined
     ? Effect.fail(new ProductUnavailable({ productId: input.productId }))
     : Effect.succeed(selectedProduct);
 
@@ -59,5 +61,8 @@ export const receiveStock = Effect.fn("receiveStock")(function* receiveStock(
     actor,
   });
 
-  return { stock: moved.stock ?? input.received };
+  const nextStock = moved.stock ?? input.received;
+  yield* wakeRestockWaitlist(input.productId, product.stock, nextStock);
+
+  return { stock: nextStock };
 }, transaction);

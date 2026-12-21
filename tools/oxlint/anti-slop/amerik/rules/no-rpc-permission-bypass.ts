@@ -2,7 +2,17 @@ import { defineRule } from "vite-plus/lint/plugins";
 
 import type { ESTree } from "vite-plus/lint/plugins";
 
-const PUBLIC_ROUTES = new Set(["health", "storeConfig", "subscribeRestockWaitlist"]);
+const PUBLIC_ROUTES = new Set([
+  "health",
+  "storeConfig",
+  "subscribeRestockWaitlist",
+  "listStoreCatalog",
+  "getStoreProduct",
+  "searchStoreProducts",
+  "placeStoreOrder",
+  "resolvePaymentLink",
+  "createQPayForLink",
+]);
 
 const GUARD_NAMES = new Set([
   "withActor",

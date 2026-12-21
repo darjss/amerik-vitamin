@@ -116,7 +116,9 @@ export const ProductRow = Schema.Struct({
   form: ProductForm,
   image: Schema.NullOr(Schema.String),
   price: Schema.Int,
+  cost: Schema.NullOr(Schema.Int),
   stock: Schema.NullOr(Schema.Int),
+  sold30: Schema.Int,
   archivedAt: Schema.NullOr(Schema.Date),
 });
 

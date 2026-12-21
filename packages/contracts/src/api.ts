@@ -1,4 +1,10 @@
-import { KhanCreditSummary, PaymentLinkView, KhanCreditUnavailable } from "./payment.ts";
+import {
+  KhanCreditSummary,
+  PaymentLinkView,
+  KhanCreditUnavailable,
+  PaymentLinkNotFound,
+  QPayUnavailable,
+} from "./payment.ts";
 import {
   StoreConfigView,
   PackingQueueResponse,
@@ -63,6 +69,16 @@ import {
   ReceiveStock,
   SetPrice,
 } from "./product.ts";
+import {
+  PlaceStoreOrder,
+  PlaceStoreOrderResult,
+  QPayInvoiceView,
+  ResolvedPaymentLink,
+  StoreCatalog,
+  StoreProductCard,
+  StoreProductLookup,
+  StoreProductNotFound,
+} from "./storefront.ts";
 import {
   Batch,
   BatchDetail,
@@ -214,6 +230,31 @@ export class Api extends RpcGroup.make(
   Rpc.make("subscribeRestockWaitlist", {
     payload: WaitlistSubscribeInput,
     error: ProductUnavailable,
+  }),
+  Rpc.make("listStoreCatalog", { success: StoreCatalog }),
+  Rpc.make("getStoreProduct", {
+    payload: { slug: Schema.String },
+    success: StoreProductLookup,
+    error: StoreProductNotFound,
+  }),
+  Rpc.make("searchStoreProducts", {
+    payload: { query: Schema.String },
+    success: Schema.Array(StoreProductCard),
+  }),
+  Rpc.make("placeStoreOrder", {
+    payload: PlaceStoreOrder,
+    success: PlaceStoreOrderResult,
+    error: Schema.Union([InvalidOrder, ProductUnavailable]),
+  }),
+  Rpc.make("resolvePaymentLink", {
+    payload: { code: Schema.String },
+    success: ResolvedPaymentLink,
+    error: PaymentLinkNotFound,
+  }),
+  Rpc.make("createQPayForLink", {
+    payload: { code: Schema.String },
+    success: QPayInvoiceView,
+    error: Schema.Union([PaymentLinkNotFound, QPayUnavailable]),
   }),
   Rpc.make("health", {
     error: DatabaseUnavailable,
