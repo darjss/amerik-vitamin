@@ -363,7 +363,7 @@ Break these and the PR gets closed without a review.
 Mom is selling right now, by hand, cash on delivery, into a paper notebook. So the downtime goes to the things that take work off her phone today, and the storefront comes last in the milestone.
 
 ```text
-MILESTONE 1: the launch (docs/plan/01-launch.md)               ← we are here
+MILESTONE 1: strangler-fig rewrite (docs/MASTER-PLAN.md)      ← we are here
 T1 data in          schema v2, catalog read from mom's collages, legacy orders migrated
 T2 orders flow in   payments, Telegram pings, chat orders from mom's chats, dashboard, Amazon tracker
 T3 the bot          ported, all Effect, live on the pilot page, Telegram admin AI

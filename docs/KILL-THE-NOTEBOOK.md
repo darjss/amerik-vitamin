@@ -29,9 +29,9 @@ The biggest win is no input at all.
 
 - Bot orders from Messenger land in the DB on their own.
 - Web and brand-site orders land on their own.
-- QPay and Khaan-matched transfers mark themselves paid.
-- The tu-delivery webhook marks parcels delivered.
-- Stock moves on every sale and every receipt.
+- QPay and Khan `7435` SMS credits (`POST /khan-sms`, `sha256` dedupe) mark themselves paid.
+- The TU Delivery v3.2 webhook marks Website prepay parcels delivered (`getMoney: 0`); local `/courier` handles Messenger COD cash collections (`Бэлэн мөнгө авсан`).
+- Stock moves when an order enters `Савлах` (`ready_to_pack`) — for both prepay and COD — and on every `/arrivals` receipt.
 
 Once the bot is live, the share of orders she writes by hand drops from 100% toward zero. **Track that number.** It's the real progress bar for this project.
 
@@ -75,9 +75,9 @@ Supplement bottles have UPC barcodes. The phone camera reads them through the br
 ### 4. It behaves like paper
 
 - **Opens in under a second.** Google sign-in once, then a long-lived session on her phone.
+- **It looks like her phone apps, not a notebook page.** Admin v5 (unified 5-tab mobile-first UI, default scheme `Нарлаг цөцгий`, spec: `https://html.darjs.dev/admin-ops-v5`) opens on the 3-step `Савлах` flow (`1 · Авах` → `2 · Уутлах` → `3 · Илгээх`), showing all outstanding bags across midnight with Postgres-persisted packing ticks (`amerik/no-localstorage-ops-state`). Each bag shows product photos, phone, address, and what to collect (`TU` prepay `getMoney: 0` vs local `/courier` COD). Any older day is one filter or search away.
 - **A typed line is never lost.** Each line saves to the phone first with an ID made on the phone, then syncs. The server treats a repeat of the same ID as the same line. Reading needs signal; writing never waits for it.
 - **Never rejects input.** An unparseable line saves as a note on the day, flagged "needs a look."
-- **It looks like her phone apps, not a notebook page.** Orders open on the ones to ship, three or four to a screen, each with product photos, phone, address and what to collect. Any older day is one filter or search away. The screens and colors are in [apps/web/PRODUCT.md](../apps/web/PRODUCT.md).
 - **Corrections are visible.** Edits keep history, like a crossed-out line.
 - **Big type, Cyrillic, one thumb.** Her iPhone (a Pro, about a 14), standing up.
 
