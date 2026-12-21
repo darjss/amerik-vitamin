@@ -29,7 +29,16 @@ export {
   UserId,
 } from "./ids.ts";
 
-export { AssignTransfer, NothingOwed, QPayUnavailable, TransferUnavailable } from "./payment.ts";
+export {
+  AssignTransfer,
+  DeviceHeartbeatIncoming,
+  KhanCreditUnavailable,
+  KhanSmsIncoming,
+  NothingOwed,
+  PaymentLinkNotFound,
+  QPayUnavailable,
+  TransferUnavailable,
+} from "./payment.ts";
 
 export {
   Customer,
