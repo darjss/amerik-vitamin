@@ -209,6 +209,9 @@ catalogs:
     '@types/node':
       specifier: 26.6.5
       version: 26.6.5
+    '@unpic/core':
+      specifier: 1.0.3
+      version: 1.0.3
     alchemy:
       specifier: 2.0.0-beta.88
       version: 2.0.0-beta.88
@@ -341,6 +344,61 @@ importers:
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.5)(@vitest/browser-preview@5.1.2)(@vitest/ui@5.1.2)(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.5)(esbuild@0.28.1)(jiti@2.7.0)(tsrs@7.1.0-beta.tsrs7)(typescript@7.0.2)(yaml@2.9.1))
+
+  apps/store:
+    dependencies:
+      '@amerik/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@fontsource-variable/onest':
+        specifier: 'catalog:'
+        version: 5.3.1
+      '@solidjs/router':
+        specifier: 'catalog:'
+        version: 2.0.1(@solidjs/web@2.0.4(solid-js@2.0.4))(filesystem-routing@0.4.0(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.5)(esbuild@0.28.1)(jiti@2.7.0)(tsrs@7.1.0-beta.tsrs7)(typescript@7.0.2)(yaml@2.9.1))(supports-color@10.2.2))(solid-js@2.0.4)
+      '@solidjs/web':
+        specifier: 'catalog:'
+        version: 2.0.4(solid-js@2.0.4)
+      '@tailwindcss/vite':
+        specifier: 'catalog:'
+        version: 4.3.5(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.5)(esbuild@0.28.1)(jiti@2.7.0)(tsrs@7.1.0-beta.tsrs7)(typescript@7.0.2)(yaml@2.9.1))
+      '@unpic/core':
+        specifier: 'catalog:'
+        version: 1.0.3
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+      filesystem-routing:
+        specifier: 'catalog:'
+        version: 0.4.0(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.5)(esbuild@0.28.1)(jiti@2.7.0)(tsrs@7.1.0-beta.tsrs7)(typescript@7.0.2)(yaml@2.9.1))(supports-color@10.2.2)
+      solid-js:
+        specifier: 'catalog:'
+        version: 2.0.4
+      tailwindcss:
+        specifier: 'catalog:'
+        version: 4.3.5
+    devDependencies:
+      '@cloudflare/vite-plugin':
+        specifier: 'catalog:'
+        version: 1.72.1(@types/node@26.6.5)(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.5)(esbuild@0.28.1)(jiti@2.7.0)(tsrs@7.1.0-beta.tsrs7)(typescript@7.0.2)(yaml@2.9.1))(workerd@1.20261216.1)(wrangler@4.176.0(@types/node@26.6.5)(vitest@5.1.2))
+      '@cloudflare/workers-types':
+        specifier: 5.20261012.1
+        version: 5.20261012.1
+      '@solidjs/vite-plugin':
+        specifier: 'catalog:'
+        version: 3.0.1(@babel/core@7.29.7(supports-color@10.2.2))(@solidjs/web@2.0.4(solid-js@2.0.4))(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.5)(esbuild@0.28.1)(jiti@2.7.0)(tsrs@7.1.0-beta.tsrs7)(typescript@7.0.2)(yaml@2.9.1))(solid-js@2.0.4)
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.5
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+      vite:
+        specifier: 'catalog:'
+        version: '@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.5)(esbuild@0.28.1)(jiti@2.7.0)(tsrs@7.1.0-beta.tsrs7)(typescript@7.0.2)(yaml@2.9.1)'
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.9.0(@types/node@26.6.5)(@vitest/ui@5.1.2)(esbuild@0.28.1)(jiti@2.7.0)(playwright@1.66.0)(typescript@7.0.2)(yaml@2.9.1)
 
   apps/web:
     dependencies:
@@ -477,6 +535,28 @@ importers:
       drizzle-kit:
         specifier: 'catalog:'
         version: 1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@cloudflare/workers-types@5.20261012.1)(@effect/sql-d1@4.2.1(effect@4.2.0))(@effect/sql-pg@4.2.0(effect@4.2.0))(@electric-sql/pglite@0.3.15)(@libsql/client@0.17.4)(effect@4.2.0)(valibot@1.2.0(typescript@7.0.2))(zod@4.6.7))
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+
+  packages/ops:
+    dependencies:
+      '@amerik/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@amerik/db':
+        specifier: workspace:*
+        version: link:../db
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 1.0.0-rc.6(@cloudflare/workers-types@5.20261012.1)(@effect/sql-d1@4.2.1(effect@4.2.0))(@effect/sql-pg@4.2.0(effect@4.2.0))(@electric-sql/pglite@0.3.15)(@libsql/client@0.17.4)(effect@4.2.0)(valibot@1.2.0(typescript@7.0.2))(zod@4.6.7)
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.5
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -3131,6 +3211,9 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  '@unpic/core@1.0.3':
+    resolution: {integrity: sha512-aum9YNVUGso7MjGLD0Rp/08kywCGLqZ03/q6VQBFFakDBOXWEc8D4kPGcZ8v5wEnGRex3lE+++bOuucBp3KJ/w==}
+
   '@vitest/browser-preview@5.1.2':
     resolution: {integrity: sha512-yWYlm5Km1n/0k/NBy9tYO+XP6gqEIGzgcozaQUb2VI5CXFQVFVkmUNbXTgYeDHTn1Wmpry7WGuFJP55ZrvjymA==}
     peerDependencies:
@@ -4704,6 +4787,9 @@ packages:
   unenv@2.0.0-rc.24:
     resolution: {integrity: sha512-i7qRCmY42zmCwnYlh9H2SvLEypEFGye5iRmEMKjcGi7zk9UquigRjFtTLz0TYqr0ZGLZhaMHl/foy1bZR+Cwlw==}
 
+  unpic@4.2.2:
+    resolution: {integrity: sha512-z6T2ScMgRV2y2H8MwwhY5xHZWXhUx/YxtOCGJwfURSl7ypVy4HpLIMWoIZKnnxQa/RKzM0kg8hUh0paIrpLfvw==}
+
   unplugin-icons@24.0.0:
     resolution: {integrity: sha512-wV6c7I0PtiIP8KIU7Z1Ukyc2uzgY9ind3RXNu7j63L9qTWDn7CzLnW9FD57DKbfGpWKQv3qyV2PCtBG8Y5Llcg==}
     peerDependencies:
@@ -6074,14 +6160,20 @@ snapshots:
   '@libsql/win32-x64-msvc@0.5.29':
     optional: true
 
-  '@napi-rs/wasm-runtime@1.2.5(@emnapi/core@1.11.1)(@emnapi/runtime@1.11.1)':
+  '@napi-rs/wasm-runtime@1.2.5(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)':
+    dependencies:
+      '@emnapi/core': 2.0.0-beta.3
+      '@emnapi/runtime': 2.0.0-beta.3
+      '@tybys/wasm-util': 0.10.4
+
+  '@napi-rs/wasm-runtime@1.2.7(@emnapi/core@1.11.1)(@emnapi/runtime@1.11.1)':
     dependencies:
       '@emnapi/core': 1.11.1
       '@emnapi/runtime': 1.11.1
       '@tybys/wasm-util': 0.10.4
     optional: true
 
-  '@napi-rs/wasm-runtime@1.2.5(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)':
+  '@napi-rs/wasm-runtime@1.2.7(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)':
     dependencies:
       '@emnapi/core': 1.11.3
       '@emnapi/runtime': 1.11.3
@@ -6214,7 +6306,7 @@ snapshots:
     dependencies:
       '@emnapi/core': 1.11.1
       '@emnapi/runtime': 1.11.1
-      '@napi-rs/wasm-runtime': 1.2.5(@emnapi/core@1.11.1)(@emnapi/runtime@1.11.1)
+      '@napi-rs/wasm-runtime': 1.2.7(@emnapi/core@1.11.1)(@emnapi/runtime@1.11.1)
     optional: true
 
   '@oxc-parser/binding-win32-arm64-msvc@0.139.0':
@@ -6572,7 +6664,7 @@ snapshots:
     dependencies:
       '@emnapi/core': 1.11.3
       '@emnapi/runtime': 1.11.3
-      '@napi-rs/wasm-runtime': 1.2.5(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)
+      '@napi-rs/wasm-runtime': 1.2.7(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)
     optional: true
 
   '@solidjs/compiler-win32-x64-msvc@2.0.5':
@@ -6867,6 +6959,10 @@ snapshots:
 
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
+
+  '@unpic/core@1.0.3':
+    dependencies:
+      unpic: 4.2.2
 
   '@vitest/browser-preview@5.1.2(@voidzero-dev/vite-plus-core@8.4.0(@types/node@24.19.1)(esbuild@0.28.1)(jiti@2.7.0)(tsrs@7.1.0-beta.tsrs7)(typescript@7.0.2)(yaml@2.9.1))(vitest@5.1.2)':
     dependencies:
@@ -8532,6 +8628,8 @@ snapshots:
   unenv@2.0.0-rc.24:
     dependencies:
       pathe: 2.0.3
+
+  unpic@4.2.2: {}
 
   unplugin-icons@24.0.0(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.5)(esbuild@0.28.1)(jiti@2.7.0)(tsrs@7.1.0-beta.tsrs7)(typescript@7.0.2)(yaml@2.9.1))(esbuild@0.28.1)(rolldown@1.2.7):
     dependencies:

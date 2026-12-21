@@ -1,0 +1,13 @@
+import { Show } from "solid-js";
+
+export function SeoHead(props: { title: string; description: string; jsonLd?: string }) {
+  return (
+    <>
+      <title>{props.title}</title>
+      <meta name="description" content={props.description} />
+      <Show when={props.jsonLd}>
+        {(script) => <script type="application/ld+json">{script()}</script>}
+      </Show>
+    </>
+  );
+}
