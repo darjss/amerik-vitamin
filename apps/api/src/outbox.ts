@@ -1,3 +1,4 @@
+import type { OutboxId } from "@amerik/contracts";
 import { claimOutbox, markFailed, markSent } from "@amerik/db";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
@@ -75,6 +76,40 @@ export class Telegram extends Context.Service<Telegram, Effect.Success<ReturnTyp
     Layer.effect(Telegram, make(config)).pipe(Layer.provide(FetchHttpClient.layer));
 }
 
+export class MetaCapiSink extends Context.Service<
+  MetaCapiSink,
+  {
+    readonly sendPurchase: (payload: {
+      readonly id: OutboxId;
+      readonly text: string;
+      readonly idempotencyKey: string | null;
+      readonly payload: unknown;
+    }) => Effect.Effect<void, TelegramUnavailable>;
+  }
+>()("amerik/MetaCapiSink") {
+  static readonly noopLayer = Layer.succeed(MetaCapiSink, {
+    sendPurchase: (row) => Effect.logInfo("capi_purchase sink noop (unconfigured)", { id: row.id }),
+  });
+}
+
+export class WeSendSink extends Context.Service<
+  WeSendSink,
+  {
+    readonly sendSms: (payload: {
+      readonly id: OutboxId;
+      readonly kind: "wesend_sms" | "restock_waitlist";
+      readonly text: string;
+      readonly idempotencyKey: string | null;
+      readonly payload: unknown;
+    }) => Effect.Effect<void, TelegramUnavailable>;
+  }
+>()("amerik/WeSendSink") {
+  static readonly noopLayer = Layer.succeed(WeSendSink, {
+    sendSms: (row) =>
+      Effect.logInfo("wesend sink noop (unconfigured)", { id: row.id, kind: row.kind }),
+  });
+}
+
 /** Rows one run claims. Ten sends of at most 20 seconds each fit inside the lease. */
 const BATCH = 10;
 
@@ -82,23 +117,35 @@ const BATCH = 10;
 const LEASE_MINUTES = 4;
 
 /**
- * Sends pending outbox rows to the admin chat, oldest first, and marks each
- * sent. At least once: a row is resent only if the Worker dies between
- * Telegram's answer and `markSent`. When Telegram fails the run stops, and
- * the rest wait out their lease for the next run.
+ * Dispatches pending outbox rows by kind, oldest first, and marks each sent.
+ * At least once: a row is resent only if the Worker dies between the sink's
+ * answer and `markSent`. When a sink fails the run stops, and the rest wait
+ * out their lease for the next run.
  */
 export const dispatchOutbox = Effect.fn("dispatchOutbox")(function* dispatchOutbox() {
   const telegram = yield* Telegram;
+  const metaCapi = yield* MetaCapiSink;
+  const weSend = yield* WeSendSink;
   const until = DateTime.add(yield* DateTime.now, { minutes: LEASE_MINUTES });
   const rows = yield* claimOutbox(DateTime.toDateUtc(until), BATCH);
   let sent = 0;
 
   for (const row of rows) {
-    const result = yield* Effect.result(telegram.send(row.text));
+    const sendEffect =
+      row.kind === "capi_purchase"
+        ? metaCapi.sendPurchase(row)
+        : row.kind === "wesend_sms" || row.kind === "restock_waitlist"
+          ? weSend.sendSms({ ...row, kind: row.kind })
+          : telegram.send(row.text);
+
+    const result = yield* Effect.result(sendEffect);
 
     if (Result.isFailure(result)) {
       yield* markFailed(row.id);
-      yield* Effect.logWarning("telegram send failed", { status: result.failure.status });
+      yield* Effect.logWarning("outbox send failed", {
+        kind: row.kind,
+        status: result.failure.status,
+      });
       break;
     }
 

@@ -14,7 +14,9 @@ import { ProductImages } from "../infra/images";
 import { AuthenticatedLive, authRoute, authSettings } from "./auth";
 import { Drafts, ProductDraftWorkflow, servePhoto } from "./drafts";
 import { pingDatabase } from "./health";
-import { dispatchOutbox, Telegram, telegramConfig } from "./outbox";
+import { checkIphoneHeartbeat, khanHeartbeatRoute, khanSmsConfig, khanSmsRoute } from "./khan-sms";
+import { dispatchOutbox, MetaCapiSink, Telegram, telegramConfig, WeSendSink } from "./outbox";
+import { paymentLinkRoute } from "./payment-links";
 import { QPay, qpayCallback, qpayConfig, sweepQPayInvoices } from "./qpay";
 import { ApiHandlers, HideDefectsLive } from "./rpc";
 import { ApiWorker } from "./worker";
@@ -50,10 +52,14 @@ export default ApiWorker.make(
     // Config read here is bound to the Worker as a secret at deploy time.
     // The QPay and Telegram layers are built per request or cron run, so a
     // QPay token never outlives one.
+    const khanSms = yield* khanSmsConfig;
+
     const services = Layer.mergeAll(
       database,
       QPay.layer(yield* qpayConfig, `${yield* apiOrigin}/qpay/callback`),
       Telegram.layer(yield* telegramConfig),
+      MetaCapiSink.noopLayer,
+      WeSendSink.noopLayer,
     );
 
     const logFailure = (job: string) =>
@@ -67,10 +73,14 @@ export default ApiWorker.make(
     );
 
     // vit-store's cadence. Each job logs its own failure, so one never stops
-    // the next, and the dispatcher sends what the first two queued.
+    // the next, and the dispatcher sends what the first jobs queued.
     yield* Cloudflare.Workers.cron("*/5 * * * *", () =>
       Effect.all(
-        [sweepQPayInvoices().pipe(Effect.provide(services), logFailure("qpay sweep")), dispatch],
+        [
+          sweepQPayInvoices().pipe(Effect.provide(services), logFailure("qpay sweep")),
+          checkIphoneHeartbeat().pipe(Effect.provide(services), logFailure("iphone heartbeat")),
+          dispatch,
+        ],
         { discard: true },
       ),
     );
@@ -102,6 +112,20 @@ export default ApiWorker.make(
       HttpRouter.add("GET", "/img/*", servePhoto(bucket).pipe(Effect.provide(runtime))),
       HttpRouter.add("*", "/api/auth/*", authRoute(auth).pipe(Effect.provide(database))),
       HttpRouter.add("GET", "/health", health.pipe(Effect.provide(database))),
+      HttpRouter.add(
+        "POST",
+        "/khan-sms",
+        Effect.addFinalizer(() => dispatch).pipe(
+          Effect.andThen(khanSmsRoute(khanSms.secret)),
+          Effect.provide(services),
+        ),
+      ),
+      HttpRouter.add(
+        "POST",
+        "/khan-sms/heartbeat",
+        khanHeartbeatRoute(khanSms.secret).pipe(Effect.provide(services)),
+      ),
+      HttpRouter.add("GET", "/pay/:code", paymentLinkRoute.pipe(Effect.provide(services))),
       // A paid order queues an outbox row. The request scope closes through
       // waitUntil after the response is sent, so the row goes out then.
       HttpRouter.add(

@@ -1,0 +1,306 @@
+import { BrandId, CategoryId, CustomerId, newId, OrderId, ProductId } from "@amerik/contracts";
+import { Database, schema, schemaV22 } from "@amerik/db";
+import { testDatabase } from "@amerik/db/testing";
+import { and, eq } from "drizzle-orm";
+import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Layer from "effect/Layer";
+import * as Scope from "effect/Scope";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+
+import { handoffToCourier } from "./courier.ts";
+import {
+  flagPackingShortage,
+  listPackingQueue,
+  markOrderReadyToPack,
+  setPackingTick,
+} from "./packing.ts";
+
+const { brands, categories, customers, orderLines, orders, outbox, products, storeConfig } = schema;
+
+const { packingTicks } = schemaV22;
+
+const YESTERDAY_MS = 1_766_200_000_000;
+
+const TODAY_MS = 1_766_300_000_000;
+
+const YESTERDAY_DATE = DateTime.toDateUtc(DateTime.makeUnsafe(YESTERDAY_MS));
+
+const TODAY_DATE = DateTime.toDateUtc(DateTime.makeUnsafe(TODAY_MS));
+
+describe("cross-midnight Postgres packing queue and ticks", () => {
+  let scope: Scope.Closeable;
+  let db: typeof Database.Service;
+  let dbLayer: Layer.Layer<Database>;
+  let feeFromConfig: number;
+  let customerId: CustomerId;
+  let brandId: BrandId;
+  let categoryId: CategoryId;
+
+  const createProduct = async (slug: string, stock: number, price: number) => {
+    const productId = await Effect.runPromise(newId(ProductId));
+
+    await Effect.runPromise(
+      db.insert(products).values({
+        id: productId,
+        brandId,
+        categoryId,
+        line: slug,
+        count: 120,
+        form: "softgel",
+        name: `Packing ${slug}`,
+        nameMn: `Савлах ${slug}`,
+        slug,
+        price,
+        stock,
+        cost: 25_000,
+        createdAt: TODAY_DATE,
+      }),
+    );
+
+    return productId;
+  };
+
+  beforeAll(async () => {
+    scope = await Effect.runPromise(Scope.make());
+
+    const context = await Effect.runPromise(Layer.buildWithScope(testDatabase, scope));
+
+    db = Context.get(context, Database);
+    dbLayer = Layer.succeed(Database, db);
+
+    const [configRow] = await Effect.runPromise(
+      db
+        .select({ deliveryFee: storeConfig.deliveryFee })
+        .from(storeConfig)
+        .where(eq(storeConfig.id, 1)),
+    );
+
+    feeFromConfig = configRow.deliveryFee;
+
+    customerId = await Effect.runPromise(newId(CustomerId));
+    brandId = await Effect.runPromise(newId(BrandId));
+    categoryId = await Effect.runPromise(newId(CategoryId));
+
+    await Effect.runPromise(
+      db.insert(customers).values({
+        id: customerId,
+        phone: "99445566",
+        name: "Саран",
+        address: "БГД 3-р хороолол",
+        createdAt: YESTERDAY_DATE,
+      }),
+    );
+
+    await Effect.runPromise(
+      db.insert(brands).values({
+        id: brandId,
+        name: "Packing Test Brand",
+        slug: "packing-test-brand",
+        createdAt: YESTERDAY_DATE,
+      }),
+    );
+
+    await Effect.runPromise(
+      db.insert(categories).values({
+        id: categoryId,
+        name: "Packing Test Category",
+        slug: "packing-test-category",
+        position: 1,
+        createdAt: YESTERDAY_DATE,
+      }),
+    );
+  });
+
+  afterAll(async () => {
+    await Effect.runPromise(Scope.close(scope, Exit.void));
+  });
+
+  it("includes yesterday's paid order in cross-midnight queue ordered oldest-first", async () => {
+    const productId = await createProduct("pack-xm-1", 10, 40_000);
+    const yesterdayOrderId = await Effect.runPromise(newId(OrderId));
+    const todayOrderId = await Effect.runPromise(newId(OrderId));
+
+    await Effect.runPromise(
+      db.insert(orders).values([
+        {
+          id: yesterdayOrderId,
+          customerId,
+          status: "paid",
+          terms: "prepay",
+          source: "web",
+          fulfillment: "courier",
+          address: "БГД 3-р хороолол",
+          deliveryFee: feeFromConfig,
+          total: 40_000 + feeFromConfig,
+          createdAt: YESTERDAY_DATE,
+        },
+        {
+          id: todayOrderId,
+          customerId,
+          status: "paid",
+          terms: "prepay",
+          source: "web",
+          fulfillment: "courier",
+          address: "БГД 4-р хороолол",
+          deliveryFee: feeFromConfig,
+          total: 40_000 + feeFromConfig,
+          createdAt: TODAY_DATE,
+        },
+      ]),
+    );
+
+    await Effect.runPromise(
+      db.insert(orderLines).values([
+        { orderId: yesterdayOrderId, productId, quantity: 1, unitPrice: 40_000 },
+        { orderId: todayOrderId, productId, quantity: 1, unitPrice: 40_000 },
+      ]),
+    );
+
+    const queue = await Effect.runPromise(listPackingQueue().pipe(Effect.provide(dbLayer)));
+
+    expect(queue.config?.deliveryFee).toBe(feeFromConfig);
+    expect(queue.orders.map((order) => order.id)).toEqual([yesterdayOrderId, todayOrderId]);
+  });
+
+  it("deducts stock once on markOrderReadyToPack for COD and does not double-deduct on handoffToCourier", async () => {
+    const productId = await createProduct("pack-cod-once", 6, 45_000);
+    const orderId = await Effect.runPromise(newId(OrderId));
+
+    await Effect.runPromise(
+      db.insert(orders).values({
+        id: orderId,
+        customerId,
+        status: "new",
+        terms: "cod",
+        source: "messenger_human",
+        fulfillment: "courier",
+        address: "ЧД 5-р хороо",
+        deliveryFee: feeFromConfig,
+        total: 90_000 + feeFromConfig,
+        createdAt: TODAY_DATE,
+      }),
+    );
+
+    await Effect.runPromise(
+      db.insert(orderLines).values({
+        orderId,
+        productId,
+        quantity: 2,
+        unitPrice: 45_000,
+      }),
+    );
+
+    const ready = await Effect.runPromise(
+      markOrderReadyToPack(orderId, "mom").pipe(Effect.provide(dbLayer)),
+    );
+
+    expect(ready.status).toBe("ready_to_pack");
+    expect(ready.stockDeducted).toBe(true);
+
+    const [stockAfterReady] = await Effect.runPromise(
+      db.select({ stock: products.stock }).from(products).where(eq(products.id, productId)),
+    );
+
+    expect(stockAfterReady?.stock).toBe(4);
+
+    const readyReplay = await Effect.runPromise(
+      markOrderReadyToPack(orderId, "mom").pipe(Effect.provide(dbLayer)),
+    );
+
+    expect(readyReplay.idempotent).toBe(true);
+    expect(readyReplay.stockDeducted).toBe(false);
+
+    await Effect.runPromise(handoffToCourier([orderId], "mom").pipe(Effect.provide(dbLayer)));
+
+    const [stockAfterHandoff] = await Effect.runPromise(
+      db.select({ stock: products.stock }).from(products).where(eq(products.id, productId)),
+    );
+
+    expect(stockAfterHandoff?.stock).toBe(4);
+  });
+
+  it("persists packing ticks and shortage flags + outbox row in Postgres", async () => {
+    const productId = await createProduct("pack-tick-1", 3, 50_000);
+    const orderId = await Effect.runPromise(newId(OrderId));
+
+    await Effect.runPromise(
+      db.insert(orders).values({
+        id: orderId,
+        customerId,
+        status: "paid",
+        terms: "prepay",
+        source: "web",
+        fulfillment: "courier",
+        address: "СБД 2-р хороо",
+        deliveryFee: feeFromConfig,
+        total: 100_000 + feeFromConfig,
+        createdAt: TODAY_DATE,
+      }),
+    );
+
+    await Effect.runPromise(
+      db.insert(orderLines).values({
+        orderId,
+        productId,
+        quantity: 2,
+        unitPrice: 50_000,
+      }),
+    );
+
+    await Effect.runPromise(
+      setPackingTick({ orderId, productId, pickedQty: 1, bagged: false }, "mom").pipe(
+        Effect.provide(dbLayer),
+      ),
+    );
+
+    const updatedTick = await Effect.runPromise(
+      setPackingTick({ orderId, productId, pickedQty: 2, bagged: true }, "mom").pipe(
+        Effect.provide(dbLayer),
+      ),
+    );
+
+    expect(updatedTick?.pickedQty).toBe(2);
+    expect(updatedTick?.bagged).toBe(true);
+
+    const queue = await Effect.runPromise(listPackingQueue().pipe(Effect.provide(dbLayer)));
+    const foundOrder = queue.orders.find((row) => row.id === orderId);
+
+    expect(foundOrder?.lines[0]?.tick?.pickedQty).toBe(2);
+    expect(foundOrder?.lines[0]?.tick?.bagged).toBe(true);
+
+    await Effect.runPromise(
+      flagPackingShortage({ orderId, productId, shortageQty: 1 }, "mom").pipe(
+        Effect.provide(dbLayer),
+      ),
+    );
+
+    await Effect.runPromise(
+      flagPackingShortage({ orderId, productId, shortageQty: 1 }, "mom").pipe(
+        Effect.provide(dbLayer),
+      ),
+    );
+
+    const [tickRow] = await Effect.runPromise(
+      db
+        .select()
+        .from(packingTicks)
+        .where(and(eq(packingTicks.orderId, orderId), eq(packingTicks.productId, productId))),
+    );
+
+    expect(tickRow?.shortageQty).toBe(1);
+    expect(tickRow?.shortageFlaggedAt).not.toBeNull();
+
+    const shortageOutbox = await Effect.runPromise(
+      db
+        .select()
+        .from(outbox)
+        .where(eq(outbox.idempotencyKey, `packing_shortage:${orderId}:${productId}`)),
+    );
+
+    expect(shortageOutbox).toHaveLength(1);
+    expect(shortageOutbox[0]?.kind).toBe("packing_shortage");
+  });
+});
