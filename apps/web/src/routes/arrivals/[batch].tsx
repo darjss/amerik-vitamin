@@ -41,20 +41,14 @@ import {
   sub,
 } from "../../ui";
 
-// One batch on arrival day: each product with what was ordered and a counter
-// for what's on the shelf. A count adds to stock as a receipt; Хаах marks the
-// rest as never coming. Products the shop doesn't sell yet go to Шинэ бараа.
-
 type Line = BatchProduct;
 
-/** A line with a product in the shop, the only kind that has a price to set. */
 type PricedLine = Line & { product: ShopProduct };
 
 const keyOf = (line: Line) => line.product?.id ?? line.asin;
 
 const footnote = css.raw({ textStyle: "footnote", color: "inkMuted" });
 
-/** A product above its controls. The track can shrink, so one-line names cut off instead of widening it. */
 const stackedRow = css.raw({
   display: "grid",
   gridTemplateColumns: "minmax(0, 1fr)",
@@ -75,7 +69,6 @@ export default function BatchPage() {
   });
 
   const { write, busy, failed, setFailed } = createWrite({ source: batch });
-  // The row whose write ran last, so its failure shows on it.
   const [writing, setWriting] = createSignal<string>();
   const [closing, setClosing] = createSignal<PricedLine>();
   const [pricing, setPricing] = createSignal(false);
@@ -165,17 +158,17 @@ export default function BatchPage() {
                       onReceive={(count) => {
                         const current = line();
 
-                        if (current.product !== null) {
-                          receive({ ...current, product: current.product }, count);
-                        }
+                        return current.product === null
+                          ? undefined
+                          : receive({ ...current, product: current.product }, count);
                       }}
                       onClose={() => {
                         const current = line();
 
-                        if (current.product !== null) {
-                          setFailed(undefined);
-                          setClosing({ ...current, product: current.product });
-                        }
+                        return current.product === null
+                          ? undefined
+                          : (setFailed(undefined),
+                            setClosing({ ...current, product: current.product }));
                       }}
                     />
                   )}
@@ -197,14 +190,14 @@ export default function BatchPage() {
                   onClick={() => {
                     const line = closing();
 
-                    if (line !== undefined) {
-                      void write(
-                        ApiClient.use((api) =>
-                          api.closeBatch({ productId: line.product.id, batch: day() }),
-                        ),
-                        () => setClosing(undefined),
-                      );
-                    }
+                    return line === undefined
+                      ? undefined
+                      : void write(
+                          ApiClient.use((api) =>
+                            api.closeBatch({ productId: line.product.id, batch: day() }),
+                          ),
+                          () => setClosing(undefined),
+                        );
                   }}
                   class={css(sheetRow, { color: "owe" })}
                 >
@@ -239,11 +232,6 @@ export default function BatchPage() {
   );
 }
 
-/**
- * One product: the photo with what's still coming as ×N, the name, and the
- * counter that starts at that number, so "Бүгд ирсэн" is one tap. A product the
- * shop doesn't sell shows Amazon's title and Бараа нэмэх instead.
- */
 function Row(props: {
   line: Line;
   busy: boolean;
@@ -251,7 +239,6 @@ function Row(props: {
   onReceive: (count: number) => void;
   onClose: () => void;
 }) {
-  // Resets to what's left whenever a write changes it.
   const [count, setCount] = createSignal(() => props.line.expected);
   const open = () => props.line.expected > 0;
   const missing = () => props.line.ordered - props.line.received - props.line.expected;
@@ -359,11 +346,6 @@ function Row(props: {
   );
 }
 
-/**
- * Every product of the batch at its price, with Amazon's unit cost and the
- * price suggested from it. Opens fresh at the current prices; saving sets only
- * the ones she changed.
- */
 function PricesSheet(props: {
   open: boolean;
   lines: ReadonlyArray<PricedLine>;
@@ -418,7 +400,10 @@ function PriceList(props: {
           onClick={() =>
             setPrices((draft) => {
               for (const line of suggestions()) {
-                if (line.suggestedPrice !== null) draft[line.product.id] = line.suggestedPrice;
+                const _set =
+                  line.suggestedPrice !== null
+                    ? (draft[line.product.id] = line.suggestedPrice)
+                    : undefined;
               }
             })
           }
@@ -476,7 +461,6 @@ function PriceList(props: {
 
       <div
         class={css({
-          // Sticks over the sheet's bottom padding too, so rows don't show under it.
           position: "sticky",
           zIndex: 2,
           bottom: "calc(-20px - env(safe-area-inset-bottom))",

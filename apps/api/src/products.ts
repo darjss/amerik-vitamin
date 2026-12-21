@@ -7,7 +7,6 @@ import * as Effect from "effect/Effect";
 
 const { brands, categories, orders, products, stockMoves, supplierOrderLines } = schema;
 
-/** Every product, archived ones included, by brand and name. */
 export const listProducts = Effect.fn("listProducts")(function* listProducts() {
   const db = yield* Database;
 
@@ -32,14 +31,12 @@ export const listProducts = Effect.fn("listProducts")(function* listProducts() {
   return rows.map(({ images, ...product }) => ({ ...product, image: images[0] ?? null }));
 });
 
-/** The latest stock-log lines on the product page. Older ones stay in the table. */
 const MOVES_SHOWN = 30;
 
-/** One product with its stock log and what sold in the last 30 days. */
 export const getProduct = Effect.fn("getProduct")(function* getProduct(productId: ProductId) {
   const db = yield* Database;
 
-  const [product] = yield* db
+  const [selectedProduct] = yield* db
     .select({
       id: products.id,
       name: products.name,
@@ -68,7 +65,9 @@ export const getProduct = Effect.fn("getProduct")(function* getProduct(productId
     .where(eq(products.id, productId))
     .pipe(dieOnDatabaseError);
 
-  if (product === undefined) return yield* new ProductUnavailable({ productId });
+  const product = yield* selectedProduct === undefined
+    ? Effect.fail(new ProductUnavailable({ productId }))
+    : Effect.succeed(selectedProduct);
 
   const moves = yield* db
     .select({
@@ -90,7 +89,6 @@ export const getProduct = Effect.fn("getProduct")(function* getProduct(productId
 
   const since = DateTime.toDateUtc(DateTime.subtract(yield* DateTime.now, { days: 30 }));
 
-  // Sales take stock down; a cancel or an edit that removes a bottle gives it back.
   const [sold] = yield* db
     .select({ change: sum(stockMoves.change).mapWith(Number) })
     .from(stockMoves)
@@ -103,7 +101,6 @@ export const getProduct = Effect.fn("getProduct")(function* getProduct(productId
     )
     .pipe(dieOnDatabaseError);
 
-  // No moves sums to null.
   return { ...product, sold30: -(sold?.change ?? 0), moves };
 });
 
@@ -117,10 +114,11 @@ export const setPrice = Effect.fn("setPrice")(function* setPrice(input: SetPrice
     .returning({ id: products.id })
     .pipe(dieOnDatabaseError);
 
-  if (updated.length === 0) return yield* new ProductUnavailable({ productId: input.productId });
+  yield* updated.length === 0
+    ? Effect.fail(new ProductUnavailable({ productId: input.productId }))
+    : Effect.void;
 });
 
-/** The brands and categories the new-product form offers. */
 export const catalogOptions = Effect.fn("catalogOptions")(function* catalogOptions() {
   const db = yield* Database;
 
@@ -135,28 +133,28 @@ export const catalogOptions = Effect.fn("catalogOptions")(function* catalogOptio
   return { brands: brandRows.map((brand) => brand.name), categories: categoryRows };
 });
 
-/** The shop's product with this ASIN or GTIN, if it has one. */
 export const existingProduct = Effect.fn("existingProduct")(function* existingProduct(
   asin: string | null,
   gtin: string | null,
 ) {
-  if (asin === null && gtin === null) return null;
-
   const db = yield* Database;
 
-  const [row] = yield* db
-    .select({ id: products.id })
-    .from(products)
-    .where(
-      or(
-        asin === null ? undefined : eq(products.asin, asin),
-        gtin === null ? undefined : eq(products.gtin, gtin),
-      ),
-    )
-    .limit(1)
-    .pipe(dieOnDatabaseError);
-
-  return row?.id ?? null;
+  return asin === null && gtin === null
+    ? null
+    : yield* db
+        .select({ id: products.id })
+        .from(products)
+        .where(
+          or(
+            asin === null ? undefined : eq(products.asin, asin),
+            gtin === null ? undefined : eq(products.gtin, gtin),
+          ),
+        )
+        .limit(1)
+        .pipe(
+          dieOnDatabaseError,
+          Effect.map(([row]) => row?.id ?? null),
+        );
 });
 
 const slugify = (text: string) =>
@@ -165,14 +163,9 @@ const slugify = (text: string) =>
     .replaceAll(/[^a-z0-9]+/gu, "-")
     .replaceAll(/^-|-$/gu, "");
 
-/** A nullable identity field matches only the same value, null included (products_identity). */
 const same = (column: Parameters<typeof eq>[0], value: string | null) =>
   value === null ? isNull(column) : eq(column, value);
 
-/**
- * Adds a confirmed product. A new brand name creates the brand. Stock she
- * enters arrives as a receipt in the stock log; none leaves it uncounted.
- */
 export const createProduct = Effect.fn("createProduct")(function* createProduct(
   input: NewProduct,
   actor: string,
@@ -190,8 +183,7 @@ export const createProduct = Effect.fn("createProduct")(function* createProduct(
     })
     .onConflictDoNothing();
 
-  // "Now Foods" and "NOW Foods" share a slug: either spelling reuses the brand.
-  const [[brand], [category]] = yield* Effect.all([
+  const [[selectedBrand], [selectedCategory]] = yield* Effect.all([
     db
       .select({ id: brands.id })
       .from(brands)
@@ -200,11 +192,13 @@ export const createProduct = Effect.fn("createProduct")(function* createProduct(
     db.select({ id: categories.id }).from(categories).where(eq(categories.slug, input.category)),
   ]);
 
-  if (brand === undefined)
-    return yield* Effect.die(`createProduct: brand ${input.brand} not saved`);
+  const brand = yield* selectedBrand === undefined
+    ? Effect.die(`createProduct: brand ${input.brand} not saved`)
+    : Effect.succeed(selectedBrand);
 
-  if (category === undefined)
-    return yield* Effect.die(`createProduct: no category ${input.category}`);
+  const category = yield* selectedCategory === undefined
+    ? Effect.die(`createProduct: no category ${input.category}`)
+    : Effect.succeed(selectedCategory);
 
   const identity = and(
     eq(products.brandId, brand.id),
@@ -232,7 +226,9 @@ export const createProduct = Effect.fn("createProduct")(function* createProduct(
     )
     .limit(1);
 
-  if (existing !== undefined) return yield* new DuplicateProduct({ productId: existing.id });
+  yield* existing === undefined
+    ? Effect.void
+    : Effect.fail(new DuplicateProduct({ productId: existing.id }));
 
   const id = yield* newId(ProductId);
   const slug = slugify(`${input.brand} ${input.name}`);
@@ -255,7 +251,6 @@ export const createProduct = Effect.fn("createProduct")(function* createProduct(
     base: input.base,
     name: input.name,
     nameMn: input.nameMn,
-    // Names are unique per brand, but two brands can still slug the same.
     slug: taken === undefined ? slug : `${slug}-${id.slice(-6)}`,
     price: input.price,
     asin: input.asin,
@@ -269,23 +264,22 @@ export const createProduct = Effect.fn("createProduct")(function* createProduct(
     createdAt: now,
   });
 
-  // Supplier order lines bought before the shop had this ASIN get the product now.
-  if (input.asin !== null) {
-    yield* db
-      .update(supplierOrderLines)
-      .set({ productId: id })
-      .where(and(eq(supplierOrderLines.asin, input.asin), isNull(supplierOrderLines.productId)));
-  }
+  yield* input.asin === null
+    ? Effect.void
+    : db
+        .update(supplierOrderLines)
+        .set({ productId: id })
+        .where(and(eq(supplierOrderLines.asin, input.asin), isNull(supplierOrderLines.productId)));
 
-  if (input.stock > 0) {
-    yield* moveStock({
-      productId: id,
-      change: input.stock,
-      reason: "receipt",
-      note: "Шинэ бараа",
-      actor,
-    });
-  }
+  yield* input.stock > 0
+    ? moveStock({
+        productId: id,
+        change: input.stock,
+        reason: "receipt",
+        note: "Шинэ бараа",
+        actor,
+      })
+    : Effect.void;
 
   return id;
 }, transaction);
@@ -303,5 +297,7 @@ export const archiveProduct = Effect.fn("archiveProduct")(function* archiveProdu
     .returning({ id: products.id })
     .pipe(dieOnDatabaseError);
 
-  if (updated.length === 0) return yield* new ProductUnavailable({ productId: input.productId });
+  yield* updated.length === 0
+    ? Effect.fail(new ProductUnavailable({ productId: input.productId }))
+    : Effect.void;
 });

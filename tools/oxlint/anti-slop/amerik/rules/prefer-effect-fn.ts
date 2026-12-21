@@ -18,7 +18,6 @@ const isEffectGenCall = (node: ESTree.Node | null | undefined): boolean => {
       return true;
     }
 
-    // `Effect.gen(...).pipe(...)`
     if (
       node.callee.type === "MemberExpression" &&
       node.callee.property.type === "Identifier" &&
@@ -41,7 +40,6 @@ const returnsEffectGen = (fn: ESTree.Function | ESTree.ArrowFunctionExpression):
   );
 };
 
-/** Exported Effect operations are wrapped in `Effect.fn("...")` so spans name the failing step. */
 export const preferEffectFnRule = defineRule({
   meta: {
     type: "problem",

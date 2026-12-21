@@ -185,7 +185,7 @@ describe("order-ledger pure reducer", () => {
                   nowMs,
                 });
 
-                if (ref !== null && !raw.dupLastRef) lastRef = ref;
+                lastRef = ref !== null && !raw.dupLastRef ? ref : lastRef;
 
                 break;
               }
@@ -234,76 +234,77 @@ describe("order-ledger pure reducer", () => {
 
             const result = reduceOrderLedger(state, cmd, TEST_CONFIG);
 
-            if (!result.ok) continue;
-
             const prevState = state;
-            state = result.state;
+            state = result.ok ? result.state : state;
 
-            for (const event of result.events) {
-              if (isStockMoved(event)) {
-                const prev = stockDeltaByProduct.get(event.productId) ?? 0;
-                stockDeltaByProduct.set(event.productId, prev + event.delta);
-              }
+            const events = result.ok ? result.events : [];
 
-              if (isOversold(event)) {
-                const prevStock = prevState.stock.get(event.productId) ?? 0;
+            for (const event of events) {
+              const _delta = isStockMoved(event)
+                ? stockDeltaByProduct.set(
+                    event.productId,
+                    (stockDeltaByProduct.get(event.productId) ?? 0) + event.delta,
+                  )
+                : undefined;
 
-                if (prevStock < 0 || event.stock >= 0) {
-                  violations.push(`oversold_crossing:${event.productId}`);
-                }
-              }
+              const prevStock = isOversold(event) ? (prevState.stock.get(event.productId) ?? 0) : 0;
 
-              if (isCapi(event)) {
-                const count = (capiCountByOrder.get(event.orderId) ?? 0) + 1;
-                capiCountByOrder.set(event.orderId, count);
+              const _oversold =
+                isOversold(event) && (prevStock < 0 || event.stock >= 0)
+                  ? violations.push(`oversold_crossing:${event.productId}`)
+                  : undefined;
 
-                if (count !== 1) {
-                  violations.push(`capi_dup:${event.orderId}`);
-                }
-              }
+              const nextCapiCount = isCapi(event)
+                ? (capiCountByOrder.get(event.orderId) ?? 0) + 1
+                : 0;
+
+              const _capi = isCapi(event)
+                ? (capiCountByOrder.set(event.orderId, nextCapiCount),
+                  nextCapiCount !== 1 ? violations.push(`capi_dup:${event.orderId}`) : undefined)
+                : undefined;
             }
 
-            for (const order of state.orders.values()) {
-              let sumPayments = 0;
+            const orderViolations = result.ok
+              ? [...state.orders.values()].flatMap((order) => {
+                  const sumPayments = state.payments.reduce(
+                    (sum, payment) => (payment.orderId === order.id ? sum + payment.amount : sum),
+                    0,
+                  );
 
-              for (const payment of state.payments) {
-                if (payment.orderId === order.id) sumPayments += payment.amount;
-              }
+                  return [
+                    ...(orderBalance(state, order) !== order.total - sumPayments
+                      ? [`balance_mismatch:${order.id}`]
+                      : []),
+                    ...(orderPaidTotal(state, order.id) !== sumPayments
+                      ? [`paid_mismatch:${order.id}`]
+                      : []),
+                    ...((order.source === "web" || order.source === "brand_site") &&
+                    order.terms !== "prepay"
+                      ? [`web_cod:${order.id}`]
+                      : []),
+                    ...((order.status === "ready_to_pack" ||
+                      order.status === "shipped" ||
+                      order.status === "delivered") &&
+                    !order.stockDeducted
+                      ? [`stock_not_deducted:${order.id}`]
+                      : []),
+                  ];
+                })
+              : [];
 
-              if (orderBalance(state, order) !== order.total - sumPayments) {
-                violations.push(`balance_mismatch:${order.id}`);
-              }
+            const stockViolations = result.ok
+              ? PRODUCTS.flatMap((pid) => {
+                  const init = initialStock.get(pid) ?? null;
+                  const delta = stockDeltaByProduct.get(pid) ?? 0;
+                  const actual = state.stock.get(pid) ?? null;
 
-              if (orderPaidTotal(state, order.id) !== sumPayments) {
-                violations.push(`paid_mismatch:${order.id}`);
-              }
+                  return delta !== 0 && actual !== (init ?? 0) + delta
+                    ? [`stock_conservation:${pid}`]
+                    : [];
+                })
+              : [];
 
-              if (
-                (order.source === "web" || order.source === "brand_site") &&
-                order.terms !== "prepay"
-              ) {
-                violations.push(`web_cod:${order.id}`);
-              }
-
-              if (
-                (order.status === "ready_to_pack" ||
-                  order.status === "shipped" ||
-                  order.status === "delivered") &&
-                !order.stockDeducted
-              ) {
-                violations.push(`stock_not_deducted:${order.id}`);
-              }
-            }
-
-            for (const pid of PRODUCTS) {
-              const init = initialStock.get(pid) ?? null;
-              const delta = stockDeltaByProduct.get(pid) ?? 0;
-              const actual = state.stock.get(pid) ?? null;
-
-              if (delta !== 0 && actual !== (init ?? 0) + delta) {
-                violations.push(`stock_conservation:${pid}`);
-              }
-            }
+            violations.push(...orderViolations, ...stockViolations);
           }
 
           expect(violations).toEqual([]);

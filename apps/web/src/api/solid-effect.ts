@@ -31,12 +31,7 @@ export const createRuntime = <R>(layer: Layer.Layer<R>) => {
   return runtime;
 };
 
-/** Run an Effect as a Solid-consumable async source. Interruptible: if the
- * consuming computation re-runs or disposes before the fiber settles, the
- * fiber is interrupted and finalizers run. The return type stays declared:
- * inferred, the `done` branch's `undefined` would widen every read to `A | undefined`. */
 export const runEffect = <A, E>(effect: Effect.Effect<A, E, AppServices>): AsyncIterable<A> => {
-  // context resolves at the *reading* computation
   const runtime = useContext(RuntimeContext);
 
   return {
@@ -48,41 +43,28 @@ export const runEffect = <A, E>(effect: Effect.Effect<A, E, AppServices>): Async
 
       return {
         async next() {
-          if (yielded || closed) {
-            return DONE;
-          }
+          const runStep = async () => {
+            const exit = await Effect.runPromise(Fiber.await(fiber));
 
-          const exit = await Effect.runPromise(Fiber.await(fiber));
+            return closed
+              ? DONE
+              : Exit.isSuccess(exit)
+                ? ((yielded = true), { done: false, value: exit.value })
+                : (() => {
+                    closed = true;
 
-          if (closed) {
-            return DONE;
-          }
+                    return Cause.hasInterruptsOnly(exit.cause)
+                      ? DONE
+                      : Promise.reject(Cause.squash(exit.cause));
+                  })();
+          };
 
-          if (Exit.isSuccess(exit)) {
-            yielded = true;
-
-            return { done: false, value: exit.value };
-          }
-
-          closed = true;
-
-          // A pure-interrupt cause means Solid closed the iterator, a normal
-          // completion. A mixed cause (interrupt + finalizer defect) must
-          // still surface, so this is hasInterruptsOnly, not hasInterrupts.
-          if (Cause.hasInterruptsOnly(exit.cause)) {
-            return DONE;
-          }
-
-          throw Cause.squash(exit.cause);
+          return yielded || closed ? DONE : runStep();
         },
         async return() {
-          // Solid does not await return() before starting the replacement read.
-          if (!yielded && !closed) {
-            closed = true;
-            await Effect.runPromise(Fiber.interrupt(fiber));
-          }
-
+          const shouldInterrupt = !yielded && !closed;
           closed = true;
+          await (shouldInterrupt ? Effect.runPromise(Fiber.interrupt(fiber)) : Promise.resolve());
 
           return DONE;
         },
@@ -91,12 +73,6 @@ export const runEffect = <A, E>(effect: Effect.Effect<A, E, AppServices>): Async
   };
 };
 
-/**
- * One write at a time for a page or a sheet. `busy` holds while it runs and
- * `failed` says why the last one didn't go through. Success runs `done`. Either
- * way `source` reloads to show what changed, unless the network is down and the
- * reload would fail too. It runs to the end even if she leaves the page.
- */
 export const createWrite = (options: { source?: Refreshable<unknown>; fallback?: string } = {}) => {
   const runtime = useContext(RuntimeContext);
   const [busy, setBusy] = createOptimistic(false);
@@ -111,12 +87,14 @@ export const createWrite = (options: { source?: Refreshable<unknown>; fallback?:
     const exit = await runtime.runPromiseExit(effect);
     yield;
 
-    if (Exit.isSuccess(exit)) done(exit.value);
-    else setFailed(failureText(exit.cause, options.fallback));
+    const _handled = Exit.isSuccess(exit)
+      ? done(exit.value)
+      : setFailed(failureText(exit.cause, options.fallback));
 
-    if (options.source !== undefined && (Exit.isSuccess(exit) || !offline(exit.cause))) {
-      yield refresh(options.source);
-    }
+    const shouldRefresh =
+      options.source !== undefined && (Exit.isSuccess(exit) || !offline(exit.cause));
+
+    yield shouldRefresh && options.source !== undefined ? refresh(options.source) : undefined;
   });
 
   return { write, busy, failed, setFailed };

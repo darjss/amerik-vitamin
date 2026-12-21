@@ -27,7 +27,6 @@ export interface HandoffState {
   readonly mode: HandoffMode;
   readonly internalNotes: ReadonlyArray<InternalNote>;
   readonly outboundCustomerMessages: ReadonlyArray<OutboundCustomerMessage>;
-  /** Card tap dedupe keys mapped to the timestamp they were last accepted. */
   readonly seenTapKeys: ReadonlyMap<string, number>;
   readonly tapDedupeWindowMs: number;
 }
@@ -111,12 +110,6 @@ const expirePauseIfDue = (
         : { state, events: [] },
   });
 
-/**
- * Pure synchronous Messenger handoff state machine reducer (`SCARS.md` #9, Decision #18).
- * Guarantees internal notes never leak into `outboundCustomerMessages`, timed pauses
- * expire on `ClockTick` without needing a customer message, and duplicate card taps
- * within `tapDedupeWindowMs` are ignored.
- */
 export const reduceMessengerHandoff = (
   state: HandoffState,
   cmd: HandoffCommand,
@@ -131,38 +124,33 @@ export const reduceMessengerHandoff = (
     CustomerMessage: ({ text, intent, tapKey, nowMs }) => {
       const expired = expirePauseIfDue(state, nowMs);
       const current = expired.state;
-      const events: Array<HandoffEvent> = [...expired.events];
+      const lastSeen = tapKey !== null ? current.seenTapKeys.get(tapKey) : undefined;
 
-      if (tapKey !== null) {
-        const lastSeen = current.seenTapKeys.get(tapKey);
+      const isStale =
+        tapKey !== null && lastSeen !== undefined && nowMs - lastSeen < current.tapDedupeWindowMs;
 
-        if (lastSeen !== undefined && nowMs - lastSeen < current.tapDedupeWindowMs) {
-          events.push(HandoffEvent.StaleTapIgnored({ tapKey }));
+      return isStale
+        ? reducerOk(current, [...expired.events, HandoffEvent.StaleTapIgnored({ tapKey })])
+        : (() => {
+            const seenTapKeys = new Map(current.seenTapKeys);
+            const _recorded = tapKey !== null ? seenTapKeys.set(tapKey, nowMs) : undefined;
 
-          return reducerOk(current, events);
-        }
-      }
+            const acceptedEvents: Array<HandoffEvent> = [
+              ...expired.events,
+              HandoffEvent.CustomerMessageAccepted({ text, intent }),
+            ];
 
-      const seenTapKeys = new Map(current.seenTapKeys);
-
-      if (tapKey !== null) {
-        seenTapKeys.set(tapKey, nowMs);
-      }
-
-      events.push(HandoffEvent.CustomerMessageAccepted({ text, intent }));
-
-      if (intent === "cancel_or_refund" || intent === "ambiguous_photo") {
-        const reason = intent;
-        events.push(HandoffEvent.BotPaused({ manual: true, reason, resumeAtMs: null }));
-        events.push(HandoffEvent.TelegramHandoffAlert({ reason, text }));
-
-        return reducerOk(
-          { ...current, seenTapKeys, mode: HandoffMode.PausedManual({ reason }) },
-          events,
-        );
-      }
-
-      return reducerOk({ ...current, seenTapKeys }, events);
+            return intent === "cancel_or_refund" || intent === "ambiguous_photo"
+              ? reducerOk(
+                  { ...current, seenTapKeys, mode: HandoffMode.PausedManual({ reason: intent }) },
+                  [
+                    ...acceptedEvents,
+                    HandoffEvent.BotPaused({ manual: true, reason: intent, resumeAtMs: null }),
+                    HandoffEvent.TelegramHandoffAlert({ reason: intent, text }),
+                  ],
+                )
+              : reducerOk({ ...current, seenTapKeys }, acceptedEvents);
+          })();
     },
 
     AddInternalNote: ({ text, author, nowMs }) =>
@@ -184,20 +172,18 @@ export const reduceMessengerHandoff = (
         PausedManual: ({ reason }) => reason,
       });
 
-      if (blockedReason !== null) {
-        return reducerErr(HandoffError.BotPaused({ reason: blockedReason }));
-      }
-
-      return reducerOk(
-        {
-          ...current,
-          outboundCustomerMessages: [
-            ...current.outboundCustomerMessages,
-            { text, sender: "bot" as const, createdAtMs: nowMs },
-          ],
-        },
-        [...expired.events, HandoffEvent.OutboundSent({ sender: "bot", text })],
-      );
+      return blockedReason !== null
+        ? reducerErr(HandoffError.BotPaused({ reason: blockedReason }))
+        : reducerOk(
+            {
+              ...current,
+              outboundCustomerMessages: [
+                ...current.outboundCustomerMessages,
+                { text, sender: "bot" as const, createdAtMs: nowMs },
+              ],
+            },
+            [...expired.events, HandoffEvent.OutboundSent({ sender: "bot", text })],
+          );
     },
 
     HumanReply: ({ text, pauseDurationMs, reason, nowMs }) => {

@@ -389,7 +389,6 @@ describe("schema v2.2 Postgres 17 constraints", () => {
 
     expect(dupWaitlistExit._tag).toBe("Failure");
 
-    // Notified rows no longer block a fresh waitlist signup for the same contact.
     const notifiedExit = await Effect.runPromiseExit(
       db.insert(restockWaitlists).values({
         id: w3,

@@ -53,8 +53,12 @@ This file holds only what no tool can check. When you see the same mistake twice
 - When a check fails, reproduce it on unchanged `origin/main` before blaming the diff.
 - After the same step fails twice, stop and report the exact error and evidence.
 - Cap a spike on a prerelease boundary at 30 minutes, then stop and report a repro.
-- Keep lint enabled. An exception needs the owner's approval, a file-scoped override and a one-line reason.
-- Comments explain runtime quirks and non-obvious constraints.
+- Keep lint enabled. An exception needs the owner's approval and a file-scoped override in `lint.config.ts` with the reason in the PR.
+- Zero comments in code (`amerik/no-comments`). Only `/// <reference ... />` in `*.d.ts` files is allowed. Explain intent with names, types, schemas, and `docs/`.
+- Zero `if` statements in `apps/`, `packages/`, and `infra/` (`amerik/no-if-statement`). Use `Match`, `$match`, `Option`, `Result`, `Effect.filterOrFail`, `Effect.when`, `Array.filterMap`, or a trivial ternary.
+- All outbox enqueues go through `notify(...)` from `@amerik/db` (`amerik/no-direct-outbox-insert`).
+- External HTTP and provider calls never execute inside a Postgres `transaction`. Use two-phase claim (`pending`) → external HTTP → confirm.
+- Domain and provider contracts live as `Context.Service` ports in `@amerik/core` and are wired in `apps/api/src/rpc.ts` for shared reuse across API, ops, Messenger, and future agent tools.
 - The API Worker's Cloudflare and Alchemy resources live in `apps/api/infra`, domain code in `apps/api/src`. `infra/alchemy.run.ts` composes the stack. Each resource has one definition.
 - Worker `name` props stay unset. Alchemy derives stage-scoped names, and an explicit name makes every stage overwrite one Worker.
 

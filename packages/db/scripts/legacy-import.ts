@@ -26,13 +26,6 @@ import * as Schema from "effect/Schema";
 import { Database, dieOnDatabaseError, transaction } from "../src/database.ts";
 import { customers, orderEvents, orders, payments } from "../src/schema.ts";
 
-/**
- * Copies vit-store's customers, orders and successful payments into `shop`,
- * matched on `legacy_id` so a re-run only adds or updates what changed, and
- * prints a reconciliation report. Order lines wait for the new catalog.
- * The mapping is in the SQL below; docs/LEGACY.md explains it.
- */
-
 const actor = "legacy-import";
 
 const legacyUrl = Config.Redacted("LEGACY_DATABASE_URL").pipe(
@@ -93,16 +86,9 @@ class ReconciliationMismatch extends Data.TaggedError("ReconciliationMismatch")<
 const decodeRows = <S extends Schema.Top>(schema: S) =>
   Schema.decodeUnknownEffect(Schema.Array(schema));
 
-/** vit-store timestamps are `timestamp without time zone` holding UTC. */
 const readLegacy = Effect.fn("LegacyImport.readLegacy")(function* readLegacy(
   legacy: PgClient.PgClient,
 ) {
-  // Since vit-store #115 `created` is unpaid and `pending` is paid, waiting to
-  // ship. Every `pending` order placed before 2026-10-15 went out (owner,
-  // 2026-10-15), so it imports as delivered; later ones stay open. Checkout adds a 6,000₮ delivery fee to the total and the admin form
-  // doesn't, so an order whose priced lines sum to its total was typed in by
-  // mom: a chat order on COD. An unknown status or provider maps to NULL and
-  // fails the decode.
   const mappedOrders = legacy`
     paid AS (
       SELECT DISTINCT order_id FROM ecom_vit_payment WHERE status = 'success' AND deleted_at IS NULL
@@ -143,7 +129,6 @@ const readLegacy = Effect.fn("LegacyImport.readLegacy")(function* readLegacy(
       FROM classified
     )`;
 
-  // A successful payment last changed when it succeeded.
   const successfulPayments = legacy`
     successful_payments AS (
       SELECT p.id AS legacy_id, p.order_id AS order_legacy_id, p.amount, p.provider AS method,
@@ -166,7 +151,6 @@ const readLegacy = Effect.fn("LegacyImport.readLegacy")(function* readLegacy(
       WHERE deleted_at IS NULL OR phone IN (${liveOrderPhones})
       ORDER BY id`.pipe(Effect.flatMap(decodeRows(LegacyCustomer))),
 
-    // Oldest first, so the identity column numbers orders by age.
     orders: yield* legacy`
       WITH ${mappedOrders}
       SELECT legacy_id AS "legacyId", customer_legacy_id AS "customerLegacyId",
@@ -193,7 +177,6 @@ const readLegacy = Effect.fn("LegacyImport.readLegacy")(function* readLegacy(
       SELECT method AS key, count(*)::int AS rows, sum(amount)::int AS amount
       FROM successful_payments GROUP BY method`.pipe(Effect.flatMap(decodeRows(Tally))),
 
-    // Every legacy row, then every reason a row stays behind.
     skips: yield* legacy`
       SELECT 'customers' AS table, 'all rows' AS reason, count(*)::int AS rows FROM ecom_vit_customer
       UNION ALL SELECT 'orders', 'all rows', count(*)::int FROM ecom_vit_order
@@ -217,7 +200,6 @@ const readLegacy = Effect.fn("LegacyImport.readLegacy")(function* readLegacy(
   };
 });
 
-/** Customers and payments upsert on `legacy_id`. Orders don't: a conflicting insert still burns an order number. */
 const importAll = Effect.fn("LegacyImport.importAll")(function* importAll(legacy: Legacy) {
   const db = yield* Database;
 
@@ -228,18 +210,15 @@ const importAll = Effect.fn("LegacyImport.importAll")(function* importAll(legacy
   const customerWrites =
     customerRows.length === 0
       ? []
-      : yield* (
-          db
-            .insert(customers)
-            .values(customerRows)
-            .onConflictDoUpdate({
-              target: customers.legacyId,
-              set: { phone: sql`excluded.phone`, address: sql`excluded.address` },
-              setWhere: sql`(${customers.phone}, ${customers.address}) IS DISTINCT FROM (excluded.phone, excluded.address)`,
-            })
-            // xmax is 0 on a row this statement inserted and set on one it updated.
-            .returning({ inserted: sql<boolean>`xmax = 0` })
-        );
+      : yield* db
+          .insert(customers)
+          .values(customerRows)
+          .onConflictDoUpdate({
+            target: customers.legacyId,
+            set: { phone: sql`excluded.phone`, address: sql`excluded.address` },
+            setWhere: sql`(${customers.phone}, ${customers.address}) IS DISTINCT FROM (excluded.phone, excluded.address)`,
+          })
+          .returning({ inserted: sql<boolean>`xmax = 0` });
 
   const customerIds = new Map(
     (yield* db
@@ -270,13 +249,19 @@ const importAll = Effect.fn("LegacyImport.importAll")(function* importAll(legacy
     ]),
   );
 
-  const freshOrders = [];
-  const changedOrders = [];
+  const freshOrders: Array<typeof orders.$inferInsert> = [];
+
+  const changedOrders: Array<{
+    id: OrderId;
+    fields: Omit<typeof orders.$inferInsert, "id" | "legacyId" | "createdAt">;
+  }> = [];
 
   for (const row of legacy.orders) {
-    const customerId = customerIds.get(row.customerLegacyId);
+    const rawCustomerId = customerIds.get(row.customerLegacyId);
 
-    if (customerId === undefined) return yield* Effect.die(`order ${row.legacyId} has no customer`);
+    const customerId = yield* rawCustomerId === undefined
+      ? Effect.die(`order ${row.legacyId} has no customer`)
+      : Effect.succeed(rawCustomerId);
 
     const { status, terms, source, fulfillment, address, notes, deliveryFee, total } = row;
 
@@ -294,16 +279,25 @@ const importAll = Effect.fn("LegacyImport.importAll")(function* importAll(legacy
 
     const current = known.get(row.legacyId);
 
-    if (current === undefined) {
-      const { legacyId, createdAt } = row;
-      freshOrders.push({ id: yield* newId(OrderId), legacyId, createdAt, ...fields });
-    } else if (!Equal.equals(current.fields, fields)) {
-      changedOrders.push({ id: current.id, fields });
-    }
+    const action =
+      current === undefined
+        ? ("insert" as const)
+        : !Equal.equals(current.fields, fields)
+          ? ("update" as const)
+          : ("skip" as const);
+
+    const _applied = yield* action === "insert"
+      ? newId(OrderId).pipe(
+          Effect.map((id) =>
+            freshOrders.push({ id, legacyId: row.legacyId, createdAt: row.createdAt, ...fields }),
+          ),
+        )
+      : action === "update" && current !== undefined
+        ? Effect.sync(() => changedOrders.push({ id: current.id, fields }))
+        : Effect.void;
   }
 
-  // One insert, oldest first: Postgres numbers the rows in VALUES order.
-  if (freshOrders.length > 0) yield* db.insert(orders).values(freshOrders);
+  yield* freshOrders.length > 0 ? db.insert(orders).values(freshOrders) : Effect.void;
 
   yield* Effect.forEach(changedOrders, ({ id, fields }) =>
     db.update(orders).set(fields).where(eq(orders.id, id)),
@@ -339,7 +333,6 @@ const importAll = Effect.fn("LegacyImport.importAll")(function* importAll(legacy
           .onConflictDoNothing({ target: payments.legacyId })
           .returning({ id: payments.id });
 
-  // A `placed` event per order, and one for its v2 status unless it is still `new`.
   const knownEvents = new Set(
     (yield* db
       .select({ orderId: orderEvents.orderId, type: orderEvents.type })
@@ -347,7 +340,7 @@ const importAll = Effect.fn("LegacyImport.importAll")(function* importAll(legacy
       .where(eq(orderEvents.actor, actor))).map(({ orderId, type }) => `${orderId} ${type}`),
   );
 
-  const freshEvents = [];
+  const freshEvents: Array<typeof orderEvents.$inferInsert> = [];
 
   for (const row of legacy.orders) {
     const orderId = yield* orderIdOf(row.legacyId);
@@ -367,12 +360,15 @@ const importAll = Effect.fn("LegacyImport.importAll")(function* importAll(legacy
       { type: "placed" as const, data: null, createdAt: row.createdAt },
       ...final,
     ]) {
-      if (knownEvents.has(`${orderId} ${event.type}`)) continue;
-      freshEvents.push({ id: yield* newId(OrderEventId), orderId, actor, ...event });
+      yield* knownEvents.has(`${orderId} ${event.type}`)
+        ? Effect.void
+        : newId(OrderEventId).pipe(
+            Effect.map((id) => freshEvents.push({ id, orderId, actor, ...event })),
+          );
     }
   }
 
-  if (freshEvents.length > 0) yield* db.insert(orderEvents).values(freshEvents);
+  yield* freshEvents.length > 0 ? db.insert(orderEvents).values(freshEvents) : Effect.void;
 
   const insertedCustomers = customerWrites.filter((row) => row.inserted).length;
 
@@ -421,7 +417,6 @@ const readV2 = Effect.fn("LegacyImport.readV2")(function* readV2() {
   };
 });
 
-/** Prints vit-store's numbers beside v2's and fails on any difference. */
 const reconcile = Effect.fn("LegacyImport.reconcile")(function* reconcile(legacy: Legacy) {
   const v2 = yield* readV2();
 
@@ -515,9 +510,9 @@ const reconcile = Effect.fn("LegacyImport.reconcile")(function* reconcile(legacy
     ].join("\n"),
   );
 
-  if (mismatches.length > 0) {
-    return yield* new ReconciliationMismatch({ checks: mismatches.map(({ label }) => label) });
-  }
+  yield* mismatches.length > 0
+    ? Effect.fail(new ReconciliationMismatch({ checks: mismatches.map(({ label }) => label) }))
+    : Effect.void;
 });
 
 const run = Effect.fn("LegacyImport.run")(function* run() {
@@ -533,11 +528,9 @@ const run = Effect.fn("LegacyImport.run")(function* run() {
 
   const legacy = yield* readLegacy(source);
 
-  // A mismatch fails the transaction, so a bad import leaves nothing behind.
   yield* transaction(Effect.andThen(importAll(legacy), reconcile(legacy))).pipe(
     Effect.provide(target),
   );
 });
 
-// Script entry: imports vit-store from LEGACY_DATABASE_URL (default: `vitstore` next to DATABASE_URL) into DATABASE_URL.
 await Effect.runPromise(run().pipe(Effect.scoped, dieOnDatabaseError));

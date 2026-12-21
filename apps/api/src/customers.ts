@@ -5,11 +5,10 @@ import * as Effect from "effect/Effect";
 
 const { customers, orders } = schema;
 
-/** The customer behind a phone, with how many orders they placed, for the manual-order draft. */
 export const findCustomer = Effect.fn("findCustomer")(function* findCustomer(phone: string) {
   const db = yield* Database;
 
-  const [customer] = yield* db
+  const [selectedCustomer] = yield* db
     .select({
       id: customers.id,
       phone: customers.phone,
@@ -23,7 +22,7 @@ export const findCustomer = Effect.fn("findCustomer")(function* findCustomer(pho
     .groupBy(customers.id)
     .pipe(dieOnDatabaseError);
 
-  if (customer === undefined) return yield* new CustomerNotFound({ phone });
-
-  return customer;
+  return yield* selectedCustomer === undefined
+    ? Effect.fail(new CustomerNotFound({ phone }))
+    : Effect.succeed(selectedCustomer);
 });

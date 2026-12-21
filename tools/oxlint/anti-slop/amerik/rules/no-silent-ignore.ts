@@ -18,7 +18,6 @@ const logsFailure = (argument: ESTree.Node) =>
     (property) => property.type === "Property" && isLogKey(property.key) && !isOff(property.value),
   );
 
-/** A swallowed failure nobody can see is a bug report nobody files. */
 export const noSilentIgnoreRule = defineRule({
   meta: {
     type: "problem",

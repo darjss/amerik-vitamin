@@ -5,6 +5,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Match from "effect/Match";
+import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { Base64 } from "effect/encoding";
@@ -17,22 +18,16 @@ import type { Part } from "./model";
 import { Model, modelConfig, WRITER } from "./model";
 import { catalogOptions, existingProduct } from "./products";
 
-// Turns an Amazon link or a bottle photo into a filled-in new-product form.
-// Each step is a Workflow step: Cloudflare stores its result, retries it on
-// failure, and a restart picks up after the last finished one.
-
 export type DraftInput = {
   readonly source:
     | { readonly _tag: "amazon"; readonly url: string }
     | { readonly _tag: "photo"; readonly key: string };
-  /** The shop's categories and brands, so the model picks from what exists. */
   readonly categories: ReadonlyArray<{ readonly slug: string; readonly name: string }>;
   readonly brands: ReadonlyArray<string>;
 };
 
 const retried = { retries: { limit: 3, delay: "10 seconds", backoff: "exponential" } } as const;
 
-/** What the model reads off a bottle photo. */
 const Bottle = Schema.Struct({
   brand: Schema.String,
   product: Schema.String,
@@ -71,7 +66,6 @@ const Indexes = Schema.Struct({ indexes: Schema.Array(Schema.Int) });
 
 const Same = Schema.Struct({ same: Schema.Boolean, why: Schema.String });
 
-/** The model's verdict on one iHerb listing, and the label it reads off it. */
 const IherbLabel = Schema.Struct({
   same: Schema.Boolean,
   why: Schema.String,
@@ -148,8 +142,6 @@ Rules:
 - base: the carrier oil when the active ingredient sits in one, e.g. "sunflower seed oil", "coconut oil", "MCT oil", "olive oil", "soybean oil". Null when the oil is itself the product (fish oil, krill oil) or there is no carrier.
 - Use "kids" only for a product made for children.`;
 
-// Health claims are the line this shop never crosses (AGENTS.md). Any of
-// these sends the copy back once; a second hit goes to her form as `bannedWords`.
 const claims =
   /дэмж|сайжруул|хамгаал|эмчил|урьдчилан сэргийл|дархлаа|эрүүл мэнд|үр дүн|тайвшруул|бэхжүүл|нөхөн сэргээ|—|–|[“”‘’]|!/giu;
 
@@ -199,7 +191,6 @@ const describe = (bottle: Bottle) =>
     .filter(Boolean)
     .join(" ");
 
-/** The photo read, the Amazon page and the printed label, as the facts the field and copy prompts get. */
 const factsText = (
   bottle: Bottle | null,
   page: AmazonPage | null,
@@ -224,9 +215,11 @@ type Bucket = Cloudflare.R2.ReadWriteBucketClient;
 
 const readBottle = (bucket: Bucket, key: string) =>
   Effect.gen(function* () {
-    const object = yield* bucket.get(key);
+    const rawObject = yield* bucket.get(key);
 
-    if (object === null) return yield* Effect.die(`draft photo ${key} is gone`);
+    const object = yield* rawObject === null
+      ? Effect.die(`draft photo ${key} is gone`)
+      : Effect.succeed(rawObject);
 
     const jpeg = Base64.encode(yield* object.bytes());
 
@@ -238,7 +231,24 @@ const readBottle = (bucket: Bucket, key: string) =>
     return yield* (yield* Model).json(Bottle, content);
   });
 
-/** Amazon search, the model's picks, then each pick's page checked against the photo. */
+const firstMatching = <A, B, E, R>(
+  items: ReadonlyArray<A>,
+  probe: (item: A) => Effect.Effect<Option.Option<B>, E, R>,
+): Effect.Effect<Option.Option<B>, E, R> => {
+  const [head, ...tail] = items;
+
+  return head === undefined
+    ? Effect.succeed(Option.none())
+    : probe(head).pipe(
+        Effect.flatMap(
+          Option.match({
+            onSome: (found) => Effect.succeed(Option.some(found)),
+            onNone: () => firstMatching(tail, probe),
+          }),
+        ),
+      );
+};
+
 const findOnAmazon = (bottle: Bottle) =>
   Effect.gen(function* () {
     const firecrawl = yield* Firecrawl;
@@ -246,33 +256,30 @@ const findOnAmazon = (bottle: Bottle) =>
     const wanted = describe(bottle);
     const results = yield* firecrawl.searchAmazon(bottle.query || wanted);
 
-    if (results.length === 0) return null;
+    const { indexes } =
+      results.length === 0
+        ? { indexes: [] }
+        : yield* model.json(Indexes, pickPrompt(wanted, "Amazon", results.slice(0, 16)));
 
-    const { indexes } = yield* model.json(
-      Indexes,
-      pickPrompt(wanted, "Amazon", results.slice(0, 16)),
-    );
-
-    for (const index of indexes.slice(0, 3)) {
+    return yield* firstMatching(indexes.slice(0, 3), (index) => {
       const result = results[index];
 
-      if (result === undefined) continue;
-
-      const page = yield* firecrawl.amazonPage(`https://www.amazon.com/dp/${result.asin}`);
-
-      if (page !== null && (yield* model.json(Same, samePrompt(wanted, page))).same) return page;
-    }
-
-    return null;
+      return result === undefined
+        ? Effect.succeed(Option.none())
+        : firecrawl
+            .amazonPage(`https://www.amazon.com/dp/${result.asin}`)
+            .pipe(
+              Effect.flatMap((page) =>
+                page === null
+                  ? Effect.succeed(Option.none())
+                  : model
+                      .json(Same, samePrompt(wanted, page))
+                      .pipe(Effect.map(({ same }) => (same ? Option.some(page) : Option.none()))),
+              ),
+            );
+    }).pipe(Effect.map(Option.getOrNull));
   });
 
-/**
- * The printed label from the first iHerb listing the model calls the same
- * product. iHerb titles leave out potency and carrier oil, so the pick reads
- * each listing's label. Without a match, Amazon's facts stand in once the
- * model agrees they are the listing's own; Firecrawl sometimes reads a panel
- * from another product on the page.
- */
 const findLabel = (bottle: Bottle | null, page: AmazonPage | null) =>
   Effect.gen(function* () {
     const firecrawl = yield* Firecrawl;
@@ -291,31 +298,50 @@ const findLabel = (bottle: Bottle | null, page: AmazonPage | null) =>
         ? { indexes: [] }
         : yield* model.json(Indexes, pickPrompt(wanted, "iHerb", results));
 
-    for (const index of indexes.slice(0, 3)) {
+    const fromIherb = yield* firstMatching(indexes.slice(0, 3), (index) => {
       const result = results[index];
 
-      if (result === undefined) continue;
+      return result === undefined
+        ? Effect.succeed(Option.none())
+        : firecrawl.iherbPage(result.url).pipe(
+            Effect.flatMap((listing) =>
+              listing === null
+                ? Effect.succeed(Option.none())
+                : model.json(IherbLabel, iherbPrompt(wanted, listing)).pipe(
+                    Effect.map((read) => {
+                      const { servingsPerContainer, ...label } = read.label;
 
-      const listing = yield* firecrawl.iherbPage(result.url);
+                      return read.same
+                        ? Option.some({
+                            label: { ...label, source: result.url },
+                            servingsPerContainer,
+                            gtin: read.gtin,
+                          })
+                        : Option.none();
+                    }),
+                  ),
+            ),
+          );
+    });
 
-      if (listing === null) continue;
+    return yield* Option.match(fromIherb, {
+      onSome: Effect.succeed,
+      onNone: () => {
+        const facts = page?.facts;
 
-      const read = yield* model.json(IherbLabel, iherbPrompt(wanted, listing));
+        return page === null || facts === null || facts === undefined
+          ? Effect.succeed(null)
+          : model.json(Same, ownFactsPrompt(page)).pipe(
+              Effect.map(({ same }) => {
+                const { servingsPerContainer, ...label } = facts;
 
-      if (read.same) {
-        const { servingsPerContainer, ...label } = read.label;
-
-        return { label: { ...label, source: result.url }, servingsPerContainer, gtin: read.gtin };
-      }
-    }
-
-    if (page?.facts === null || page?.facts === undefined) return null;
-
-    if (!(yield* model.json(Same, ownFactsPrompt(page))).same) return null;
-
-    const { servingsPerContainer, ...label } = page.facts;
-
-    return { label: { ...label, source: page.url }, servingsPerContainer, gtin: null };
+                return same
+                  ? { label: { ...label, source: page.url }, servingsPerContainer, gtin: null }
+                  : null;
+              }),
+            );
+      },
+    });
   });
 
 const writeCopy = (facts: string, fields: Fields) =>
@@ -330,7 +356,6 @@ const writeCopy = (facts: string, fields: Fields) =>
     return { ...copy, bannedWords: bannedIn(copy.description) };
   });
 
-/** What `count` counts for each form, in English and Mongolian. */
 const units = {
   softgel: ["softgels", "зөөлөн капсул"],
   capsule: ["capsules", "капсул"],
@@ -344,10 +369,6 @@ const units = {
   other: ["units", "ширхэг"],
 } satisfies Record<ProductForm, readonly [string, string]>;
 
-/**
- * The English and Mongolian names. Each identity field appears, so two
- * products never share a name (products_name, products_name_mn).
- */
 const productNames = (
   fields: Fields,
   mn: { readonly lineMn: string; readonly flavorMn: string | null; readonly baseMn: string | null },
@@ -372,17 +393,16 @@ const productNames = (
   return { name, nameMn };
 };
 
-/** The model keeps the product shots; each is copied into the shop's own bucket. */
 const keepPhotos = (bucket: Bucket, origin: string, page: AmazonPage, prefix: string) =>
   Effect.gen(function* () {
-    if (page.images.length === 0) return [];
-
     const content: ReadonlyArray<Part> = [
       { type: "text", text: photosPrompt },
       ...page.images.map((url) => ({ type: "image_url" as const, image_url: { url } })),
     ];
 
-    const { indexes } = yield* (yield* Model).json(Indexes, content);
+    const { indexes } =
+      page.images.length === 0 ? { indexes: [] } : yield* (yield* Model).json(Indexes, content);
+
     const kept = [...new Set(indexes)].flatMap((index) => page.images[index] ?? []);
     const chosen = kept.length > 0 ? kept : page.images.slice(0, 1);
     const http = (yield* HttpClient.HttpClient).pipe(HttpClient.filterStatusOk);
@@ -404,7 +424,6 @@ const keepPhotos = (bucket: Bucket, origin: string, page: AmazonPage, prefix: st
     );
   });
 
-/** `GET /img/<key>`: one photo out of the bucket, for dev, where the bucket has no domain. */
 export const servePhoto = Effect.fn("servePhoto")(function* servePhoto(bucket: Bucket) {
   const request = yield* HttpServerRequest.HttpServerRequest;
 
@@ -415,15 +434,21 @@ export const servePhoto = Effect.fn("servePhoto")(function* servePhoto(bucket: B
 
   const object = yield* bucket.get(key).pipe(Effect.orDie);
 
-  if (object === null) return HttpServerResponse.empty({ status: 404 });
-
-  return HttpServerResponse.uint8Array(yield* object.bytes().pipe(Effect.orDie), {
-    contentType: object.httpMetadata?.contentType ?? "image/jpeg",
-    headers: { "cache-control": "public, max-age=86400" },
+  return yield* Option.match(Option.fromNullOr(object), {
+    onNone: () => Effect.succeed(HttpServerResponse.empty({ status: 404 })),
+    onSome: (found) =>
+      found.bytes().pipe(
+        Effect.orDie,
+        Effect.map((bytes) =>
+          HttpServerResponse.uint8Array(bytes, {
+            contentType: found.httpMetadata?.contentType ?? "image/jpeg",
+            headers: { "cache-control": "public, max-age=86400" },
+          }),
+        ),
+      ),
   });
 });
 
-/** The running Workflow and the photo bucket, bound in the Worker's init. */
 export class Drafts extends Context.Service<
   Drafts,
   {
@@ -432,10 +457,6 @@ export class Drafts extends Context.Service<
   }
 >()("amerik/Drafts") {}
 
-/**
- * Starts a drafting run. Her photo goes into the bucket first, so the run's
- * input stays small and the photo can become the product's own picture.
- */
 export const startDraft = Effect.fn("startDraft")(function* startDraft(source: DraftSource) {
   const { workflow, bucket } = yield* Drafts;
   const options = yield* catalogOptions();
@@ -456,14 +477,12 @@ export const startDraft = Effect.fn("startDraft")(function* startDraft(source: D
 
   const instance = yield* workflow.create({
     params: { source: input, ...options },
-    // Long enough to come back to a draft the next day.
     retention: { successRetention: "30 days", errorRetention: "7 days" },
   });
 
   return yield* Schema.decodeEffect(DraftId)(instance.id).pipe(Effect.orDie);
 });
 
-/** Where a run is. A finished draft says whether the shop already has that product. */
 export const getDraft = Effect.fn("getDraft")(function* getDraft(draftId: DraftId) {
   const { workflow } = yield* Drafts;
 
@@ -472,34 +491,37 @@ export const getDraft = Effect.fn("getDraft")(function* getDraft(draftId: DraftI
     Effect.catchDefect(() => Effect.fail(new DraftNotFound({ draftId }))),
   );
 
-  if (status.status === "complete") {
-    const draft = yield* Schema.decodeUnknownEffect(ProductDraft)(status.output).pipe(Effect.orDie);
-
-    return {
-      _tag: "ready" as const,
-      draft,
-      existing: yield* existingProduct(draft.asin, draft.gtin),
-    };
-  }
-
-  if (status.status === "errored" || status.status === "terminated") {
-    return {
-      _tag: "failed" as const,
-      reason:
-        status.error?.message === "not_a_product_page"
-          ? ("not_a_product_page" as const)
-          : ("failed" as const),
-    };
-  }
-
-  return { _tag: "running" as const };
+  return yield* Match.value(status.status).pipe(
+    Match.when("complete", () =>
+      Schema.decodeUnknownEffect(ProductDraft)(status.output).pipe(
+        Effect.orDie,
+        Effect.flatMap((draft) =>
+          existingProduct(draft.asin, draft.gtin).pipe(
+            Effect.map((existing) => ({
+              _tag: "ready" as const,
+              draft,
+              existing,
+            })),
+          ),
+        ),
+      ),
+    ),
+    Match.whenOr("errored", "terminated", () =>
+      Effect.succeed({
+        _tag: "failed" as const,
+        reason:
+          status.error?.message === "not_a_product_page"
+            ? ("not_a_product_page" as const)
+            : ("failed" as const),
+      }),
+    ),
+    Match.orElse(() => Effect.succeed({ _tag: "running" as const })),
+  );
 });
 
 export class ProductDraftWorkflow extends Cloudflare.Workflow<ProductDraftWorkflow>()(
   "ProductDraft",
   Effect.gen(function* () {
-    // Config read at init, so Alchemy binds it to the Worker as secrets. The
-    // clients hold no connection, so one build serves every run.
     const services = yield* Layer.build(
       Layer.mergeAll(
         Model.layer(yield* modelConfig),
@@ -528,11 +550,9 @@ export class ProductDraftWorkflow extends Cloudflare.Workflow<ProductDraftWorkfl
         retried,
       );
 
-      // A run's error reaches `getDraft` as only a name and a message, so the
-      // message carries the reason.
-      if (page === null && bottle === null) {
-        return yield* Effect.die(new Error("not_a_product_page"));
-      }
+      yield* page === null && bottle === null
+        ? Effect.die(new Error("not_a_product_page"))
+        : Effect.void;
 
       const printed = yield* task("label", findLabel(bottle, page), retried);
       const facts = factsText(bottle, page, printed);
@@ -558,7 +578,6 @@ export class ProductDraftWorkflow extends Cloudflare.Workflow<ProductDraftWorkfl
               retried,
             );
 
-      // Her own photo stands in when Amazon has no listing, or no usable photo.
       const images =
         fromAmazon.length > 0 || photo === null ? fromAmazon : [`${origin}/${photo.key}`];
 

@@ -7,8 +7,6 @@ import type { Plugin } from "vite-plus";
 
 const LOOPBACK_REMOTE = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 
-// Strictly dev-server-only cookie helper (`apply: "serve"`).
-// Never runs in builds and never ships in any Worker bundle.
 const devSessionCookiePlugin = (): Plugin => ({
   name: "amerik-dev-session-cookie",
   apply: "serve",
@@ -18,22 +16,20 @@ const devSessionCookiePlugin = (): Plugin => ({
       const devToken = process.env.DEV_SESSION_COOKIE;
       const existing = req.headers.cookie ?? "";
 
-      if (
-        devToken &&
-        LOOPBACK_REMOTE.has(remote) &&
-        !existing.includes("better-auth.session_token=")
-      ) {
-        const pair = `better-auth.session_token=${devToken}`;
-        req.headers.cookie = existing ? `${existing}; ${pair}` : pair;
-      }
+      const pair = `better-auth.session_token=${devToken}`;
+
+      req.headers.cookie =
+        devToken && LOOPBACK_REMOTE.has(remote) && !existing.includes("better-auth.session_token=")
+          ? existing
+            ? `${existing}; ${pair}`
+            : pair
+          : req.headers.cookie;
 
       next();
     });
   },
 });
 
-// Alchemy's Website.Vite injects the Cloudflare plugin itself; the plugin is
-// only added for a plain `vp build`.
 const workerSsr =
   process.env.ALCHEMY_CLOUDFLARE_VITE_INJECTED === "1"
     ? []
@@ -41,9 +37,6 @@ const workerSsr =
 
 export default defineConfig({
   environments: {
-    // The ssr bundle runs in workerd, where `cloudflare:*` modules are
-    // builtins. The client graph reaches the same specifier through binding.ts
-    // on a branch `isServer` eliminates, so it must be external there too.
     client: { build: { rolldownOptions: { external: [/^cloudflare:/u] } } },
     ssr: { build: { rolldownOptions: { external: [/^cloudflare:/u] } } },
   },
@@ -55,8 +48,6 @@ export default defineConfig({
       ssr: true,
       start: { middleware: "./src/middleware.ts", renderMode: "async" },
     }),
-    // Each page is its own chunk: first load drops from ~159 KB to ~125 KB
-    // gzipped, and the sign-in client stays out of every other page.
     fileRoutes({ httpMethods: true, types: true }),
     Icons({ compiler: "solid" }),
   ],

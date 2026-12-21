@@ -27,7 +27,6 @@ export const reasonText: Record<StockMoveReason, string> = {
   count: "Тоолсон",
 };
 
-/** An order's status in a word. `paid` reads as ready, since a new COD order is ready too. */
 export const statusText: Record<OrderStatus, string> = {
   new: "Шинэ",
   paid: "Илгээхэд бэлэн",
@@ -53,7 +52,6 @@ export const methodText: Record<PaymentMethod, string> = {
   cash: "Бэлэн",
 };
 
-/** The name-and-price copy button, by what the last copy did. */
 export const copyText = {
   idle: "Нэр, үнэ хуулах",
   copied: "Хуулсан",

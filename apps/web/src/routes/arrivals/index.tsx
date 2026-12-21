@@ -11,10 +11,6 @@ import { Tile } from "../../photos";
 import { ListSkeleton } from "../../skeletons";
 import { appear, groupHead, hairline, panel, Problem, sub, top } from "../../ui";
 
-// Ачаа: Amazon orders grouped into batches by order day. The forwarder sends
-// no dates, so a batch shows only when she ordered; what's left to count says
-// whether it has come.
-
 const groups = [
   { title: "Тоолох", open: true },
   { title: "Тоолсон", open: false },
@@ -67,7 +63,6 @@ export default function Arrivals() {
   );
 }
 
-/** The order days, units counted of ordered, then the batch's bottles side by side. */
 function Row(props: { batch: Batch }) {
   return (
     <a

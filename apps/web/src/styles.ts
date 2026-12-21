@@ -1,6 +1,5 @@
 import { css, cva } from "styled-system/css";
 
-/** Squeezes on pointer-down for 120ms and lets go on release. */
 export const press = css.raw({
   cursor: "pointer",
   transition: "transform 120ms {easings.out}, background-color 150ms ease",
@@ -8,7 +7,6 @@ export const press = css.raw({
   _motionReduce: { _active: { transform: "none" } },
 });
 
-/** The primary action: butter with a darker edge along the bottom. */
 const butter = { bg: "butter", color: "ink", boxShadow: "butter" } as const;
 
 export const button = cva({
@@ -38,7 +36,6 @@ export const button = cva({
   },
   variants: {
     tone: { fill: {}, butter },
-    // The next step on a list row: compact, but still the one filled action.
     size: {
       sm: {
         height: "36px",
@@ -73,7 +70,6 @@ export const round = cva({
     tone: {
       fill: {},
       butter,
-      // Over a photo or scrolling content.
       glass: {
         bg: "card/80",
         backdropFilter: "blur(16px) saturate(160%)",

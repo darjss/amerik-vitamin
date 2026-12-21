@@ -22,11 +22,6 @@ const key = (order: OrderSummary, productId: ProductId) => `${order.id}:${produc
 const phoneText = (order: OrderSummary) =>
   order.customerPhone === null ? "Утасгүй" : phone(order.customerPhone);
 
-/**
- * The morning's packing, one parcel at a time as a checklist (PRODUCT.md,
- * Features 2). She ticks each bottle as it goes in the bag; after the last
- * parcel one tap hands every packed one to TU.
- */
 export default function Pack() {
   const orders = createMemo(() =>
     runEffect(ApiClient.use((api) => api.listOrders({ queue: "to_ship" }))),
@@ -50,19 +45,19 @@ export default function Pack() {
     });
 
   const next = (order: OrderSummary, done: boolean) => {
-    if (done) setPacked((list) => [...list, order]);
+    const _added = done ? setPacked((list) => [...list, order]) : undefined;
     setIndex((at) => at + 1);
     window.scrollTo(0, 0);
   };
 
   const fill = (at: number) => {
-    if (at < index()) return 100;
-
     const order = current();
 
-    if (at > index() || order === undefined) return 0;
-
-    return (tickedCount(order) / order.lines.length) * 100;
+    return at < index()
+      ? 100
+      : at > index() || order === undefined
+        ? 0
+        : (tickedCount(order) / order.lines.length) * 100;
   };
 
   return (
@@ -319,7 +314,6 @@ const disc = css.raw({
   color: "ok",
 });
 
-/** The end of the pass: check the pile against the list, then hand it all to TU. */
 function Hand(props: { packed: ReadonlyArray<OrderSummary>; total: number }) {
   const { write, busy } = createWrite();
   const [result, setResult] = createSignal<{ sent: number; failed: ReadonlyArray<OrderNumber> }>();
@@ -329,8 +323,6 @@ function Hand(props: { packed: ReadonlyArray<OrderSummary>; total: number }) {
       .filter((order) => order.terms === "cod")
       .reduce((total, order) => total + Math.max(order.balance, 0), 0);
 
-  // Each parcel's Exit is kept, so this never fails; a failed one stays in
-  // Илгээх for another try.
   const handAll = (parcels: ReadonlyArray<OrderSummary>) =>
     void write(
       Effect.forEach(

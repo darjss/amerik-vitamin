@@ -3,16 +3,12 @@ import { css } from "styled-system/css";
 
 import { panel } from "./ui";
 
-// Loading fallbacks shaped like the page that's coming. They wait 150ms
-// before showing, so a fast load never flashes one.
-
 const bone = css.raw({
   display: "block",
   flex: "none",
   borderRadius: "10px",
   backgroundImage:
     "linear-gradient(90deg, {colors.fill} 30%, {colors.card} 50%, {colors.fill} 70%)",
-  // Fixed to the viewport, so one light sweeps across every bone together.
   backgroundAttachment: "fixed",
   backgroundSize: "200% 100%",
   animation: "shimmer 1.6s ease-in-out infinite",
@@ -24,7 +20,6 @@ const delayed = css.raw({
   _motionReduce: { animation: "none" },
 });
 
-/** Sizes are inline styles because they vary per use. */
 function Bone(props: { width: string; height: string; round?: boolean }) {
   return (
     <span
@@ -57,7 +52,6 @@ function Row(props: { tile: number }) {
   );
 }
 
-/** The products and orders lists. */
 export function ListSkeleton() {
   return (
     <div class={css(delayed, panel, { mt: "12px" })} aria-busy="true">
@@ -66,7 +60,6 @@ export function ListSkeleton() {
   );
 }
 
-/** A pushed page: a product, an order, or packing. */
 export function DetailSkeleton(props: { photo?: boolean }) {
   return (
     <div class={css(delayed)} aria-busy="true">
@@ -120,7 +113,6 @@ export function HomeSkeleton() {
   );
 }
 
-/** The new-order photo grid. */
 export function GridSkeleton() {
   return (
     <div

@@ -2,7 +2,6 @@ import { defineRule } from "vite-plus/lint/plugins";
 
 const TEST_FILE = /\.test\.[cm]?[jt]sx?$/iu;
 
-/** Tests drive time with `TestClock` and coordinate async work with `Deferred`. */
 export const noWallClockOrSleepInTestsRule = defineRule({
   meta: {
     type: "problem",

@@ -14,7 +14,6 @@ import { importSupplierOrders } from "../src/supply.ts";
 
 const { supplierOrderLines, supplierOrders } = schema;
 
-/** One line of the backfill's JSONL, `{"date":"November 10, 2026","total":491.11,"order":"114-…","items":[…]}`. */
 const AmazonOrder = Schema.fromJsonString(
   Schema.Struct({
     date: Schema.String,
@@ -26,8 +25,10 @@ const AmazonOrder = Schema.fromJsonString(
   }),
 );
 
-const run = Effect.fn("ImportAmazonOrders.run")(function* run(path: string | undefined) {
-  if (path === undefined) return yield* Effect.die("usage: import-amazon-orders.ts <orders.jsonl>");
+const run = Effect.fn("ImportAmazonOrders.run")(function* run(inputPath: string | undefined) {
+  const path = yield* inputPath === undefined
+    ? Effect.die("usage: import-amazon-orders.ts <orders.jsonl>")
+    : Effect.succeed(inputPath);
 
   const text = yield* Effect.promise(() => readFile(path, "utf8"));
 
@@ -36,7 +37,6 @@ const run = Effect.fn("ImportAmazonOrders.run")(function* run(path: string | und
     (line) => Schema.decodeUnknownEffect(AmazonOrder)(line),
   );
 
-  // The page failed to list items for a few orders; there is nothing to receive on them.
   const listed = rows.filter((row) => row.items.length > 0);
 
   const orders = yield* Schema.decodeUnknownEffect(Schema.Array(SupplierOrderInput))(
@@ -82,5 +82,4 @@ const main = Effect.gen(function* main() {
   yield* run(process.argv[2]).pipe(Effect.provide(database));
 });
 
-// Script entry: loads the JSONL into DATABASE_URL, which is local Postgres, never production.
 await Effect.runPromise(main.pipe(Effect.scoped));

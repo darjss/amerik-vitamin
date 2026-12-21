@@ -12,12 +12,6 @@ import { HttpBody, HttpServerRequest, HttpServerResponse } from "effect/http";
 
 import { webOrigin } from "../infra/stage";
 
-/**
- * Read in the Worker's Init. Alchemy binds each of these Config reads into
- * the deployed Worker as a secret, so a missing one fails the deploy.
- * `DASHBOARD_EMAILS` is the allowlist: comma-separated Google emails, every
- * one an admin (GLOSSARY), no roles.
- */
 const authConfig = Config.all({
   secret: Config.Redacted("BETTER_AUTH_SECRET"),
   googleClientId: Config.String("GOOGLE_CLIENT_ID"),
@@ -38,14 +32,8 @@ const DAY = 60 * 60 * 24;
 const isAdmin = (settings: AuthSettings, user: { email: string; emailVerified: boolean }) =>
   user.emailVerified && settings.admins.has(user.email.toLowerCase());
 
-/**
- * better-auth rejected with something other than an API error: a database
- * fault or a bug. Only the error's name is kept, because a drizzle error
- * carries every bound value (session tokens, PKCE verifiers) in its message.
- */
 class AuthFault extends Data.TaggedError("AuthFault")<{ readonly error: string }> {}
 
-/** The Promise edge into better-auth: a rejection dies as an `AuthFault`. */
 const nativeCall = <A>(call: () => Promise<A>) =>
   Effect.tryPromise({
     try: call,
@@ -59,11 +47,6 @@ const logAt = {
   error: Effect.logError,
 };
 
-/**
- * One better-auth instance per request, over that request's `Database`:
- * the connection is opened for the request and closes with it (STRUCTURE.md),
- * so nothing request-bound outlives it in an isolate-wide instance.
- */
 const makeAuth = Effect.fn("Auth.make")(function* makeAuth(settings: AuthSettings) {
   const database = yield* promiseDatabase;
   const runSync = Effect.runSyncWith(yield* Effect.context<never>());
@@ -82,16 +65,11 @@ const makeAuth = Effect.fn("Auth.make")(function* makeAuth(settings: AuthSetting
         prompt: "select_account",
       },
     },
-    // Mom signs in once on her phone. A visit after a day pushes expiry out again.
     session: { expiresIn: 90 * DAY, updateAge: DAY },
     account: { encryptOAuthTokens: true },
-    // Made here, not by a column default. "uuid" would leave it to Postgres.
     advanced: { database: { generateId: () => crypto.randomUUID() } },
     telemetry: { enabled: false },
-    // Faults reject instead of being logged with their bound values; see AuthFault.
     onAPIError: { throw: true },
-    // The message and error names only: better-auth passes errors and
-    // where-clauses, values included, as args.
     logger: {
       log: (level, message, ...args) =>
         runSync(
@@ -100,20 +78,12 @@ const makeAuth = Effect.fn("Auth.make")(function* makeAuth(settings: AuthSetting
           }),
         ),
     },
-    // The allowlist gate. A Google account off the list gets no user row. One
-    // taken off the list later still signs in, but every rpc answers
-    // Unauthorized (AuthenticatedLive).
     databaseHooks: {
       user: { create: { before: async (user) => isAdmin(settings, user) } },
     },
   });
 });
 
-/**
- * `/api/auth/*`, forwarded by the web Worker so the cookie lands on the web
- * origin. better-auth answers API errors and redirects as responses and
- * rejects only on a fault.
- */
 export const authRoute = Effect.fn("Auth.route")(function* authRoute(settings: AuthSettings) {
   const request = yield* HttpServerRequest.toWeb(yield* HttpServerRequest.HttpServerRequest).pipe(
     Effect.orDie,
@@ -121,8 +91,6 @@ export const authRoute = Effect.fn("Auth.route")(function* authRoute(settings: A
 
   const auth = yield* makeAuth(settings);
   const response = yield* nativeCall(() => auth.handler(request));
-  // Buffered: a streamed body's last byte would wait for the request's
-  // cleanup, which closes the database connection (executor, auth.ts).
   const body = new Uint8Array(yield* nativeCall(() => response.arrayBuffer()));
 
   return HttpServerResponse.fromWeb(response).pipe(
@@ -133,12 +101,6 @@ export const authRoute = Effect.fn("Auth.route")(function* authRoute(settings: A
   );
 });
 
-/**
- * The session cookie as a `CurrentUser`, checked against the allowlist on
- * every call so removing an email locks it out at once. The lookup never
- * refreshes the session: an rpc response can't carry the new cookie, so
- * the browser's own `/api/auth/get-session` call does that.
- */
 export const AuthenticatedLive = (settings: AuthSettings) =>
   Layer.effect(
     Authenticated,
@@ -154,11 +116,11 @@ export const AuthenticatedLive = (settings: AuthSettings) =>
             }),
           );
 
-          if (found === null || !isAdmin(settings, found.user)) return yield* new Unauthorized();
-
-          return yield* Effect.provideService(effect, CurrentUser, {
-            email: found.user.email.toLowerCase(),
-          });
+          return yield* found === null || !isAdmin(settings, found.user)
+            ? Effect.fail(new Unauthorized())
+            : Effect.provideService(effect, CurrentUser, {
+                email: found.user.email.toLowerCase(),
+              });
         }),
       );
     }),

@@ -11,7 +11,6 @@ import { SqlError } from "effect/sql/SqlError";
 
 const makeDb = EffectPg.makeWithDefaults();
 
-/** Drizzle over Postgres as native Effects. Transactions go through `db.$client.withTransaction`. */
 export class Database extends Context.Service<Database, Effect.Success<typeof makeDb>>()(
   "amerik/Database",
 ) {
@@ -21,23 +20,16 @@ export class Database extends Context.Service<Database, Effect.Success<typeof ma
     Database.layer.pipe(Layer.provide(PgClient.layer({ url })));
 }
 
-/**
- * A failed query as a defect with no SQL text and no bound values.
- * drizzle's `EffectDrizzleQueryError.message` carries every bound param
- * (drizzle #6471), and the RPC edge logs every defect it hides.
- */
 export class DatabaseFault extends Data.TaggedError("DatabaseFault") {}
 
 type DatabaseError = EffectDrizzleQueryError | SqlError;
 
-/** Logs the failure's tag and its SQL with placeholders only, then dies with a `DatabaseFault`. */
 export const databaseFault = (error: DatabaseError) =>
   Effect.logError("database error", {
     error: error._tag,
     query: error instanceof EffectDrizzleQueryError ? error.query : undefined,
   }).pipe(Effect.andThen(Effect.die(new DatabaseFault())));
 
-/** Database failures are infrastructure faults, never outcomes a caller can act on. */
 export const dieOnDatabaseError = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   effect.pipe(
     Effect.catchIf(
@@ -47,7 +39,6 @@ export const dieOnDatabaseError = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     ),
   );
 
-/** Runs `effect` as one transaction. Database failures inside it die as above. */
 export const transaction = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.flatMap(Database, (db) => db.$client.withTransaction(effect)).pipe(dieOnDatabaseError);
 

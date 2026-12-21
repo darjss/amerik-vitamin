@@ -42,7 +42,6 @@ import { copyText, formText } from "../../words";
 import { ListSkeleton } from "../../skeletons";
 import { StickyBar, Tab, TabBar, Tabs } from "../../bars";
 
-/** The stock views, keyed by stock level, then the archive. */
 const views = [
   { key: "all", label: "Бүгд", tone: undefined },
   { key: "out", label: "Дууссан", tone: "owe" },
@@ -58,7 +57,6 @@ const inView = (view: View, product: ProductRow) =>
     ? product.archivedAt !== null
     : product.archivedAt === null && (view === "all" || stockLevel(product.stock) === view);
 
-/** The price and stock buttons on a row: compact, tinted by what they hold. */
 const rowButton = css.raw(press, {
   position: "relative",
   zIndex: 1,
@@ -75,7 +73,6 @@ const rowButton = css.raw(press, {
 
 export default function Products() {
   const products = createMemo(() => runEffect(ApiClient.use((api) => api.listProducts())));
-  // In the URL, so coming back from a product keeps the filters.
   const [params, setParams] = useSearchParams<{ view?: string; brand?: string; q?: string }>();
   const location = useLocation();
   const [stocking, setStocking] = createSignal<ProductRow>();
@@ -90,7 +87,6 @@ export default function Products() {
   const ofBrand = (product: ProductRow) =>
     params.brand === undefined || product.brand === params.brand;
 
-  // Each filter counts what the other filters leave.
   const searched = createMemo(() =>
     products().filter((product) => matches(product, params.q ?? "")),
   );
@@ -104,7 +100,6 @@ export default function Products() {
     ),
   );
 
-  // The list comes sorted by brand. A selected brand stays at 0, so an empty list still says why.
   const brands = createMemo(() => {
     const tally = [
       ...Map.groupBy(
@@ -127,13 +122,11 @@ export default function Products() {
   const viewHref = (key: View) => {
     const next = new URLSearchParams(location.search);
 
-    if (key === "all") next.delete("view");
-    else next.set("view", key);
+    const _changed = key === "all" ? next.delete("view") : next.set("view", key);
 
     return next.size === 0 ? "/products" : `/products?${next}`;
   };
 
-  // The product page's ‹ comes back here with the same filters.
   const back = () => JSON.stringify({ back: `/products${location.search}` });
 
   const close = () => {
@@ -314,22 +307,22 @@ export default function Products() {
         onCount={(counted) => {
           const product = stocking();
 
-          if (product !== undefined) {
-            void write(
-              ApiClient.use((api) => api.countStock({ productId: product.id, counted })),
-              close,
-            );
-          }
+          return product === undefined
+            ? undefined
+            : void write(
+                ApiClient.use((api) => api.countStock({ productId: product.id, counted })),
+                close,
+              );
         }}
         onReceive={(received) => {
           const product = stocking();
 
-          if (product !== undefined) {
-            void write(
-              ApiClient.use((api) => api.receiveStock({ productId: product.id, received })),
-              close,
-            );
-          }
+          return product === undefined
+            ? undefined
+            : void write(
+                ApiClient.use((api) => api.receiveStock({ productId: product.id, received })),
+                close,
+              );
         }}
       />
       <NumberSheet
@@ -344,12 +337,12 @@ export default function Products() {
         onSave={(price) => {
           const product = pricing();
 
-          if (product !== undefined) {
-            void write(
-              ApiClient.use((api) => api.setPrice({ productId: product.id, price })),
-              close,
-            );
-          }
+          return product === undefined
+            ? undefined
+            : void write(
+                ApiClient.use((api) => api.setPrice({ productId: product.id, price })),
+                close,
+              );
         }}
       />
       <TabBar />
@@ -357,10 +350,6 @@ export default function Products() {
   );
 }
 
-/**
- * One product: the photo big enough to tell look-alike bottles apart, the
- * Mongolian name, brand · count · form, then the price and stock buttons and ⋯.
- */
 function Row(props: {
   product: ProductRow;
   back: string;
@@ -380,7 +369,6 @@ function Row(props: {
         "&:has(> a:active)": { bg: "fill" },
       })}
     >
-      {/* The whole row opens the product; the photo and buttons sit above it. */}
       <a
         href={`/products/${props.product.id}`}
         state={props.back}

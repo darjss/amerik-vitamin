@@ -10,7 +10,6 @@ const keyName = (key: ESTree.Node) => {
   return key.type === "Literal" ? String(key.value) : undefined;
 };
 
-// `Schema.String.check(...)` is still a plain string; `.pipe(...)` may add a brand, so it passes.
 const isSchemaString = (value: ESTree.Node): boolean => {
   if (
     value.type === "CallExpression" &&
@@ -30,7 +29,6 @@ const isSchemaString = (value: ESTree.Node): boolean => {
   );
 };
 
-/** Ids are branded in packages/contracts/src/ids.ts, so a ProductId never passes as an OrderId. */
 export const noStringIdRule = defineRule({
   meta: {
     type: "problem",
