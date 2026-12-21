@@ -1,12 +1,14 @@
 "use server";
 
 import type { StoreConfigView, StoreProductCard } from "@amerik/contracts";
+import { ApiClient } from "@amerik/sdk";
 import type { Slot } from "@solidjs/web/frames/server";
 import { For, Show } from "solid-js";
 
-import { ApiClient } from "../api/client";
 import { runServerEffect } from "../api/server-rpc";
 import { SeoHead } from "../components/SeoHead";
+import type { CartProductSeed } from "../lib/cart";
+import { toCartProductSeed } from "../lib/cart";
 import { StaticFooter, StaticProductCard } from "./frame-helpers";
 import { isBeforeCutoffNow } from "./server-time";
 
@@ -27,11 +29,12 @@ type CatalogFrameSlots = {
   header: Slot<{ config: StoreConfigView; beforeCutoff: boolean }>;
   search: Slot;
   results: Slot;
+  cardAction: Slot<{ product: CartProductSeed }>;
   cartDrawer: Slot<{ config: StoreConfigView }>;
 };
 
 type CatalogResultsFrameSlots = {
-  cardAction: Slot<{ product: StoreProductCard }>;
+  cardAction: Slot<{ product: CartProductSeed }>;
   clearSearch: Slot;
 };
 
@@ -70,10 +73,9 @@ const buildItemListJsonLd = (
 export async function catalogResultsFrame(input: CatalogResultsFrameInput) {
   const trimmed = input.searchQuery.trim();
 
-  const baseProducts =
-    trimmed.length >= 2
-      ? await runServerEffect(ApiClient.use((api) => api.searchStoreProducts({ query: trimmed })))
-      : (await runServerEffect(ApiClient.use((api) => api.listStoreCatalog()))).products;
+  const baseProducts = await runServerEffect(
+    ApiClient.use((api) => api.searchStoreProducts({ query: trimmed })),
+  );
 
   const filteredProducts = filterProducts(
     baseProducts,
@@ -85,7 +87,7 @@ export async function catalogResultsFrame(input: CatalogResultsFrameInput) {
     <Show
       when={filteredProducts.length > 0}
       fallback={
-        <div class="mt-10 rounded-2xl border border-line bg-surface px-6 py-12 text-center">
+        <div class="mt-8 rounded-2xl border border-line bg-surface px-6 py-12 text-center">
           <p class="text-[15px] font-semibold text-ink">Илэрц олдсонгүй</p>
           <p class="mt-1 text-[13px] text-ink-muted">
             Өөр түлхүүр үг эсвэл ангилал сонгож үзнэ үү.
@@ -96,11 +98,11 @@ export async function catalogResultsFrame(input: CatalogResultsFrameInput) {
         </div>
       }
     >
-      <div class="mt-6 grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+      <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
         <For each={filteredProducts} keyed={(product) => product.id}>
           {(product, index) => (
             <StaticProductCard product={product()} eager={index() < 4}>
-              <props.cardAction $key={product().id} product={product()} />
+              <props.cardAction $key={product().id} product={toCartProductSeed(product())} />
             </StaticProductCard>
           )}
         </For>
@@ -162,20 +164,20 @@ export async function catalogFrame(input: CatalogFrameInput) {
       <SeoHead title={seoTitle} description={seoDescription} jsonLd={jsonLd} />
       <props.header config={catalog.storeConfig} beforeCutoff={beforeCutoff} />
 
-      <main class="mx-auto w-full max-w-6xl flex-1 px-4 pb-10 pt-6 sm:px-6 sm:pt-8">
-        <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <main class="mx-auto w-full max-w-6xl flex-1 px-4 pb-10 pt-4 sm:px-6 sm:pt-5">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 class="text-[26px] font-bold leading-tight tracking-tight text-ink sm:text-[32px]">
+            <h1 class="text-[24px] font-bold leading-tight tracking-tight text-ink sm:text-[28px]">
               {heading}
             </h1>
-            <p class="mt-1.5 max-w-2xl text-[14px] text-ink-muted">{subtitle}</p>
+            <p class="mt-1 max-w-2xl text-[13.5px] text-ink-muted">{subtitle}</p>
           </div>
 
           <props.search />
         </div>
 
         <Show when={catalog.categories.length > 0}>
-          <nav aria-label="Ангилал" class="no-scrollbar mt-5 flex gap-2 overflow-x-auto pb-1">
+          <nav aria-label="Ангилал" class="no-scrollbar mt-3.5 flex gap-2 overflow-x-auto pb-1">
             <a
               href="/"
               class={
@@ -205,7 +207,7 @@ export async function catalogFrame(input: CatalogFrameInput) {
         </Show>
 
         <Show when={catalog.brands.length > 0}>
-          <div class="no-scrollbar mt-2.5 flex gap-1.5 overflow-x-auto pb-1">
+          <div class="no-scrollbar mt-2 flex gap-1.5 overflow-x-auto pb-1">
             <For each={catalog.brands} keyed={(brand) => brand.id}>
               {(brand) => (
                 <a
@@ -224,6 +226,30 @@ export async function catalogFrame(input: CatalogFrameInput) {
         </Show>
 
         <props.results />
+
+        <div data-initial-catalog="true">
+          <Show
+            when={filteredProducts.length > 0}
+            fallback={
+              <div class="mt-8 rounded-2xl border border-line bg-surface px-6 py-12 text-center">
+                <p class="text-[15px] font-semibold text-ink">Илэрц олдсонгүй</p>
+                <p class="mt-1 text-[13px] text-ink-muted">
+                  Өөр түлхүүр үг эсвэл ангилал сонгож үзнэ үү.
+                </p>
+              </div>
+            }
+          >
+            <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+              <For each={filteredProducts} keyed={(product) => product.id}>
+                {(product, index) => (
+                  <StaticProductCard product={product()} eager={index() < 4}>
+                    <props.cardAction $key={product().id} product={toCartProductSeed(product())} />
+                  </StaticProductCard>
+                )}
+              </For>
+            </div>
+          </Show>
+        </div>
       </main>
 
       <StaticFooter config={catalog.storeConfig} />

@@ -1,8 +1,8 @@
 import { Show } from "solid-js";
 
-import { useCart } from "../cart";
-import type { CutoffConfig } from "../format";
-import { formatCutoffTime } from "../format";
+import { useCart } from "../lib/cart";
+import type { CutoffConfig } from "../lib/store-format";
+import { formatCutoffTime } from "../lib/store-format";
 
 export function Header(props: { config?: CutoffConfig; beforeCutoff?: boolean }) {
   const cart = useCart();

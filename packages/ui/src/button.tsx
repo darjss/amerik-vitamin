@@ -1,31 +1,26 @@
 import type { JSX } from "@solidjs/web";
 import { Button as SdkButton } from "@ui-sdk/solid/button";
-import * as Match from "effect/Match";
 
 import { cx } from "./cx";
 
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "outline" | "ok";
+const variantClassMap = {
+  primary: "btn-primary",
+  secondary: "btn-quiet",
+  ghost: "btn-ghost",
+  danger: "btn-bad",
+  outline: "btn-line",
+  ok: "btn-ok",
+} as const;
 
-export type ButtonSize = "sm" | "md" | "lg";
+const sizeClassMap = {
+  sm: "btn-sm",
+  md: "",
+  lg: "btn-lg",
+} as const;
 
-const variantClasses = (variant: ButtonVariant) =>
-  Match.value(variant).pipe(
-    Match.when("primary", () => "btn-primary"),
-    Match.when("secondary", () => "btn-quiet"),
-    Match.when("ghost", () => "btn-ghost"),
-    Match.when("danger", () => "btn-bad"),
-    Match.when("outline", () => "btn-line"),
-    Match.when("ok", () => "btn-ok"),
-    Match.exhaustive,
-  );
+export type ButtonVariant = keyof typeof variantClassMap;
 
-const sizeClasses = (size: ButtonSize) =>
-  Match.value(size).pipe(
-    Match.when("sm", () => "btn-sm"),
-    Match.when("md", () => ""),
-    Match.when("lg", () => "btn-lg"),
-    Match.exhaustive,
-  );
+export type ButtonSize = keyof typeof sizeClassMap;
 
 export const buttonClasses = (
   options: {
@@ -38,8 +33,8 @@ export const buttonClasses = (
 ) =>
   cx(
     "btn",
-    variantClasses(options.variant ?? "secondary"),
-    sizeClasses(options.size ?? "md"),
+    variantClassMap[options.variant ?? "secondary"],
+    sizeClassMap[options.size ?? "md"],
     options.wide && "w-full",
     options.icon && "btn-icon",
     options.round && "btn-round",

@@ -10,7 +10,6 @@
     "@solidjs/web": "catalog:",
     "@ui-sdk/core": "catalog:",
     "@ui-sdk/solid": "catalog:",
-    "effect": "catalog:",
     "solid-js": "catalog:"
   },
   "devDependencies": {

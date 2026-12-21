@@ -1,7 +1,8 @@
+import { money } from "@amerik/sdk/format";
 import { Show } from "solid-js";
 
-import type { CutoffConfig } from "../format";
-import { formatCutoffTime, money } from "../format";
+import type { CutoffConfig } from "../lib/store-format";
+import { formatCutoffTime } from "../lib/store-format";
 
 type FooterConfig = CutoffConfig & {
   readonly deliveryFee: number;

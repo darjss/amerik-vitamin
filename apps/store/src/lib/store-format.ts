@@ -2,15 +2,7 @@ import type { ProductForm, StoreConfigView } from "@amerik/contracts";
 
 const PHONE_PATTERN = /^[6-9]\d{7}$/u;
 
-const imageOrigin = "https://img.amerikvitamin.mn/";
-
-const thousands = (amount: number) => Math.round(amount).toLocaleString("en-US");
-
-export const money = (amount: number) => `${thousands(amount)}₮`;
-
-export const digitsOnly = (value: string) => value.replaceAll(/\D/gu, "");
-
-export const isValidPhone = (digits: string) => PHONE_PATTERN.test(digits);
+export const isValidPhone = (digitsValue: string) => PHONE_PATTERN.test(digitsValue);
 
 export const formText: Record<ProductForm, string> = {
   softgel: "Зөөлөн капсул",
@@ -25,21 +17,19 @@ export const formText: Record<ProductForm, string> = {
   other: "Бусад",
 };
 
-export const imageUrl = (url: string, width: number): string =>
-  url.startsWith(imageOrigin)
-    ? `${imageOrigin}cdn-cgi/image/width=${width},quality=82,format=auto/${url.slice(imageOrigin.length)}`
+export const storeImageUrl = (url: string, width: number): string =>
+  url.startsWith("https://img.amerikvitamin.mn/")
+    ? `https://img.amerikvitamin.mn/cdn-cgi/image/width=${width},quality=82,format=auto/${url.slice("https://img.amerikvitamin.mn/".length)}`
     : url.startsWith("/img/")
       ? import.meta.env.DEV
         ? url
         : `/cdn-cgi/image/width=${width},quality=82,format=auto${url}`
       : url;
 
-export const devImageFallback = (url: string) => url;
-
-export const imageSrcset = (url: string, baseWidth: number) =>
+export const storeImageSrcset = (url: string, baseWidth: number) =>
   url.startsWith("/img/")
     ? undefined
-    : [1, 2].map((density) => `${imageUrl(url, baseWidth * density)} ${density}x`).join(", ");
+    : [1, 2].map((density) => `${storeImageUrl(url, baseWidth * density)} ${density}x`).join(", ");
 
 export const bundleDiscountPct = (quantity: number, config: StoreConfigView) =>
   quantity >= 3 ? config.bundle3DiscountPct : quantity === 2 ? config.bundle2DiscountPct : 0;

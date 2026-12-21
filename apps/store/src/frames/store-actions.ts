@@ -17,7 +17,7 @@ import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
-import { ApiClient } from "../api/client";
+import { ApiClient } from "@amerik/sdk";
 import { runServerEffect, runServerExit } from "../api/server-rpc";
 import { isBeforeCutoffNow, isIsoExpiredNow, serverFailureText } from "./server-time";
 

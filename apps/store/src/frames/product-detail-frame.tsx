@@ -1,21 +1,19 @@
 "use server";
 
-import type {
-  ProductLabel,
-  StoreConfigView,
-  StoreProductCard,
-  StoreProductDetail,
-} from "@amerik/contracts";
+import type { ProductLabel, StoreConfigView, StoreProductDetail } from "@amerik/contracts";
+import { ApiClient } from "@amerik/sdk";
+import { money } from "@amerik/sdk/format";
 import { getRequestEvent } from "@solidjs/web";
 import type { Slot } from "@solidjs/web/frames/server";
 import * as Exit from "effect/Exit";
 import * as Match from "effect/Match";
 import { For, Show } from "solid-js";
 
-import { ApiClient } from "../api/client";
 import { runServerEffect, runServerExit } from "../api/server-rpc";
 import { SeoHead } from "../components/SeoHead";
-import { formText, money, productStockState, stockLabel } from "../format";
+import type { CartProductSeed } from "../lib/cart";
+import { toCartProductSeed } from "../lib/cart";
+import { formText, productStockState, stockLabel } from "../lib/store-format";
 import { StaticFooter, StaticProductCard } from "./frame-helpers";
 import { isBeforeCutoffNow } from "./server-time";
 
@@ -23,7 +21,7 @@ type ProductDetailFrameSlots = {
   header: Slot<{ config: StoreConfigView; beforeCutoff: boolean }>;
   gallery: Slot<{ images: ReadonlyArray<string>; alt: string; nameMn: string }>;
   buyBox: Slot<{ product: StoreProductDetail; config: StoreConfigView }>;
-  cardAction: Slot<{ product: StoreProductCard }>;
+  cardAction: Slot<{ product: CartProductSeed }>;
   cartDrawer: Slot<{ config: StoreConfigView }>;
   redirect: Slot<{ targetSlug: string }>;
   notFound: Slot;
@@ -301,11 +299,14 @@ export async function productDetailFrame(slug: string) {
                     <p class="mt-1 text-[13px] text-ink-muted">
                       Одоогоор бэлэн байгаа ижил төрлийн бүтээгдэхүүнүүд.
                     </p>
-                    <div class="mt-4 grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-4">
+                    <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
                       <For each={twins} keyed={(twin) => twin.id}>
                         {(twin) => (
                           <StaticProductCard product={twin()}>
-                            <props.cardAction $key={twin().id} product={twin()} />
+                            <props.cardAction
+                              $key={twin().id}
+                              product={toCartProductSeed(twin())}
+                            />
                           </StaticProductCard>
                         )}
                       </For>
@@ -336,11 +337,14 @@ export async function productDetailFrame(slug: string) {
                     <h2 class="text-[19px] font-bold tracking-tight text-ink">
                       Төстэй бүтээгдэхүүн
                     </h2>
-                    <div class="mt-4 grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-4">
+                    <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
                       <For each={twins} keyed={(twin) => twin.id}>
                         {(twin) => (
                           <StaticProductCard product={twin()}>
-                            <props.cardAction $key={twin().id} product={twin()} />
+                            <props.cardAction
+                              $key={twin().id}
+                              product={toCartProductSeed(twin())}
+                            />
                           </StaticProductCard>
                         )}
                       </For>

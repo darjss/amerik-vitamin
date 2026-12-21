@@ -18,7 +18,9 @@ import { Header } from "../../components/Header";
 import { type HandoffState, PayQPaySection } from "../../components/PayQPaySection";
 import { CatalogSkeleton, Problem } from "../../components/Problem";
 import { SeoHead } from "../../components/SeoHead";
-import { formatCutoffTime, money } from "../../format";
+import { money } from "@amerik/sdk/format";
+
+import { formatCutoffTime } from "../../lib/store-format";
 import { createQPayForLinkAction, resolvePaymentLinkAction } from "../../frames/store-actions";
 import { copyTextWithFallback } from "../../lib/clipboard";
 import { rankQPayApps } from "../../lib/mongolia";

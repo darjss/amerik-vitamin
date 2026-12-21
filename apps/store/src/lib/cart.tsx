@@ -1,10 +1,38 @@
-import type { ProductId, StoreConfigView, StoreProductCard } from "@amerik/contracts";
+import type { ProductId, StoreConfigView } from "@amerik/contracts";
 import { createContext, createStore, useContext } from "solid-js";
 
-import { bundleDiscountPct, bundleLineUnitPrice } from "./format";
+import { bundleDiscountPct, bundleLineUnitPrice } from "./store-format";
+
+export type CartProductSeed = {
+  readonly id: ProductId;
+  readonly slug: string;
+  readonly nameMn: string;
+  readonly brandName: string;
+  readonly price: number;
+  readonly stock: number | null;
+  readonly image: string | null;
+};
+
+export const toCartProductSeed = (product: {
+  readonly id: ProductId;
+  readonly slug: string;
+  readonly nameMn: string;
+  readonly brandName: string;
+  readonly price: number;
+  readonly stock: number | null;
+  readonly images: ReadonlyArray<string>;
+}): CartProductSeed => ({
+  id: product.id,
+  slug: product.slug,
+  nameMn: product.nameMn,
+  brandName: product.brandName,
+  price: product.price,
+  stock: product.stock,
+  image: product.images[0] ?? null,
+});
 
 type CartItem = {
-  product: StoreProductCard;
+  product: CartProductSeed;
   quantity: number;
 };
 
@@ -19,7 +47,7 @@ export const createCartState = () => {
     open: false,
   });
 
-  const addItem = (product: StoreProductCard, quantity = 1) => {
+  const addItem = (product: CartProductSeed, quantity = 1) => {
     setState((draft) => {
       const existing = draft.items.find((item) => item.product.id === product.id);
       const maxStock = product.stock === null ? 99 : Math.max(0, product.stock);

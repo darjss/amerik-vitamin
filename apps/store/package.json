@@ -12,10 +12,13 @@
   },
   "dependencies": {
     "@amerik/contracts": "workspace:*",
+    "@amerik/sdk": "workspace:*",
+    "@amerik/ui": "workspace:*",
     "@fontsource-variable/onest": "catalog:",
     "@solidjs/router": "catalog:",
     "@solidjs/web": "catalog:",
     "@tailwindcss/vite": "catalog:",
+    "@ui-sdk/core": "catalog:",
     "@unpic/core": "catalog:",
     "effect": "catalog:",
     "filesystem-routing": "catalog:",

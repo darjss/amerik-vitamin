@@ -7,7 +7,9 @@ import { Footer } from "../../components/Footer";
 import { Header } from "../../components/Header";
 import { CatalogSkeleton, Problem } from "../../components/Problem";
 import { SeoHead } from "../../components/SeoHead";
-import { formatCutoffTime, money } from "../../format";
+import { money } from "@amerik/sdk/format";
+
+import { formatCutoffTime } from "../../lib/store-format";
 import { resolvePaymentLinkAction } from "../../frames/store-actions";
 
 const TIMELINE_STEPS = [

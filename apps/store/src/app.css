@@ -1,13 +1,18 @@
+@import "@ui-sdk/core/layer.css";
 @import "tailwindcss";
+@source "../../packages/ui/src";
 @import "@fontsource-variable/onest/wght.css";
 
 @theme {
   --font-sans: "Onest Variable", "Onest", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --color-canvas: #f6f5f1;
   --color-surface: #ffffff;
+  --color-bg: #ffffff;
   --color-ink: #141413;
   --color-ink-muted: #666660;
+  --color-ink-2: #666660;
   --color-line: #e6e4dc;
+  --color-line-2: #d6d3c9;
   --color-accent: #14532d;
   --color-accent-hover: #166534;
   --color-accent-soft: #eef6f0;
@@ -60,4 +65,52 @@
 
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+.product-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 340px;
+}
+
+[data-searching="true"] [data-initial-catalog="true"] {
+  display: none;
+}
+
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--color-surface) 25%,
+    #eceae2 50%,
+    var(--color-surface) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.2s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+[data-slot="dialog-backdrop"] {
+  background-color: rgb(20 20 19 / 0.38);
+  transition: opacity 180ms ease;
+}
+
+[data-slot="dialog-backdrop"][data-open] {
+  opacity: 1;
+}
+
+[data-slot="dialog-content"] {
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms ease;
+}
+
+[data-slot="dialog-content"][data-open] {
+  opacity: 1;
 }
