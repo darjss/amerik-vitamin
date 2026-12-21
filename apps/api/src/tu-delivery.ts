@@ -230,12 +230,11 @@ export const tuConfig = Config.all({
   password: Config.Redacted("DELIVERY_PASSWORD"),
   sender: Config.Int("DELIVERY_SENDERID"),
   zones: Config.all({
-    green: Config.Int("DELIVERY_ZONE_GREEN"),
-    yellow: Config.Int("DELIVERY_ZONE_YELLOW"),
-    red: Config.Int("DELIVERY_ZONE_RED"),
-    aimag: Config.Int("DELIVERY_ZONE_AIMAG"),
+    green: Config.Int("DELIVERY_ZONE_GREEN").pipe(Config.withDefault(0)),
+    yellow: Config.Int("DELIVERY_ZONE_YELLOW").pipe(Config.withDefault(0)),
+    red: Config.Int("DELIVERY_ZONE_RED").pipe(Config.withDefault(0)),
+    aimag: Config.Int("DELIVERY_ZONE_AIMAG").pipe(Config.withDefault(0)),
   }),
-  webhookSecret: Config.Redacted("TU_WEBHOOK_SECRET"),
 });
 
 export const tuLayer = (config: Effect.Success<typeof tuConfig>) =>
