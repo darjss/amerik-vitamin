@@ -1,17 +1,8 @@
-import { IMAGE_HOST } from "@amerik/contracts";
 import type { ProductForm, StoreConfigView } from "@amerik/contracts";
-import { transformProps } from "@unpic/core";
-import * as Cause from "effect/Cause";
-import * as DateTime from "effect/DateTime";
-import * as Match from "effect/Match";
-import * as Option from "effect/Option";
-import * as Predicate from "effect/Predicate";
-
-const UB_ZONE = "Asia/Ulaanbaatar";
 
 const PHONE_PATTERN = /^[6-9]\d{7}$/u;
 
-const imageOrigin = `https://${IMAGE_HOST}/`;
+const imageOrigin = "https://img.amerikvitamin.mn/";
 
 const thousands = (amount: number) => Math.round(amount).toLocaleString("en-US");
 
@@ -34,15 +25,14 @@ export const formText: Record<ProductForm, string> = {
   other: "Бусад",
 };
 
-export const imageUrl = (url: string, width: number): string => {
-  const result = url.startsWith(imageOrigin)
+export const imageUrl = (url: string, width: number): string =>
+  url.startsWith(imageOrigin)
     ? `${imageOrigin}cdn-cgi/image/width=${width},quality=82,format=auto/${url.slice(imageOrigin.length)}`
     : url.startsWith("/img/")
-      ? `/cdn-cgi/image/width=${width},quality=82,format=auto${url}`
-      : transformProps({ src: url, width, aspectRatio: 1, layout: "constrained" }).src;
-
-  return result === undefined ? url : String(result);
-};
+      ? import.meta.env.DEV
+        ? url
+        : `/cdn-cgi/image/width=${width},quality=82,format=auto${url}`
+      : url;
 
 export const devImageFallback = (url: string) => url;
 
@@ -54,61 +44,51 @@ export const imageSrcset = (url: string, baseWidth: number) =>
 export const bundleDiscountPct = (quantity: number, config: StoreConfigView) =>
   quantity >= 3 ? config.bundle3DiscountPct : quantity === 2 ? config.bundle2DiscountPct : 0;
 
-export const roundTo50 = (amount: number) => Math.round(amount / 50) * 50;
+export const bundleLineUnitPrice = (
+  unitPrice: number,
+  quantity: number,
+  config: StoreConfigView,
+) => {
+  const discountPct = bundleDiscountPct(quantity, config);
+
+  return discountPct > 0 ? Math.round((unitPrice * (100 - discountPct)) / 100) : unitPrice;
+};
 
 export const bundleQuote = (unitPrice: number, quantity: number, config: StoreConfigView) => {
   const full = unitPrice * quantity;
   const discountPct = bundleDiscountPct(quantity, config);
-  const total = roundTo50(full * (1 - discountPct / 100));
+  const discountedUnit = bundleLineUnitPrice(unitPrice, quantity, config);
+  const total = discountedUnit * quantity;
   const saved = full - total;
 
-  return { full, total, saved, discountPct };
+  return { full, total, saved, discountPct, unitPrice: discountedUnit };
 };
 
-export const formatCutoffTime = (config: StoreConfigView) => {
+export type CutoffConfig = {
+  readonly cutoffHourUb: number;
+  readonly cutoffMinuteUb: number;
+};
+
+export const formatCutoffTime = (config: CutoffConfig) => {
   const hh = String(config.cutoffHourUb).padStart(2, "0");
   const mm = String(config.cutoffMinuteUb).padStart(2, "0");
 
   return `${hh}:${mm}`;
 };
 
-export const isBeforeCutoff = (config: StoreConfigView, now: Date) => {
-  const parts = DateTime.toParts(DateTime.makeZonedUnsafe(now, { timeZone: UB_ZONE }));
-  const nowMinutes = parts.hour * 60 + parts.minute;
-  const cutoffMinutes = config.cutoffHourUb * 60 + config.cutoffMinuteUb;
+export type StockState = "out" | "low" | "in";
 
-  return nowMinutes < cutoffMinutes;
+export const productStockState = (stock: number | null): StockState =>
+  stock !== null && stock <= 0 ? "out" : stock !== null && stock <= 3 ? "low" : "in";
+
+export const stockLabel = (stock: number | null) => {
+  const state = productStockState(stock);
+
+  return state === "out"
+    ? "Дууссан"
+    : state === "low"
+      ? `Сүүлийн ${stock ?? 0} ш`
+      : stock === null
+        ? "Бэлэн"
+        : `Бэлэн · ${stock} ш`;
 };
-
-export const productStockState = (stock: number | null) =>
-  stock !== null && stock <= 0
-    ? ("out" as const)
-    : stock !== null && stock <= 3
-      ? ("low" as const)
-      : ("in" as const);
-
-export const stockLabel = (stock: number | null) =>
-  Match.value(productStockState(stock)).pipe(
-    Match.when("out", () => "Дууссан"),
-    Match.when("low", () => `Сүүлийн ${stock ?? 0} ш`),
-    Match.when("in", () => (stock === null ? "Бэлэн" : `Бэлэн · ${stock} ш`)),
-    Match.exhaustive,
-  );
-
-export const failureText = (
-  cause: Cause.Cause<{ readonly _tag: string }>,
-  fallback = "Алдаа гарлаа. Дахин оролдоно уу.",
-) =>
-  Option.match(Cause.findErrorOption(cause), {
-    onNone: () => fallback,
-    onSome: (error) =>
-      Match.value(error).pipe(
-        Match.tag("StoreProductNotFound", () => "Бүтээгдэхүүн олдсонгүй."),
-        Match.tag("ProductUnavailable", () => "Энэ бүтээгдэхүүн одоогоор боломжгүй байна."),
-        Match.tag("RpcClientError", () => "Интернэт холболтоо шалгана уу."),
-        Match.orElse(() => fallback),
-      ),
-  });
-
-export const offline = (cause: Cause.Cause<{ readonly _tag: string }>) =>
-  Option.exists(Cause.findErrorOption(cause), Predicate.isTagged("RpcClientError"));

@@ -1,14 +1,11 @@
-import type { StoreConfigView } from "@amerik/contracts";
-import * as DateTime from "effect/DateTime";
-import { createMemo, Show } from "solid-js";
+import { Show } from "solid-js";
 
-import { runEffect } from "../api/solid-effect";
 import { useCart } from "../cart";
-import { formatCutoffTime, isBeforeCutoff } from "../format";
+import type { CutoffConfig } from "../format";
+import { formatCutoffTime } from "../format";
 
-export function Header(props: { config?: StoreConfigView }) {
+export function Header(props: { config?: CutoffConfig; beforeCutoff?: boolean }) {
   const cart = useCart();
-  const now = createMemo(() => runEffect(DateTime.nowAsDate));
 
   const bottleCount = () => cart.state.items.reduce((sum, item) => sum + item.quantity, 0);
 
@@ -27,21 +24,19 @@ export function Header(props: { config?: StoreConfigView }) {
         </a>
 
         <div class="flex shrink-0 items-center gap-2.5">
-          <Show when={props.config}>
-            {(config) => (
-              <span
-                class={
-                  isBeforeCutoff(config(), now())
-                    ? "hidden items-center gap-1.5 rounded-full border border-accent/25 bg-accent-soft px-2.5 py-1 text-[12px] font-medium text-accent sm:inline-flex"
-                    : "hidden items-center gap-1.5 rounded-full border border-line bg-canvas px-2.5 py-1 text-[12px] font-medium text-ink-muted sm:inline-flex"
-                }
-              >
-                <span class="h-1.5 w-1.5 rounded-full bg-current" />
-                {isBeforeCutoff(config(), now())
-                  ? `${formatCutoffTime(config())} хүртэл өнөөдөр хүргэнэ`
-                  : `${formatCutoffTime(config())} өнгөрсөн · маргааш хүргэнэ`}
-              </span>
-            )}
+          <Show when={props.config !== undefined && props.beforeCutoff !== undefined}>
+            <span
+              class={
+                props.beforeCutoff
+                  ? "hidden items-center gap-1.5 rounded-full border border-accent/25 bg-accent-soft px-2.5 py-1 text-[12px] font-medium text-accent sm:inline-flex"
+                  : "hidden items-center gap-1.5 rounded-full border border-line bg-canvas px-2.5 py-1 text-[12px] font-medium text-ink-muted sm:inline-flex"
+              }
+            >
+              <span class="h-1.5 w-1.5 rounded-full bg-current" />
+              {props.beforeCutoff
+                ? `${formatCutoffTime(props.config!)} хүртэл өнөөдөр хүргэнэ`
+                : `${formatCutoffTime(props.config!)} өнгөрсөн · маргааш хүргэнэ`}
+            </span>
           </Show>
 
           <button

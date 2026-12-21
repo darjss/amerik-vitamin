@@ -8,19 +8,45 @@ import * as RpcSerialization from "effect/rpc/RpcSerialization";
 
 import { ApiClient } from "./client";
 
-const workersModule = "cloudflare:workers";
+const rewriteToApiUrl = (input: RequestInfo | URL, apiUrl: string): RequestInfo | URL => {
+  const base = apiUrl.replace(/\/+$/u, "");
 
-const hasWorkerEnv = (value: unknown): value is { env: Cloudflare.Env } =>
-  Predicate.isObject(value) && "env" in value;
+  const target = (raw: string) => {
+    const parsed = new URL(raw, "http://api");
 
-const bindingFetch: typeof globalThis.fetch = async (input, init) => {
-  const workers: unknown = await import(workersModule);
+    return `${base}${parsed.pathname}${parsed.search}`;
+  };
 
-  const env = hasWorkerEnv(workers)
-    ? workers.env
-    : await Promise.reject(new TypeError("cloudflare:workers did not expose env"));
+  return input instanceof Request
+    ? new Request(target(input.url), input)
+    : input instanceof URL
+      ? new URL(target(input.toString()))
+      : target(input);
+};
 
-  return await env.API.fetch(input, init);
+const devApiUrl = () => {
+  const candidate: unknown = import.meta.env.DEV ? import.meta.env.VITE_API_URL : undefined;
+
+  return Predicate.isString(candidate) && candidate.length > 0 ? candidate : undefined;
+};
+
+const loadWorkerEnv = async (): Promise<Cloudflare.Env> => (await import("cloudflare:workers")).env;
+
+export const fetchApi: typeof globalThis.fetch = async (input, init) => {
+  const localDevUrl = devApiUrl();
+
+  const resolved =
+    localDevUrl !== undefined
+      ? await globalThis.fetch(rewriteToApiUrl(input, localDevUrl), init)
+      : await loadWorkerEnv().then(async (env) =>
+          env.API !== undefined
+            ? await env.API.fetch(input, init)
+            : Predicate.isString(env.API_URL) && env.API_URL.length > 0
+              ? await globalThis.fetch(rewriteToApiUrl(input, env.API_URL), init)
+              : await Promise.reject(new TypeError("API service binding is not configured")),
+        );
+
+  return resolved;
 };
 
 export const serverLayer = Layer.mergeAll(
@@ -32,5 +58,5 @@ export const serverLayer = Layer.mergeAll(
       }).pipe(Layer.provide([RpcSerialization.layerJson, FetchHttpClient.layer])),
     ),
   ),
-  Layer.succeed(FetchHttpClient.Fetch, bindingFetch),
+  Layer.succeed(FetchHttpClient.Fetch, fetchApi),
 );

@@ -20,6 +20,7 @@ export default defineConfig({
     solid({
       extensions: [".jsx", ".tsx"],
       ssr: true,
+      serverFunctions: { components: true, devMiddleware: false },
       start: { middleware: "./src/middleware.ts", renderMode: "async" },
     }),
     fileRoutes({ httpMethods: true, types: true }),
