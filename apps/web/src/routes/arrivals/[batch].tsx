@@ -180,7 +180,10 @@ export default function BatchPage() {
 
                         return current.product === null
                           ? undefined
-                          : applySuggestedPrice({ ...current, product: current.product }, suggested);
+                          : applySuggestedPrice(
+                              { ...current, product: current.product },
+                              suggested,
+                            );
                       }}
                     />
                   )}

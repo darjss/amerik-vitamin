@@ -99,8 +99,7 @@ export default function CockpitPage() {
   const lowRunway = createMemo(() =>
     activeProducts()
       .filter(
-        (product) =>
-          product.stock !== null && product.stock <= LOW_STOCK && product.sold30 > 0,
+        (product) => product.stock !== null && product.stock <= LOW_STOCK && product.sold30 > 0,
       )
       .sort(
         (a, b) =>
@@ -258,9 +257,7 @@ export default function CockpitPage() {
                 <div class="num mt-1.5 text-[26px] leading-none font-bold tracking-tight text-bad">
                   {money(home().codToCollect)}
                 </div>
-                <div class="num mt-2 text-[12.5px] text-ink-3">
-                  {home().codOrders} COD илгээмж
-                </div>
+                <div class="num mt-2 text-[12.5px] text-ink-3">{home().codOrders} COD илгээмж</div>
               </div>
 
               <div class="card pad">
@@ -399,9 +396,7 @@ export default function CockpitPage() {
                   <Show
                     when={openBatches().length > 0}
                     fallback={
-                      <p class="hair-t px-pad py-4 text-[14px] text-ink-3">
-                        Тоолоогүй ачаа алга.
-                      </p>
+                      <p class="hair-t px-pad py-4 text-[14px] text-ink-3">Тоолоогүй ачаа алга.</p>
                     }
                   >
                     <div class="divide hair-t">
@@ -422,9 +417,7 @@ export default function CockpitPage() {
                                   {dayRange(batch().from, batch().to)}
                                 </b>
                                 <span
-                                  class={cx(
-                                    "num ml-auto text-[13.5px] font-semibold text-ink-2",
-                                  )}
+                                  class={cx("num ml-auto text-[13.5px] font-semibold text-ink-2")}
                                 >
                                   {batch().received} / {batch().ordered} ш
                                 </span>

@@ -90,17 +90,11 @@ function Row(props: { batch: Batch }) {
     >
       <div class="flex items-center gap-2">
         <b class="num text-[16px] font-bold">{dayRange(props.batch.from, props.batch.to)}</b>
-        <Show
-          when={props.batch.open > 0}
-          fallback={<Pill tone="ok">Нөөцөд орсон</Pill>}
-        >
+        <Show when={props.batch.open > 0} fallback={<Pill tone="ok">Нөөцөд орсон</Pill>}>
           <Pill tone="accent">{props.batch.open} ш үлдсэн</Pill>
         </Show>
         <span
-          class={cx(
-            "num ml-auto text-[14px] font-semibold",
-            complete() ? "text-ok" : "text-ink",
-          )}
+          class={cx("num ml-auto text-[14px] font-semibold", complete() ? "text-ok" : "text-ink")}
         >
           {props.batch.received} / {props.batch.ordered} ш
         </span>

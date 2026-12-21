@@ -41,9 +41,11 @@ export default function CountPage() {
   const [filterOverride, setFilterOverride] = createSignal<Filter>();
 
   const active = createMemo(() => products().filter((product) => product.archivedAt === null));
+
   const countedCount = createMemo(
     () => active().filter((product) => product.stock !== null).length,
   );
+
   const ratio = () => (active().length > 0 ? countedCount() / active().length : 0);
   const complete = () => active().length > 0 && countedCount() >= active().length;
 
@@ -53,8 +55,7 @@ export default function CountPage() {
     drafts[product.id] !== undefined && drafts[product.id] !== product.stock;
 
   const activeFilter = (): Filter =>
-    filterOverride() ??
-    (active().some((product) => product.stock === null) ? "uncounted" : "all");
+    filterOverride() ?? (active().some((product) => product.stock === null) ? "uncounted" : "all");
 
   const searched = createMemo(() => active().filter((product) => matches(product, query())));
 
@@ -66,15 +67,15 @@ export default function CountPage() {
 
   const shown = createMemo(() => {
     const current = activeFilter();
+    const items = searched();
+    const diffItems = items.filter(isDiff);
 
     return query().trim().length > 0
-      ? searched()
+      ? items
       : Match.value(current).pipe(
-          Match.when("uncounted", () =>
-            searched().filter((product) => product.stock === null),
-          ),
-          Match.when("diff", () => searched().filter(isDiff)),
-          Match.orElse(() => searched()),
+          Match.when("uncounted", () => items.filter((product) => product.stock === null)),
+          Match.when("diff", () => diffItems),
+          Match.orElse(() => items),
         );
   });
 
@@ -85,9 +86,7 @@ export default function CountPage() {
     setFailed(undefined);
 
     void write(
-      ApiClient.use((api) =>
-        api.countStock({ productId: product.id, counted, note: "Тооллого" }),
-      ),
+      ApiClient.use((api) => api.countStock({ productId: product.id, counted, note: "Тооллого" })),
       () => {
         setDrafts((draft) => {
           delete draft[product.id];
@@ -152,9 +151,7 @@ export default function CountPage() {
                 <div class="card">
                   <EmptyState
                     title={
-                      activeFilter() === "uncounted"
-                        ? "Бүх бараа тоологдсон"
-                        : "Бараа олдсонгүй"
+                      activeFilter() === "uncounted" ? "Бүх бараа тоологдсон" : "Бараа олдсонгүй"
                     }
                   />
                 </div>
@@ -237,7 +234,10 @@ function CountRow(props: {
           <button
             type="button"
             disabled={props.busy}
-            class={cx("btn btn-sm", props.changed || props.product.stock === null ? "btn-primary" : "btn-quiet")}
+            class={cx(
+              "btn btn-sm",
+              props.changed || props.product.stock === null ? "btn-primary" : "btn-quiet",
+            )}
             onClick={() => props.onSave()}
           >
             <CheckIcon class="size-4" />
