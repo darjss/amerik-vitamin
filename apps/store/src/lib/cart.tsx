@@ -1,7 +1,17 @@
 import type { ProductId, StoreConfigView } from "@amerik/contracts";
-import { createContext, createStore, useContext } from "solid-js";
+import { isServer } from "@solidjs/web";
+import {
+  createContext,
+  createEffect,
+  createSignal,
+  createStore,
+  onSettled,
+  useContext,
+} from "solid-js";
 
 import { bundleDiscountPct, bundleLineUnitPrice } from "./store-format";
+
+const CART_STORAGE_KEY = "amerik.store.cart.v1";
 
 export type CartProductSeed = {
   readonly id: ProductId;
@@ -41,11 +51,156 @@ type CartState = {
   open: boolean;
 };
 
+type JsonPrimitive = string | number | boolean | null;
+
+type JsonValue = JsonPrimitive | Array<JsonValue> | { [key: string]: JsonValue };
+
+const toEntryMap = (value: JsonValue | undefined) =>
+  value !== null &&
+  value !== undefined &&
+  !Array.isArray(value) &&
+  Object.getPrototypeOf(value) === Object.prototype
+    ? new Map<string, JsonValue>(Object.entries(value))
+    : undefined;
+
+const readString = (map: Map<string, JsonValue>, key: string) => {
+  const value = map.get(key);
+
+  return value !== null && value !== undefined && value.constructor === String
+    ? (value as string)
+    : undefined;
+};
+
+const readNullableString = (map: Map<string, JsonValue>, key: string) => {
+  const value = map.get(key);
+
+  return value === null
+    ? null
+    : value !== undefined && value.constructor === String
+      ? (value as string)
+      : undefined;
+};
+
+const readFiniteNumber = (map: Map<string, JsonValue>, key: string) => {
+  const value = map.get(key);
+
+  return Number.isFinite(value) ? Number(value) : undefined;
+};
+
+const readNullableFiniteNumber = (map: Map<string, JsonValue>, key: string) => {
+  const value = map.get(key);
+
+  return value === null ? null : Number.isFinite(value) ? Number(value) : undefined;
+};
+
+const decodeCartProductSeed = (value: JsonValue | undefined): CartProductSeed | undefined => {
+  const map = toEntryMap(value);
+  const id = map ? readString(map, "id") : undefined;
+  const slug = map ? readString(map, "slug") : undefined;
+  const nameMn = map ? readString(map, "nameMn") : undefined;
+  const brandName = map ? readString(map, "brandName") : undefined;
+  const price = map ? readFiniteNumber(map, "price") : undefined;
+  const stock = map ? readNullableFiniteNumber(map, "stock") : undefined;
+  const image = map ? readNullableString(map, "image") : undefined;
+
+  return id !== undefined &&
+    id.length > 0 &&
+    slug !== undefined &&
+    nameMn !== undefined &&
+    brandName !== undefined &&
+    price !== undefined &&
+    stock !== undefined &&
+    image !== undefined
+    ? {
+        id: id as ProductId,
+        slug,
+        nameMn,
+        brandName,
+        price,
+        stock,
+        image,
+      }
+    : undefined;
+};
+
+export const parseCartProductSeedJson = (raw: string): CartProductSeed | undefined => {
+  try {
+    const parsed: JsonValue = JSON.parse(raw);
+
+    return decodeCartProductSeed(parsed);
+  } catch {
+    return undefined;
+  }
+};
+
+const decodeCartItem = (value: JsonValue | undefined): CartItem | undefined => {
+  const map = toEntryMap(value);
+  const product = map ? decodeCartProductSeed(map.get("product")) : undefined;
+  const quantity = map ? readFiniteNumber(map, "quantity") : undefined;
+
+  return product !== undefined &&
+    quantity !== undefined &&
+    Number.isInteger(quantity) &&
+    quantity > 0
+    ? { product, quantity }
+    : undefined;
+};
+
+const readStoredCart = (): Array<CartItem> => {
+  try {
+    const raw = isServer ? null : window.localStorage.getItem(CART_STORAGE_KEY);
+    const parsed: JsonValue = raw ? JSON.parse(raw) : [];
+
+    return Array.isArray(parsed)
+      ? parsed.flatMap((entry) => {
+          const item = decodeCartItem(entry);
+
+          return item ? [item] : [];
+        })
+      : [];
+  } catch {
+    return [];
+  }
+};
+
+const writeStoredCart = (serialized: string) => {
+  try {
+    const _saved = isServer ? undefined : window.localStorage.setItem(CART_STORAGE_KEY, serialized);
+  } catch {
+    return;
+  }
+};
+
 export const createCartState = () => {
   const [state, setState] = createStore<CartState>({
     items: [],
     open: false,
   });
+
+  const [hydrated, setHydrated] = createSignal(false);
+
+  onSettled(() => {
+    const stored = readStoredCart();
+
+    const _restored =
+      stored.length > 0
+        ? setState((draft) => {
+            draft.items = stored;
+          })
+        : undefined;
+
+    setHydrated(true);
+  });
+
+  createEffect(
+    () => ({
+      ready: hydrated(),
+      serialized: JSON.stringify(state.items),
+    }),
+    (next) => {
+      const _saved = next.ready ? writeStoredCart(next.serialized) : undefined;
+    },
+  );
 
   const addItem = (product: CartProductSeed, quantity = 1) => {
     setState((draft) => {

@@ -3,8 +3,19 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./badge": "./src/badge.tsx",
+    "./button": "./src/button.tsx",
+    "./cx": "./src/cx.ts",
+    "./dialog": "./src/dialog.tsx",
+    "./feedback": "./src/feedback.tsx",
+    "./image": "./src/image.tsx",
+    "./select": "./src/select.tsx",
+    "./stepper": "./src/stepper.tsx",
+    "./tabs": "./src/tabs.tsx",
+    "./toggle": "./src/toggle.tsx"
   },
   "dependencies": {
     "@solidjs/web": "catalog:",

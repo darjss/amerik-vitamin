@@ -6,6 +6,7 @@ import type { JSX } from "@solidjs/web";
 
 import { Show } from "solid-js";
 
+import { toCartProductSeed } from "../lib/cart";
 import { formatCutoffTime, formText, productStockState, stockLabel } from "../lib/store-format";
 
 const imageOrigin = `https://${IMAGE_HOST}/`;
@@ -147,7 +148,15 @@ export function StaticProductCard(props: {
               </a>
             }
           >
-            {props.children}
+            {props.children ?? (
+              <button
+                type="button"
+                data-cart-seed={JSON.stringify(toCartProductSeed(props.product))}
+                class="inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-full bg-ink px-2.5 text-[12px] font-semibold text-surface transition hover:bg-ink/85 active:scale-[0.97] sm:px-3"
+              >
+                + Сагс
+              </button>
+            )}
           </Show>
         </div>
       </div>

@@ -1,6 +1,6 @@
 import type { StoreConfigView } from "@amerik/contracts";
 import { money } from "@amerik/sdk/format";
-import { Drawer } from "@amerik/ui";
+import { Drawer } from "@amerik/ui/dialog";
 import { For, Show } from "solid-js";
 
 import { useCart } from "../lib/cart";

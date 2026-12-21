@@ -1,4 +1,4 @@
-import { Skeleton } from "@amerik/ui";
+import { Skeleton } from "@amerik/ui/feedback";
 
 export function Problem(props: { message?: string }) {
   return (

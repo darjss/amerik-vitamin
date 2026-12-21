@@ -7,8 +7,6 @@ import { For, Show } from "solid-js";
 
 import { runServerEffect } from "../api/server-rpc";
 import { SeoHead } from "../components/SeoHead";
-import type { CartProductSeed } from "../lib/cart";
-import { toCartProductSeed } from "../lib/cart";
 import { StaticFooter, StaticProductCard } from "./frame-helpers";
 import { isBeforeCutoffNow } from "./server-time";
 
@@ -29,12 +27,10 @@ type CatalogFrameSlots = {
   header: Slot<{ config: StoreConfigView; beforeCutoff: boolean }>;
   search: Slot;
   results: Slot;
-  cardAction: Slot<{ product: CartProductSeed }>;
   cartDrawer: Slot<{ config: StoreConfigView }>;
 };
 
 type CatalogResultsFrameSlots = {
-  cardAction: Slot<{ product: CartProductSeed }>;
   clearSearch: Slot;
 };
 
@@ -100,11 +96,7 @@ export async function catalogResultsFrame(input: CatalogResultsFrameInput) {
     >
       <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
         <For each={filteredProducts} keyed={(product) => product.id}>
-          {(product, index) => (
-            <StaticProductCard product={product()} eager={index() < 4}>
-              <props.cardAction $key={product().id} product={toCartProductSeed(product())} />
-            </StaticProductCard>
-          )}
+          {(product, index) => <StaticProductCard product={product()} eager={index() < 4} />}
         </For>
       </div>
     </Show>
@@ -241,11 +233,7 @@ export async function catalogFrame(input: CatalogFrameInput) {
           >
             <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
               <For each={filteredProducts} keyed={(product) => product.id}>
-                {(product, index) => (
-                  <StaticProductCard product={product()} eager={index() < 4}>
-                    <props.cardAction $key={product().id} product={toCartProductSeed(product())} />
-                  </StaticProductCard>
-                )}
+                {(product, index) => <StaticProductCard product={product()} eager={index() < 4} />}
               </For>
             </div>
           </Show>
