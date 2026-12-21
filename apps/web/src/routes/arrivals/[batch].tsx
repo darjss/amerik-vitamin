@@ -18,15 +18,14 @@ import PackageIcon from "~icons/ph/package";
 import PlusIcon from "~icons/ph/plus-bold";
 import TagIcon from "~icons/ph/tag";
 
-import { ApiClient } from "../../api/client";
-import { createWrite, runEffect } from "../../api/solid-effect";
-import { NavBar, Tab, Tabs } from "../../bars";
-import { dayRange, dollars, money } from "../../format";
-import { Tile } from "../../photos";
-import { Stepper } from "../../products";
-import { ListSkeleton } from "../../skeletons";
-import { button, cx } from "../../styles";
-import { EmptyState, Failed, Pill, Problem, SaveButton, Sheet } from "../../ui";
+import { ApiClient, createWrite, dayRange, dollars, money, runEffect } from "@amerik/sdk";
+
+import { NavBar, Tab, Tabs } from "../../components/Bars";
+import { Tile } from "../../components/Photos";
+import { ListSkeleton } from "../../components/Skeletons";
+import { Drawer, EmptyState, Failed, Pill, Problem, SaveButton } from "../../components/Ui";
+import { Stepper } from "../../features/products/ProductsView";
+import { button, cx } from "../../lib/styles";
 
 type Line = BatchProduct;
 
@@ -412,7 +411,7 @@ function PricesSheet(props: {
   onSave: (changes: ReadonlyArray<{ productId: ProductId; price: number }>) => void;
 }) {
   return (
-    <Sheet
+    <Drawer
       open={props.open}
       title="Үнэ"
       prompt="Санал нь Amazon-ы үнээс бодсон. 5,000₮-өөр алхана."
@@ -421,7 +420,7 @@ function PricesSheet(props: {
       <Show when={props.open}>
         <PriceList {...props} />
       </Show>
-    </Sheet>
+    </Drawer>
   );
 }
 

@@ -21,15 +21,18 @@ export const money = (amount: number) => `${thousands(amount)}₮`;
 
 const imageOrigin = `https://${IMAGE_HOST}/`;
 
-export const sized = (url: string, width: number) =>
+export const imageUrl = (url: string, width: number) =>
   url.startsWith(imageOrigin)
     ? `${imageOrigin}cdn-cgi/image/width=${width},format=auto,quality=80/${url.slice(imageOrigin.length)}`
     : url;
 
-export const srcset = (url: string, width: number) =>
-  [1, 2, 3].map((density) => `${sized(url, width * density)} ${density}x`).join(", ");
+export const imageSrcset = (url: string, width: number) =>
+  [1, 2, 3].map((density) => `${imageUrl(url, width * density)} ${density}x`).join(", ");
 
-export const phone = (digits: string) => digits.replace(/^(\d{4})(\d{4})$/u, "$1 $2");
+export const devImageFallback = (url: string) =>
+  url.startsWith(imageOrigin) ? `/img/${url.slice(imageOrigin.length)}` : url;
+
+export const phone = (digitsValue: string) => digitsValue.replace(/^(\d{4})(\d{4})$/u, "$1 $2");
 
 export const digits = (text: string) => text.replaceAll(/\D/gu, "");
 

@@ -8,15 +8,14 @@ import PackageIcon from "~icons/ph/package-bold";
 import TruckIcon from "~icons/ph/truck-bold";
 import WarningIcon from "~icons/ph/warning-circle-fill";
 
-import { ApiClient } from "../api/client";
-import { runEffect } from "../api/solid-effect";
-import { dayRange, money } from "../format";
-import { Tile } from "../photos";
-import { marginLabel } from "../products";
-import { PageHead } from "../shell";
-import { HomeSkeleton } from "../skeletons";
-import { cx } from "../styles";
-import { Pill, Problem } from "../ui";
+import { ApiClient, dayRange, money, runEffect } from "@amerik/sdk";
+
+import { Tile } from "../components/Photos";
+import { PageHead } from "../components/Shell";
+import { HomeSkeleton } from "../components/Skeletons";
+import { Pill, Problem } from "../components/Ui";
+import { marginLabel } from "../features/products/ProductsView";
+import { cx } from "../lib/styles";
 
 const runwayDays = (stock: number, sold30: number) =>
   sold30 <= 0 ? null : Math.max(0, Math.round((stock / sold30) * 30));

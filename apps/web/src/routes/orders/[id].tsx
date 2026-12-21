@@ -22,10 +22,12 @@ import LinkIcon from "~icons/ph/link-bold";
 import PhoneIcon from "~icons/ph/phone-fill";
 import WarningIcon from "~icons/ph/warning-circle-fill";
 
-import { ApiClient } from "../../api/client";
-import { createWrite, runEffect } from "../../api/solid-effect";
-import { NavBar } from "../../bars";
-import { clock, dayTitle, money, phone } from "../../format";
+import { ApiClient, clock, createWrite, dayTitle, money, phone, runEffect } from "@amerik/sdk";
+
+import { NavBar } from "../../components/Bars";
+import { Tile } from "../../components/Photos";
+import { DetailSkeleton } from "../../components/Skeletons";
+import { createCopied, Dock, Drawer, Failed, Pill, Problem } from "../../components/Ui";
 import {
   EditSheet,
   HeldSteps,
@@ -34,12 +36,9 @@ import {
   PaySheet,
   StepButton,
   Stepper,
-} from "../../orders";
-import { Tile } from "../../photos";
-import { DetailSkeleton } from "../../skeletons";
-import { button, cx, round } from "../../styles";
-import { createCopied, Dock, Failed, Pill, Problem, Sheet } from "../../ui";
-import { methodText, sourceText, statusText } from "../../words";
+} from "../../features/orders/OrdersView";
+import { button, cx, round } from "../../lib/styles";
+import { methodText, sourceText, statusText } from "../../lib/words";
 
 type SheetKind = "menu" | "pay" | "edit" | "cancel";
 
@@ -173,7 +172,7 @@ export default function OrderPage() {
               </Dock>
             </Show>
 
-            <Sheet open={sheet() === "menu"} title={`#${order().number}`} onClose={close}>
+            <Drawer open={sheet() === "menu"} title={`#${order().number}`} onClose={close}>
               <div class="grid gap-2.5">
                 <button
                   type="button"
@@ -193,7 +192,7 @@ export default function OrderPage() {
                   </button>
                 </Show>
               </div>
-            </Sheet>
+            </Drawer>
 
             <PaySheet
               open={sheet() === "pay"}
@@ -454,7 +453,7 @@ function CancelSheet(props: {
   onCancel: () => void;
 }) {
   return (
-    <Sheet open={props.open} title="Захиалга цуцлах уу?" onClose={props.onClose}>
+    <Drawer open={props.open} title="Захиалга цуцлах уу?" onClose={props.onClose}>
       <p class="pb-4 text-[14px] text-ink-2">
         Цуцалсан захиалгыг буцааж сэргээх боломжгүй. Төлсөн мөнгийг өөрөө буцааж өгнө.
       </p>
@@ -472,6 +471,6 @@ function CancelSheet(props: {
           Цуцлах
         </button>
       </div>
-    </Sheet>
+    </Drawer>
   );
 }

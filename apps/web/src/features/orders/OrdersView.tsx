@@ -23,12 +23,19 @@ import CheckCircleIcon from "~icons/ph/check-circle-fill";
 import MoneyIcon from "~icons/ph/money";
 import TruckIcon from "~icons/ph/truck-bold";
 
-import { ApiClient } from "./api/client";
-import { RuntimeContext } from "./api/solid-effect";
-import { digits, failureText, money, offline, thousands } from "./format";
-import { button, cx } from "./styles";
-import { Pill, SaveButton, Segmented, Sheet } from "./ui";
-import { methodText } from "./words";
+import {
+  ApiClient,
+  digits,
+  failureText,
+  money,
+  offline,
+  RuntimeContext,
+  thousands,
+} from "@amerik/sdk";
+
+import { button, cx } from "../../lib/styles";
+import { Drawer, Pill, SaveButton, Segmented } from "../../components/Ui";
+import { methodText } from "../../lib/words";
 
 export const nextStep = (order: { status: OrderStatus; terms: PaymentTerms }) =>
   order.status === "paid" ||
@@ -263,7 +270,7 @@ export function PaySheet(props: {
   const amount = () => Number(digits(typed() ?? String(props.balance)));
 
   return (
-    <Sheet open={props.open} title="Мөнгө авсан" onClose={() => props.onClose()}>
+    <Drawer open={props.open} title="Мөнгө авсан" onClose={() => props.onClose()}>
       <Segmented
         options={[
           ["cash", methodText.cash, MoneyIcon],
@@ -288,7 +295,7 @@ export function PaySheet(props: {
       >
         {money(amount())} бүртгэх
       </SaveButton>
-    </Sheet>
+    </Drawer>
   );
 }
 
@@ -304,7 +311,7 @@ export function EditSheet(props: {
   const [notes, setNotes] = createSignal<string>();
 
   return (
-    <Sheet open={props.open} title="Хаяг, тэмдэглэл" onClose={() => props.onClose()}>
+    <Drawer open={props.open} title="Хаяг, тэмдэглэл" onClose={() => props.onClose()}>
       <label class="block pb-3.5">
         <span class="label mb-1.5 block">Хаяг</span>
         <textarea
@@ -331,6 +338,6 @@ export function EditSheet(props: {
       >
         Хадгалах
       </SaveButton>
-    </Sheet>
+    </Drawer>
   );
 }

@@ -8,16 +8,16 @@ import CheckIcon from "~icons/ph/check-bold";
 import ShoppingBagIcon from "~icons/ph/shopping-bag-open-bold";
 import WarningIcon from "~icons/ph/warning-circle-fill";
 
-import { ApiClient } from "../api/client";
-import { createWrite, runEffect } from "../api/solid-effect";
-import { money, phone } from "../format";
-import { DispatchStep, isTuEligible } from "../pack-dispatch";
-import type { QueueOrder } from "../pack-dispatch";
-import { Tile } from "../photos";
-import { PageHead } from "../shell";
-import { ListSkeleton } from "../skeletons";
-import { cx } from "../styles";
-import { EmptyState, Failed, Pill, Problem } from "../ui";
+import { ApiClient, createWrite, money, phone, runEffect } from "@amerik/sdk";
+import { ProgressBar, Tab, TabList, Tabs } from "@amerik/ui";
+
+import { Tile } from "../components/Photos";
+import { PageHead } from "../components/Shell";
+import { ListSkeleton } from "../components/Skeletons";
+import { EmptyState, Failed, Pill, Problem } from "../components/Ui";
+import { DispatchStep, isTuEligible } from "../features/pack/PackDispatch";
+import type { QueueOrder } from "../features/pack/PackDispatch";
+import { cx } from "../lib/styles";
 
 type Step = "pick" | "bag" | "send";
 
@@ -164,35 +164,22 @@ export default function PackPage() {
         }
       >
         <div class="mt-2 lg:mt-4">
-          <div class="seg seg-full lg:w-auto" role="tablist" aria-label="Савлах алхам">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={step() === "pick" ? "true" : "false"}
-              onClick={() => setStep("pick")}
-            >
-              1 · Авах
-              <span class="seg-n num">{unpickedCount()}</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={step() === "bag" ? "true" : "false"}
-              onClick={() => setStep("bag")}
-            >
-              2 · Уутлах
-              <span class="seg-n num">{toPack().length}</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={step() === "send" ? "true" : "false"}
-              onClick={() => setStep("send")}
-            >
-              3 · Илгээх
-              <span class="seg-n num">{readyOrders().length}</span>
-            </button>
-          </div>
+          <Tabs value={step()} onChange={setStep}>
+            <TabList label="Савлах алхам">
+              <Tab value="pick">
+                1 · Авах
+                <span class="seg-n num">{unpickedCount()}</span>
+              </Tab>
+              <Tab value="bag">
+                2 · Уутлах
+                <span class="seg-n num">{toPack().length}</span>
+              </Tab>
+              <Tab value="send">
+                3 · Илгээх
+                <span class="seg-n num">{readyOrders().length}</span>
+              </Tab>
+            </TabList>
+          </Tabs>
         </div>
       </PageHead>
 
@@ -345,11 +332,12 @@ function ShelfStep(props: {
               {props.rows.length} төрөл · {props.orderCount} захиалга
             </span>
           </div>
-          <div class="meter mt-2.5" data-full={full() ? "" : undefined}>
-            <i
-              style={{ transform: `scaleX(${totalUnits() ? pickedUnits() / totalUnits() : 0})` }}
-            />
-          </div>
+          <ProgressBar
+            value={pickedUnits()}
+            max={totalUnits() || 1}
+            aria-label="Сав авсан явц"
+            class="mt-2.5"
+          />
         </div>
 
         <div class="divide hair-t">

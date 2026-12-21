@@ -6,12 +6,20 @@ import { createSignal, createStore, For, Show, snapshot, untrack } from "solid-j
 import CaretRightIcon from "~icons/ph/caret-right-bold";
 import CloseIcon from "~icons/ph/x-bold";
 
-import { ApiClient } from "./api/client";
-import { createWrite } from "./api/solid-effect";
-import { digits, dollars, money, sized, srcset, thousands } from "./format";
-import { FactsTable } from "./products";
-import { Dock, Note, SaveButton } from "./ui";
-import { formText } from "./words";
+import {
+  ApiClient,
+  createWrite,
+  digits,
+  dollars,
+  imageSrcset,
+  imageUrl,
+  money,
+  thousands,
+} from "@amerik/sdk";
+
+import { Dock, Note, SaveButton } from "../../components/Ui";
+import { formText } from "../../lib/words";
+import { FactsTable } from "./ProductsView";
 
 const optionalInt = (text: string) => (digits(text) === "" ? null : Number(digits(text)));
 
@@ -190,8 +198,8 @@ export function DraftForm(props: {
             {(src, index) => (
               <div class="card relative size-[132px] flex-none bg-white p-2.5">
                 <img
-                  src={sized(src, 264)}
-                  srcset={srcset(src, 132)}
+                  src={imageUrl(src, 264)}
+                  srcset={imageSrcset(src, 132)}
                   alt=""
                   decoding="async"
                   class="h-full w-full object-contain"

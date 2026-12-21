@@ -1,10 +1,11 @@
 import type { ProductRow } from "@amerik/contracts";
+import { money } from "@amerik/sdk";
+import { Stepper } from "@amerik/ui";
 import { For, Show } from "solid-js";
 import MinusIcon from "~icons/ph/minus-bold";
 import PlusIcon from "~icons/ph/plus-bold";
 
-import { money } from "./format";
-import { Tile } from "./photos";
+import { Tile } from "./Photos";
 
 export function Cart(props: {
   lines: ReadonlyArray<{ product: ProductRow; quantity: number }>;
@@ -33,23 +34,14 @@ export function Cart(props: {
                     {money(line().product.price * line().quantity)}
                   </div>
                 </div>
-                <div class="stepper stepper-sm">
-                  <button
-                    type="button"
-                    aria-label="Хасах"
-                    onClick={() => props.onAdd(line().product, -1)}
-                  >
-                    <MinusIcon class="size-4" />
-                  </button>
-                  <span class="v num">{line().quantity}</span>
-                  <button
-                    type="button"
-                    aria-label="Нэмэх"
-                    onClick={() => props.onAdd(line().product, 1)}
-                  >
-                    <PlusIcon class="size-4" />
-                  </button>
-                </div>
+                <Stepper
+                  size="sm"
+                  value={line().quantity}
+                  onDecrement={() => props.onAdd(line().product, -1)}
+                  onIncrement={() => props.onAdd(line().product, 1)}
+                  decrementIcon={<MinusIcon class="size-4" />}
+                  incrementIcon={<PlusIcon class="size-4" />}
+                />
               </div>
             )}
           </For>

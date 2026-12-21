@@ -9,13 +9,12 @@ import ClockIcon from "~icons/ph/clock-bold";
 import PackageIcon from "~icons/ph/package-bold";
 import WarningIcon from "~icons/ph/warning-circle-fill";
 
-import { ApiClient } from "../api/client";
-import { runEffect } from "../api/solid-effect";
-import { longDate, money } from "../format";
-import { Tile } from "../photos";
-import { PageHead } from "../shell";
-import { HomeSkeleton } from "../skeletons";
-import { Pill, Problem } from "../ui";
+import { ApiClient, longDate, money, runEffect } from "@amerik/sdk";
+
+import { Tile } from "../components/Photos";
+import { PageHead } from "../components/Shell";
+import { HomeSkeleton } from "../components/Skeletons";
+import { Pill, Problem } from "../components/Ui";
 
 const UB_ZONE = "Asia/Ulaanbaatar";
 

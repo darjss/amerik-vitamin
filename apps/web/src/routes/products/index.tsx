@@ -8,15 +8,14 @@ import SearchIcon from "~icons/ph/magnifying-glass";
 import MinusIcon from "~icons/ph/minus-bold";
 import PlusIcon from "~icons/ph/plus-bold";
 
-import { ApiClient } from "../../api/client";
-import { createWrite, runEffect } from "../../api/solid-effect";
-import { matches, money } from "../../format";
-import { Tile } from "../../photos";
-import { marginLabel, PRICE_STEP } from "../../products";
-import { PageHead } from "../../shell";
-import { ListSkeleton } from "../../skeletons";
-import { cx } from "../../styles";
-import { EmptyState, Failed, Problem } from "../../ui";
+import { ApiClient, createWrite, matches, money, runEffect } from "@amerik/sdk";
+
+import { Tile } from "../../components/Photos";
+import { PageHead } from "../../components/Shell";
+import { ListSkeleton } from "../../components/Skeletons";
+import { EmptyState, Failed, Problem } from "../../components/Ui";
+import { marginLabel, PRICE_STEP } from "../../features/products/ProductsView";
+import { cx } from "../../lib/styles";
 
 const views = [
   { key: "attention", label: "Анхаарах" },

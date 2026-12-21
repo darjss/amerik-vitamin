@@ -16,7 +16,7 @@ const noindex = async (_event: RequestEvent, next: () => Promise<Response>) => {
   });
 };
 
-const dashboardPages = /^\/(?:(?:orders|products|arrivals)(?:\/.*)?|pack|count|cockpit)?$/u;
+const publicRoutes = /^\/(?:login|rpc|api\/auth|img\/|assets\/|favicon)/u;
 
 const sessionCookie = /(?:^|;\s*)(?:__Secure-)?better-auth\.session_token=/u;
 
@@ -24,7 +24,7 @@ const signedIn = async (event: RequestEvent, next: () => Promise<Response>) => {
   const { pathname } = new URL(event.request.url);
   const cookie = event.request.headers.get("cookie") ?? "";
 
-  return dashboardPages.test(pathname) && !sessionCookie.test(cookie)
+  return !publicRoutes.test(pathname) && !sessionCookie.test(cookie)
     ? Response.redirect(new URL("/login", event.request.url), 302)
     : await next();
 };

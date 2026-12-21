@@ -2,14 +2,13 @@ import type { Batch } from "@amerik/contracts";
 import { createMemo, Errored, For, Loading, Show } from "solid-js";
 import CaretRightIcon from "~icons/ph/caret-right-bold";
 
-import { ApiClient } from "../../api/client";
-import { runEffect } from "../../api/solid-effect";
-import { dayRange } from "../../format";
-import { Tile } from "../../photos";
-import { PageHead } from "../../shell";
-import { ListSkeleton } from "../../skeletons";
-import { cx } from "../../styles";
-import { EmptyState, Pill, Problem } from "../../ui";
+import { ApiClient, dayRange, runEffect } from "@amerik/sdk";
+
+import { Tile } from "../../components/Photos";
+import { PageHead } from "../../components/Shell";
+import { ListSkeleton } from "../../components/Skeletons";
+import { EmptyState, Pill, Problem } from "../../components/Ui";
+import { cx } from "../../lib/styles";
 
 const groups = [
   { title: "Тоолох", open: true },
