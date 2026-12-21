@@ -1,104 +1,131 @@
 # Commerce rules
 
-Basic on purpose. A shop doing 20 to 80 orders a day runs on plain statuses, one stock function, and a human for anything weird. If a rule here feels too simple, it's supposed to. Add a rule only when a real order breaks the current ones, and add it here.
+Basic on purpose. A shop doing 20 to 100 orders a day runs on plain statuses, one stock function, and a human for anything weird. Every rule below matches the 22 locked decisions in [MASTER-PLAN.md](MASTER-PLAN.md#4-the-22-locked-pre-flight-decisions) and the production invariants in [SCARS.md](SCARS.md).
 
 ## Order status
 
 ```text
-prepay:  new → paid → shipped → delivered
-COD:     new → shipped → delivered
-cancel:  from new or paid. Never after shipped.
+prepay:  new → paid → ready_to_pack (Савлах) → shipped → delivered
+COD:     new → ready_to_pack (Савлах) → shipped → delivered
+cancel:  from new, paid, or ready_to_pack. Never after shipped.
 ```
 
-Those are all of them.
-
 - **new**: placed. Stock hasn't moved.
-- **paid**: money covers the total. Ready to pack.
-- **shipped**: handed to the courier, or picked up.
-- **delivered**: the tu-delivery webhook says the customer has it. Pickup and walk-in orders go straight from shipped to delivered.
+- **paid**: money covers the total (prepay orders). Ready to pack (`Савлах`).
+- **ready_to_pack (`Савлах`)**: queued in Mom's packing flow. Stock has moved for both prepay and COD orders.
+- **shipped**: handed to TU Delivery (`getMoney: 0`, Website prepay only) or local `/courier` (Messenger COD / manual COD), or picked up.
+- **delivered**: the TU Delivery v3.2 webhook (for Website prepay) or courier settlement (for COD) marks it delivered. Pickup and walk-in orders go straight from shipped to delivered.
 - **cancelled**: didn't happen.
 
-**COD is for orders mom enters by hand and for chat orders from her chats.** That's how she sells today. The bot, the website and the brand sites are prepay only. A COD order ships unpaid and the money gets recorded when it arrives.
+**Channel & payment terms split:**
 
-**Auto-cancel:** unpaid prepay orders still `new` after 3 days get cancelled. Stock never moved, so it's harmless. COD orders are never auto-cancelled.
+- **Website (`Сайт`)** = **100% prepay only** (QPay + Khan `7435` SMS) → shipped via **TU Delivery (`getMoney: 0`)**. TU drivers never collect cash.
+- **Messenger** = **COD by default** (`Бэлнээр · Курьер`, optional Khan transfer) → shipped via **local `/courier`**, **never TU**. Cash reconciliation is recorded via `Бэлэн мөнгө авсан`.
+- **Manual / phone / walk-in orders** can be COD or prepay.
+
+**Checkout:** **100% guest checkout** on the storefront with signed `/pay/:order` and `/order/:token` links. No buyer accounts, no OTP login.
+
+**Auto-cancel:** unpaid prepay orders still `new` after **72 hours** get cancelled. Stock never moved, so it's harmless. **COD orders never auto-cancel.**
 
 **Status only moves forward.** Whether an order is paid up is its **balance**, not its status (see Payments).
 
 ## Stock
 
-- **Stock goes down the first time an order leaves `new`**, to `paid` or to `shipped`, whichever comes first.
-- **Stock goes back up when a `paid` order is cancelled.**
-- **Stock goes up when a shipment is received.**
-- **Counts are corrected by hand with a reason.** Opening counts are corrections too.
-- **One function moves stock.** Every move writes a stock-log line: product, change, reason, the order or receipt, who, when. The log is the notebook's "what happened to this product."
-- **Stock can go negative.** The order still goes through, and mom gets a ping: "oversold, or the count is wrong." Negative stock is a signal to count, never a reason to block a paid order. The ping fires when a move takes stock below zero, not when a return leaves it still negative. (PR #8)
+- **Stock deducts when an order enters `Савлах` (`ready_to_pack`)**, for both prepay (on payment confirmation) and COD (when queued to pack) — **never** delayed until `shipped`. This prevents two buyers from claiming the last bottle before the 13:00 UB dispatch cutoff.
+- **Stock goes back up when a `paid` or `ready_to_pack` order is cancelled** (once stock has moved).
+- **Stock goes up when a shipment is received in `/arrivals`.**
+- **Counts are corrected by hand with a reason.** Opening counts in `/count` are corrections too.
+- **Saving product details never overwrites live stock.** Stock changes only through inline `- / N / +` steppers, receipts, counts, or order moves.
+- **One function moves stock.** Every move writes a `stock_log` line: product, change, reason, the order or receipt, who, when.
+- **Stock can go negative.** The order still goes through, and Telegram gets one ping: "oversold, or the count is wrong." Negative stock is a signal to count, never a reason to block a paid order. The ping fires once when a move crosses `stock < 0`, never again on returns while still negative.
+- **Restock waitlist:** when `/arrivals` moves a watched SKU from `0 → >0`, the transactional outbox automatically notifies waitlisted buyers (idempotent per restock event).
+- **Packing ticks live in Postgres**, never in `localStorage` (`amerik/no-localstorage-ops-state`), so Mom's iPhone and iPad stay synced across midnight.
 
 ## Payments
 
 - **Balance = order total minus the sum of its payments.** The dashboard shows it whenever it isn't zero: "owes 20,000₮" or "refund 15,000₮".
-- **A `new` order becomes `paid` when its balance reaches zero or below**, from a payment or from an edit that lowers the total.
-- **Money is recorded whatever the status.** A QPay payment that lands after auto-cancel still happened. It shows on the cancelled order as a refund owed.
+- **A `new` prepay order becomes `paid` (and enters `Савлах`) when its balance reaches zero or below**, from a payment or from an edit that lowers the total.
+- **Money is recorded whatever the status.** A QPay or Khan `7435` payment that lands after 72h auto-cancel still happened. It shows on the cancelled order as a refund owed.
 - **A refund can't exceed what the order was paid.**
 - **Every payment has a method:** `qpay`, `transfer`, or `cash`.
-- **A provider transaction is counted once.** QPay payment IDs and Khaan transaction fingerprints are stored and unique. Cash payments have none.
-- **Transfers auto-match only when exactly one open order fits:** the amount equals that order's balance, and the description contains its order number or its customer's phone. Everything else goes to the human queue: zero matches, two matches, too little, too much. (PR #8)
-  - The number or phone has to stand alone in the description: `10234` doesn't match inside `102345`.
-  - Only orders placed from 14 days before the transfer to 10 minutes after it count, and never cancelled ones.
-  - Only incoming whole-tugrik transfers are stored. A fractional credit, like interest, is skipped with a log line.
-  - An unmatched transfer stays in `bank_transactions` with no payment, and Telegram gets a ping. Mom assigns it to an order by hand. It then backs her manual transfer payment of the same amount if the order has one, or becomes a new `transfer` payment for whatever it was, short or over.
-- **Marked paid by hand, then the bank shows up.** Mom marks an order paid from a screenshot, and later the Khaan sync sees the same transfer. The transfer attaches to her manual payment. It never becomes a second payment. Her payment is a `transfer` with no provider ref; when the bank line arrives with the order's number or phone and the same amount, the sync writes its fingerprint onto her payment. (PR #8)
-- **QPay counts what QPay says was paid.** The callback body is never trusted: the callback re-checks the order's invoices with QPay and records each `PAID` payment for QPay's amount, with the QPay payment ID as provider ref. An amount that differs from the invoice shows up in the balance. The cron re-checks invoices younger than 2 hours on orders that still owe, in case a callback never arrives. (PR #8)
-- **Refunds are manual.** Customers can't cancel from the storefront or the bot. A bot cancel request is a human handoff. Cancelling a paid order returns the stock and shows "refund X₮". Mom sends the money back herself, then taps "refunded", which records a negative payment so the day's totals stay true.
+- **A provider transaction is counted once.** QPay payment IDs and Khan `7435` SMS `sha256` fingerprints are stored and unique in SQL. Cash payments have none.
+- **Khan `7435` SMS matching (replaces deleted `4145` poller `khaan-client`):**
+  - The forwarding iPhone Shortcut posts incoming credits to `POST /khan-sms`.
+  - Deduplicated in SQL by unique `khan_bank_credit.sha256`.
+  - Auto-matches **only when exactly one open order fits**: exact remaining balance AND standalone order number (`10234` doesn't match inside `102345`) or customer's 8-digit phone in the description, placed from 14 days before the transfer to 10 minutes after it (never cancelled orders).
+  - Everything else (short, over, zero matches, two matches, generic note) stays unmatched in `Холбогдоогүй` and triggers a Telegram alert.
+  - Only incoming whole-tugrik transfers are stored. Fractional credits (e.g. interest) are skipped with a log line.
+- **Marked paid by hand, then the bank SMS shows up.** If Mom marks an order paid from a screenshot (a `transfer` payment with no provider ref) and the Khan `7435` SMS arrives later with the order's number/phone and same amount, the SMS attaches its fingerprint to her manual payment. It never double-counts.
+- **QPay counts what QPay says was paid.** The callback body is never trusted: re-check the order's invoices directly with QPay and record each `PAID` payment for QPay's amount. On `visibilitychange`, `/pay/:order` polls every 2 seconds for 1 minute. Cron re-checks unpaid invoices younger than 2 hours in case a callback never arrives.
+- **Meta CAPI Purchase attribution:** `PaymentService.confirm` writes `capi.purchase` to `shop.outbox` in the **same Postgres transaction** when an order's balance clears — covering QPay, Khan `7435` SMS, and COD cash collections recorded via `/courier`.
+- **Refunds are manual.** Customers can't cancel from the storefront or the bot. A bot cancel request is an immediate human handoff + Telegram ping. Cancelling a paid order returns stock and shows "refund X₮". Mom/Owner sends money back manually, then taps `Буцаасан`, recording a negative payment.
 
-## Notifications
+## Notifications (`shop.outbox`)
 
-Telegram's admin chat hears about a new order, an order turning paid, an unmatched transfer and oversold stock, in short Mongolian with the order number and amount. Each one is an `outbox` row written in the same transaction as the change, so a rolled-back write never pings. A dispatcher sends the rows after the QPay callback and on every cron run. It's at least once: a message repeats only when the Worker dies between Telegram's answer and marking the row sent. A row that fails 50 times, about four hours of cron runs, stays unsent for SQL to find. (PR #8)
+Every outbound message is written to `shop.outbox` inside the **same Postgres transaction** as the state change, with an idempotency key (`entity_id + event_type`). Rolled-back writes never ping. Failed sends retry up to 50 times (~4h) before flagging Axiom.
+
+**Telegram (Admin / Owner):**
+
+- **ON:** Website paid orders, Messenger order creation (once items + address + phone are captured), payment confirmations, unmatched Khan `7435` SMS, oversold stock (`stock < 0` crossing once), bot handoff/cancel/refund, forwarding iPhone silent `>2h` (09:00–22:00 UB), Mom packing shortage (`Тавиур дээр алга`), and the 08:00 UB daily morning digest.
+- **Silenced:** unpaid website abandoned checkouts.
+
+**Customer (WeSend SMS / Messenger):**
+
+- **Payment confirmed:** 1 message on the buyer's own channel with order `#` and delivery window.
+- **Dispatched to TU / Courier:** 1 message when Mom taps `TU руу илгээх` or `Курьерт өгсөн`.
+- **Abandoned `/pay/:order`:** 1 WeSend SMS reminder at **30 min** if still unpaid, guarded by **09:00–21:30 UB quiet hours**.
+- **Restock waitlist:** auto-fires when watched SKU crosses `0 → >0` in `/arrivals`.
 
 ## Editing an order
 
-- **Allowed until it's shipped.**
-- **Stock already moved?** It adjusts by the difference. Add a bottle and stock goes down one. Remove one and it goes up one.
-- **The total changed?** The balance shows what's owed or what to refund. The status doesn't change.
+- **Allowed until `shipped`.**
+- **Stock already moved?** It adjusts by the difference. Add a bottle → stock down 1. Remove one → stock up 1.
+- **The total changed?** The balance shows what's owed or what to refund. Status doesn't change.
 
-## Products
+## Products & search
 
-- **A product is one SKU.** "NatureBell D3+K2 240" and "NatureBell D3+K2 120" are two products, with no variants table.
+- **A product is one SKU.** "NatureBell D3+K2 240" and "NatureBell D3+K2 120" are two products, no variants table.
 - **Archive products, never delete them.** Old orders point at them.
-- **Slugs change with a 301.** Every old slug stays in the slug history.
+- **Slugs change with a 301.** Every old slug stays in `slug_history`.
+- **Search:** Postgres `pg_trgm` + `tsvector` + ported Mongolian↔English `searchSpellings` map (`магни`↔`magnesium`, `д3`↔`d3`, `омега`↔`omega`, `б12`↔`b12`), boosted by 30d sales & PostHog clicks. Zero Upstash Redis.
 
-## Prices and money
+## Prices, delivery fee, and bundles
 
-- **Prices are integers in ₮.** Supplier prices are integers in USD cents, and the exchange rate is stored on the supplier order.
+- **Prices are whole integers in `₮`.** Supplier prices are integers in USD cents, with the FX rate stored on the supplier order.
+- **Delivery fee:** **flat `7,000₮` on ALL deliveries** — both Ulaanbaatar and aimag (aimag parcels go to _замын унаа_). **No free delivery threshold.** Read from `shop.store_config` (never hardcoded).
+- **Cutoff time:** `13:00` Ulaanbaatar time, read from `shop.store_config`.
+- **Storefront bundles:** 2 bottles **`8% off`**, 3-month supply **`12% off`**.
 - **A line keeps the price it was ordered at.** Changing a product's price later never touches old orders.
-- **Line prices are editable on manual orders.** That's the whole discount system.
-- **A new product's price starts from Amazon's.** `priceFromAmazon` in `packages/contracts/src/product.ts`: 3,544₮ per dollar plus 54,205₮, kept between 40,000₮ and 500,000₮, rounded to 5,000₮. The line is a least-squares fit of the Nov 8, 2026 post prices against Amazon unit cost, 79 products, 56% within ±5k, 75% within ±10k. The form fills it in. On a supplier order batch every product with a known unit cost gets it as a suggestion, and the batch's Үнэ sheet shows it beside the current price. She changes it before saving if it's wrong. (PR #27, PR #30)
-- **Checkout reads prices and stock from Postgres**, never from cache.
-- **The delivery fee is stored on the order.** The real default is unconfirmed: the code says 6,000₮ and mom's posts say 5,000₮. See OPERATING_CONTEXT §6.
+- **Line prices are editable on manual orders.**
+- **Suggested selling price:** `priceFromAmazon` in `packages/contracts/src/product.ts`, rounded to `5,000₮` steps, editable inline in `±5,000₮` steps with live margin `%`.
+- **Checkout always reads live prices and stock from Postgres**, never from cache.
 
 ## Cost
 
-- **Landed cost per unit, in ₮:**
+- **Landed cost per unit, in `₮`:**
   ```text
   (item USD + shipment shipping USD shared by weight) × the supplier order's FX
   ```
-  Shipping runs about $10/kg. Use the real figure for each shipment. No other costs for now.
-- **Landed cost is frozen when the shipment is received.** The product's current cost is its latest received landed cost.
-- **Every sold line records the product's current cost at the moment stock moves.**
-- **Unknown cost is `null`, never `0`.** Everything bought before the opening inventory date is unknown.
+  `weight_grams` is strictly positive or `NULL` (SQL `CHECK > 0`). Never substitute `0` or a guessed weight.
+- **Landed cost is frozen when the shipment is received in `/arrivals`.**
+- **Every sold line snapshots the product's current cost at the moment stock moves.**
+- **Unknown cost is `null`, never `0`.**
 
 ## Customers
 
-- **Customers have an ID.** Phone is text, normalized to 8 digits, unique when present. It's nullable, because walk-ins and Messenger-only customers exist.
-- **A Messenger customer's page-scoped ID lives in a Messenger identities table** (customer, page, PSID), added with chat orders in T2. One person can write to more than one page.
+- **Customers have a UUIDv7 ID.** Phone is text, normalized to 8 digits, unique when present, nullable for walk-ins and Messenger-only buyers.
+- **PostHog person ID** is `customer.id` UUID, never a phone hash.
+- **Messenger identities** live in `(customer, page, PSID)`. One person can write to more than one page.
 - **Changing the phone on an order means picking or creating a different customer.** Nothing has a foreign key on a phone number.
 
 ## Every order records
 
-- `source`: `messenger_bot`, `messenger_human`, `web`, `brand_site`, `phone`, `walk_in`, `notebook` (digitized old notebook pages)
+- `source`: `messenger_bot`, `messenger_human`, `web`, `brand_site`, `phone`, `walk_in`, `notebook`
 - `fulfillment_type`: `courier`, `pickup`, `in_store`
 - `payment_terms`: `prepay` or `cod`
 
 ## Hard lines
 
 - **Cancel orders, never delete them.**
-- **The bot and the model go through the same order and payment functions as everything else.** Those functions enforce these rules. The model can create an order from an agreed chat, as a `new` order with source `messenger_human` and one-tap undo. It never records a payment and never moves stock directly.
+- **Bot and models go through `@amerik/core` services** (same contract as Admin v5). The bot creates `new` orders; it never records a payment and never moves stock directly.
+- **No health claims.** No "official" or "authorized" wording until authorization exists.
