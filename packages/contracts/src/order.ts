@@ -234,16 +234,25 @@ export const Customer = Schema.Struct({
 
 export type Customer = typeof Customer.Type;
 
-export class CustomerNotFound extends Schema.TaggedError<CustomerNotFound>()("CustomerNotFound", {
+export class CustomerNotFound extends Schema.TaggedError<
+  CustomerNotFound,
+  { readonly brand: unique symbol }
+>()("CustomerNotFound", {
   phone: Phone,
 }) {}
 
-export class OrderNotFound extends Schema.TaggedError<OrderNotFound>()("OrderNotFound", {
+export class OrderNotFound extends Schema.TaggedError<
+  OrderNotFound,
+  { readonly brand: unique symbol }
+>()("OrderNotFound", {
   orderId: OrderId,
 }) {}
 
 /** The action isn't allowed from the order's current status. */
-export class WrongOrderStatus extends Schema.TaggedError<WrongOrderStatus>()("WrongOrderStatus", {
+export class WrongOrderStatus extends Schema.TaggedError<
+  WrongOrderStatus,
+  { readonly brand: unique symbol }
+>()("WrongOrderStatus", {
   orderId: OrderId,
   status: OrderStatus,
 }) {}
@@ -253,17 +262,23 @@ export class WrongOrderStatus extends Schema.TaggedError<WrongOrderStatus>()("Wr
  * - `cod_not_allowed`: the bot and the websites are prepay only.
  * - `price_override`: only manual orders set their own line prices.
  */
-export class InvalidOrder extends Schema.TaggedError<InvalidOrder>()("InvalidOrder", {
+export class InvalidOrder extends Schema.TaggedError<
+  InvalidOrder,
+  { readonly brand: unique symbol }
+>()("InvalidOrder", {
   reason: Schema.Literals(["duplicate_line", "cod_not_allowed", "price_override"]),
 }) {}
 
 /** A refund larger than what the order has been paid. */
-export class RefundExceedsPaid extends Schema.TaggedError<RefundExceedsPaid>()(
-  "RefundExceedsPaid",
-  { orderId: OrderId, paid: Tugrik },
-) {}
+export class RefundExceedsPaid extends Schema.TaggedError<
+  RefundExceedsPaid,
+  { readonly brand: unique symbol }
+>()("RefundExceedsPaid", { orderId: OrderId, paid: Tugrik }) {}
 
 /** The provider transaction is already recorded, for another order or another amount. */
-export class PaymentConflict extends Schema.TaggedError<PaymentConflict>()("PaymentConflict", {
+export class PaymentConflict extends Schema.TaggedError<
+  PaymentConflict,
+  { readonly brand: unique symbol }
+>()("PaymentConflict", {
   providerRef: Schema.String,
 }) {}

@@ -228,16 +228,18 @@ const importAll = Effect.fn("LegacyImport.importAll")(function* importAll(legacy
   const customerWrites =
     customerRows.length === 0
       ? []
-      : yield* db
-          .insert(customers)
-          .values(customerRows)
-          .onConflictDoUpdate({
-            target: customers.legacyId,
-            set: { phone: sql`excluded.phone`, address: sql`excluded.address` },
-            setWhere: sql`(${customers.phone}, ${customers.address}) IS DISTINCT FROM (excluded.phone, excluded.address)`,
-          })
-          // xmax is 0 on a row this statement inserted and set on one it updated.
-          .returning({ inserted: sql<boolean>`xmax = 0` });
+      : yield* (
+          db
+            .insert(customers)
+            .values(customerRows)
+            .onConflictDoUpdate({
+              target: customers.legacyId,
+              set: { phone: sql`excluded.phone`, address: sql`excluded.address` },
+              setWhere: sql`(${customers.phone}, ${customers.address}) IS DISTINCT FROM (excluded.phone, excluded.address)`,
+            })
+            // xmax is 0 on a row this statement inserted and set on one it updated.
+            .returning({ inserted: sql<boolean>`xmax = 0` })
+        );
 
   const customerIds = new Map(
     (yield* db

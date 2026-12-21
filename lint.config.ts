@@ -85,7 +85,7 @@ export const lint = defineConfig({
     {
       // drizzle's migrator error union reads as `any` to effect-tsgo; the call dies on failure anyway.
       files: ["packages/db/src/migrations.ts"],
-      rules: { "effecttsgo/any-unknown-in-error-context": "off" },
+      rules: {},
     },
     {
       // The web talks to the API over RPC, never to the database or the infra.
@@ -195,10 +195,17 @@ export const lint = defineConfig({
     "anti-slop-effect/no-manual-tagged-construction": "error",
     "anti-slop-effect/no-service-constructor-imports": "error",
     "anti-slop-effect/prefer-effect-match": "error",
+    "amerik/no-client-only-payment": "error",
+    "amerik/no-hardcoded-store-config": "error",
+    "amerik/no-localstorage-ops-state": "error",
+    "amerik/no-rpc-permission-bypass": "error",
     "amerik/no-silent-ignore": "error",
     "amerik/no-sql-template": "error",
     "amerik/no-string-id": "error",
+    "amerik/no-wall-clock-or-sleep-in-tests": "error",
     "amerik/one-clock": "error",
+    "amerik/prefer-catch-tags": "error",
+    "amerik/prefer-effect-fn": "error",
   },
   settings: solidV2Strict.settings,
 });

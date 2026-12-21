@@ -11,7 +11,21 @@ permissions:
   contents: read
 
 jobs:
-  check:
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: voidzero-dev/setup-vp@d5616419e3a9637febec6da1475cee9d07a317fd # v1.20.0
+        with:
+          cache: true
+          node-version: "24"
+      - run: vp check
+      - run: vp run check:versions
+      - run: vp run check:knip
+      - run: vp run -r build
+
+  verify-core:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
@@ -36,6 +50,70 @@ jobs:
         with:
           cache: true
           node-version: "24"
-      - run: vp check
       - run: vp run test
-      - run: vp run -r build
+
+  verify-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: voidzero-dev/setup-vp@d5616419e3a9637febec6da1475cee9d07a317fd # v1.20.0
+        with:
+          cache: true
+          node-version: "24"
+      - run: vp run --filter @amerik/web build
+      - name: Run Playwright UI scenarios when present
+        run: |
+          if [ -d e2e ] && find e2e -name '*.spec.ts' | grep -q .; then
+            npx playwright install --with-deps chromium
+            vp exec playwright test
+          else
+            echo "No UI e2e specs yet (scheduled for Stage 1+ scenarios 04 & 05)."
+          fi
+
+  policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Check banned dependencies
+        run: |
+          if grep -En '"?(khaan-client|@alchemy\.run/drizzle|@upstash/|@trpc/|valibot|@informalsystems/quint)' pnpm-workspace.yaml package.json apps/*/package.json packages/*/package.json infra/package.json; then
+            echo "ERROR: banned dependency found in workspace manifests."
+            exit 1
+          fi
+      - name: Check diff for lint disables, as any, and prod secrets
+        run: |
+          BASE="origin/${GITHUB_BASE_REF:-main}"
+          DIFF=$(git diff --unified=0 "$BASE...HEAD" -- ':!*.md' ':!.github/workflows/verify.yml' ':!tools/oxlint/anti-slop/amerik/rules/*.test.ts' | grep -E '^\+[^+]' || true)
+          if echo "$DIFF" | grep -Eq 'oxlint-disable|eslint-disable'; then
+            echo "ERROR: lint disable directive added in diff."
+            exit 1
+          fi
+          if echo "$DIFF" | grep -Eq '\bas any\b'; then
+            echo "ERROR: 'as any' added in diff."
+            exit 1
+          fi
+          if echo "$DIFF" | grep -Eq 'PLANETSCALE_PASSWORD=.+|BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY'; then
+            echo "ERROR: potential secret added in diff."
+            exit 1
+          fi
+
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    needs: [static, verify-core, verify-ui, policy]
+    if: always()
+    steps:
+      - name: Require all CI jobs to pass
+        run: |
+          if [ "${{ needs.static.result }}" != "success" ] || \
+             [ "${{ needs.verify-core.result }}" != "success" ] || \
+             [ "${{ needs.verify-ui.result }}" != "success" ] || \
+             [ "${{ needs.policy.result }}" != "success" ]; then
+            echo "One or more required jobs failed."
+            exit 1
+          fi
+          echo "All required checks passed."

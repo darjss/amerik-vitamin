@@ -1,0 +1,28 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "workspaces": {
+    ".": {
+      "entry": ["lint.config.ts", "tools/*.ts"],
+      "ignoreDependencies": ["fast-check", "vite"]
+    },
+    "apps/api": {
+      "entry": ["src/index.ts", "scripts/*.ts"],
+      "ignoreDependencies": ["@effect/vitest"]
+    },
+    "apps/web": {
+      "entry": ["src/routes/**/*.{ts,tsx}", "scripts/*.ts", "postcss.config.mjs"]
+    },
+    "infra": {
+      "entry": ["alchemy.run.ts"]
+    },
+    "packages/db": {
+      "entry": ["scripts/*.ts"]
+    }
+  },
+  "ignore": [".claude/**", "tools/oxlint/anti-slop/shared/**"],
+  "ignoreBinaries": ["psql"],
+  "rules": {
+    "exports": "warn",
+    "types": "warn"
+  }
+}

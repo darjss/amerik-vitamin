@@ -235,28 +235,30 @@ export const getBatch = Effect.fn("getBatch")(function* getBatch(batch: string) 
   const db = yield* Database;
   const { from, to } = yield* findBatch(batch);
 
-  const lines = yield* db
-    .select({
-      asin: supplierOrderLines.asin,
-      title: supplierOrderLines.title,
-      qty: supplierOrderLines.qty,
-      received: supplierOrderLines.received,
-      closedAt: supplierOrderLines.closedAt,
-      unitCostCents: supplierOrderLines.unitCostCents,
-      ...shopProductColumns,
-    })
-    .from(supplierOrderLines)
-    .innerJoin(supplierOrders, eq(supplierOrders.id, supplierOrderLines.orderId))
-    .leftJoin(products, eq(products.id, supplierOrderLines.productId))
-    .leftJoin(brands, eq(brands.id, products.brandId))
-    .where(between(supplierOrders.orderedOn, from, to))
-    // The ASIN keeps an order's lines in place when a count reloads the page.
-    .orderBy(
-      asc(supplierOrders.orderedOn),
-      asc(supplierOrders.number),
-      asc(supplierOrderLines.asin),
-    )
-    .pipe(dieOnDatabaseError);
+  const lines = yield* (
+    db
+      .select({
+        asin: supplierOrderLines.asin,
+        title: supplierOrderLines.title,
+        qty: supplierOrderLines.qty,
+        received: supplierOrderLines.received,
+        closedAt: supplierOrderLines.closedAt,
+        unitCostCents: supplierOrderLines.unitCostCents,
+        ...shopProductColumns,
+      })
+      .from(supplierOrderLines)
+      .innerJoin(supplierOrders, eq(supplierOrders.id, supplierOrderLines.orderId))
+      .leftJoin(products, eq(products.id, supplierOrderLines.productId))
+      .leftJoin(brands, eq(brands.id, products.brandId))
+      .where(between(supplierOrders.orderedOn, from, to))
+      // The ASIN keeps an order's lines in place when a count reloads the page.
+      .orderBy(
+        asc(supplierOrders.orderedOn),
+        asc(supplierOrders.number),
+        asc(supplierOrderLines.asin),
+      )
+      .pipe(dieOnDatabaseError)
+  );
 
   const grouped = Map.groupBy(lines, (line) => line.product?.id ?? line.asin).values();
 

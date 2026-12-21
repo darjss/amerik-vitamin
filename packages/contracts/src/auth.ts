@@ -8,7 +8,10 @@ export class CurrentUser extends Context.Service<CurrentUser, { readonly email: 
 ) {}
 
 /** No session, an expired one, or an email no longer on the allowlist. The UI shows sign-in. */
-export class Unauthorized extends Schema.TaggedError<Unauthorized>()("Unauthorized", {}) {}
+export class Unauthorized extends Schema.TaggedError<
+  Unauthorized,
+  { readonly brand: unique symbol }
+>()("Unauthorized", {}) {}
 
 /** Turns the session cookie into a `CurrentUser`. Every dashboard rpc carries it; `health` does not. */
 export class Authenticated extends RpcMiddleware.Service<
