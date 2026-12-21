@@ -307,6 +307,9 @@ importers:
       '@amerik/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@amerik/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@amerik/db':
         specifier: workspace:*
         version: link:../../packages/db

@@ -9,19 +9,30 @@ import { outbox, outboxKind } from "./schema.ts";
 /** Failed sends: about four hours of 5-minute cron runs. A row past this stays unsent, for SQL to find. */
 const MAX_ATTEMPTS = 50;
 
-/** Queues an admin-chat message. Call it inside the transaction of the change it reports. */
+/** Queues an async outbox message. Call it inside the transaction of the change it reports. */
 export const notify = Effect.fn("notify")(function* notify(
   kind: (typeof outboxKind.enumValues)[number],
   text: string,
+  options?: { readonly idempotencyKey?: string; readonly payload?: unknown },
 ) {
   const db = yield* Database;
 
-  yield* db.insert(outbox).values({
+  const insert = db.insert(outbox).values({
     id: yield* newId(OutboxId),
     kind,
     text,
+    idempotencyKey: options?.idempotencyKey,
+    payload: options?.payload,
     createdAt: DateTime.toDateUtc(yield* DateTime.now),
   });
+
+  if (options?.idempotencyKey !== undefined) {
+    yield* insert.onConflictDoNothing({ target: outbox.idempotencyKey });
+
+    return;
+  }
+
+  yield* insert;
 });
 
 /**
@@ -63,7 +74,13 @@ export const claimOutbox = Effect.fn("claimOutbox")(function* claimOutbox(
               due.map((row) => row.id),
             ),
           )
-          .returning({ id: outbox.id, text: outbox.text });
+          .returning({
+            id: outbox.id,
+            kind: outbox.kind,
+            text: outbox.text,
+            idempotencyKey: outbox.idempotencyKey,
+            payload: outbox.payload,
+          });
 
   // RETURNING has no order. UUIDv7 ids sort by creation time.
   return rows.toSorted((a, b) => a.id.localeCompare(b.id));

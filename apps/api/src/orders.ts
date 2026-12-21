@@ -31,8 +31,11 @@ import { tugrik } from "./outbox";
 // The rules behind every function here: docs/COMMERCE-RULES.md.
 const { orderEvents, orderLines, orders, payments, products } = schema;
 
-/** The bot and the websites: prepay only, catalog prices only. */
+/** The bot and the websites: catalog prices only. */
 const SELF_SERVE = new Set<OrderSource>(["messenger_bot", "web", "brand_site"]);
+
+/** Websites are strictly prepay-only; Messenger bot may place COD (Decision #6). */
+const WEB_PREPAY_ONLY = new Set<OrderSource>(["web", "brand_site"]);
 
 type Lines = PlaceOrder["lines"];
 
@@ -185,27 +188,50 @@ const moveLines = Effect.fn("moveLines")(function* moveLines(
   );
 });
 
-/** Stock goes down the first time an order leaves `new`, to `paid` or `shipped`. */
+/** Stock goes down once when an order first leaves `new` or enters `paid`/`shipped`. */
 const leaveNew = Effect.fn("leaveNew")(function* leaveNew(
-  orderId: OrderId,
+  order: { readonly id: OrderId; readonly stockDeductedAt: Date | null },
   status: "paid" | "shipped",
   actor: string,
 ) {
-  yield* moveLines(orderId, "sale", actor);
-  yield* setStatus(orderId, status, actor);
+  const db = yield* Database;
+
+  if (order.stockDeductedAt === null) {
+    yield* moveLines(order.id, "sale", actor);
+    yield* db
+      .update(orders)
+      .set({ stockDeductedAt: yield* now })
+      .where(eq(orders.id, order.id));
+  }
+
+  yield* setStatus(order.id, status, actor);
 });
 
 /** A `new` order with money on it becomes `paid` once its balance reaches zero or below. */
 const settle = Effect.fn("settle")(function* settle(
-  order: { readonly id: OrderId; readonly number: OrderNumber; readonly status: OrderStatus },
+  order: {
+    readonly id: OrderId;
+    readonly number: OrderNumber;
+    readonly status: OrderStatus;
+    readonly stockDeductedAt: Date | null;
+  },
   total: number,
   paid: number,
   actor: string,
 ) {
   if (order.status !== "new" || paid <= 0 || paid < total) return order.status;
 
-  yield* leaveNew(order.id, "paid", actor);
+  yield* leaveNew(order, "paid", actor);
   yield* notify("order_paid", `Төлбөр орлоо #${order.number}: ${tugrik(paid)}`);
+  yield* notify("capi_purchase", `CAPI Purchase #${order.number}`, {
+    idempotencyKey: `capi_purchase:${order.id}`,
+    payload: {
+      orderId: order.id,
+      orderNumber: order.number,
+      value: total,
+      currency: "MNT",
+    },
+  });
 
   return "paid" as const;
 });
@@ -218,7 +244,7 @@ export const placeOrder = Effect.fn("placeOrder")(function* placeOrder(
 
   yield* checkLines(input.source, input.lines);
 
-  if (input.terms === "cod" && SELF_SERVE.has(input.source)) {
+  if (input.terms === "cod" && WEB_PREPAY_ONLY.has(input.source)) {
     return yield* new InvalidOrder({ reason: "cod_not_allowed" });
   }
 
@@ -253,7 +279,11 @@ export const placeOrder = Effect.fn("placeOrder")(function* placeOrder(
 
   yield* db.insert(orderLines).values(lines.map((line) => ({ ...line, orderId: id })));
   yield* logEvent(id, "placed", actor);
-  yield* notify("order_placed", `Шинэ захиалга #${order.number}: ${tugrik(total)}`);
+
+  // Decision #3: silence unpaid web/brand_site abandoned checkouts.
+  if (!WEB_PREPAY_ONLY.has(input.source)) {
+    yield* notify("order_placed", `Шинэ захиалга #${order.number}: ${tugrik(total)}`);
+  }
 
   return { orderId: id, number: order.number, total };
 }, transaction);
@@ -290,7 +320,7 @@ export const editOrder = Effect.fn("editOrder")(function* editOrder(
   });
 
   const moved =
-    order.status === "paid"
+    order.stockDeductedAt !== null
       ? yield* Effect.forEach(changes, ({ productId, change }) =>
           moveStock({ productId, change, reason: "edit", orderId: order.id, actor }).pipe(
             Effect.map((product) => [productId, product.cost] as const),
@@ -385,17 +415,19 @@ export const recordPayment = Effect.fn("recordPayment")(function* recordPayment(
   return { paymentId, status: yield* settle(order, order.total, paid, actor) };
 }, transaction);
 
-/** `paid` ships. A COD order ships from `new`, unpaid, and its stock moves now. */
+/** `paid` ships. A COD order ships from `new`, unpaid, and its stock moves once. */
 export const markShipped = Effect.fn("markShipped")(function* markShipped(
   orderId: OrderId,
   actor: string,
 ) {
   const order = yield* lockOrder(orderId);
 
-  if (order.status === "paid") return yield* setStatus(order.id, "shipped", actor);
+  if (order.status === "paid" || order.status === "ready_to_pack") {
+    return yield* leaveNew(order, "shipped", actor);
+  }
 
   if (order.status === "new" && order.terms === "cod") {
-    return yield* leaveNew(order.id, "shipped", actor);
+    return yield* leaveNew(order, "shipped", actor);
   }
 
   return yield* new WrongOrderStatus({ orderId: order.id, status: order.status });
@@ -425,7 +457,7 @@ export const cancelOrder = Effect.fn("cancelOrder")(function* cancelOrder(
     return yield* new WrongOrderStatus({ orderId: order.id, status: order.status });
   }
 
-  if (order.status === "paid") yield* moveLines(order.id, "cancel", actor);
+  if (order.stockDeductedAt !== null) yield* moveLines(order.id, "cancel", actor);
 
   yield* setStatus(order.id, "cancelled", actor);
 }, transaction);
