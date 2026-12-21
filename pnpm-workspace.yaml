@@ -19,12 +19,10 @@ catalog:
   "@fontsource-variable/unbounded": 5.3.0
   "@iconify-json/ph": 1.2.2
   "@oxlint/plugins": 1.96.0
-  "@pandacss/dev": 2.2.0
-  "@pandacss/preset-base": 2.2.0
-  "@pandacss/preset-panda": 2.2.0
   "@solidjs/router": 2.0.1
   "@solidjs/vite-plugin": 3.0.1
   "@solidjs/web": 2.0.4
+  "@tailwindcss/vite": 4.3.5
   "@types/node": 26.6.5
   alchemy: 2.0.0-beta.88
   better-auth: 1.7.30
@@ -38,6 +36,7 @@ catalog:
   oxlint: 1.96.0
   playwright: 1.66.0
   solid-js: 2.0.4
+  tailwindcss: 4.3.5
   typescript: 7.0.2
   unplugin-icons: 24.0.0
   vite: npm:@voidzero-dev/vite-plus-core@8.4.0

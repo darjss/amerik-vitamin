@@ -1,13 +1,12 @@
 import type { ProductLabel, StockLevel } from "@amerik/contracts";
 import * as Match from "effect/Match";
 import { createSignal, For, Show, untrack } from "solid-js";
-import { css } from "styled-system/css";
 import MinusIcon from "~icons/ph/minus-bold";
 import PlusIcon from "~icons/ph/plus-bold";
 
 import { digits, money, thousands } from "./format";
-import { round } from "./styles";
-import { field, SaveButton, Segmented, Sheet, sheetPrompt, sub } from "./ui";
+import { cx } from "./styles";
+import { SaveButton, Segmented, Sheet } from "./ui";
 import type { Tone } from "./ui";
 
 export const stockText = (stock: number | null) =>
@@ -24,65 +23,55 @@ export const stockTone: Record<StockLevel, Tone> = {
   ok: "ok",
 };
 
-const PRICE_STEP = 5000;
+export const PRICE_STEP = 5000;
 
-const number = css.raw(field, {
-  flex: 1,
-  minWidth: 0,
-  textAlign: "center",
-  fontWeight: "700",
-  fontVariantNumeric: "tabular-nums",
-});
-
-const stepperSizes = {
-  lg: {
-    gap: css.raw({ gap: "12px" }),
-    button: css.raw(round.raw(), { width: "56px", height: "56px", fontSize: "22px" }),
-    number: css.raw(number, { fontSize: "30px" }),
-  },
-  sm: {
-    gap: css.raw({ gap: "6px" }),
-    button: css.raw(round.raw(), { width: "36px", height: "36px", fontSize: "16px" }),
-    number: css.raw(number, { height: "36px", py: 0, px: "4px", borderRadius: "10px" }),
-  },
-};
+export const marginLabel = (price: number, cost: number | null) =>
+  cost === null || price <= 0 ? "—" : `${Math.round(((price - cost) / price) * 100)}%`;
 
 export function Stepper(props: {
   value: number;
   onChange: (value: number) => void;
   min: number;
   price?: boolean;
-  size: keyof typeof stepperSizes;
+  size: "lg" | "sm";
   label: string;
 }) {
   const step = () => (props.price ? PRICE_STEP : 1);
-  const size = () => stepperSizes[props.size];
 
   return (
-    <div class={css({ display: "flex", alignItems: "center" }, size().gap)}>
+    <div class={cx("flex items-center", props.size === "lg" ? "gap-3" : "gap-1.5")}>
       <button
         type="button"
         aria-label={props.price ? `${thousands(PRICE_STEP)}₮ хасах` : "Хасах"}
         disabled={props.value <= props.min}
         onClick={() => props.onChange(Math.max(props.min, props.value - step()))}
-        class={css(size().button)}
+        class={cx(
+          "btn btn-quiet btn-icon",
+          props.size === "lg" ? "size-14 rounded-full" : "size-9 rounded-[var(--radius)]",
+        )}
       >
-        <MinusIcon />
+        <MinusIcon class={props.size === "lg" ? "size-5" : "size-4"} />
       </button>
       <input
         inputmode="numeric"
         aria-label={props.label}
         value={props.price ? (props.value === 0 ? "" : `${thousands(props.value)}₮`) : props.value}
         onInput={(event) => props.onChange(Number(digits(event.currentTarget.value)))}
-        class={css(size().number)}
+        class={cx(
+          "input num min-w-0 flex-1 text-center font-bold",
+          props.size === "lg" ? "h-14 text-[26px]" : "h-9 px-1 text-[15px]",
+        )}
       />
       <button
         type="button"
         aria-label={props.price ? `${thousands(PRICE_STEP)}₮ нэмэх` : "Нэмэх"}
         onClick={() => props.onChange(props.value + step())}
-        class={css(size().button)}
+        class={cx(
+          "btn btn-quiet btn-icon",
+          props.size === "lg" ? "size-14 rounded-full" : "size-9 rounded-[var(--radius)]",
+        )}
       >
-        <PlusIcon />
+        <PlusIcon class={props.size === "lg" ? "size-5" : "size-4"} />
       </button>
     </div>
   );
@@ -145,7 +134,7 @@ function StockBody(props: StockProps & { product: StockProduct; mode: StockMode 
 
   return (
     <>
-      <div class={css({ pb: "16px", mt: "-6px" })}>
+      <div class="-mt-1 pb-4">
         <Segmented
           options={[
             ["count", "Тоолсон"],
@@ -158,7 +147,7 @@ function StockBody(props: StockProps & { product: StockProduct; mode: StockMode 
       <Show when={mode()} keyed>
         {(current) => (
           <>
-            <p class={css(sheetPrompt)}>
+            <p class="-mt-1 pb-4 text-[13.5px] text-ink-2">
               {current === "count"
                 ? `${props.product.brand} · ${props.product.count} ш. Тавиур дээр хэд байна?`
                 : `Хэдэн ширхэг ирсэн бэ? Одоо ${stockText(props.product.stock)}.`}
@@ -182,7 +171,7 @@ function NumberInput(props: NumberProps) {
 
   return (
     <>
-      <div class={css({ pb: "20px" })}>
+      <div class="pb-5">
         <Stepper
           value={value()}
           onChange={setValue}
@@ -207,35 +196,26 @@ function NumberInput(props: NumberProps) {
   );
 }
 
-const cell = css.raw({ py: "7px", verticalAlign: "top", textAlign: "right", whiteSpace: "nowrap" });
-
 export function FactsTable(props: { label: ProductLabel }) {
   return (
-    <div class={css({ display: "grid", gap: "6px" })}>
-      <p class={css(sub)}>Нэг удаагийн хэмжээ: {props.label.servingSize}</p>
+    <div class="grid gap-1.5">
+      <p class="text-[13.5px] text-ink-2">Нэг удаагийн хэмжээ: {props.label.servingSize}</p>
       <Show when={props.label.facts.length > 0}>
-        <table
-          class={css({
-            width: "100%",
-            borderCollapse: "collapse",
-            textStyle: "body",
-            fontVariantNumeric: "tabular-nums",
-          })}
-        >
-          <thead class={css(sub, { textStyle: "footnote" })}>
+        <table class="num w-full border-collapse text-[14px]">
+          <thead class="text-[12.5px] text-ink-3">
             <tr>
-              <th class={css({ textAlign: "left", fontWeight: "inherit" })} />
-              <th class={css(cell, { fontWeight: "inherit" })}>Хэмжээ</th>
-              <th class={css(cell, { fontWeight: "inherit", pl: "12px" })}>%DV</th>
+              <th class="py-1.5 text-left font-medium" />
+              <th class="py-1.5 text-right font-medium">Хэмжээ</th>
+              <th class="py-1.5 pl-3 text-right font-medium">%DV</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody class="divide-y divide-line">
             <For each={props.label.facts} keyed={false}>
               {(fact) => (
                 <tr>
-                  <td class={css({ py: "7px", pr: "12px" })}>{fact().name}</td>
-                  <td class={css(cell, { fontWeight: "600" })}>{fact().amount}</td>
-                  <td class={css(cell, { pl: "12px", color: "inkMuted" })}>
+                  <td class="py-2 pr-3">{fact().name}</td>
+                  <td class="py-2 text-right font-semibold whitespace-nowrap">{fact().amount}</td>
+                  <td class="py-2 pl-3 text-right whitespace-nowrap text-ink-3">
                     {fact().dailyValue ?? ""}
                   </td>
                 </tr>
@@ -244,7 +224,7 @@ export function FactsTable(props: { label: ProductLabel }) {
           </tbody>
         </table>
         <Show when={props.label.facts.some((fact) => fact.dailyValue?.includes("†"))}>
-          <p class={css(sub, { textStyle: "footnote" })}>† Өдрийн хэрэгцээ тогтоогоогүй</p>
+          <p class="text-[12px] text-ink-3">† Өдрийн хэрэгцээ тогтоогоогүй</p>
         </Show>
       </Show>
     </div>

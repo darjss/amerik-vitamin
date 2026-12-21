@@ -1,15 +1,15 @@
 import type { Batch } from "@amerik/contracts";
 import { createMemo, Errored, For, Loading, Show } from "solid-js";
-import { css } from "styled-system/css";
 import CaretRightIcon from "~icons/ph/caret-right-bold";
 
 import { ApiClient } from "../../api/client";
 import { runEffect } from "../../api/solid-effect";
-import { TabBar } from "../../bars";
 import { dayRange } from "../../format";
 import { Tile } from "../../photos";
+import { PageHead } from "../../shell";
 import { ListSkeleton } from "../../skeletons";
-import { appear, groupHead, hairline, panel, Problem, sub, top } from "../../ui";
+import { cx } from "../../styles";
+import { EmptyState, Problem } from "../../ui";
 
 const groups = [
   { title: "Тоолох", open: true },
@@ -20,18 +20,19 @@ export default function Arrivals() {
   const batches = createMemo(() => runEffect(ApiClient.use((api) => api.listBatches())));
 
   return (
-    <main class={css(top, { maxWidth: "640px", mx: "auto", px: "16px", pb: "104px" })}>
-      <header class={css({ pb: "4px" })}>
-        <h1 class={css({ textStyle: "title" })}>Ачаа</h1>
-        <p class={css(sub)}>Amazon-оос захиалсан өдрөөр</p>
-      </header>
+    <div>
+      <PageHead title="Ачаа" sub="Amazon-оос захиалсан өдрөөр" />
 
       <Errored fallback={(error) => <Problem error={error()} />}>
         <Loading fallback={<ListSkeleton />}>
-          <div class={css(appear)}>
+          <div class="enter lg:max-w-[760px]">
             <Show
               when={batches().length > 0}
-              fallback={<p class={css(sub, { py: "48px", textAlign: "center" })}>Ачаа алга</p>}
+              fallback={
+                <div class="card">
+                  <EmptyState title="Ачаа алга" />
+                </div>
+              }
             >
               <For each={groups}>
                 {(group) => {
@@ -39,12 +40,12 @@ export default function Arrivals() {
 
                   return (
                     <Show when={shown().length > 0}>
-                      <section>
-                        <h2 class={css(groupHead)}>
-                          {group.title}
-                          <small>{shown().length}</small>
+                      <section class="mb-4">
+                        <h2 class="label mb-1.5 flex items-baseline px-1">
+                          <span>{group.title}</span>
+                          <span class="num ml-auto">{shown().length}</span>
                         </h2>
-                        <div class={css(panel)}>
+                        <div class="card divide overflow-hidden">
                           <For each={shown()} keyed={(batch) => batch.from}>
                             {(batch) => <Row batch={batch()} />}
                           </For>
@@ -58,8 +59,7 @@ export default function Arrivals() {
           </div>
         </Loading>
       </Errored>
-      <TabBar />
-    </main>
+    </div>
   );
 }
 
@@ -67,56 +67,27 @@ function Row(props: { batch: Batch }) {
   return (
     <a
       href={`/arrivals/${props.batch.from}`}
-      class={css(hairline, {
-        display: "block",
-        px: "16px",
-        py: "12px",
-        transition: "background-color 120ms ease",
-        _active: { bg: "fill" },
-      })}
+      class="block px-4 py-3.5 transition-colors hover:bg-sunk/40"
     >
-      <div class={css({ display: "flex", alignItems: "baseline", gap: "8px" })}>
-        <b
-          class={css({
-            textStyle: "headline",
-            fontWeight: "700",
-            fontVariantNumeric: "tabular-nums",
-          })}
-        >
-          {dayRange(props.batch.from, props.batch.to)}
-        </b>
+      <div class="flex items-baseline gap-2">
+        <b class="num text-[16px] font-bold">{dayRange(props.batch.from, props.batch.to)}</b>
         <span
-          class={css(
-            {
-              ml: "auto",
-              textStyle: "subhead",
-              fontWeight: "650",
-              fontVariantNumeric: "tabular-nums",
-            },
-            props.batch.received === props.batch.ordered && { color: "ok" },
+          class={cx(
+            "num ml-auto text-[14px] font-semibold",
+            props.batch.received === props.batch.ordered ? "text-ok" : "text-ink",
           )}
         >
           {props.batch.received} / {props.batch.ordered} ш
         </span>
-        <CaretRightIcon class={css({ alignSelf: "center", color: "inkMuted", flex: "none" })} />
+        <CaretRightIcon class="size-4 flex-none self-center text-ink-3" />
       </div>
-      <p class={css(sub, { textStyle: "footnote", mt: "2px" })}>
+      <p class="mt-0.5 text-[13px] text-ink-3">
         {props.batch.orders} захиалга · {props.batch.products} бараа
       </p>
       <Show when={props.batch.photos.length > 0}>
-        <div
-          class={css({
-            display: "flex",
-            gap: "8px",
-            mt: "10px",
-            mx: "-16px",
-            px: "16px",
-            overflowX: "auto",
-            scrollbarWidth: "none",
-          })}
-        >
+        <div class="scroll-x mt-2.5 flex gap-2">
           <For each={props.batch.photos} keyed={(product) => product.id}>
-            {(product) => <Tile product={product()} size={52} still />}
+            {(product) => <Tile product={product()} size={52} still framed />}
           </For>
         </div>
       </Show>

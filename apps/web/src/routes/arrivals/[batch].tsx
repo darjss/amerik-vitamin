@@ -13,7 +13,6 @@ import {
   Show,
   untrack,
 } from "solid-js";
-import { css } from "styled-system/css";
 import CheckIcon from "~icons/ph/check-bold";
 import PackageIcon from "~icons/ph/package";
 import PlusIcon from "~icons/ph/plus-bold";
@@ -27,34 +26,14 @@ import { dayRange, dollars, money } from "../../format";
 import { Tile } from "../../photos";
 import { Stepper } from "../../products";
 import { ListSkeleton } from "../../skeletons";
-import { button } from "../../styles";
-import {
-  appear,
-  Failed,
-  hairline,
-  oneLine,
-  panel,
-  Problem,
-  SaveButton,
-  Sheet,
-  sheetRow,
-  sub,
-} from "../../ui";
+import { button, cx } from "../../styles";
+import { EmptyState, Failed, SaveButton, Sheet, Problem } from "../../ui";
 
 type Line = BatchProduct;
 
 type PricedLine = Line & { product: ShopProduct };
 
 const keyOf = (line: Line) => line.product?.id ?? line.asin;
-
-const footnote = css.raw({ textStyle: "footnote", color: "inkMuted" });
-
-const stackedRow = css.raw({
-  display: "grid",
-  gridTemplateColumns: "minmax(0, 1fr)",
-  px: "12px",
-  py: "10px",
-});
 
 export default function BatchPage() {
   const params = useParams();
@@ -96,25 +75,19 @@ export default function BatchPage() {
   };
 
   return (
-    <main class={css({ maxWidth: "640px", mx: "auto", pb: "60px" })}>
+    <div class="pb-16 lg:max-w-[760px]">
       <Errored fallback={(error) => <Problem error={error()} />}>
         <Loading fallback={<ListSkeleton />}>
           <NavBar back="/arrivals" backLabel="Ачаа" title={dayRange(batch().from, batch().to)} />
-          <div class={css(appear, { px: "16px" })}>
-            <div class={css({ display: "flex", alignItems: "center", gap: "12px", pt: "4px" })}>
-              <div class={css({ flex: 1 })}>
-                <b
-                  class={css({
-                    display: "block",
-                    fontSize: "28px",
-                    lineHeight: "1.2",
-                    fontWeight: "700",
-                    fontVariantNumeric: "tabular-nums",
-                  })}
-                >
+          <div class="enter space-y-3">
+            <div class="flex items-center gap-3 pt-1">
+              <div class="flex-1">
+                <b class="num block text-[26px] leading-tight font-bold">
                   {received()} / {ordered()} ш
                 </b>
-                <span class={css(sub)}>ирсэн · {batch().products.length} бараа</span>
+                <span class="text-[13.5px] text-ink-2">
+                  ирсэн · {batch().products.length} бараа
+                </span>
               </div>
               <button
                 type="button"
@@ -125,7 +98,7 @@ export default function BatchPage() {
                 }}
                 class={button({ size: "sm" })}
               >
-                <TagIcon />
+                <TagIcon class="size-4" />
                 Үнэ
               </button>
             </div>
@@ -143,12 +116,12 @@ export default function BatchPage() {
             <Show
               when={lines().length > 0}
               fallback={
-                <p class={css(sub, { py: "48px", textAlign: "center" })}>
-                  {done() ? "Одоохондоо юу ч тоолоогүй" : "Бүгдийг тоолсон"}
-                </p>
+                <div class="card">
+                  <EmptyState title={done() ? "Одоохондоо юу ч тоолоогүй" : "Бүгдийг тоолсон"} />
+                </div>
               }
             >
-              <div class={css(panel, { mt: "12px" })}>
+              <div class="card divide overflow-hidden">
                 <For each={lines()} keyed={keyOf}>
                   {(line) => (
                     <Row
@@ -179,32 +152,30 @@ export default function BatchPage() {
             <Sheet
               open={closing() !== undefined}
               title={closing()?.product.nameMn ?? ""}
-              prompt={`Үлдсэн ${closing()?.expected ?? 0} ш ирэхгүй гэж тэмдэглэнэ. Хожим ирвэл Бараа хэсгээс Ирсэн гэж нэмнэ.`}
+              prompt={`Үлдсэн ${closing()?.expected ?? 0} ш ирэхгүй гэж тэмдэглэнэ.`}
               onClose={() => setClosing(undefined)}
             >
               <Failed text={failed()} />
-              <div class={css(panel)}>
-                <button
-                  type="button"
-                  disabled={busy()}
-                  onClick={() => {
-                    const line = closing();
+              <button
+                type="button"
+                disabled={busy()}
+                onClick={() => {
+                  const line = closing();
 
-                    return line === undefined
-                      ? undefined
-                      : void write(
-                          ApiClient.use((api) =>
-                            api.closeBatch({ productId: line.product.id, batch: day() }),
-                          ),
-                          () => setClosing(undefined),
-                        );
-                  }}
-                  class={css(sheetRow, { color: "owe" })}
-                >
-                  <XIcon />
-                  Ирэхгүй гэж хаах
-                </button>
-              </div>
+                  return line === undefined
+                    ? undefined
+                    : void write(
+                        ApiClient.use((api) =>
+                          api.closeBatch({ productId: line.product.id, batch: day() }),
+                        ),
+                        () => setClosing(undefined),
+                      );
+                }}
+                class={cx(button({ tone: "bad", wide: true }))}
+              >
+                <XIcon class="size-4" />
+                Ирэхгүй гэж хаах
+              </button>
             </Sheet>
 
             <PricesSheet
@@ -228,7 +199,7 @@ export default function BatchPage() {
           </div>
         </Loading>
       </Errored>
-    </main>
+    </div>
   );
 }
 
@@ -244,53 +215,41 @@ function Row(props: {
   const missing = () => props.line.ordered - props.line.received - props.line.expected;
 
   return (
-    <div class={css(hairline, stackedRow, { gap: "10px" })}>
-      <div class={css({ display: "flex", gap: "16px" })}>
+    <div class="grid gap-2.5 p-3.5">
+      <div class="flex gap-3.5">
         <Show
           when={props.line.product}
           fallback={
-            <span
-              class={css({
-                position: "relative",
-                display: "grid",
-                placeItems: "center",
-                flex: "none",
-                width: "76px",
-                height: "76px",
-                borderRadius: "6px",
-                bg: "fill",
-                color: "inkMuted",
-                fontSize: "28px",
-              })}
-            >
-              <PackageIcon />
+            <span class="grid size-[72px] flex-none place-items-center rounded-[var(--radius)] bg-sunk text-ink-3">
+              <PackageIcon class="size-7" />
             </span>
           }
         >
           {(product) => (
             <Tile
               product={product()}
-              size={76}
+              size={72}
               quantity={open() ? props.line.expected : undefined}
               ring="card"
+              framed
+              still
             />
           )}
         </Show>
-        <div class={css({ flex: 1, minWidth: 0 })}>
-          <div class={css({ textStyle: "subhead", fontWeight: "600", lineClamp: 2 })}>
+        <div class="min-w-0 flex-1">
+          <div class="clamp-2 text-[14.5px] font-semibold">
             {props.line.product?.nameMn ?? props.line.title}
           </div>
-          <div class={css(oneLine, footnote, { mt: "2px" })}>
+          <div class="mt-0.5 truncate text-[12.5px] text-ink-3">
             {props.line.product === null
               ? `Дэлгүүрт байхгүй · ${props.line.expected} ш`
               : `${props.line.product.brand} · ${props.line.product.count} ш`}
           </div>
           <Show when={props.line.received > 0 || missing() > 0}>
             <div
-              class={css(
-                footnote,
-                { mt: "2px", fontWeight: "600", fontVariantNumeric: "tabular-nums" },
-                missing() > 0 || open() ? { color: "wait" } : { color: "ok" },
+              class={cx(
+                "num mt-0.5 text-[12.5px] font-semibold",
+                missing() > 0 || open() ? "text-warn" : "text-ok",
               )}
             >
               {props.line.received} / {props.line.ordered} ирсэн
@@ -300,9 +259,9 @@ function Row(props: {
           <Show when={open() && props.line.product === null}>
             <a
               href={`/products/new?url=${encodeURIComponent(`https://www.amazon.com/dp/${props.line.asin}`)}`}
-              class={css(button.raw({ tone: "butter", size: "sm" }), { mt: "8px" })}
+              class={cx(button({ tone: "primary", size: "sm" }), "mt-2")}
             >
-              <PlusIcon />
+              <PlusIcon class="size-4" />
               Бараа нэмэх
             </a>
           </Show>
@@ -312,8 +271,8 @@ function Row(props: {
       <Show when={open() && props.line.product !== null}>
         <div>
           <Failed text={props.failed} />
-          <div class={css({ display: "flex", alignItems: "center", gap: "8px" })}>
-            <div class={css({ width: "128px", flex: "none" })}>
+          <div class="flex items-center gap-2">
+            <div class="w-32 flex-none">
               <Stepper
                 value={count()}
                 onChange={setCount}
@@ -326,7 +285,7 @@ function Row(props: {
               type="button"
               disabled={props.busy}
               onClick={() => props.onClose()}
-              class={css(button.raw({ size: "sm" }), { ml: "auto" })}
+              class={cx(button({ size: "sm" }), "ml-auto")}
             >
               Хаах
             </button>
@@ -334,9 +293,9 @@ function Row(props: {
               type="button"
               disabled={props.busy || count() < 1}
               onClick={() => props.onReceive(count())}
-              class={button({ tone: "butter", size: "sm" })}
+              class={button({ tone: "primary", size: "sm" })}
             >
-              <CheckIcon />
+              <CheckIcon class="size-4" />
               {count() === props.line.expected ? "Бүгд ирсэн" : `${count()} ирсэн`}
             </button>
           </div>
@@ -393,7 +352,7 @@ function PriceList(props: {
     );
 
   return (
-    <>
+    <div class="space-y-3">
       <Show when={suggestions().length > 0}>
         <button
           type="button"
@@ -407,32 +366,28 @@ function PriceList(props: {
               }
             })
           }
-          class={css(button.raw({ wide: true }), { mb: "12px" })}
+          class={button({ wide: true })}
         >
-          <CheckIcon />
+          <CheckIcon class="size-4" />
           Бүх саналыг авах · {suggestions().length}
         </button>
       </Show>
 
-      <div class={css(panel)}>
+      <div class="card divide max-h-[50dvh] overflow-y-auto">
         <For each={props.lines} keyed={(line) => line.product.id}>
           {(line) => (
-            <div class={css(hairline, stackedRow, { gap: "8px" })}>
-              <div class={css({ display: "flex", alignItems: "center", gap: "12px" })}>
-                <Tile product={line().product} size={56} />
-                <div class={css({ flex: 1, minWidth: 0 })}>
-                  <div class={css(oneLine, { textStyle: "subhead", fontWeight: "600" })}>
-                    {line().product.nameMn}
-                  </div>
-                  <div class={css(footnote, { fontVariantNumeric: "tabular-nums" })}>
+            <div class="grid gap-2 p-3">
+              <div class="flex items-center gap-3">
+                <Tile product={line().product} size={52} still framed />
+                <div class="min-w-0 flex-1">
+                  <div class="truncate text-[14px] font-semibold">{line().product.nameMn}</div>
+                  <div class="num text-[12.5px] text-ink-3">
                     Одоо {money(line().product.price)}
                     <Show when={line().suggestedPrice}>
                       {(suggested) => (
                         <>
                           {" · "}
-                          <b class={css({ color: "ink", fontWeight: "600" })}>
-                            Санал {money(suggested())}
-                          </b>
+                          <b class="font-semibold text-ink">Санал {money(suggested())}</b>
                         </>
                       )}
                     </Show>
@@ -459,27 +414,13 @@ function PriceList(props: {
         </For>
       </div>
 
-      <div
-        class={css({
-          position: "sticky",
-          zIndex: 2,
-          bottom: "calc(-20px - env(safe-area-inset-bottom))",
-          mx: "-20px",
-          mb: "calc(-20px - env(safe-area-inset-bottom))",
-          px: "20px",
-          pt: "12px",
-          pb: "calc(20px + env(safe-area-inset-bottom))",
-          bg: "page",
-        })}
+      <SaveButton
+        failed={props.failed}
+        disabled={props.busy || changes().length === 0}
+        onClick={() => props.onSave(changes())}
       >
-        <SaveButton
-          failed={props.failed}
-          disabled={props.busy || changes().length === 0}
-          onClick={() => props.onSave(changes())}
-        >
-          {changes().length === 0 ? "Үнэ өөрчлөөгүй" : `${changes().length} үнэ хадгалах`}
-        </SaveButton>
-      </div>
-    </>
+        {changes().length === 0 ? "Үнэ өөрчлөөгүй" : `${changes().length} үнэ хадгалах`}
+      </SaveButton>
+    </div>
   );
 }
