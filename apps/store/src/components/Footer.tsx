@@ -11,12 +11,12 @@ type FooterConfig = CutoffConfig & {
 
 export function Footer(props: { config?: FooterConfig }) {
   return (
-    <footer class="mt-14 border-t border-line bg-surface">
+    <footer class="imprint">
       <div class="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-8 text-[13px] text-ink-muted sm:px-6">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div class="flex items-center gap-2.5">
             <img
-              src="/logo-mark.webp"
+              src="/print/mark.svg"
               alt="Amerik Vitamin"
               width={24}
               height={24}
@@ -52,6 +52,9 @@ export function Footer(props: { config?: FooterConfig }) {
           </For>
         </nav>
       </div>
+      <a href="/">
+        <img class="mast" width="1000" height="248" src="/print/mast.svg" alt="Amerik Vitamin" />
+      </a>
     </footer>
   );
 }

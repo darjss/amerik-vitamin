@@ -17,11 +17,11 @@ export function CartDrawer(props: { config?: StoreConfigView }) {
       title="Таны сагс"
       side="right"
       onClose={() => cart.closeCart()}
-      class="h-dvh max-h-dvh bg-surface p-0 sm:max-w-md sm:rounded-l-3xl"
+      class="basket h-dvh max-h-dvh bg-canvas p-0 sm:max-w-md sm:rounded-l-3xl"
     >
-      <div class="flex items-center justify-between border-b border-line px-5 py-4">
+      <div class="cart-heading flex items-center justify-between border-b border-ink px-5 py-4">
         <div>
-          <h2 class="text-[17px] font-bold tracking-tight text-ink">Таны сагс</h2>
+          <h2 class="text-[30px] font-bold tracking-tight text-ink">Таны сагс</h2>
           <Show when={summary()}>
             {(s) => (
               <p class="text-[12px] text-ink-muted tabular-nums">{s().totalBottles} ширхэг</p>
@@ -42,6 +42,7 @@ export function CartDrawer(props: { config?: StoreConfigView }) {
         when={cart.state.items.length > 0}
         fallback={
           <div class="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-16 text-center">
+            <img width="150" height="145" src="/print/sun.svg" alt="" />
             <p class="text-[15px] font-semibold text-ink">Сагс хоосон байна</p>
             <p class="max-w-xs text-[13px] text-ink-muted">
               Каталогоос хэрэгтэй бүтээгдэхүүнээ сонгоод нэмнэ үү.
@@ -83,12 +84,11 @@ export function CartDrawer(props: { config?: StoreConfigView }) {
                     src={item().product.image ?? undefined}
                     alt={item().product.nameMn}
                     width={120}
+                    eager
                   />
                 </a>
                 <div class="flex min-w-0 flex-1 flex-col gap-1">
-                  <span class="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
-                    {item().product.brandName}
-                  </span>
+                  <span class="byline">{item().product.brandName}</span>
                   <a
                     href={`/p/${item().product.slug}`}
                     onClick={() => cart.closeCart()}
@@ -96,7 +96,7 @@ export function CartDrawer(props: { config?: StoreConfigView }) {
                   >
                     {item().product.nameMn}
                   </a>
-                  <div class="mt-auto flex items-center justify-between gap-2 pt-1.5">
+                  <div class="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1.5">
                     <div class="inline-flex items-center rounded-full border border-line bg-canvas">
                       <button
                         type="button"
