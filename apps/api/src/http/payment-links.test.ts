@@ -13,7 +13,13 @@ import * as Scope from "effect/Scope";
 import * as TestClock from "effect/testing/TestClock";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 
-import { authenticateServiceToken } from "../providers/auth.ts";
+import {
+  authenticateServiceToken,
+  authorizePrincipal,
+  MESSENGER_BOT_SCOPES,
+  OPS_CLI_SCOPES,
+  resolveUserRole,
+} from "../providers/auth.ts";
 import { placeOrder } from "../domain/orders.ts";
 import { createPaymentLink, resolvePaymentLink } from "./payment-links.ts";
 import { receiveStock } from "../domain/stock.ts";
@@ -276,35 +282,113 @@ describe("payment-links", () => {
     expect(matches.map((item) => item.id)).toContain(magProductId);
   });
 
-  it("authenticates valid service tokens and rejects invalid tokens", async () => {
-    const token = Option.some(Redacted.make("svc-secret-123"));
+  it("authenticates scoped service tokens, rejects invalid tokens, and enforces owner/packer RBAC", async () => {
+    const tokens = {
+      messengerBotToken: Option.some(Redacted.make("bot-secret-123")),
+      opsCliToken: Option.some(Redacted.make("ops-secret-456")),
+      serviceToken: Option.some(Redacted.make("svc-secret-789")),
+    };
 
-    const accepted = await Effect.runPromise(
-      authenticateServiceToken(token, {
-        "x-service-token": "svc-secret-123",
+    const botPrincipal = await Effect.runPromise(
+      authenticateServiceToken(tokens, {
+        "x-service-token": "bot-secret-123",
         "x-actor": "messenger-bot",
       }),
     );
 
-    expect(accepted).toBe("messenger-bot@amerikvitamin.mn");
+    expect(botPrincipal?.email).toBe("messenger-bot@amerikvitamin.mn");
+    expect(botPrincipal?.role).toBe("packer");
+    expect(botPrincipal?.scopes).toBe(MESSENGER_BOT_SCOPES);
 
-    const legacyHeader = await Effect.runPromise(
-      authenticateServiceToken(token, {
-        "x-admin-bot-token": "svc-secret-123",
+    expect(
+      Exit.isSuccess(
+        await Effect.runPromiseExit(authorizePrincipal(botPrincipal!, "placeStoreOrder")),
+      ),
+    ).toBe(true);
+
+    for (const denied of [
+      "archiveProduct",
+      "setPrice",
+      "cancelOrder",
+      "recordPayment",
+      "countStock",
+      "assignKhanCredit",
+    ]) {
+      expect(
+        Exit.isFailure(await Effect.runPromiseExit(authorizePrincipal(botPrincipal!, denied))),
+      ).toBe(true);
+    }
+
+    const opsPrincipal = await Effect.runPromise(
+      authenticateServiceToken(tokens, {
+        "x-service-token": "ops-secret-456",
+        "x-actor": "ops-cli",
+      }),
+    );
+
+    expect(opsPrincipal?.email).toBe("ops-cli@amerikvitamin.mn");
+    expect(opsPrincipal?.role).toBe("owner");
+    expect(opsPrincipal?.scopes).toBe(OPS_CLI_SCOPES);
+
+    const legacyPrincipal = await Effect.runPromise(
+      authenticateServiceToken(tokens, {
+        "x-admin-bot-token": "svc-secret-789",
         "x-actor": "unknown-actor",
       }),
     );
 
-    expect(legacyHeader).toBe("service@amerikvitamin.mn");
+    expect(legacyPrincipal?.email).toBe("service@amerikvitamin.mn");
+    expect(legacyPrincipal?.role).toBe("packer");
+    expect(legacyPrincipal?.scopes).toBe(MESSENGER_BOT_SCOPES);
 
     const rejected = await Effect.runPromise(
-      authenticateServiceToken(token, {
+      authenticateServiceToken(tokens, {
         "x-service-token": "wrong-token",
         "x-actor": "telegram-admin",
       }),
     );
 
     expect(rejected).toBeNull();
+
+    const fallbackRoles = {
+      owners: new Set<string>(),
+      packers: new Set(["mom@amerikvitamin.mn"]),
+      dashboardEmails: new Set(["owner@amerikvitamin.mn", "mom@amerikvitamin.mn"]),
+    };
+
+    expect(
+      resolveUserRole(fallbackRoles, { email: "OWNER@amerikvitamin.mn", emailVerified: true }),
+    ).toBe("owner");
+    expect(
+      resolveUserRole(fallbackRoles, { email: "mom@amerikvitamin.mn", emailVerified: true }),
+    ).toBe("packer");
+    expect(
+      resolveUserRole(fallbackRoles, { email: "stranger@amerikvitamin.mn", emailVerified: true }),
+    ).toBeNull();
+    expect(
+      resolveUserRole(fallbackRoles, { email: "owner@amerikvitamin.mn", emailVerified: false }),
+    ).toBeNull();
+
+    const packer = { email: "mom@amerikvitamin.mn", role: "packer" as const };
+    expect(
+      Exit.isSuccess(await Effect.runPromiseExit(authorizePrincipal(packer, "markShipped"))),
+    ).toBe(true);
+    expect(
+      Exit.isSuccess(
+        await Effect.runPromiseExit(authorizePrincipal(packer, "recordPayment", false)),
+      ),
+    ).toBe(true);
+    expect(
+      Exit.isFailure(
+        await Effect.runPromiseExit(authorizePrincipal(packer, "recordPayment", true)),
+      ),
+    ).toBe(true);
+    expect(
+      Exit.isFailure(await Effect.runPromiseExit(authorizePrincipal(packer, "setPrice"))),
+    ).toBe(true);
+    expect(
+      Exit.isFailure(await Effect.runPromiseExit(authorizePrincipal(packer, "cancelOrder"))),
+    ).toBe(true);
   });
 
   it("wakes restock waitlist once when receiveStock crosses from 0 to positive", async () => {

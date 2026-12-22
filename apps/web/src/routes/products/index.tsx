@@ -11,7 +11,7 @@ import PlusIcon from "~icons/ph/plus-bold";
 import { ApiClient, createWrite, matches, money, runEffect } from "@amerik/sdk";
 
 import { Tile } from "../../components/Photos";
-import { PageHead } from "../../components/Shell";
+import { PageHead, useIsOwner } from "../../components/Shell";
 import { ListSkeleton } from "../../components/Skeletons";
 import { EmptyState, Failed, Problem } from "../../components/Ui";
 import { marginLabel, PRICE_STEP } from "../../features/products/ProductsView";
@@ -38,6 +38,7 @@ const inView = (view: View, product: ProductRow) =>
   );
 
 export default function Products() {
+  const isOwner = useIsOwner();
   const products = createMemo(() => runEffect(ApiClient.use((api) => api.listProducts())));
   const [params, setParams] = useSearchParams<{ view?: string; q?: string }>();
   const { write, busy, failed, setFailed } = createWrite({ source: products });
@@ -115,10 +116,12 @@ export default function Products() {
             <a href="/count" class="btn btn-line btn-sm">
               Тоолох
             </a>
-            <a href="/products/new" class="btn btn-quiet btn-sm">
-              <PlusIcon class="size-4" />
-              Шинэ
-            </a>
+            <Show when={isOwner()}>
+              <a href="/products/new" class="btn btn-quiet btn-sm">
+                <PlusIcon class="size-4" />
+                Шинэ
+              </a>
+            </Show>
           </div>
         }
       >
@@ -173,6 +176,7 @@ export default function Products() {
                   {(product) => (
                     <CardRow
                       product={product()}
+                      isOwner={isOwner()}
                       busy={busy() && pendingId() === product().id}
                       onStock={(delta) => adjustStock(product(), delta)}
                       onPrice={(delta) => adjustPrice(product(), delta)}
@@ -191,6 +195,7 @@ export default function Products() {
 
 function CardRow(props: {
   product: ProductRow;
+  isOwner: boolean;
   busy: boolean;
   onStock: (delta: number) => void;
   onPrice: (delta: number) => void;
@@ -230,16 +235,27 @@ function CardRow(props: {
         </div>
 
         <div class="flex flex-wrap items-center gap-2 lg:flex-none">
-          <button
-            type="button"
-            class={cx(
-              "num inline-flex h-9 items-center gap-1.5 rounded-[var(--radius)] px-2.5 text-[14.5px] font-bold transition-colors",
-              priceOpen() ? "bg-accent-soft text-accent-text" : "bg-sunk text-ink hover:opacity-85",
-            )}
-            onClick={() => setPriceOpen((open) => !open)}
+          <Show
+            when={props.isOwner}
+            fallback={
+              <span class="num inline-flex h-9 items-center rounded-[var(--radius)] bg-sunk px-2.5 text-[14.5px] font-bold text-ink">
+                {money(props.product.price)}
+              </span>
+            }
           >
-            {money(props.product.price)}
-          </button>
+            <button
+              type="button"
+              class={cx(
+                "num inline-flex h-9 items-center gap-1.5 rounded-[var(--radius)] px-2.5 text-[14.5px] font-bold transition-colors",
+                priceOpen()
+                  ? "bg-accent-soft text-accent-text"
+                  : "bg-sunk text-ink hover:opacity-85",
+              )}
+              onClick={() => setPriceOpen((open) => !open)}
+            >
+              {money(props.product.price)}
+            </button>
+          </Show>
 
           <div
             class="stepper stepper-sm"
@@ -276,18 +292,20 @@ function CardRow(props: {
             </button>
           </div>
 
-          <button
-            type="button"
-            role="switch"
-            aria-checked={active() ? "true" : "false"}
-            aria-label={active() ? "Идэвхтэй" : "Архивласан"}
-            disabled={props.busy}
-            class="toggle"
-            data-on={active() ? "" : undefined}
-            onClick={() => props.onToggleArchive()}
-          >
-            <span />
-          </button>
+          <Show when={props.isOwner}>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={active() ? "true" : "false"}
+              aria-label={active() ? "Идэвхтэй" : "Архивласан"}
+              disabled={props.busy}
+              class="toggle"
+              data-on={active() ? "" : undefined}
+              onClick={() => props.onToggleArchive()}
+            >
+              <span />
+            </button>
+          </Show>
 
           <a
             href={`/products/${props.product.id}`}
@@ -299,7 +317,7 @@ function CardRow(props: {
         </div>
       </div>
 
-      <Show when={priceOpen()}>
+      <Show when={props.isOwner && priceOpen()}>
         <div class="mt-2.5 flex flex-wrap items-center gap-2 rounded-[var(--radius)] bg-sunk/60 px-3 py-2">
           <button
             type="button"

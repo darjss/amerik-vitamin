@@ -1,6 +1,8 @@
 export { Api, DatabaseUnavailable, HideDefects } from "./api.ts";
 
-export { Authenticated, CurrentUser, Unauthorized } from "./auth.ts";
+export { Authenticated, CurrentUser, Forbidden, Role, SessionUser, Unauthorized } from "./auth.ts";
+
+export type { CurrentPrincipal } from "./auth.ts";
 
 export {
   AdSpendDailyId,

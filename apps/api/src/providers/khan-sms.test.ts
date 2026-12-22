@@ -444,6 +444,31 @@ describe("khan-sms, heartbeat, outbox dispatcher, and v2.2 order rules", () => {
     expect(result).toEqual({ status: "ignored", reason: "wrong_account" });
   });
 
+  it("classifies ignored unparsed SMS reasons cleanly", async () => {
+    const debit = await run(
+      ingestKhanSms({ rawSms: "Dans: 7435 Zarlaga: -50,000 Utga: fee", happenedAt: FIXED_ISO }),
+    );
+
+    const fractional = await run(
+      ingestKhanSms({ rawSms: "Dans: 7435 Orlogo: 12,345.67 Utga: test", happenedAt: FIXED_ISO }),
+    );
+
+    const missingAmount = await run(
+      ingestKhanSms({ rawSms: "Dans: 7435 Utga: hello", happenedAt: FIXED_ISO }),
+    );
+
+    const unparsed = await run(
+      ingestKhanSms({ rawSms: "Random bank notification", happenedAt: FIXED_ISO }),
+    );
+
+    expect([debit, fractional, missingAmount, unparsed]).toEqual([
+      { status: "ignored", reason: "outgoing_debit" },
+      { status: "ignored", reason: "fractional_credit" },
+      { status: "ignored", reason: "missing_amount" },
+      { status: "ignored", reason: "unparsed_format" },
+    ]);
+  });
+
   it("alerts on iPhone heartbeat silence >2h only during UB 09:00-22:00", async () => {
     await run(
       recordDeviceHeartbeat("khan-sms-iphone", { batteryPct: 80 }),

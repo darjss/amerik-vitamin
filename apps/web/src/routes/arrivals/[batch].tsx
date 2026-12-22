@@ -22,6 +22,7 @@ import { ApiClient, createWrite, dayRange, dollars, money, runEffect } from "@am
 
 import { NavBar, Tab, Tabs } from "../../components/Bars";
 import { Tile } from "../../components/Photos";
+import { useIsOwner } from "../../components/Shell";
 import { ListSkeleton } from "../../components/Skeletons";
 import { Drawer, EmptyState, Failed, Pill, Problem, SaveButton } from "../../components/Ui";
 import { Stepper } from "../../features/products/ProductsView";
@@ -31,13 +32,29 @@ type Line = BatchProduct;
 
 type PricedLine = Line & { product: ShopProduct };
 
+type ReceiveInput = {
+  count: number;
+  expiryDate?: string;
+  quarantinedQty?: number;
+  weightGrams?: number;
+};
+
+type PriceChange = { productId: ProductId; price: number };
+
 const keyOf = (line: Line) => line.product?.id ?? line.asin;
 
 const roundToPriceStep = (value: number) => Math.round(value / 5000) * 5000;
 
+const parsePositiveInt = (raw: string) => {
+  const parsed = Number.parseInt(raw.trim(), 10);
+
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
+};
+
 export default function BatchPage() {
   const params = useParams();
   const location = useLocation();
+  const isOwner = useIsOwner();
   const [query] = useSearchParams<{ view?: string }>();
   const day = () => Schema.decodeUnknownSync(Day)(params.batch);
 
@@ -61,11 +78,7 @@ export default function BatchPage() {
     return shippingDraft() ?? (saved === null ? "" : String(saved / 100));
   };
 
-  const parseFxRate = () => {
-    const parsed = Number.parseInt(fxInput().trim(), 10);
-
-    return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
-  };
+  const parseFxRate = () => parsePositiveInt(fxInput());
 
   const parseShippingCents = () => {
     const raw = shippingInput().trim();
@@ -89,15 +102,7 @@ export default function BatchPage() {
       line.product === null ? [] : [{ ...line, product: line.product }],
     );
 
-  const receive = (
-    line: PricedLine,
-    input: {
-      count: number;
-      expiryDate?: string;
-      quarantinedQty?: number;
-      weightGrams?: number;
-    },
-  ) => {
+  const receive = (line: PricedLine, input: ReceiveInput) => {
     setWriting(keyOf(line));
     const expiryDate = input.expiryDate?.trim();
 
@@ -153,47 +158,51 @@ export default function BatchPage() {
                     ирсэн · {batch().products.length} бараа
                   </span>
                 </div>
-                <button
-                  type="button"
-                  disabled={priced().length === 0}
-                  onClick={() => {
-                    setFailed(undefined);
-                    setPricing(true);
-                  }}
-                  class={button({ size: "sm" })}
-                >
-                  <TagIcon class="size-4" />
-                  Бүх үнэ
-                </button>
+                <Show when={isOwner()}>
+                  <button
+                    type="button"
+                    disabled={priced().length === 0}
+                    onClick={() => {
+                      setFailed(undefined);
+                      setPricing(true);
+                    }}
+                    class={button({ size: "sm" })}
+                  >
+                    <TagIcon class="size-4" />
+                    Бүх үнэ
+                  </button>
+                </Show>
               </div>
               <div class="meter" data-full={complete() ? "" : undefined}>
                 <i style={{ transform: `scaleX(${ratio()})` }} />
               </div>
-              <div class="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-2">
-                <label class="field !h-9">
-                  <span class="flex-none text-[12.5px] font-semibold text-ink-3">Ханш (₮/$)</span>
-                  <input
-                    type="number"
-                    inputmode="numeric"
-                    min={1}
-                    placeholder="Жишээ: 3500"
-                    value={fxInput()}
-                    onInput={(event) => setFxDraft(event.currentTarget.value)}
-                  />
-                </label>
-                <label class="field !h-9">
-                  <span class="flex-none text-[12.5px] font-semibold text-ink-3">Тээвэр ($)</span>
-                  <input
-                    type="number"
-                    inputmode="decimal"
-                    step="0.01"
-                    min={0}
-                    placeholder="Жишээ: 12.50"
-                    value={shippingInput()}
-                    onInput={(event) => setShippingDraft(event.currentTarget.value)}
-                  />
-                </label>
-              </div>
+              <Show when={isOwner()}>
+                <div class="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-2">
+                  <label class="field !h-9">
+                    <span class="flex-none text-[12.5px] font-semibold text-ink-3">Ханш (₮/$)</span>
+                    <input
+                      type="number"
+                      inputmode="numeric"
+                      min={1}
+                      placeholder="Жишээ: 3500"
+                      value={fxInput()}
+                      onInput={(event) => setFxDraft(event.currentTarget.value)}
+                    />
+                  </label>
+                  <label class="field !h-9">
+                    <span class="flex-none text-[12.5px] font-semibold text-ink-3">Тээвэр ($)</span>
+                    <input
+                      type="number"
+                      inputmode="decimal"
+                      step="0.01"
+                      min={0}
+                      placeholder="Жишээ: 12.50"
+                      value={shippingInput()}
+                      onInput={(event) => setShippingDraft(event.currentTarget.value)}
+                    />
+                  </label>
+                </div>
+              </Show>
             </div>
 
             <Tabs current={done() ? "done" : "todo"}>
@@ -219,6 +228,7 @@ export default function BatchPage() {
                   {(line) => (
                     <Row
                       line={line()}
+                      isOwner={isOwner()}
                       busy={busy()}
                       failed={writing() === keyOf(line()) ? failed() : undefined}
                       onReceive={(input) => {
@@ -271,14 +281,10 @@ export default function BatchPage() {
 
 function Row(props: {
   line: Line;
+  isOwner: boolean;
   busy: boolean;
   failed: string | undefined;
-  onReceive: (input: {
-    count: number;
-    expiryDate?: string;
-    quarantinedQty?: number;
-    weightGrams?: number;
-  }) => void;
+  onReceive: (input: ReceiveInput) => void;
   onClose: () => void;
   onApplyPrice: (suggested: number) => void;
 }) {
@@ -293,12 +299,6 @@ function Row(props: {
   const [confirmingClose, setConfirmingClose] = createSignal(false);
   const open = () => props.line.expected > 0;
   const missing = () => props.line.ordered - props.line.received - props.line.expected;
-
-  const parsePositiveInt = (raw: string) => {
-    const parsed = Number.parseInt(raw.trim(), 10);
-
-    return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
-  };
 
   const steppedSuggestion = () =>
     props.line.suggestedPrice === null ? null : roundToPriceStep(props.line.suggestedPrice);
@@ -369,7 +369,7 @@ function Row(props: {
                 </span>
               )}
             </Show>
-            <Show when={canUpdatePrice()}>
+            <Show when={props.isOwner && canUpdatePrice()}>
               <button
                 type="button"
                 disabled={props.busy}
@@ -411,7 +411,7 @@ function Row(props: {
               </Show>
             </div>
           </Show>
-          <Show when={open() && props.line.product === null}>
+          <Show when={props.isOwner && open() && props.line.product === null}>
             <a
               href={`/products/new?url=${encodeURIComponent(`https://www.amazon.com/dp/${props.line.asin}`)}`}
               class={cx(button({ tone: "primary", size: "sm" }), "mt-2")}
@@ -423,7 +423,7 @@ function Row(props: {
         </div>
       </div>
 
-      <Show when={open() && props.line.product !== null}>
+      <Show when={props.isOwner && open() && props.line.product !== null}>
         <div class="space-y-2.5">
           <Failed text={props.failed} />
           <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -533,7 +533,7 @@ function PricesSheet(props: {
   busy: boolean;
   failed: string | undefined;
   onClose: () => void;
-  onSave: (changes: ReadonlyArray<{ productId: ProductId; price: number }>) => void;
+  onSave: (changes: ReadonlyArray<PriceChange>) => void;
 }) {
   return (
     <Drawer
@@ -553,7 +553,7 @@ function PriceList(props: {
   lines: ReadonlyArray<PricedLine>;
   busy: boolean;
   failed: string | undefined;
-  onSave: (changes: ReadonlyArray<{ productId: ProductId; price: number }>) => void;
+  onSave: (changes: ReadonlyArray<PriceChange>) => void;
 }) {
   const [prices, setPrices] = createStore<Record<ProductId, number>>(
     untrack(() =>

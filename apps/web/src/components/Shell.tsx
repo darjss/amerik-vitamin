@@ -1,6 +1,10 @@
+import type { Role } from "@amerik/contracts";
+import { ApiClient, RuntimeContext } from "@amerik/sdk";
 import { useLocation } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
-import { For, Show } from "solid-js";
+import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import { createContext, createSignal, For, onSettled, Show, useContext } from "solid-js";
 import CheckIcon from "~icons/ph/check-bold";
 import ChartLineUpIcon from "~icons/ph/chart-line-up";
 import ChartLineUpFillIcon from "~icons/ph/chart-line-up-fill";
@@ -43,10 +47,27 @@ const QUICK_ITEMS: ReadonlyArray<{
   label: string;
   Icon: Icon;
   Active: Icon;
+  ownerOnly?: boolean;
 }> = [
   { href: "/count", label: "Тооллого", Icon: ListChecksIcon, Active: ListChecksFillIcon },
-  { href: "/cockpit", label: "Кокпит", Icon: ChartLineUpIcon, Active: ChartLineUpFillIcon },
+  {
+    href: "/cockpit",
+    label: "Кокпит",
+    Icon: ChartLineUpIcon,
+    Active: ChartLineUpFillIcon,
+    ownerOnly: true,
+  },
 ];
+
+const RoleContext = createContext<() => Role>(() => "packer");
+
+const useRole = () => useContext(RoleContext);
+
+export const useIsOwner = () => {
+  const role = useRole();
+
+  return () => role() === "owner";
+};
 
 const isCurrent = (pathname: string, href: string) =>
   href === "/" ? pathname === "/" : pathname.startsWith(href);
@@ -110,8 +131,10 @@ export function StyleButton() {
 
 export function Sidebar() {
   const location = useLocation();
+  const isOwner = useIsOwner();
   const { scheme, setPickerOpen } = useTheme();
   const activeScheme = () => SCHEMES.find((entry) => entry.id === scheme()) ?? SCHEMES[1];
+  const quickItems = () => QUICK_ITEMS.filter((item) => !item.ownerOnly || isOwner());
 
   return (
     <aside class="side fixed inset-y-0 left-0 z-20 hidden w-[236px] flex-col px-3 py-5 lg:flex">
@@ -136,7 +159,7 @@ export function Sidebar() {
       </nav>
       <div class="hair-t mt-4 pt-4">
         <div class="flex flex-col gap-0.5">
-          <For each={QUICK_ITEMS}>
+          <For each={quickItems()}>
             {(item) => {
               const active = () => isCurrent(location.pathname, item.href);
 
@@ -192,15 +215,33 @@ export function BottomTabBar() {
 }
 
 export function AppShell(props: { children: JSX.Element }) {
+  const runtime = useContext(RuntimeContext);
+  const [role, setRole] = createSignal<Role>("packer");
+
+  onSettled(() => {
+    const fiber = runtime.runFork(
+      ApiClient.use((api) => api.me()).pipe(
+        Effect.tap(({ role: nextRole }) => Effect.sync(() => setRole(nextRole))),
+        Effect.catchCause(() => Effect.void),
+      ),
+    );
+
+    return () => {
+      Effect.runFork(Fiber.interrupt(fiber));
+    };
+  });
+
   return (
-    <div class="min-h-dvh">
-      <Sidebar />
-      <main class="min-w-0 px-3 pt-0 pb-[calc(env(safe-area-inset-bottom)+5.75rem)] lg:ml-[236px] lg:px-8 lg:pt-7 lg:pb-12">
-        {props.children}
-      </main>
-      <BottomTabBar />
-      <StylePicker />
-    </div>
+    <RoleContext value={role}>
+      <div class="min-h-dvh">
+        <Sidebar />
+        <main class="min-w-0 px-3 pt-0 pb-[calc(env(safe-area-inset-bottom)+5.75rem)] lg:ml-[236px] lg:px-8 lg:pt-7 lg:pb-12">
+          {props.children}
+        </main>
+        <BottomTabBar />
+        <StylePicker />
+      </div>
+    </RoleContext>
   );
 }
 

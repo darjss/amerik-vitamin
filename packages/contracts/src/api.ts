@@ -23,6 +23,7 @@ import {
   CourierHandoff,
   TuDispatchResult,
   TuDeliveryUnavailable,
+  TuZoneNotConfigured,
   CodOrderNotAllowedForTu,
   OrderUnpaidForTu,
 } from "./delivery.ts";
@@ -31,7 +32,7 @@ import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as RpcMiddleware from "effect/rpc/RpcMiddleware";
 
-import { Authenticated } from "./auth.ts";
+import { Authenticated, SessionUser } from "./auth.ts";
 import { Home } from "./home.ts";
 import { KhanBankCreditId, OrderId, OrderNumber, PaymentId, ProductId } from "./ids.ts";
 import {
@@ -105,6 +106,7 @@ const BatchOrders = { orderIds: Schema.NonEmptyArray(OrderId) };
 const PackingError = Schema.Union([InvalidPackingQuantity, OrderNotFound]);
 
 const Dashboard = RpcGroup.make(
+  Rpc.make("me", { success: SessionUser }),
   Rpc.make("listPackingQueue", { success: PackingQueueResponse }),
   Rpc.make("markOrderReadyToPack", {
     payload: OrderAction,
@@ -127,6 +129,7 @@ const Dashboard = RpcGroup.make(
     error: Schema.Union([
       OrderWrite,
       TuDeliveryUnavailable,
+      TuZoneNotConfigured,
       OrderUnpaidForTu,
       CodOrderNotAllowedForTu,
       IncompletePackingLines,
