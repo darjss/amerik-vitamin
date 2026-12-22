@@ -13,13 +13,14 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
+import * as Redacted from "effect/Redacted";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import { SchemaBinary } from "effect/encoding";
 import { HttpClientRequest, HttpServerRequest, HttpServerResponse } from "effect/http";
 
 export const CATALOG_CACHE_CONTROL =
-  "public, max-age=15, s-maxage=3600, stale-while-revalidate=86400";
+  "public, max-age=15, s-maxage=604800, stale-while-revalidate=2592000";
 
 export const IMAGE_CACHE_CONTROL = "public, max-age=31536000, immutable";
 
@@ -299,10 +300,51 @@ export const makeLoopbackEdgeCache = (adapter: WorkersLoopbackAdapter): EdgeCach
   };
 };
 
+export interface StoreCachePurgeConfig {
+  readonly publicUrl: string;
+  readonly secret: Redacted.Redacted<string>;
+}
+
+const purgeStoreCache = (
+  config: StoreCachePurgeConfig,
+  tags: ReadonlyArray<string>,
+): Effect.Effect<void> => {
+  const baseUrl = config.publicUrl.trim().replace(/\/+$/u, "");
+  const secret = Redacted.value(config.secret);
+
+  return baseUrl.length === 0 || secret.length === 0 || tags.length === 0
+    ? Effect.void
+    : Effect.tryPromise({
+        try: () =>
+          fetch(`${baseUrl}/_internal/cache-purge`, {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "x-cache-purge-secret": secret,
+            },
+            body: JSON.stringify({ tags: [...tags] }),
+            signal: AbortSignal.timeout(3000),
+          }),
+        catch: (error) => new EdgeCacheUnavailable({ reason: String(error) }),
+      }).pipe(
+        Effect.flatMap((response) =>
+          response.ok
+            ? Effect.void
+            : Effect.logDebug("store cache purge returned non-ok status", {
+                status: response.status,
+              }),
+        ),
+        Effect.catchTag("EdgeCacheUnavailable", (error) =>
+          Effect.logDebug("store cache purge failed", { reason: error.reason }),
+        ),
+      );
+};
+
 export const cloudflareEdgeCacheLayer = (
   workerCache: Cloudflare.CacheClient,
   workerContext: Cloudflare.WorkerExecutionContextService,
   runtime: Layer.Layer<RuntimeContext>,
+  storePurge?: StoreCachePurgeConfig,
 ): Layer.Layer<EdgeCache> =>
   Layer.effect(
     EdgeCache,
@@ -326,14 +368,20 @@ export const cloudflareEdgeCacheLayer = (
             provideRuntime,
             Effect.mapError((error) => new EdgeCacheUnavailable({ reason: String(error) })),
           ),
-        purge: (tags) =>
-          workerCache.purge({ tags: [...tags] }).pipe(
+        purge: (tags) => {
+          const purgeWorker: Effect.Effect<void> = workerCache.purge({ tags: [...tags] }).pipe(
             provideRuntime,
             Effect.asVoid,
             Effect.catchTag("CachePurgeError", (error) =>
               Effect.logDebug("workers cache purge unavailable", { message: error.message }),
             ),
-          ),
+          );
+
+          const purgeStore: Effect.Effect<void> =
+            storePurge !== undefined ? purgeStoreCache(storePurge, tags) : Effect.void;
+
+          return Effect.all([purgeWorker, purgeStore], { concurrency: "unbounded", discard: true });
+        },
       });
     }),
   );
