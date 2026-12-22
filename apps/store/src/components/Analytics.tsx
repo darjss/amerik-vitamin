@@ -38,8 +38,10 @@ type PosthogInitConfig = {
   readonly autocapture: boolean;
   readonly capture_pageview: boolean;
   readonly capture_pageleave: boolean;
-  readonly disable_session_recording: boolean;
   readonly disable_surveys: boolean;
+  readonly session_recording: {
+    readonly maskAllInputs: boolean;
+  };
   readonly capture_exceptions: {
     readonly capture_unhandled_errors: boolean;
     readonly capture_unhandled_rejections: boolean;
@@ -349,8 +351,10 @@ const installPosthog = (key: string, host: string) => {
       autocapture: false,
       capture_pageview: false,
       capture_pageleave: false,
-      disable_session_recording: true,
       disable_surveys: true,
+      session_recording: {
+        maskAllInputs: true,
+      },
       capture_exceptions: {
         capture_unhandled_errors: true,
         capture_unhandled_rejections: true,
