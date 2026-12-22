@@ -1,4 +1,4 @@
-import { transformProps } from "@unpic/core";
+import { transform } from "unpic/providers/cloudflare";
 
 export const IMAGE_HOST = "img.amerikvitamin.mn";
 
@@ -17,16 +17,7 @@ export const money = (amount: number) => `${thousands(amount)}₮`;
 const imageOrigin = `https://${IMAGE_HOST}/`;
 
 const CF_IMAGE_OPTIONS = {
-  cloudflare: { domain: IMAGE_HOST },
-} as const;
-
-const CF_IMAGE_OPERATIONS = {
-  cloudflare: {
-    fit: "scale-down",
-    quality: 78,
-    format: "auto",
-    metadata: "none",
-  },
+  domain: IMAGE_HOST,
 } as const;
 
 export type ResponsiveImageInput = {
@@ -60,8 +51,21 @@ const defaultBreakpoints = (width: number) => {
 const ensureImageHost = (candidate: string) =>
   candidate.startsWith("/cdn-cgi/image/") ? `https://${IMAGE_HOST}${candidate}` : candidate;
 
-const ensureSrcsetHost = (srcset: string) =>
-  srcset.replaceAll(/(^|,\s*)(\/cdn-cgi\/image\/)/gu, `$1https://${IMAGE_HOST}$2`);
+const cfTransform = (path: string, width: number, height: number) =>
+  ensureImageHost(
+    transform(
+      path,
+      {
+        fit: "scale-down",
+        quality: 78,
+        metadata: "none",
+        width,
+        height,
+        format: "auto",
+      },
+      CF_IMAGE_OPTIONS,
+    ),
+  );
 
 export const responsiveImageProps = (input: ResponsiveImageInput): ResponsiveImageAttrs => {
   const height = input.height ?? input.width;
@@ -72,23 +76,18 @@ export const responsiveImageProps = (input: ResponsiveImageInput): ResponsiveIma
 
   return input.src.startsWith(imageOrigin)
     ? (() => {
-        const transformed = transformProps({
-          src: input.src.slice(imageOrigin.length),
-          cdn: "cloudflare",
-          options: CF_IMAGE_OPTIONS,
-          operations: CF_IMAGE_OPERATIONS,
-          width: input.width,
-          height,
-          layout: "constrained",
-          breakpoints: [...(input.breakpoints ?? defaultBreakpoints(input.width))],
-          sizes: input.sizes,
-          priority,
-        });
+        const path = input.src.slice(imageOrigin.length);
+        const breakpoints = input.breakpoints ?? defaultBreakpoints(input.width);
+        const ratio = height / input.width;
+
+        const srcset = breakpoints
+          .map((bp) => `${cfTransform(path, bp, Math.round(bp * ratio))} ${bp}w`)
+          .join(",\n");
 
         return {
-          src: transformed.src ? ensureImageHost(String(transformed.src)) : input.src,
-          srcset: transformed.srcset ? ensureSrcsetHost(String(transformed.srcset)) : undefined,
-          sizes: transformed.sizes ? String(transformed.sizes) : input.sizes,
+          src: cfTransform(path, input.width, height),
+          srcset: srcset.length > 0 ? srcset : undefined,
+          sizes: input.sizes ?? `(min-width: ${input.width}px) ${input.width}px, 100vw`,
           width: input.width,
           height,
           loading,

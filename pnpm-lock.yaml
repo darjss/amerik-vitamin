@@ -215,9 +215,6 @@ catalogs:
     '@ui-sdk/solid':
       specifier: 0.1.0-beta.25
       version: 0.1.0-beta.25
-    '@unpic/core':
-      specifier: 1.0.3
-      version: 1.0.3
     alchemy:
       specifier: 2.0.0-beta.88
       version: 2.0.0-beta.88
@@ -257,6 +254,9 @@ catalogs:
     tailwindcss:
       specifier: 4.3.5
       version: 4.3.5
+    unpic:
+      specifier: 4.2.2
+      version: 4.2.2
     unplugin-icons:
       specifier: 24.0.0
       version: 24.0.0
@@ -371,9 +371,6 @@ importers:
       '@amerik/ui':
         specifier: workspace:*
         version: link:../../packages/ui
-      '@fontsource-variable/onest':
-        specifier: 'catalog:'
-        version: 5.3.1
       '@solidjs/router':
         specifier: 'catalog:'
         version: 2.0.1(@solidjs/web@2.0.4(solid-js@2.0.4))(filesystem-routing@0.4.0(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.5)(esbuild@0.28.1)(jiti@2.7.0)(tsrs@7.1.0-beta.tsrs7)(typescript@7.0.2)(yaml@2.9.1))(supports-color@10.2.2))(solid-js@2.0.4)
@@ -599,15 +596,15 @@ importers:
       '@solidjs/web':
         specifier: 'catalog:'
         version: 2.0.4(solid-js@2.0.4)
-      '@unpic/core':
-        specifier: 'catalog:'
-        version: 1.0.3
       effect:
         specifier: 4.2.0
         version: 4.2.0
       solid-js:
         specifier: 'catalog:'
         version: 2.0.4
+      unpic:
+        specifier: 'catalog:'
+        version: 4.2.2
     devDependencies:
       '@cloudflare/workers-types':
         specifier: 5.20261012.1
@@ -3291,9 +3288,6 @@ packages:
       '@solidjs/web': ^2.0.0
       '@ui-sdk/core': ^0.1.0-beta.25
       solid-js: ^2.0.0
-
-  '@unpic/core@1.0.3':
-    resolution: {integrity: sha512-aum9YNVUGso7MjGLD0Rp/08kywCGLqZ03/q6VQBFFakDBOXWEc8D4kPGcZ8v5wEnGRex3lE+++bOuucBp3KJ/w==}
 
   '@vitest/browser-preview@5.1.2':
     resolution: {integrity: sha512-yWYlm5Km1n/0k/NBy9tYO+XP6gqEIGzgcozaQUb2VI5CXFQVFVkmUNbXTgYeDHTn1Wmpry7WGuFJP55ZrvjymA==}
@@ -7066,10 +7060,6 @@ snapshots:
       '@solidjs/web': 2.0.4(solid-js@2.0.4)
       '@ui-sdk/core': 0.1.0-beta.25
       solid-js: 2.0.4
-
-  '@unpic/core@1.0.3':
-    dependencies:
-      unpic: 4.2.2
 
   '@vitest/browser-preview@5.1.2(@voidzero-dev/vite-plus-core@8.4.0(@types/node@24.19.1)(esbuild@0.28.1)(jiti@2.7.0)(tsrs@7.1.0-beta.tsrs7)(typescript@7.0.2)(yaml@2.9.1))(vitest@5.1.2)':
     dependencies:

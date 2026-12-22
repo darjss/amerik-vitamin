@@ -1,4 +1,6 @@
 import routes from "virtual:file-routes";
+import { inlineCss } from "virtual:amerik-inline-css";
+import { IMAGE_HOST } from "@amerik/sdk/format";
 import type { RequestEvent } from "@solidjs/web";
 import { createAPIHandler } from "filesystem-routing/api";
 
@@ -14,6 +16,18 @@ const PRIVATE_PREFIXES = [
   "/_server",
   "/rpc",
 ] as const;
+
+const EARLY_HINTS_LINKS = [
+  `<https://${IMAGE_HOST}>; rel=preconnect; crossorigin`,
+  `</fonts/onest-mn-var.woff2>; rel=preload; as=font; type="font/woff2"; crossorigin`,
+] as const;
+
+const escapeRegExp = (value: string) => value.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+
+const INLINE_STYLESHEET_RE =
+  inlineCss.href.length > 0
+    ? new RegExp(`<link\\s+rel="stylesheet"\\s+href="${escapeRegExp(inlineCss.href)}"[^>]*>`, "u")
+    : null;
 
 const isPrivatePath = (pathname: string) =>
   PRIVATE_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(prefix)) ||
@@ -38,7 +52,23 @@ const cacheTagFor = (pathname: string) => {
 const isHtmlResponse = (response: Response) =>
   (response.headers.get("content-type") ?? "").toLowerCase().includes("text/html");
 
-const applyHeaders = (request: Request, response: Response, durationMs: number) => {
+const inlineStylesheet = async (response: Response, headers: Headers) => {
+  const html = await response.text();
+
+  const nextHtml =
+    INLINE_STYLESHEET_RE && INLINE_STYLESHEET_RE.test(html)
+      ? html.replace(
+          INLINE_STYLESHEET_RE,
+          () => `<style data-amerik-inline-css="">${inlineCss.css}</style>`,
+        )
+      : html;
+
+  headers.delete("content-length");
+
+  return nextHtml;
+};
+
+const applyHeaders = async (request: Request, response: Response, durationMs: number) => {
   const url = new URL(request.url);
   const headers = new Headers(response.headers);
   const existingTiming = headers.get("Server-Timing");
@@ -54,13 +84,18 @@ const applyHeaders = (request: Request, response: Response, durationMs: number) 
     response.status === 301 &&
     !headers.has("Cache-Control");
 
-  const shouldEdgeCache =
+  const isCatalogHtml =
     !shouldNoStore &&
     request.method === "GET" &&
     response.status === 200 &&
     isCatalogPath(url.pathname) &&
-    isHtmlResponse(response) &&
-    url.search.length === 0;
+    isHtmlResponse(response);
+
+  const shouldEdgeCache = isCatalogHtml && url.search.length === 0;
+
+  const _hintsApplied = isCatalogHtml
+    ? EARLY_HINTS_LINKS.forEach((link) => headers.append("Link", link))
+    : undefined;
 
   const _cacheApplied = shouldNoStore
     ? headers.set("Cache-Control", "private, no-store")
@@ -74,7 +109,12 @@ const applyHeaders = (request: Request, response: Response, durationMs: number) 
           headers.set("Cache-Tag", cacheTagFor(url.pathname)))
         : undefined;
 
-  return new Response(response.body, {
+  const body =
+    INLINE_STYLESHEET_RE && inlineCss.css.length > 0 && isHtmlResponse(response)
+      ? await inlineStylesheet(response, headers)
+      : response.body;
+
+  return new Response(body, {
     status: response.status,
     statusText: response.statusText,
     headers,

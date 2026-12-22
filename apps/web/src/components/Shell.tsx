@@ -81,7 +81,7 @@ export function Brand(props: { small?: boolean }) {
   return (
     <a href="/" class="flex items-center gap-2.5">
       <img
-        src="/logo.png"
+        src="/logo-mark.webp"
         alt="Amerik Vitamin"
         width={props.small ? 32 : 34}
         height={props.small ? 32 : 34}

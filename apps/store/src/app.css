@@ -1,7 +1,18 @@
 @import "@ui-sdk/core/layer.css";
 @import "tailwindcss";
 @source "../../packages/ui/src";
-@import "@fontsource-variable/onest/wght.css";
+
+@font-face {
+  font-family: "Onest Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("/fonts/onest-mn-var.woff2") format("woff2");
+  unicode-range:
+    U+0020-007E, U+00A0, U+00AB, U+00AD, U+00AE, U+00B0, U+00B7, U+00BB, U+00D7, U+00F7, U+0401,
+    U+0410-044F, U+0451, U+04AE-04AF, U+04E8-04E9, U+2010-2027, U+203A, U+2116, U+2190, U+2192,
+    U+2212;
+}
 
 @theme {
   --font-sans: "Onest Variable", "Onest", ui-sans-serif, system-ui, -apple-system, sans-serif;

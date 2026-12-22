@@ -5,49 +5,23 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const DEFAULT_TARGETS = [
-  {
-    id: "beta-home",
-    label: "Beta / (Home)",
-    site: "beta",
-    route: "home",
-    url: "https://beta.amerikvitamin.mn/",
-  },
-  {
-    id: "old-home",
-    label: "Old vit-store / (Home)",
-    site: "old",
-    route: "home",
-    url: "https://amerikvitamin.mn/",
-  },
-  {
-    id: "beta-pdp",
-    label: "Beta /p/:slug (PDP)",
-    site: "beta",
-    route: "pdp",
-    url: "https://beta.amerikvitamin.mn/p/micro-ingredients-triple-magnesium-complex-400-mg-300-capsules",
-  },
-  {
-    id: "old-pdp",
-    label: "Old /products/:slug (PDP)",
-    site: "old",
-    route: "pdp",
-    url: "https://amerikvitamin.mn/products/micro-ingredients-triple-magnesium-complex-400-mg-300-capsules-7055",
-  },
-  {
-    id: "beta-cat",
-    label: "Beta /c/magni-ba-erdes",
-    site: "beta",
-    route: "cat",
-    url: "https://beta.amerikvitamin.mn/c/magni-ba-erdes",
-  },
-  {
-    id: "old-cat",
-    label: "Old /products/category/magni-ba-erdes/",
-    site: "old",
-    route: "cat",
-    url: "https://amerikvitamin.mn/products/category/magni-ba-erdes/",
-  },
-];
+  ["beta-home", "beta", "home", "https://beta.amerikvitamin.mn/"],
+  ["old-home", "old", "home", "https://amerikvitamin.mn/"],
+  [
+    "beta-pdp",
+    "beta",
+    "pdp",
+    "https://beta.amerikvitamin.mn/p/micro-ingredients-triple-magnesium-complex-400-mg-300-capsules",
+  ],
+  [
+    "old-pdp",
+    "old",
+    "pdp",
+    "https://amerikvitamin.mn/products/micro-ingredients-triple-magnesium-complex-400-mg-300-capsules-7055",
+  ],
+  ["beta-cat", "beta", "cat", "https://beta.amerikvitamin.mn/c/magni-ba-erdes"],
+  ["old-cat", "old", "cat", "https://amerikvitamin.mn/products/category/magni-ba-erdes/"],
+].map(([id, site, route, url]) => ({ id, site, route, url }));
 
 const PROFILES = {
   "mobile-4g": {
@@ -61,8 +35,8 @@ const PROFILES = {
     network: {
       offline: false,
       latency: 150,
-      downloadThroughput: Math.round((1.6 * 1024 * 1024) / 8),
-      uploadThroughput: Math.round((0.75 * 1024 * 1024) / 8),
+      downloadThroughput: 209715,
+      uploadThroughput: 98304,
       connectionType: "cellular4g",
     },
   },
@@ -78,37 +52,38 @@ const PROFILES = {
   },
 };
 
-const CHROME_CANDIDATES = [
+const VALID_MODES = new Set(["cold", "warm", "journey", "all"]);
+
+const CHROME_PATHS = [
   process.env.CHROME_PATH,
   "/usr/bin/google-chrome-stable",
   "/usr/bin/google-chrome",
   "/usr/bin/chromium",
   "/usr/bin/chromium-browser",
-  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
 ];
 
-const OBSERVER_SCRIPT = `(() => {
-  window.__PERF = { fcp: null, lcp: null, lcpTag: null, lcpUrl: null, cls: 0, longTasks: [] };
-  let winVal = 0, winStart = 0, winPrev = 0;
-  const obs = (type, cb) => { try { new PerformanceObserver(cb).observe({ type, buffered: true }); } catch {} };
-  obs('paint', (l) => { for (const e of l.getEntries()) if (e.name === 'first-contentful-paint' && window.__PERF.fcp === null) window.__PERF.fcp = e.startTime; });
-  obs('largest-contentful-paint', (l) => { const es = l.getEntries(); if (es.length) { const e = es[es.length - 1]; window.__PERF.lcp = e.startTime; window.__PERF.lcpTag = e.element ? e.element.tagName : null; window.__PERF.lcpUrl = e.url || (e.element && e.element.currentSrc) || null; } });
-  obs('layout-shift', (l) => {
-    for (const e of l.getEntries()) {
-      if (e.hadRecentInput) continue;
-      if (winVal > 0 && e.startTime - winPrev < 1000 && e.startTime - winStart < 5000) { winVal += e.value; } else { winVal = e.value; winStart = e.startTime; }
-      winPrev = e.startTime;
-      if (winVal > window.__PERF.cls) window.__PERF.cls = winVal;
-    }
-  });
-  obs('longtask', (l) => { for (const e of l.getEntries()) window.__PERF.longTasks.push({ start: e.startTime, duration: e.duration }); });
-})();`;
+const OBSERVER_SCRIPT = `(()=>{window.__PERF={fcp:null,lcp:null,lcpTag:null,lcpUrl:null,cls:0,longTasks:[]};let wv=0,ws=0,wp=0;const o=(t,cb)=>{try{new PerformanceObserver(cb).observe({type:t,buffered:true});}catch{}};o('paint',l=>{for(const e of l.getEntries())if(e.name==='first-contentful-paint'&&window.__PERF.fcp===null)window.__PERF.fcp=e.startTime;});o('largest-contentful-paint',l=>{const es=l.getEntries();if(es.length){const e=es[es.length-1];window.__PERF.lcp=e.startTime;window.__PERF.lcpTag=e.element?.tagName||null;window.__PERF.lcpUrl=e.url||e.element?.currentSrc||null;}});o('layout-shift',l=>{for(const e of l.getEntries()){if(e.hadRecentInput)continue;if(wv>0&&e.startTime-wp<1000&&e.startTime-ws<5000)wv+=e.value;else{wv=e.value;ws=e.startTime;}wp=e.startTime;if(wv>window.__PERF.cls)window.__PERF.cls=wv;}});o('longtask',l=>{for(const e of l.getEntries())window.__PERF.longTasks.push({start:e.startTime,duration:e.duration});});})();`;
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const METRICS_EXPR = `(()=>{const nav=performance.getEntriesByType('navigation')[0];const jsDecodedBytes=performance.getEntriesByType('resource').filter(r=>r.initiatorType==='script'||/\\.m?js(\\?|$)/.test(r.name)).reduce((s,r)=>s+(r.decodedBodySize||0),0);const brokenImgs=Array.from(document.images).filter(i=>i.complete&&i.naturalWidth===0).length;const p=window.__PERF||{fcp:null,lcp:null,lcpTag:null,lcpUrl:null,cls:0,longTasks:[]};const loadMs=nav&&nav.loadEventEnd>0?nav.loadEventEnd-nav.startTime:null;const ttfbMs=nav&&nav.responseStart>0?nav.responseStart-nav.startTime:null;const fcp=p.fcp??0;const cutoff=(loadMs||15000)+1500;let tbtMs=0,maxLongTaskMs=0;for(const t of p.longTasks){if(t.duration>maxLongTaskMs)maxLongTaskMs=t.duration;if(t.start+t.duration>fcp&&t.start<cutoff)tbtMs+=Math.max(0,t.duration-50);}return{ttfbMs,fcpMs:p.fcp,lcpMs:p.lcp,lcpTag:p.lcpTag,lcpUrl:p.lcpUrl,loadMs,tbtMs,maxLongTaskMs,cls:p.cls,domNodes:document.querySelectorAll('*').length,jsDecodedBytes,brokenImgs};})()`;
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const now = () => performance.now();
+
+const round = (v) => (Number.isFinite(v) ? Math.round(v) : null);
+
+const kb = (bytes) => Number(((bytes ?? 0) / 1024).toFixed(1));
+
+const fmtMs = (val) => (val === null ? "timeout" : `${val}ms`);
+
+const fail = (msg) => {
+  throw new Error(msg);
+};
 
 const parseArgs = (argv) => {
   const opts = {
     profile: "both",
+    mode: "all",
     runs: 3,
     sites: new Set(["beta", "old"]),
     ssh: null,
@@ -119,78 +94,54 @@ const parseArgs = (argv) => {
   };
 
   for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i];
+    const a = argv[i];
+    const v = argv[i + 1];
 
-    if (arg === "--profile" && argv[i + 1]) {
-      opts.profile = argv[++i];
-    } else if (arg === "--runs" && argv[i + 1]) {
-      const rawRuns = argv[++i];
-      const parsedRuns = Number(rawRuns);
-
-      if (!Number.isSafeInteger(parsedRuns) || parsedRuns < 1) {
-        throw new Error(`Invalid --runs value (expected positive integer): ${rawRuns}`);
-      }
-
-      opts.runs = parsedRuns;
-    } else if (arg === "--sites" && argv[i + 1]) {
-      opts.sites = new Set(argv[++i].split(","));
-    } else if (arg === "--ssh" && argv[i + 1]) {
-      opts.ssh = argv[++i];
-    } else if (arg === "--out" && argv[i + 1]) {
-      opts.out = argv[++i];
-    } else if (arg === "--chrome" && argv[i + 1]) {
-      opts.chrome = argv[++i];
-    } else if (arg === "--port" && argv[i + 1]) {
-      opts.port = Number(argv[++i]);
-    } else if (arg === "--json") {
+    if (a === "--json") {
       opts.jsonOnly = true;
+      continue;
     }
+
+    if (!v) continue;
+    i += 1;
+
+    if (a === "--profile") opts.profile = v;
+    else if (a === "--mode") opts.mode = VALID_MODES.has(v) ? v : fail(`Invalid --mode: ${v}`);
+    else if (a === "--runs")
+      opts.runs =
+        Number.isSafeInteger(Number(v)) && Number(v) >= 1
+          ? Number(v)
+          : fail(`Invalid --runs: ${v}`);
+    else if (a === "--sites") opts.sites = new Set(v.split(","));
+    else if (a === "--ssh") opts.ssh = v;
+    else if (a === "--out") opts.out = v;
+    else if (a === "--chrome") opts.chrome = v;
+    else if (a === "--port") opts.port = Number(v);
+    else i -= 1;
   }
 
   return opts;
 };
 
-const resolveChrome = (explicit) => {
-  if (explicit) {
-    return explicit;
-  }
+const median = (vals) => {
+  const s = vals.filter(Number.isFinite).sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
 
-  for (const candidate of CHROME_CANDIDATES) {
-    if (candidate && existsSync(candidate)) {
-      return candidate;
-    }
-  }
-
-  throw new Error("Chrome/Chromium binary not found; pass --chrome /path/to/chrome");
-};
-
-const median = (values) => {
-  const clean = values.filter((value) => Number.isFinite(value)).sort((a, b) => a - b);
-
-  if (clean.length === 0) {
-    return null;
-  }
-
-  const mid = Math.floor(clean.length / 2);
-
-  return clean.length % 2 === 1 ? clean[mid] : (clean[mid - 1] + clean[mid]) / 2;
+  return s.length === 0 ? null : s.length % 2 === 1 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
 
 const fetchTrace = async () => {
   try {
-    const res = await fetch("https://beta.amerikvitamin.mn/cdn-cgi/trace");
-    const text = await res.text();
-    const fields = {};
+    const raw = await (await fetch("https://beta.amerikvitamin.mn/cdn-cgi/trace")).text();
 
-    for (const line of text.split("\n")) {
-      const idx = line.indexOf("=");
+    const pairs = raw
+      .split("\n")
+      .map((l) => l.split("="))
+      .filter((p) => p.length === 2);
 
-      if (idx > 0) {
-        fields[line.slice(0, idx)] = line.slice(idx + 1).trim();
-      }
-    }
+    const m = Object.fromEntries(pairs);
 
-    return { colo: fields.colo ?? "unknown", loc: fields.loc ?? "unknown" };
+    return { colo: m.colo?.trim() ?? "unknown", loc: m.loc?.trim() ?? "unknown" };
   } catch {
     return { colo: "unknown", loc: "unknown" };
   }
@@ -202,44 +153,31 @@ class CdpClient {
     this.id = 0;
     this.pending = new Map();
     this.listeners = new Map();
-    this.ready = new Promise((resolve, reject) => {
-      this.ws.addEventListener("open", resolve, { once: true });
-      this.ws.addEventListener("error", reject, { once: true });
+    this.ready = new Promise((res, rej) => {
+      this.ws.addEventListener("open", res, { once: true });
+      this.ws.addEventListener("error", rej, { once: true });
     });
 
-    this.ws.addEventListener("message", (event) => {
-      const msg = JSON.parse(String(event.data));
+    this.ws.addEventListener("message", (ev) => {
+      const msg = JSON.parse(String(ev.data));
 
       if (msg.id) {
-        const entry = this.pending.get(msg.id);
+        const e = this.pending.get(msg.id);
 
-        if (entry) {
+        if (e) {
           this.pending.delete(msg.id);
 
-          if (msg.error) {
-            entry.reject(new Error(`${msg.error.code}: ${msg.error.message}`));
-          } else {
-            entry.resolve(msg.result);
-          }
+          if (msg.error) e.rej(new Error(`${msg.error.code}: ${msg.error.message}`));
+          else e.res(msg.result);
         }
       } else if (msg.method) {
-        const list = this.listeners.get(msg.method);
-
-        if (list) {
-          for (const fn of list) {
-            fn(msg.params, msg.sessionId);
-          }
-        }
+        for (const fn of this.listeners.get(msg.method) ?? []) fn(msg.params, msg.sessionId);
       }
     });
   }
 
   on(method, fn) {
-    if (!this.listeners.has(method)) {
-      this.listeners.set(method, []);
-    }
-
-    this.listeners.get(method).push(fn);
+    this.listeners.set(method, [...(this.listeners.get(method) ?? []), fn]);
   }
 
   clearListeners() {
@@ -250,8 +188,8 @@ class CdpClient {
     const id = ++this.id;
     const payload = sessionId ? { id, method, params, sessionId } : { id, method, params };
 
-    return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+    return new Promise((res, rej) => {
+      this.pending.set(id, { res, rej });
       this.ws.send(JSON.stringify(payload));
     });
   }
@@ -264,15 +202,10 @@ class CdpClient {
 const waitForDevTools = async (port) => {
   for (let i = 0; i < 60; i++) {
     try {
-      const res = await fetch(`http://127.0.0.1:${port}/json/version`);
+      const r = await fetch(`http://127.0.0.1:${port}/json/version`);
 
-      if (res.ok) {
-        return await res.json();
-      }
-    } catch {
-      await sleep(150);
-      continue;
-    }
+      if (r.ok) return await r.json();
+    } catch {}
 
     await sleep(150);
   }
@@ -280,92 +213,13 @@ const waitForDevTools = async (port) => {
   throw new Error(`Chrome DevTools did not start on port ${port}`);
 };
 
-const measureOnce = async (cdp, url, profile) => {
-  const { targetId } = await cdp.send("Target.createTarget", { url: "about:blank" });
-  const { sessionId } = await cdp.send("Target.attachToTarget", { targetId, flatten: true });
-  const reqMeta = new Map();
-  let mainDoc = { status: 0, cfCache: "none", cacheControl: "none", url: "" };
-  const bytesByType = { Document: 0, Script: 0, Stylesheet: 0, Image: 0, Font: 0, Other: 0 };
-  let totalBytes = 0;
-  let reqCount = 0;
-  let imgReqs = 0;
-  let failedReqs = 0;
-  let consoleErrors = 0;
-  let resolveLoad = () => {};
-
-  const loadPromise = new Promise((resolve) => {
-    resolveLoad = resolve;
-  });
-
-  cdp.on("Network.responseReceived", (params, sid) => {
-    if (sid !== sessionId) {
-      return;
-    }
-
-    const type = params.type || "Other";
-    reqMeta.set(params.requestId, {
-      type,
-      url: params.response.url,
-      status: params.response.status,
-    });
-
-    if (type === "Image") {
-      imgReqs += 1;
-    }
-
-    if (type === "Document" && mainDoc.status === 0 && params.response.url.startsWith("http")) {
-      const hdrs = Object.fromEntries(
-        Object.entries(params.response.headers || {}).map(([k, v]) => [k.toLowerCase(), String(v)]),
-      );
-
-      mainDoc = {
-        status: params.response.status,
-        cfCache: hdrs["cf-cache-status"] || "none",
-        cacheControl: hdrs["cache-control"] || "none",
-        url: params.response.url,
-      };
-    }
-  });
-
-  cdp.on("Network.loadingFinished", (params, sid) => {
-    if (sid !== sessionId) {
-      return;
-    }
-
-    reqCount += 1;
-    const meta = reqMeta.get(params.requestId);
-    const size = params.encodedDataLength || 0;
-    totalBytes += size;
-    const key = meta && bytesByType[meta.type] !== undefined ? meta.type : "Other";
-    bytesByType[key] += size;
-  });
-
-  cdp.on("Network.loadingFailed", (params, sid) => {
-    if (sid !== sessionId || params.canceled) {
-      return;
-    }
-
-    failedReqs += 1;
-  });
-
-  cdp.on("Runtime.exceptionThrown", (_params, sid) => {
-    if (sid === sessionId) {
-      consoleErrors += 1;
-    }
-  });
-
-  cdp.on("Page.loadEventFired", (_params, sid) => {
-    if (sid === sessionId) {
-      resolveLoad();
-    }
-  });
-
-  try {
-    await cdp.send("Page.enable", {}, sessionId);
-    await cdp.send("Network.enable", {}, sessionId);
-    await cdp.send("Runtime.enable", {}, sessionId);
-    await cdp.send("Network.setCacheDisabled", { cacheDisabled: true }, sessionId);
-    await cdp.send(
+const setupSession = async (cdp, sid, profile, cacheDisabled) => {
+  await Promise.all([
+    cdp.send("Page.enable", {}, sid),
+    cdp.send("Network.enable", {}, sid),
+    cdp.send("Runtime.enable", {}, sid),
+    cdp.send("Network.setCacheDisabled", { cacheDisabled }, sid),
+    cdp.send(
       "Emulation.setDeviceMetricsOverride",
       {
         width: profile.width,
@@ -373,319 +227,467 @@ const measureOnce = async (cdp, url, profile) => {
         deviceScaleFactor: profile.dpr,
         mobile: profile.mobile,
       },
-      sessionId,
-    );
+      sid,
+    ),
+  ]);
 
-    if (profile.cpuThrottle > 1) {
-      await cdp.send("Emulation.setCPUThrottlingRate", { rate: profile.cpuThrottle }, sessionId);
+  if (profile.cpuThrottle > 1)
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: profile.cpuThrottle }, sid);
+
+  if (profile.network) await cdp.send("Network.emulateNetworkConditions", profile.network, sid);
+};
+
+const createTracker = (cdp, sid) => {
+  const s = {
+    reqMeta: new Map(),
+    mainDoc: { status: 0, cfCache: "none", url: "" },
+    bytesByType: { Document: 0, Script: 0, Stylesheet: 0, Image: 0, Font: 0, Other: 0 },
+    totalBytes: 0,
+    reqCount: 0,
+    cachedReqs: 0,
+    imgReqs: 0,
+    failedReqs: 0,
+    consoleErrors: 0,
+    inFlight: new Set(),
+    lastNet: now(),
+  };
+
+  const isMe = (id) => id === sid;
+
+  cdp.on("Network.requestWillBeSent", (p, id) => {
+    if (!isMe(id)) return;
+    s.inFlight.add(p.requestId);
+    s.lastNet = now();
+  });
+
+  cdp.on("Network.responseReceived", (p, id) => {
+    if (!isMe(id)) return;
+    const type = p.type || "Other";
+    const fromCache = Boolean(p.response.fromDiskCache || p.response.fromPrefetchCache);
+    s.reqMeta.set(p.requestId, { type, fromCache });
+    s.lastNet = now();
+
+    if (type === "Image") s.imgReqs += 1;
+
+    if (type === "Document" && s.mainDoc.status === 0 && p.response.url.startsWith("http")) {
+      const h = Object.fromEntries(
+        Object.entries(p.response.headers || {}).map(([k, v]) => [k.toLowerCase(), String(v)]),
+      );
+
+      s.mainDoc = {
+        status: p.response.status,
+        cfCache: h["cf-cache-status"] || "none",
+        url: p.response.url,
+      };
     }
+  });
 
-    if (profile.network) {
-      await cdp.send("Network.emulateNetworkConditions", profile.network, sessionId);
-    }
+  cdp.on("Network.loadingFinished", (p, id) => {
+    if (!isMe(id)) return;
+    s.inFlight.delete(p.requestId);
+    s.lastNet = now();
+    s.reqCount += 1;
+    const meta = s.reqMeta.get(p.requestId);
+    const size = p.encodedDataLength || 0;
+    s.totalBytes += size;
 
-    await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: OBSERVER_SCRIPT }, sessionId);
-    await cdp.send("Page.navigate", { url }, sessionId);
+    if (meta?.fromCache) s.cachedReqs += 1;
+    s.bytesByType[meta && s.bytesByType[meta.type] !== undefined ? meta.type : "Other"] += size;
+  });
 
-    let timedOut = false;
-    let loadTimer;
+  cdp.on("Network.loadingFailed", (p, id) => {
+    if (!isMe(id)) return;
+    s.inFlight.delete(p.requestId);
+    s.lastNet = now();
 
-    const timeoutPromise = new Promise((resolve) => {
-      loadTimer = setTimeout(() => {
-        timedOut = true;
-        resolve();
-      }, 25000);
-    });
+    if (!p.canceled) s.failedReqs += 1;
+  });
 
-    await Promise.race([loadPromise, timeoutPromise]);
-    clearTimeout(loadTimer);
-    await sleep(1500);
+  cdp.on("Runtime.exceptionThrown", (_p, id) => {
+    if (isMe(id)) s.consoleErrors += 1;
+  });
 
-    const evalRes = await cdp.send(
-      "Runtime.evaluate",
-      {
-        returnByValue: true,
-        expression: `(() => {
-          const nav = performance.getEntriesByType('navigation')[0];
-          const jsDecoded = performance.getEntriesByType('resource')
-            .filter((r) => r.initiatorType === 'script' || /\\.m?js(\\?|$)/.test(r.name))
-            .reduce((sum, r) => sum + (r.decodedBodySize || 0), 0);
-          const brokenImgs = Array.from(document.images).filter((i) => i.complete && i.naturalWidth === 0).length;
-          const p = window.__PERF || { fcp: null, lcp: null, lcpTag: null, lcpUrl: null, cls: 0, longTasks: [] };
-          const loadMs = nav && nav.loadEventEnd > 0 ? nav.loadEventEnd - nav.startTime : null;
-          const ttfbMs = nav && nav.responseStart > 0 ? nav.responseStart - nav.startTime : null;
-          const fcp = p.fcp ?? 0;
-          const cutoff = (loadMs || 15000) + 1500;
-          let tbt = 0, maxLongTask = 0;
-          for (const t of p.longTasks) {
-            if (t.duration > maxLongTask) maxLongTask = t.duration;
-            if (t.start + t.duration > fcp && t.start < cutoff) tbt += Math.max(0, t.duration - 50);
-          }
-          return { ttfbMs, fcpMs: p.fcp, lcpMs: p.lcp, lcpTag: p.lcpTag, lcpUrl: p.lcpUrl, loadMs, tbtMs: tbt, maxLongTaskMs: maxLongTask, cls: p.cls, domNodes: document.querySelectorAll('*').length, jsDecodedBytes: jsDecoded, brokenImgs };
-        })()`,
-      },
-      sessionId,
-    );
+  return s;
+};
 
-    const metrics = evalRes.result.value;
-    const roundOrNull = (v) => (Number.isFinite(v) ? Math.round(v) : null);
+const snap = (s) => ({
+  totalBytes: s.totalBytes,
+  scriptBytes: s.bytesByType.Script,
+  reqCount: s.reqCount,
+  cachedReqs: s.cachedReqs,
+});
 
-    return {
-      status: mainDoc.status,
-      timedOut,
-      cfCache: mainDoc.cfCache,
-      cacheControl: mainDoc.cacheControl,
-      ttfbMs: roundOrNull(metrics.ttfbMs),
-      fcpMs: roundOrNull(metrics.fcpMs),
-      lcpMs: roundOrNull(metrics.lcpMs),
-      lcpTag: metrics.lcpTag,
-      lcpUrl: metrics.lcpUrl,
-      tbtMs: Math.round(metrics.tbtMs ?? 0),
-      maxLongTaskMs: Math.round(metrics.maxLongTaskMs ?? 0),
-      loadMs: timedOut ? null : roundOrNull(metrics.loadMs),
-      cls: Number((metrics.cls ?? 0).toFixed(4)),
-      domNodes: metrics.domNodes,
-      totalBytes,
-      bytesByType,
-      jsDecodedBytes: metrics.jsDecodedBytes,
-      imgReqs,
-      reqCount,
-      failedReqs,
-      consoleErrors,
-      brokenImgs: metrics.brokenImgs,
-    };
+const delta = (a, b) => ({
+  wireKb: kb(b.totalBytes - a.totalBytes),
+  scriptKb: kb(b.scriptBytes - a.scriptBytes),
+  reqs: b.reqCount - a.reqCount,
+  cachedReqs: b.cachedReqs - a.cachedReqs,
+});
+
+const evalVal = async (cdp, sid, expression) =>
+  (await cdp.send("Runtime.evaluate", { returnByValue: true, expression }, sid)).result?.value;
+
+const onLoadOnce = (cdp, sid) =>
+  new Promise((res) => cdp.on("Page.loadEventFired", (_p, id) => id === sid && res()));
+
+const waitFor = async (cdp, sid, expr, timeoutMs = 15000) => {
+  for (const end = now() + timeoutMs; now() < end; await sleep(80))
+    if (await evalVal(cdp, sid, expr)) return true;
+
+  return false;
+};
+
+const waitQuiet = async (s, quietMs = 450, timeoutMs = 5000) => {
+  for (const end = now() + timeoutMs; now() < end; await sleep(80))
+    if (s.inFlight.size === 0 && now() - s.lastNet >= quietMs) return;
+};
+
+const withTab = async (cdp, fn) => {
+  const { targetId } = await cdp.send("Target.createTarget", { url: "about:blank" });
+  const { sessionId } = await cdp.send("Target.attachToTarget", { targetId, flatten: true });
+
+  try {
+    return await fn(sessionId);
   } finally {
     cdp.clearListeners();
-
-    try {
-      await cdp.send("Target.closeTarget", { targetId });
-    } catch (err) {
-      process.stderr.write(`closeTarget warning: ${String(err)}\n`);
-    }
+    await cdp
+      .send("Target.closeTarget", { targetId })
+      .catch((err) => process.stderr.write(`closeTarget warning: ${String(err)}\n`));
   }
 };
 
-const summarizeTarget = (target, profile, trials) => {
-  const medMs = (fn) => {
-    const val = median(trials.map(fn));
+const measureOnce = (cdp, url, profile, cacheDisabled) =>
+  withTab(cdp, async (sid) => {
+    const t = createTracker(cdp, sid);
+    const loaded = onLoadOnce(cdp, sid);
+    await setupSession(cdp, sid, profile, cacheDisabled);
+    await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: OBSERVER_SCRIPT }, sid);
+    await cdp.send("Page.navigate", { url }, sid);
+    let timedOut = false;
+    let timer;
+    await Promise.race([
+      loaded,
+      new Promise((r) => {
+        timer = setTimeout(() => {
+          timedOut = true;
+          r();
+        }, 25000);
+      }),
+    ]);
+    clearTimeout(timer);
+    await sleep(1500);
+    const m = await evalVal(cdp, sid, METRICS_EXPR);
 
-    return val === null ? null : Math.round(val);
-  };
+    return {
+      status: t.mainDoc.status,
+      timedOut,
+      cfCache: t.mainDoc.cfCache,
+      ttfbMs: round(m.ttfbMs),
+      fcpMs: round(m.fcpMs),
+      lcpMs: round(m.lcpMs),
+      tbtMs: Math.round(m.tbtMs ?? 0),
+      loadMs: timedOut ? null : round(m.loadMs),
+      cls: Number((m.cls ?? 0).toFixed(4)),
+      domNodes: m.domNodes,
+      totalBytes: t.totalBytes,
+      bytesByType: t.bytesByType,
+      jsDecodedBytes: m.jsDecodedBytes,
+      imgReqs: t.imgReqs,
+      reqCount: t.reqCount,
+      cachedReqs: t.cachedReqs,
+      failedReqs: t.failedReqs,
+      consoleErrors: t.consoleErrors,
+      brokenImgs: m.brokenImgs,
+    };
+  });
+
+const clickWait = async (cdp, sid, clickJs, readyJs) =>
+  (await evalVal(cdp, sid, clickJs)) ? waitFor(cdp, sid, readyJs) : false;
+
+const runJourney = (cdp, profile, url = "https://beta.amerikvitamin.mn/") =>
+  withTab(cdp, async (sid) => {
+    const t = createTracker(cdp, sid);
+    const loaded = onLoadOnce(cdp, sid);
+    await setupSession(cdp, sid, profile, false);
+    const start = now();
+    const zero = { totalBytes: 0, scriptBytes: 0, reqCount: 0, cachedReqs: 0 };
+    const steps = [];
+
+    const runStep = async (step, fn) => {
+      const t0 = now();
+      const before = steps.length === 0 ? zero : snap(t);
+      const ok = await fn();
+      await waitQuiet(t);
+      steps.push({
+        step,
+        ok: Boolean(ok),
+        durationMs: Math.round(now() - t0),
+        ...delta(before, snap(t)),
+      });
+    };
+
+    await runStep("home", async () => {
+      await cdp.send("Page.navigate", { url }, sid);
+      await Promise.race([loaded, sleep(25000)]);
+
+      return true;
+    });
+
+    await runStep("pdp", () =>
+      clickWait(
+        cdp,
+        sid,
+        `(()=>{const s=Array.from(document.querySelectorAll('article.product-card')).find(c=>c.querySelector('button[data-cart-seed]')||c.textContent.includes('+ Сагс'));const a=(s||document).querySelector('a[href^="/p/"]');if(!a)return false;a.click();return true;})()`,
+        `location.pathname.startsWith('/p/')&&Boolean(document.querySelector('h1'))`,
+      ),
+    );
+
+    await runStep("cart", () =>
+      clickWait(
+        cdp,
+        sid,
+        `(()=>{const add=Array.from(document.querySelectorAll('button')).find(b=>b.textContent.includes('Сагс')&&b.getAttribute('aria-label')!=='Сагс нээх');if(add)add.click();const open=document.querySelector('button[aria-label="Сагс нээх"]');if(!open)return false;open.click();return true;})()`,
+        `Boolean(document.querySelector('a[href="/checkout"]'))`,
+      ),
+    );
+
+    await runStep("checkout", () =>
+      clickWait(
+        cdp,
+        sid,
+        `(()=>{const a=document.querySelector('a[href="/checkout"]');if(!a)return false;a.click();return true;})()`,
+        `location.pathname==='/checkout'&&Boolean(document.querySelector('form input'))`,
+      ),
+    );
+
+    return {
+      url,
+      profile: profile.id,
+      totalMs: Math.round(now() - start),
+      totalWireKb: kb(t.totalBytes),
+      totalReqs: t.reqCount,
+      cachedReqs: t.cachedReqs,
+      consoleErrors: t.consoleErrors,
+      failedReqs: t.failedReqs,
+      steps,
+    };
+  });
+
+const summarize = (target, profile, mode, trials) => {
+  const med = (fn) => round(median(trials.map(fn)));
 
   return {
     id: target.id,
-    label: target.label,
     site: target.site,
     route: target.route,
     url: target.url,
     profile: profile.id,
+    mode,
     runs: trials.length,
-    timedOutRuns: trials.filter((t) => t.timedOut).length,
     median: {
-      status: trials[0]?.status ?? 0,
       cfCache: trials.map((t) => t.cfCache).join("/"),
-      ttfbMs: medMs((t) => t.ttfbMs),
-      fcpMs: medMs((t) => t.fcpMs),
-      lcpMs: medMs((t) => t.lcpMs),
-      lcpTag: trials[trials.length - 1]?.lcpTag ?? null,
-      lcpUrl: trials[trials.length - 1]?.lcpUrl ?? null,
-      tbtMs: Math.round(median(trials.map((t) => t.tbtMs)) ?? 0),
-      maxLongTaskMs: Math.round(median(trials.map((t) => t.maxLongTaskMs)) ?? 0),
-      loadMs: medMs((t) => t.loadMs),
+      ttfbMs: med((t) => t.ttfbMs),
+      fcpMs: med((t) => t.fcpMs),
+      lcpMs: med((t) => t.lcpMs),
+      tbtMs: med((t) => t.tbtMs) ?? 0,
+      loadMs: med((t) => t.loadMs),
       cls: Number((median(trials.map((t) => t.cls)) ?? 0).toFixed(4)),
-      domNodes: Math.round(median(trials.map((t) => t.domNodes)) ?? 0),
-      totalKb: Number(((median(trials.map((t) => t.totalBytes)) ?? 0) / 1024).toFixed(1)),
-      jsWireKb: Number(((median(trials.map((t) => t.bytesByType.Script)) ?? 0) / 1024).toFixed(1)),
-      jsDecodedKb: Number(((median(trials.map((t) => t.jsDecodedBytes)) ?? 0) / 1024).toFixed(1)),
-      imgKb: Number(((median(trials.map((t) => t.bytesByType.Image)) ?? 0) / 1024).toFixed(1)),
-      imgReqs: Math.round(median(trials.map((t) => t.imgReqs)) ?? 0),
-      reqCount: Math.round(median(trials.map((t) => t.reqCount)) ?? 0),
-      failedReqs: Math.round(median(trials.map((t) => t.failedReqs)) ?? 0),
-      consoleErrors: Math.round(median(trials.map((t) => t.consoleErrors)) ?? 0),
-      brokenImgs: Math.round(median(trials.map((t) => t.brokenImgs)) ?? 0),
+      domNodes: med((t) => t.domNodes) ?? 0,
+      totalKb: kb(median(trials.map((t) => t.totalBytes)) ?? 0),
+      jsWireKb: kb(median(trials.map((t) => t.bytesByType.Script)) ?? 0),
+      imgKb: kb(median(trials.map((t) => t.bytesByType.Image)) ?? 0),
+      reqCount: med((t) => t.reqCount) ?? 0,
+      cachedReqs: med((t) => t.cachedReqs) ?? 0,
+      consoleErrors: med((t) => t.consoleErrors) ?? 0,
+      failedReqs: med((t) => t.failedReqs) ?? 0,
     },
     trials,
   };
 };
 
+const emitReport = (report, jsonOnly) => {
+  if (jsonOnly) process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+  else printTable(report);
+};
+
 const runRemote = (opts) =>
   new Promise((resolve, reject) => {
-    const scriptPath = fileURLToPath(import.meta.url);
-    const source = readFileSync(scriptPath, "utf8");
+    const source = readFileSync(fileURLToPath(import.meta.url), "utf8");
 
-    const remoteArgs = [
+    const args = [
       "node",
       "--input-type=module",
       "-",
       "--profile",
       opts.profile,
+      "--mode",
+      opts.mode,
       "--runs",
       String(opts.runs),
       "--sites",
-      Array.from(opts.sites).join(","),
+      [...opts.sites].join(","),
       "--json",
     ];
 
-    const child = spawn("ssh", ["-o", "ConnectTimeout=10", opts.ssh, ...remoteArgs], {
+    const child = spawn("ssh", ["-o", "ConnectTimeout=10", opts.ssh, ...args], {
       stdio: ["pipe", "pipe", "inherit"],
     });
 
     const chunks = [];
-    child.stdout.on("data", (chunk) => chunks.push(chunk));
+    child.stdout.on("data", (c) => chunks.push(c));
     child.on("error", reject);
     child.on("close", (code) => {
-      if (code !== 0) {
-        reject(new Error(`Remote bench on ${opts.ssh} exited with code ${code}`));
-
-        return;
-      }
+      if (code !== 0) return reject(new Error(`Remote bench exited ${code}`));
 
       try {
-        const raw = Buffer.concat(chunks).toString("utf8").trim();
-        const parsed = JSON.parse(raw);
+        const parsed = JSON.parse(Buffer.concat(chunks).toString("utf8").trim());
 
-        if (opts.out) {
-          writeFileSync(opts.out, `${JSON.stringify(parsed, null, 2)}\n`, "utf8");
-        }
-
+        if (opts.out) writeFileSync(opts.out, `${JSON.stringify(parsed, null, 2)}\n`, "utf8");
         resolve(parsed);
       } catch (err) {
         reject(err);
       }
     });
-
     child.stdin.write(source);
     child.stdin.end();
   });
 
-const fmtMs = (val) => (val === null ? "timeout" : `${val}ms`);
-
 const printTable = (report) => {
-  console.log(`\nVantage: colo=${report.trace.colo} loc=${report.trace.loc} | runs=${report.runs}`);
+  console.log(
+    `\nVantage: colo=${report.trace.colo} loc=${report.trace.loc} | mode=${report.mode} | runs=${report.runs}`,
+  );
 
-  for (const [profileId, results] of Object.entries(report.profiles)) {
-    console.log(`\n=== ${PROFILES[profileId].label} ===`);
+  for (const [pid, b] of Object.entries(report.profiles)) {
+    console.log(`\n=== ${PROFILES[pid].label} ===`);
 
-    const rows = results.map((r) => ({
-      target: r.id,
-      cf: r.median.cfCache,
-      ttfb: fmtMs(r.median.ttfbMs),
-      fcp: fmtMs(r.median.fcpMs),
-      lcp: fmtMs(r.median.lcpMs),
-      tbt: `${r.median.tbtMs}ms`,
-      load: fmtMs(r.median.loadMs),
-      imgKb: `${r.median.imgKb}KB`,
-      jsKb: `${r.median.jsWireKb}KB`,
-      wireKb: `${r.median.totalKb}KB`,
-      reqs: r.median.reqCount,
-      dom: r.median.domNodes,
-    }));
+    for (const k of ["cold", "warm"]) {
+      if (!b[k]?.length) continue;
+      console.log(`\n[${k}]`);
+      console.table(
+        b[k].map((r) => ({
+          target: r.id,
+          cf: r.median.cfCache,
+          ttfb: fmtMs(r.median.ttfbMs),
+          fcp: fmtMs(r.median.fcpMs),
+          lcp: fmtMs(r.median.lcpMs),
+          tbt: `${r.median.tbtMs}ms`,
+          load: fmtMs(r.median.loadMs),
+          imgKb: `${r.median.imgKb}KB`,
+          jsKb: `${r.median.jsWireKb}KB`,
+          wireKb: `${r.median.totalKb}KB`,
+          reqs: r.median.reqCount,
+          cached: r.median.cachedReqs,
+        })),
+      );
+    }
 
-    console.table(rows);
+    if (b.journey) {
+      const j = b.journey;
+      console.log(
+        `\n[journey] total=${j.totalMs}ms wire=${j.totalWireKb}KB reqs=${j.totalReqs} cached=${j.cachedReqs} errs=${j.consoleErrors}`,
+      );
+      console.table(
+        j.steps.map((s) => ({
+          step: s.step,
+          ok: s.ok,
+          ms: `${s.durationMs}ms`,
+          wireKb: `${s.wireKb}KB`,
+          scriptKb: `${s.scriptKb}KB`,
+          reqs: s.reqs,
+          cached: s.cachedReqs,
+        })),
+      );
+    }
   }
 };
 
 const runLocal = async (opts) => {
-  const chromePath = resolveChrome(opts.chrome);
+  const chromePath =
+    opts.chrome ||
+    CHROME_PATHS.find((c) => c && existsSync(c)) ||
+    fail("Chrome/Chromium binary not found; pass --chrome");
+
   const profileIds = opts.profile === "both" ? ["mobile-4g", "desktop"] : [opts.profile];
+  const modes = opts.mode === "all" ? ["cold", "warm", "journey"] : [opts.mode];
   const targets = DEFAULT_TARGETS.filter((t) => opts.sites.has(t.site));
   const trace = await fetchTrace();
   const profileDir = mkdtempSync(join(tmpdir(), "amerik-bench-"));
 
-  const chrome = spawn(
-    chromePath,
-    [
-      "--headless=new",
-      "--no-sandbox",
-      "--disable-gpu",
-      "--disable-dev-shm-usage",
-      "--disable-background-networking",
-      "--disable-extensions",
-      "--disable-sync",
-      "--metrics-recording-only",
-      "--no-first-run",
-      `--remote-debugging-port=${opts.port}`,
-      `--user-data-dir=${profileDir}`,
-      "about:blank",
-    ],
-    { stdio: ["ignore", "ignore", "pipe"] },
-  );
+  const chromeArgs = [
+    "--headless=new",
+    "--no-sandbox",
+    "--disable-gpu",
+    "--disable-dev-shm-usage",
+    "--disable-background-networking",
+    "--disable-extensions",
+    "--disable-sync",
+    "--metrics-recording-only",
+    "--no-first-run",
+    `--remote-debugging-port=${opts.port}`,
+    `--user-data-dir=${profileDir}`,
+    "about:blank",
+  ];
 
+  const chrome = spawn(chromePath, chromeArgs, { stdio: ["ignore", "ignore", "pipe"] });
   let cdp = null;
 
   try {
-    const version = await waitForDevTools(opts.port);
-    cdp = new CdpClient(version.webSocketDebuggerUrl);
+    cdp = new CdpClient((await waitForDevTools(opts.port)).webSocketDebuggerUrl);
     await cdp.ready;
+    const profiles = {};
 
-    const profilesReport = {};
+    for (const pid of profileIds) {
+      const profile = PROFILES[pid] ?? fail(`Unknown profile: ${pid}`);
+      const bucket = {};
 
-    for (const profileId of profileIds) {
-      const profile = PROFILES[profileId];
+      for (const modeKey of ["cold", "warm"]) {
+        if (!modes.includes(modeKey)) continue;
+        const results = [];
 
-      if (!profile) {
-        throw new Error(`Unknown profile: ${profileId}`);
-      }
+        for (const target of targets) {
+          if (modeKey === "warm") await measureOnce(cdp, target.url, profile, false);
+          const trials = [];
 
-      const results = [];
+          for (let run = 0; run < opts.runs; run++) {
+            const s = await measureOnce(cdp, target.url, profile, modeKey === "cold");
+            trials.push(s);
+            process.stderr.write(
+              `[${pid}/${modeKey}] ${target.id} #${run + 1}: TTFB=${s.ttfbMs} FCP=${s.fcpMs} LCP=${s.lcpMs} TBT=${s.tbtMs} Load=${s.loadMs} Wire=${kb(s.totalBytes)}KB cached=${s.cachedReqs}/${s.reqCount} (${s.cfCache})\n`,
+            );
+          }
 
-      for (const target of targets) {
-        const trials = [];
-
-        for (let run = 0; run < opts.runs; run++) {
-          const sample = await measureOnce(cdp, target.url, profile);
-          trials.push(sample);
-          process.stderr.write(
-            `[${profileId}] ${target.id} #${run + 1}: TTFB=${sample.ttfbMs} FCP=${sample.fcpMs} LCP=${sample.lcpMs} TBT=${sample.tbtMs} Load=${sample.loadMs} Img=${(sample.bytesByType.Image / 1024).toFixed(1)}KB (${sample.cfCache})\n`,
-          );
+          results.push(summarize(target, profile, modeKey, trials));
         }
 
-        results.push(summarizeTarget(target, profile, trials));
+        bucket[modeKey] = results;
       }
 
-      profilesReport[profileId] = results;
+      if (modes.includes("journey") && opts.sites.has("beta")) {
+        bucket.journey = await runJourney(cdp, profile);
+        process.stderr.write(
+          `[${pid}/journey] total=${bucket.journey.totalMs}ms wire=${bucket.journey.totalWireKb}KB reqs=${bucket.journey.totalReqs} cached=${bucket.journey.cachedReqs}\n`,
+        );
+      }
+
+      profiles[pid] = bucket;
     }
 
-    const report = { trace, runs: opts.runs, profiles: profilesReport };
+    const report = { trace, mode: opts.mode, runs: opts.runs, profiles };
 
-    if (opts.out) {
-      writeFileSync(opts.out, `${JSON.stringify(report, null, 2)}\n`, "utf8");
-    }
-
-    if (opts.jsonOnly) {
-      process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
-    } else {
-      printTable(report);
-    }
+    if (opts.out) writeFileSync(opts.out, `${JSON.stringify(report, null, 2)}\n`, "utf8");
+    emitReport(report, opts.jsonOnly);
 
     return report;
   } finally {
-    if (cdp) {
-      cdp.close();
-    }
-
+    if (cdp) cdp.close();
     chrome.kill("SIGTERM");
     await sleep(300);
     rmSync(profileDir, { recursive: true, force: true });
   }
 };
 
-const main = async () => {
-  const opts = parseArgs(process.argv.slice(2));
+const opts = parseArgs(process.argv.slice(2));
 
-  if (opts.ssh) {
-    const report = await runRemote(opts);
+const report = opts.ssh ? await runRemote(opts) : await runLocal(opts);
 
-    if (opts.jsonOnly) {
-      process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
-    } else {
-      printTable(report);
-    }
-
-    return;
-  }
-
-  await runLocal(opts);
-};
-
-await main();
+if (opts.ssh) emitReport(report, opts.jsonOnly);

@@ -10,9 +10,9 @@
   "dependencies": {
     "@amerik/contracts": "workspace:*",
     "@solidjs/web": "catalog:",
-    "@unpic/core": "catalog:",
     "effect": "catalog:",
-    "solid-js": "catalog:"
+    "solid-js": "catalog:",
+    "unpic": "catalog:"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "catalog:",
