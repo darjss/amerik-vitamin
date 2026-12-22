@@ -7,8 +7,9 @@ import { Header } from "../components/Header";
 import { SeoHead } from "../components/SeoHead";
 import { fetchPublicStoreInfo } from "../frames/info-config";
 import { FACEBOOK_PAGE_URL, SUPPORT_EMAIL } from "../lib/seo";
+import { formatCutoffTime } from "../lib/store-format";
 
-const buildSections = (deliveryFeeText: string) =>
+const buildSections = (deliveryFeeText: string, cutoffText: string) =>
   [
     {
       heading: "1. Ерөнхий нөхцөл",
@@ -28,7 +29,7 @@ const buildSections = (deliveryFeeText: string) =>
     },
     {
       heading: "5. Хүргэлт",
-      body: `Зөвхөн Монгол улсын дотоодод хүргэлт хийнэ. Стандарт хүргэлтийн хураамж ${deliveryFeeText}. Улаанбаатар хотод өдөр бүр 12:00 цагаас хойш хүргэнэ. Хөдөө орон нутаг руу Замын Унаа-аар илгээдэг бөгөөд тээврийн зардлыг хүлээн авагч хариуцна.`,
+      body: `Зөвхөн Монгол улсын дотоодод хүргэлт хийнэ. Стандарт хүргэлтийн хураамж ${deliveryFeeText}. Улаанбаатар хотод өдөр бүр ${cutoffText} цагаас хойш хүргэнэ. Хөдөө орон нутаг руу Замын Унаа-аар илгээдэг бөгөөд тээврийн зардлыг хүлээн авагч хариуцна.`,
     },
     {
       heading: "6. Буцаалт",
@@ -48,6 +49,7 @@ export default function TermsOfServicePage() {
       {(() => {
         const current = () => info();
         const feeText = () => money(current().storeConfig.deliveryFee);
+        const cutoffText = () => formatCutoffTime(current().storeConfig);
 
         return (
           <div class="flex min-h-dvh flex-col bg-canvas">
@@ -57,7 +59,7 @@ export default function TermsOfServicePage() {
               canonical="/terms-of-service"
               noindex
             />
-            <Header config={current().storeConfig} beforeCutoff={current().beforeCutoff} />
+            <Header config={current().storeConfig} />
 
             <main class="mx-auto w-full max-w-2xl flex-1 px-4 pb-12 pt-8 sm:px-6 sm:pt-12">
               <header class="mb-8">
@@ -76,7 +78,10 @@ export default function TermsOfServicePage() {
               </header>
 
               <div class="space-y-4">
-                <For each={buildSections(feeText())} keyed={(section) => section.heading}>
+                <For
+                  each={buildSections(feeText(), cutoffText())}
+                  keyed={(section) => section.heading}
+                >
                   {(section) => (
                     <section class="rounded-2xl border border-line bg-surface p-5 sm:p-6">
                       <h2 class="text-[15.5px] font-bold text-ink">{section().heading}</h2>

@@ -6,8 +6,9 @@ import { Footer } from "../components/Footer";
 import { Header } from "../components/Header";
 import { SeoHead } from "../components/SeoHead";
 import { fetchPublicStoreInfo } from "../frames/info-config";
+import { formatCutoffTime } from "../lib/store-format";
 
-const buildDeliveryItems = (deliveryFeeText: string) =>
+const buildDeliveryItems = (deliveryFeeText: string, cutoffText: string) =>
   [
     {
       title: "Улаанбаатар хот",
@@ -19,7 +20,7 @@ const buildDeliveryItems = (deliveryFeeText: string) =>
     },
     {
       title: "Хүргэлтийн хугацаа",
-      desc: "Захиалгыг өдөр бүр 12:00 цагаас хойш хүргэнэ. 12:00 цагаас өмнөх захиалгыг өдөрт нь, хойно өгсөн захиалгыг маргааш хүргэнэ.",
+      desc: `Захиалгыг өдөр бүр ${cutoffText} цагаас хойш хүргэнэ. ${cutoffText} цагаас өмнөх захиалгыг өдөрт нь, хойно өгсөн захиалгыг маргааш хүргэнэ.`,
     },
   ] as const;
 
@@ -31,6 +32,7 @@ export default function ShippingPage() {
       {(() => {
         const current = () => info();
         const feeText = () => money(current().storeConfig.deliveryFee);
+        const cutoffText = () => formatCutoffTime(current().storeConfig);
 
         return (
           <div class="flex min-h-dvh flex-col bg-canvas">
@@ -39,7 +41,7 @@ export default function ShippingPage() {
               description={`Amerik Vitamin - хүргэлтийн бүс, ${feeText()} хүргэлтийн хураамж, хөдөө рүү хүргэлт. Зөвхөн Монгол улсын дотоодод.`}
               canonical="/shipping"
             />
-            <Header config={current().storeConfig} beforeCutoff={current().beforeCutoff} />
+            <Header config={current().storeConfig} />
 
             <main class="mx-auto w-full max-w-2xl flex-1 px-4 pb-12 pt-8 sm:px-6 sm:pt-12">
               <header class="mb-8">
@@ -72,7 +74,10 @@ export default function ShippingPage() {
                 </section>
 
                 <section class="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
-                  <For each={buildDeliveryItems(feeText())} keyed={(item) => item.title}>
+                  <For
+                    each={buildDeliveryItems(feeText(), cutoffText())}
+                    keyed={(item) => item.title}
+                  >
                     {(item) => (
                       <div class="p-5">
                         <h2 class="text-[15px] font-bold text-ink">{item().title}</h2>

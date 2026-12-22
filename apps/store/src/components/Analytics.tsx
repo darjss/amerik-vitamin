@@ -1,7 +1,7 @@
 import type { OrderId, ProductId } from "@amerik/contracts";
 import { useLocation } from "@solidjs/router";
 import { isServer } from "@solidjs/web";
-import { createEffect, onSettled } from "solid-js";
+import { createEffect } from "solid-js";
 
 type FbqFn = ((...args: ReadonlyArray<unknown>) => void) & {
   callMethod?: (...args: ReadonlyArray<unknown>) => void;
@@ -10,14 +10,6 @@ type FbqFn = ((...args: ReadonlyArray<unknown>) => void) & {
   version?: string;
   queue?: Array<ReadonlyArray<unknown>>;
   disablePushState?: boolean;
-};
-
-type PosthogInitConfig = {
-  readonly api_host: string;
-  readonly capture_exceptions: {
-    readonly capture_unhandled_errors: boolean;
-    readonly capture_unhandled_rejections: boolean;
-  };
 };
 
 type PosthogEventProperties = {
@@ -30,6 +22,27 @@ type PosthogEventProperties = {
   readonly num_items?: number;
   readonly order_id?: OrderId;
   readonly event_key?: string;
+  readonly $current_url?: string;
+  readonly $pathname?: string;
+  readonly $referrer?: string;
+  readonly $referring_domain?: string;
+};
+
+type PosthogCaptureEvent = {
+  readonly event: string;
+  readonly properties?: PosthogEventProperties;
+};
+
+type PosthogInitConfig = {
+  readonly api_host: string;
+  readonly capture_pageview: boolean;
+  readonly capture_pageleave: boolean;
+  readonly capture_exceptions: {
+    readonly capture_unhandled_errors: boolean;
+    readonly capture_unhandled_rejections: boolean;
+  };
+  readonly before_send?: (event: PosthogCaptureEvent | null) => PosthogCaptureEvent | null;
+  readonly loaded?: (posthog: PosthogClient) => void;
 };
 
 type PosthogClient = {
@@ -65,6 +78,66 @@ type PixelOptions = {
 
 type MetaPixelEvent = "AddToCart" | "InitiateCheckout" | "Purchase" | "ViewContent";
 
+type QueuedPosthogEvent = {
+  readonly event: string;
+  readonly properties: PosthogEventProperties;
+};
+
+const PRIVATE_PATH_PREFIXES = [
+  "/_internal/",
+  "/checkout",
+  "/pay/",
+  "/order/",
+  "/_server",
+  "/rpc",
+] as const;
+
+const MAX_POSTHOG_QUEUE = 50;
+
+const posthogQueue: Array<QueuedPosthogEvent> = [];
+
+let posthogReady = false;
+
+const isPrivateAnalyticsPath = (pathname: string) =>
+  pathname === "/pay" ||
+  pathname === "/order" ||
+  pathname === "/checkout" ||
+  pathname === "/rpc" ||
+  PRIVATE_PATH_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(prefix));
+
+const isCurrentRoutePrivate = () => isServer || isPrivateAnalyticsPath(window.location.pathname);
+
+const parsePathname = (rawUrl: string | undefined): string | undefined => {
+  try {
+    return rawUrl ? new URL(rawUrl, window.location.origin).pathname : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+const sanitizeUrlValue = (rawUrl: string | undefined): string | undefined => {
+  const pathname = parsePathname(rawUrl);
+
+  return pathname === undefined
+    ? undefined
+    : isPrivateAnalyticsPath(pathname)
+      ? window.location.origin
+      : rawUrl;
+};
+
+const sanitizedReferrer = () =>
+  isServer
+    ? undefined
+    : document.referrer.length === 0
+      ? undefined
+      : sanitizeUrlValue(document.referrer);
+
+const isReferrerPrivate = () => {
+  const referrerPath = isServer ? undefined : parsePathname(document.referrer || undefined);
+
+  return referrerPath !== undefined && isPrivateAnalyticsPath(referrerPath);
+};
+
 const readEnvString = (value: string | undefined): string | undefined =>
   value !== undefined && value.trim().length > 0 ? value.trim() : undefined;
 
@@ -81,11 +154,40 @@ const posthogAssetUrl = (host: string) =>
     : "https://us-assets.i.posthog.com/static/array.js";
 
 const trackPixel = (event: MetaPixelEvent, params: PixelParams, options?: PixelOptions) => {
-  const _tracked = isServer ? undefined : window.fbq?.("track", event, params, options);
+  const _tracked = isCurrentRoutePrivate()
+    ? undefined
+    : window.fbq?.("track", event, params, options);
+};
+
+const enqueuePosthog = (event: string, properties: PosthogEventProperties) => {
+  const _trimmed = posthogQueue.length >= MAX_POSTHOG_QUEUE ? posthogQueue.shift() : undefined;
+
+  posthogQueue.push({ event, properties });
+};
+
+const flushPosthogQueue = (client: PosthogClient) => {
+  posthogQueue.splice(0).forEach((entry) => {
+    client.capture(entry.event, entry.properties);
+  });
 };
 
 const capturePosthog = (event: string, properties: PosthogEventProperties) => {
-  const _captured = isServer ? undefined : window.posthog?.capture(event, properties);
+  const enriched: PosthogEventProperties = isServer
+    ? properties
+    : {
+        ...properties,
+        $current_url: sanitizeUrlValue(window.location.href),
+        $pathname: window.location.pathname,
+        $referrer: sanitizedReferrer(),
+      };
+
+  const _captured = isCurrentRoutePrivate()
+    ? undefined
+    : posthogReady && window.posthog
+      ? window.posthog.capture(event, enriched)
+      : posthogKey()
+        ? enqueuePosthog(event, enriched)
+        : undefined;
 };
 
 export const trackViewContent = (product: {
@@ -215,15 +317,42 @@ const installMetaPixel = (code: string) => {
   return existing ?? ensureFbq();
 };
 
+const sanitizePosthogEvent = (event: PosthogCaptureEvent | null): PosthogCaptureEvent | null => {
+  const pathname = event?.properties?.$pathname ?? parsePathname(event?.properties?.$current_url);
+
+  return event === null
+    ? null
+    : pathname !== undefined && isPrivateAnalyticsPath(pathname)
+      ? null
+      : {
+          ...event,
+          properties: {
+            ...event.properties,
+            $current_url: sanitizeUrlValue(event.properties?.$current_url),
+            $referrer: sanitizeUrlValue(event.properties?.$referrer),
+            $referring_domain: isReferrerPrivate()
+              ? undefined
+              : event.properties?.$referring_domain,
+          },
+        };
+};
+
 const installPosthog = (key: string, host: string) => {
   const existingScript = document.querySelector<HTMLScriptElement>("script[data-amerik-posthog]");
 
   const init = () => {
     window.posthog?.init(key, {
       api_host: host,
+      capture_pageview: false,
+      capture_pageleave: false,
       capture_exceptions: {
         capture_unhandled_errors: true,
         capture_unhandled_rejections: true,
+      },
+      before_send: sanitizePosthogEvent,
+      loaded: (client) => {
+        posthogReady = true;
+        flushPosthogQueue(client);
       },
     });
   };
@@ -244,20 +373,19 @@ export function Analytics() {
   const location = useLocation();
   let lastTrackedPath = "";
 
-  onSettled(() => {
-    const phKey = posthogKey();
-
-    const _ph = !isServer && phKey ? installPosthog(phKey, posthogHost()) : undefined;
-  });
-
   createEffect(
     () => location.pathname,
     (pathname) => {
+      const isPublic = !isServer && !isPrivateAnalyticsPath(pathname);
       const code = metaPixelCode();
+      const phKey = posthogKey();
+
+      const _ph = isPublic && phKey ? installPosthog(phKey, posthogHost()) : undefined;
 
       const _tracked =
-        !isServer && code && pathname !== lastTrackedPath
-          ? ((lastTrackedPath = pathname), installMetaPixel(code)("track", "PageView"))
+        isPublic && code && pathname !== lastTrackedPath
+          ? ((lastTrackedPath = pathname),
+            isReferrerPrivate() ? undefined : installMetaPixel(code)("track", "PageView"))
           : undefined;
     },
   );

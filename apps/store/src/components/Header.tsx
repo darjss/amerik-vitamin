@@ -24,19 +24,23 @@ export function Header(props: { config?: CutoffConfig; beforeCutoff?: boolean })
         </a>
 
         <div class="flex shrink-0 items-center gap-2.5">
-          <Show when={props.config !== undefined && props.beforeCutoff !== undefined}>
-            <span
-              class={
-                props.beforeCutoff
-                  ? "hidden items-center gap-1.5 rounded-full border border-accent/25 bg-accent-soft px-2.5 py-1 text-[12px] font-medium text-accent sm:inline-flex"
-                  : "hidden items-center gap-1.5 rounded-full border border-line bg-canvas px-2.5 py-1 text-[12px] font-medium text-ink-muted sm:inline-flex"
-              }
-            >
-              <span class="h-1.5 w-1.5 rounded-full bg-current" />
-              {props.beforeCutoff
-                ? `${formatCutoffTime(props.config!)} хүртэл өнөөдөр хүргэнэ`
-                : `${formatCutoffTime(props.config!)} өнгөрсөн · маргааш хүргэнэ`}
-            </span>
+          <Show when={props.config}>
+            {(config) => (
+              <span
+                class={
+                  props.beforeCutoff === true
+                    ? "hidden items-center gap-1.5 rounded-full border border-accent/25 bg-accent-soft px-2.5 py-1 text-[12px] font-medium text-accent sm:inline-flex"
+                    : "hidden items-center gap-1.5 rounded-full border border-line bg-canvas px-2.5 py-1 text-[12px] font-medium text-ink-muted sm:inline-flex"
+                }
+              >
+                <span class="h-1.5 w-1.5 rounded-full bg-current" />
+                {props.beforeCutoff === undefined
+                  ? `Өдөр бүр ${formatCutoffTime(config())} хүртэл захиалсан бол өнөөдөр`
+                  : props.beforeCutoff
+                    ? `${formatCutoffTime(config())} хүртэл өнөөдөр хүргэнэ`
+                    : `${formatCutoffTime(config())} өнгөрсөн · маргааш хүргэнэ`}
+              </span>
+            )}
           </Show>
 
           <button

@@ -7,8 +7,9 @@ import { Header } from "../components/Header";
 import { SeoHead } from "../components/SeoHead";
 import { fetchPublicStoreInfo } from "../frames/info-config";
 import { FACEBOOK_PAGE_URL } from "../lib/seo";
+import { formatCutoffTime } from "../lib/store-format";
 
-const buildFaqs = (deliveryFeeText: string) =>
+const buildFaqs = (deliveryFeeText: string, cutoffText: string) =>
   [
     {
       q: "Бүтээгдэхүүнүүд хаанаас ирдэг вэ?",
@@ -16,7 +17,7 @@ const buildFaqs = (deliveryFeeText: string) =>
     },
     {
       q: "Хүргэлт хэр удаж байна вэ?",
-      a: "Захиалгыг өдөр бүр 12:00 цагаас хойш хүргэнэ. 12:00 цагаас өмнөх захиалгыг өдөрт нь, хойно өгсөн захиалгыг маргааш хүргэнэ. Улаанбаатар хотын бүх дүүрэгт хүргэлт хийнэ.",
+      a: `Захиалгыг өдөр бүр ${cutoffText} цагаас хойш хүргэнэ. ${cutoffText} цагаас өмнөх захиалгыг өдөрт нь, хойно өгсөн захиалгыг маргааш хүргэнэ. Улаанбаатар хотын бүх дүүрэгт хүргэлт хийнэ.`,
     },
     {
       q: "Хөдөө орон нутаг руу хүргэлт хийдэг үү?",
@@ -52,7 +53,8 @@ export default function FaqPage() {
       {(() => {
         const current = () => info();
         const feeText = () => money(current().storeConfig.deliveryFee);
-        const faqs = () => buildFaqs(feeText());
+        const cutoffText = () => formatCutoffTime(current().storeConfig);
+        const faqs = () => buildFaqs(feeText(), cutoffText());
 
         const jsonLd = () =>
           JSON.stringify({
@@ -76,7 +78,7 @@ export default function FaqPage() {
               canonical="/faq"
               jsonLd={jsonLd()}
             />
-            <Header config={current().storeConfig} beforeCutoff={current().beforeCutoff} />
+            <Header config={current().storeConfig} />
 
             <main class="mx-auto w-full max-w-2xl flex-1 px-4 pb-12 pt-8 sm:px-6 sm:pt-12">
               <header class="mb-8">
