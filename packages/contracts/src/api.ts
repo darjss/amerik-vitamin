@@ -31,9 +31,30 @@ import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as RpcMiddleware from "effect/rpc/RpcMiddleware";
 
+import {
+  BrandRow,
+  CategoryRow,
+  CustomerDetail,
+  CustomerIdNotFound,
+  CustomerListInput,
+  CustomerSummary,
+  ListRestockWaitlist,
+  RestockWaitlistRow,
+  SaveBrand,
+  SaveCategory,
+} from "./admin.ts";
 import { Authenticated } from "./auth.ts";
 import { Home } from "./home.ts";
-import { KhanBankCreditId, OrderId, OrderNumber, PaymentId, ProductId } from "./ids.ts";
+import {
+  BrandId,
+  CategoryId,
+  CustomerId,
+  KhanBankCreditId,
+  OrderId,
+  OrderNumber,
+  PaymentId,
+  ProductId,
+} from "./ids.ts";
 import {
   Customer,
   CustomerNotFound,
@@ -68,6 +89,7 @@ import {
   ProductUnavailable,
   ReceiveStock,
   SetPrice,
+  UpdateProduct,
 } from "./product.ts";
 import {
   InsufficientStock,
@@ -224,6 +246,27 @@ const Dashboard = RpcGroup.make(
   Rpc.make("closeBatch", {
     payload: CloseBatch,
     error: Schema.Union([BatchNotFound, NothingOpen]),
+  }),
+  Rpc.make("updateProduct", {
+    payload: UpdateProduct,
+    error: ProductUnavailable,
+  }),
+  Rpc.make("listCustomers", {
+    payload: CustomerListInput,
+    success: Schema.Array(CustomerSummary),
+  }),
+  Rpc.make("getCustomer", {
+    payload: { customerId: CustomerId },
+    success: CustomerDetail,
+    error: CustomerIdNotFound,
+  }),
+  Rpc.make("listBrands", { success: Schema.Array(BrandRow) }),
+  Rpc.make("saveBrand", { payload: SaveBrand, success: BrandId }),
+  Rpc.make("listCategories", { success: Schema.Array(CategoryRow) }),
+  Rpc.make("saveCategory", { payload: SaveCategory, success: CategoryId }),
+  Rpc.make("listRestockWaitlist", {
+    payload: ListRestockWaitlist,
+    success: Schema.Array(RestockWaitlistRow),
   }),
 ).middleware(Authenticated);
 

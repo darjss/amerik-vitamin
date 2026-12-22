@@ -1,11 +1,15 @@
 import { useLocation } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import { For, Show } from "solid-js";
+import BellIcon from "~icons/ph/bell";
+import BellFillIcon from "~icons/ph/bell-fill";
 import CheckIcon from "~icons/ph/check-bold";
 import ChartLineUpIcon from "~icons/ph/chart-line-up";
 import ChartLineUpFillIcon from "~icons/ph/chart-line-up-fill";
 import ClipboardListIcon from "~icons/ph/clipboard-text";
 import ClipboardListFillIcon from "~icons/ph/clipboard-text-fill";
+import FoldersIcon from "~icons/ph/folders";
+import FoldersFillIcon from "~icons/ph/folders-fill";
 import HouseIcon from "~icons/ph/house";
 import HouseFillIcon from "~icons/ph/house-fill";
 import ListChecksIcon from "~icons/ph/list-checks";
@@ -17,6 +21,8 @@ import PillIcon from "~icons/ph/pill";
 import PillFillIcon from "~icons/ph/pill-fill";
 import TruckIcon from "~icons/ph/truck";
 import TruckFillIcon from "~icons/ph/truck-fill";
+import UsersIcon from "~icons/ph/users";
+import UsersFillIcon from "~icons/ph/users-fill";
 import XIcon from "~icons/ph/x-bold";
 
 import { cx } from "../lib/styles";
@@ -46,6 +52,9 @@ const QUICK_ITEMS: ReadonlyArray<{
 }> = [
   { href: "/count", label: "Тооллого", Icon: ListChecksIcon, Active: ListChecksFillIcon },
   { href: "/cockpit", label: "Кокпит", Icon: ChartLineUpIcon, Active: ChartLineUpFillIcon },
+  { href: "/customers", label: "Харилцагч", Icon: UsersIcon, Active: UsersFillIcon },
+  { href: "/catalog", label: "Брэнд · Ангилал", Icon: FoldersIcon, Active: FoldersFillIcon },
+  { href: "/waitlist", label: "Хүлээлэг", Icon: BellIcon, Active: BellFillIcon },
 ];
 
 const isCurrent = (pathname: string, href: string) =>

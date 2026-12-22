@@ -104,6 +104,7 @@ export {
   ReceiveStock,
   SetPrice,
   StockMove,
+  UpdateProduct,
 } from "./product.ts";
 
 export {
@@ -123,5 +124,7 @@ export {
 export * from "./packing.ts";
 
 export * from "./delivery.ts";
+
+export * from "./admin.ts";
 
 export * from "./storefront.ts";

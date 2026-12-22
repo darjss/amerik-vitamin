@@ -189,7 +189,13 @@ export type PaymentServicePort = DomainMethods<
 export type StockServicePort = DomainMethods<"countStock" | "receiveStock">;
 
 export type CatalogServicePort = DomainMethods<
-  "listProducts" | "getProduct" | "setPrice" | "createProduct" | "archiveProduct" | "catalogOptions"
+  | "listProducts"
+  | "getProduct"
+  | "setPrice"
+  | "createProduct"
+  | "updateProduct"
+  | "archiveProduct"
+  | "catalogOptions"
 >;
 
 export type SupplyServicePort = DomainMethods<

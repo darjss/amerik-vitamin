@@ -33,7 +33,9 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
-import { findCustomer } from "../domain/customers";
+import { findCustomer, getCustomer, listCustomers } from "../domain/customers";
+import { listBrands, listCategories, saveBrand, saveCategory } from "../domain/catalog";
+import { listRestockWaitlist } from "../domain/waitlist";
 import { EdgeCache, purgeCatalogCache } from "./edge-cache";
 import { pingDatabase } from "./health";
 import { getOrder, home, listOrders, orderCounts } from "../domain/inbox";
@@ -53,6 +55,7 @@ import {
   getProduct,
   listProducts,
   setPrice,
+  updateProduct,
 } from "../domain/products";
 import { countStock, receiveStock } from "../domain/stock";
 import { closeBatch, getBatch, listBatches, receiveBatch } from "../domain/supply";
@@ -99,6 +102,7 @@ export const domainServices = (secret: Redacted.Redacted<string>) =>
             getProduct: (input) => getProduct(input.productId).pipe(provide),
             setPrice: (input) => setPrice(input).pipe(provide),
             createProduct: (input, actor) => createProduct(input, actor).pipe(provide),
+            updateProduct: (input) => updateProduct(input).pipe(provide),
             archiveProduct: (input) => archiveProduct(input).pipe(provide),
             catalogOptions: () => catalogOptions().pipe(provide),
           }),
@@ -229,6 +233,17 @@ export const ApiHandlers = Api.toLayer({
     withCatalogPurge(
       withActor((actor) => CatalogService.use((service) => service.createProduct(input, actor))),
     ),
+  updateProduct: (input) =>
+    withCatalogPurge(
+      withActor((actor) => CatalogService.use((service) => service.updateProduct(input, actor))),
+    ),
+  listCustomers: (input) => withActor(() => listCustomers(input)),
+  getCustomer: ({ customerId }) => withActor(() => getCustomer(customerId)),
+  listBrands: () => withActor(() => listBrands()),
+  saveBrand: (input) => withCatalogPurge(withActor(() => saveBrand(input))),
+  listCategories: () => withActor(() => listCategories()),
+  saveCategory: (input) => withCatalogPurge(withActor(() => saveCategory(input))),
+  listRestockWaitlist: (input) => withActor(() => listRestockWaitlist(input)),
   archiveProduct: (input) =>
     withCatalogPurge(
       withActor((actor) => CatalogService.use((service) => service.archiveProduct(input, actor))),

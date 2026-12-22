@@ -10,7 +10,12 @@ import * as Layer from "effect/Layer";
 import * as Scope from "effect/Scope";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
+import { listBrands, listCategories, saveBrand, saveCategory } from "./catalog.ts";
+import { getCustomer, listCustomers } from "./customers.ts";
+import { getProduct, updateProduct } from "./products.ts";
 import { subscribeRestockWaitlist } from "./store.ts";
+import { searchStoreProducts } from "./storefront.ts";
+import { listRestockWaitlist } from "./waitlist.ts";
 import { handoffToCourier } from "./courier.ts";
 import {
   flagPackingShortage,
@@ -330,5 +335,93 @@ describe("cross-midnight Postgres packing queue and ticks", () => {
 
     expect(shortageOutbox).toHaveLength(1);
     expect(shortageOutbox[0]?.kind).toBe("packing_shortage");
+  });
+
+  it("updates product without overwriting stock, runs pg_trgm MN/EN search, and serves admin views", async () => {
+    const primaryId = await createProduct("mag-primary", 7, 65_000);
+    const twinId = await createProduct("mag-twin", 3, 75_000);
+
+    await Effect.runPromise(
+      updateProduct({
+        productId: primaryId,
+        name: "Magnesium Glycinate 400mg",
+        nameMn: "Магни Глицинат 400мг",
+        brand: "Packing Test Brand",
+        category: "packing-test-category",
+        potency: "400mg",
+        count: 120,
+        form: "capsule",
+        flavor: null,
+        base: null,
+        description: "Test magnesium description",
+        images: ["https://img.amerikvitamin.mn/mag.jpg"],
+        weightGrams: 180,
+        gtin: null,
+        asin: null,
+        servingSize: 2,
+        servings: 60,
+        dailyUnits: 2,
+        active: true,
+        twinProductIds: [twinId],
+      }).pipe(Effect.provide(dbLayer)),
+    );
+
+    const detail = await Effect.runPromise(getProduct(primaryId).pipe(Effect.provide(dbLayer)));
+    expect(detail.stock).toBe(7);
+    expect(detail.weightGrams).toBe(180);
+    expect(detail.categorySlug).toBe("packing-test-category");
+    expect(detail.twinProductIds).toEqual([twinId]);
+
+    const mnResults = await Effect.runPromise(
+      searchStoreProducts("магни").pipe(Effect.provide(dbLayer)),
+    );
+
+    expect(mnResults.some((row) => row.id === primaryId)).toBe(true);
+
+    const typoResults = await Effect.runPromise(
+      searchStoreProducts("magnezium").pipe(Effect.provide(dbLayer)),
+    );
+
+    expect(typoResults.some((row) => row.id === primaryId)).toBe(true);
+
+    const customersFound = await Effect.runPromise(
+      listCustomers({ query: "9944" }).pipe(Effect.provide(dbLayer)),
+    );
+
+    expect(customersFound.some((row) => row.id === customerId)).toBe(true);
+
+    const customerDetail = await Effect.runPromise(
+      getCustomer(customerId).pipe(Effect.provide(dbLayer)),
+    );
+
+    expect(customerDetail.id).toBe(customerId);
+    expect(customerDetail.orders.length).toBeGreaterThanOrEqual(1);
+
+    const createdBrandId = await Effect.runPromise(
+      saveBrand({ name: "NOW Foods Test", logo: null }).pipe(Effect.provide(dbLayer)),
+    );
+
+    const brandList = await Effect.runPromise(listBrands().pipe(Effect.provide(dbLayer)));
+    expect(brandList.some((row) => row.id === createdBrandId)).toBe(true);
+
+    const createdCategoryId = await Effect.runPromise(
+      saveCategory({ name: "Vitamins Test", position: 10 }).pipe(Effect.provide(dbLayer)),
+    );
+
+    const categoryList = await Effect.runPromise(listCategories().pipe(Effect.provide(dbLayer)));
+    expect(categoryList.some((row) => row.id === createdCategoryId)).toBe(true);
+
+    const waitlistActive = await Effect.runPromise(
+      listRestockWaitlist({ filter: "active" }).pipe(Effect.provide(dbLayer)),
+    );
+
+    expect(waitlistActive.length).toBeGreaterThanOrEqual(1);
+    expect(waitlistActive.every((row) => row.notifiedAt === null)).toBe(true);
+
+    const waitlistNotified = await Effect.runPromise(
+      listRestockWaitlist({ filter: "notified" }).pipe(Effect.provide(dbLayer)),
+    );
+
+    expect(waitlistNotified).toHaveLength(0);
   });
 });

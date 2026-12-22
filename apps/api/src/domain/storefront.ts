@@ -10,7 +10,14 @@ import {
   StoreProductNotFound,
 } from "@amerik/contracts";
 import { QPayPort } from "@amerik/core";
-import { customerByPhone, Database, dieOnDatabaseError, schema, transaction } from "@amerik/db";
+import {
+  customerByPhone,
+  Database,
+  dieOnDatabaseError,
+  schema,
+  searchProductsTrgm,
+  transaction,
+} from "@amerik/db";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -23,40 +30,12 @@ import {
   resolvePaymentLink,
 } from "../http/payment-links";
 import { createQPayInvoice } from "../providers/qpay";
+import { expandStoreSearchTerms } from "./product-search";
 import { sold30ByProduct, sold30Since, sold30Subquery } from "./sold30";
 import { loadStoreConfig } from "./store";
 
 const { brands, categories, orderEvents, orderLines, orders, products, productTwins, slugHistory } =
   schema;
-
-const SYNONYM_PAIRS: ReadonlyArray<readonly [string, string]> = [
-  ["магни", "magnesium"],
-  ["д3", "d3"],
-  ["омега", "omega"],
-  ["б12", "b12"],
-  ["цайр", "zinc"],
-  ["төмөр", "iron"],
-  ["кальци", "calcium"],
-  ["коллаген", "collagen"],
-  ["витамин", "vitamin"],
-  ["пробиотик", "probiotic"],
-  ["мелатонин", "melatonin"],
-  ["ашваганда", "ashwagandha"],
-  ["куркумин", "curcumin"],
-  ["биотин", "biotin"],
-];
-
-const SYNONYMS = new Map<string, ReadonlyArray<string>>(
-  SYNONYM_PAIRS.flatMap(([mn, en]) => [[mn, [en]] as const, [en, [mn]] as const]),
-);
-
-const expandQueryTerms = (raw: string): ReadonlyArray<string> => {
-  const normalized = raw.trim().toLowerCase();
-  const tokens = normalized.split(/\s+/u).filter((token) => token.length > 0);
-  const expanded = tokens.flatMap((token) => [token, ...(SYNONYMS.get(token) ?? [])]);
-
-  return [...new Set(expanded)];
-};
 
 const cardColumns = {
   id: products.id,
@@ -251,53 +230,16 @@ export const getStoreProduct = Effect.fn("getStoreProduct")(function* getStorePr
 export const searchStoreProducts = Effect.fn("searchStoreProducts")(function* searchStoreProducts(
   query: string,
 ) {
-  const db = yield* Database;
-  const terms = expandQueryTerms(query);
+  const { phrase, terms } = expandStoreSearchTerms(query);
   const since = yield* sold30Since();
-  const sold30 = sold30Subquery(db, since);
 
-  const productRows = yield* db
-    .select({
-      ...cardColumns,
-      soldChange: sold30.change,
-    })
-    .from(products)
-    .innerJoin(brands, eq(brands.id, products.brandId))
-    .innerJoin(categories, eq(categories.id, products.categoryId))
-    .leftJoin(sold30, eq(sold30.productId, products.id))
-    .where(and(eq(products.active, true), isNull(products.archivedAt)))
-    .pipe(dieOnDatabaseError);
+  const rows = yield* searchProductsTrgm({ phrase, terms, since });
 
-  const matched =
-    terms.length === 0
-      ? productRows
-      : productRows.filter((row) => {
-          const haystack = [
-            row.name,
-            row.nameMn,
-            row.slug,
-            row.line,
-            row.brandName,
-            row.categoryName,
-          ]
-            .join(" ")
-            .toLowerCase();
-
-          return terms.some((term) => haystack.includes(term));
-        });
-
-  return matched
-    .map(({ soldChange, images, ...row }) => ({
-      ...row,
-      images: images.slice(0, 1),
-      sold30: Math.max(0, -(soldChange ?? 0)),
-    }))
-    .toSorted((a, b) => {
-      const aStock = (a.stock ?? 0) > 0 ? 1 : 0;
-      const bStock = (b.stock ?? 0) > 0 ? 1 : 0;
-
-      return bStock - aStock || b.sold30 - a.sold30 || a.name.localeCompare(b.name);
-    });
+  return rows.map(({ soldChange, images, ...row }) => ({
+    ...row,
+    images: images.slice(0, 1),
+    sold30: Math.max(0, -(soldChange ?? 0)),
+  }));
 });
 
 export const placeStoreOrder = Effect.fn("placeStoreOrder")(function* placeStoreOrder(
