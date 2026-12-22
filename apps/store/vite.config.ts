@@ -14,6 +14,7 @@ const inlineStoreCssPlugin = (): Plugin => {
 
   return {
     name: "amerik-inline-store-css",
+    sharedDuringBuild: true,
     resolveId(id) {
       return id === INLINE_CSS_VIRTUAL_ID ? INLINE_CSS_RESOLVED_ID : undefined;
     },

@@ -26,8 +26,13 @@ const escapeRegExp = (value: string) => value.replaceAll(/[.*+?^${}()|[\]\\]/gu,
 
 const INLINE_STYLESHEET_RE =
   inlineCss.href.length > 0
-    ? new RegExp(`<link\\s+rel="stylesheet"\\s+href="${escapeRegExp(inlineCss.href)}"[^>]*>`, "u")
+    ? new RegExp(
+        `<link\\b(?=[^>]*\\brel=["']stylesheet["'])(?=[^>]*\\bhref=["']${escapeRegExp(inlineCss.href)}["'])[^>]*>`,
+        "iu",
+      )
     : null;
+
+const SAFE_INLINE_CSS = inlineCss.css.replaceAll(/<\/style/giu, "<\\/style");
 
 const isPrivatePath = (pathname: string) =>
   PRIVATE_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(prefix)) ||
@@ -59,7 +64,7 @@ const inlineStylesheet = async (response: Response, headers: Headers) => {
     INLINE_STYLESHEET_RE && INLINE_STYLESHEET_RE.test(html)
       ? html.replace(
           INLINE_STYLESHEET_RE,
-          () => `<style data-amerik-inline-css="">${inlineCss.css}</style>`,
+          () => `<style data-amerik-inline-css="">${SAFE_INLINE_CSS}</style>`,
         )
       : html;
 
