@@ -69,6 +69,8 @@ const DESCRIPTION_PATTERN = /(?:Utga|Утга|Desc(?:ription)?)\s*:\s*([^\n\r]+)
 
 const SENDER_PATTERN = /(?:Shiljuulegch|Шилжүүлэгч|From)\s*:\s*([^\n\r]+)/iu;
 
+const DEBIT_PATTERN = /(?:Zarlaga|Зарлага|Debit)[:\s-]*/iu;
+
 const parseKhanCreditSms = (rawSms: string): ParsedKhanSms | null => {
   const accountMatch = ACCOUNT_PATTERN.exec(rawSms);
   const amountMatch = AMOUNT_PATTERN.exec(rawSms);
@@ -85,6 +87,34 @@ const parseKhanCreditSms = (rawSms: string): ParsedKhanSms | null => {
       }
     : null;
 };
+
+const classifyIgnoredReason = (rawSms: string): string => {
+  const hasAccount = ACCOUNT_PATTERN.test(rawSms);
+  const amountMatch = AMOUNT_PATTERN.exec(rawSms);
+  const hasDebit = DEBIT_PATTERN.test(rawSms);
+  const amountText = amountMatch?.[1]?.replace(/[,\s]/gu, "");
+  const amount = Number(amountText);
+
+  return hasDebit && amountMatch === null
+    ? "outgoing_debit"
+    : amountText !== undefined && Number.isFinite(amount) && !Number.isInteger(amount)
+      ? "fractional_credit"
+      : hasAccount && amountMatch === null
+        ? "missing_amount"
+        : "unparsed_format";
+};
+
+const logIgnoredSms = (
+  reason: string,
+  rawSms: string,
+  meta?: Readonly<Record<string, string | number | null>>,
+) =>
+  Effect.logWarning("khan-sms ignored", {
+    reason,
+    length: rawSms.length,
+    snippet: rawSms.replace(/\s+/gu, " ").trim().slice(0, 80),
+    ...meta,
+  }).pipe(Effect.as({ status: "ignored", reason }));
 
 const applyCredit = Effect.fn("khan.applyCredit")(function* applyCredit(
   order: typeof orders.$inferSelect,
@@ -181,14 +211,15 @@ export const ingestKhanSms = Effect.fn("ingestKhanSms")(function* ingestKhanSms(
       : DateTime.make(input.happenedAt);
 
   return yield* Match.value(parsed).pipe(
-    Match.when(null, () => Effect.succeed({ status: "ignored", reason: "unparseable" })),
+    Match.when(null, () => logIgnoredSms(classifyIgnoredReason(input.rawSms), input.rawSms)),
     Match.when(
       (row) => !matchesAccount(row.account, config.khanAccount),
-      () => Effect.succeed({ status: "ignored", reason: "wrong_account" }),
+      (row) => logIgnoredSms("wrong_account", input.rawSms, { account: row.account }),
     ),
     Match.orElse((row) =>
       Option.match(timestamp, {
-        onNone: () => Effect.succeed({ status: "ignored", reason: "invalid_time" }),
+        onNone: () =>
+          logIgnoredSms("invalid_time", input.rawSms, { happenedAt: input.happenedAt ?? null }),
         onSome: (time) =>
           Effect.gen(function* ingest() {
             const sha256 = yield* sha256Hex(input.rawSms.trim());

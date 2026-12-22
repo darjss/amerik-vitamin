@@ -17,6 +17,8 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Redacted from "effect/Redacted";
 import * as Scope from "effect/Scope";
 import { TestClock } from "effect/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
@@ -26,6 +28,7 @@ import {
   dispatchTuBatch,
   handleTuWebhook,
   stripAuPrefix,
+  tuLayer,
   verifyTuWebhookSignature,
 } from "./tu-delivery.ts";
 
@@ -508,5 +511,36 @@ describe("TU Delivery v3.2", () => {
     );
 
     expect(deliveredEvents).toHaveLength(1);
+  });
+
+  it("fails with TuZoneNotConfigured instead of submitting zone 0 when zone env var is unset", async () => {
+    const order = await insertOrder({
+      terms: "prepay",
+      status: "paid",
+      paidAmount: 55_000 + feeFromConfig,
+      address: "СБД 1-р хороолол 5-р байр",
+    });
+
+    const unconfiguredLayer = tuLayer({
+      url: "https://tu.example.test",
+      username: "u",
+      password: Redacted.make("p"),
+      sender: 1,
+      zones: {
+        green: Option.none(),
+        yellow: Option.none(),
+        red: Option.none(),
+        aimag: Option.none(),
+      },
+    });
+
+    const exit = await Effect.runPromiseExit(
+      dispatchTuBatch([order.orderId], "mom").pipe(
+        Effect.provide(Layer.mergeAll(dbLayer, unconfiguredLayer)),
+      ),
+    );
+
+    expect(Exit.isFailure(exit)).toBe(true);
+    expect(Exit.isFailure(exit) ? String(exit.cause) : "").toContain("TuZoneNotConfigured");
   });
 });

@@ -57,6 +57,8 @@ export const failureText = (
     onSome: (error) =>
       Match.value(error).pipe(
         Match.tag("Unauthorized", () => "Дахин нэвтэрнэ үү."),
+        Match.tag("Forbidden", () => "Энэ үйлдлийг хийх эрхгүй байна."),
+        Match.tag("TuZoneNotConfigured", () => "TU хүргэлтийн бүсийн дугаар тохируулаагүй байна."),
         Match.tag("WrongOrderStatus", () => "Захиалга аль хэдийн өөрчлөгдсөн байна."),
         Match.tag("NothingOpen", () => "Энэ бараа аль хэдийн тоологдсон байна."),
         Match.tag("BatchNotFound", () => "Ачаа өөрчлөгдсөн байна. Ачаа хэсгээс дахин нээнэ үү."),

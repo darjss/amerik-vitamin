@@ -5,6 +5,7 @@ import {
   TuWebhookTimestampExpired,
   TuOrderNotFound,
   TuDeliveryUnavailable,
+  TuZoneNotConfigured,
   TuDispatchResult,
   TuWebhookPayload,
   TuExternalId,
@@ -224,16 +225,19 @@ export const verifyTuWebhookSignature = Effect.fn("tu.verifySignature")(
   },
 );
 
+const optionalZoneId = (name: string) =>
+  Config.Int(name).pipe(Config.option, Config.map(Option.filter((value) => value > 0)));
+
 export const tuConfig = Config.all({
   url: Config.String("DELIVERY_API_URL"),
   username: Config.String("DELIVERY_USERNAME"),
   password: Config.Redacted("DELIVERY_PASSWORD"),
   sender: Config.Int("DELIVERY_SENDERID"),
   zones: Config.all({
-    green: Config.Int("DELIVERY_ZONE_GREEN").pipe(Config.withDefault(0)),
-    yellow: Config.Int("DELIVERY_ZONE_YELLOW").pipe(Config.withDefault(0)),
-    red: Config.Int("DELIVERY_ZONE_RED").pipe(Config.withDefault(0)),
-    aimag: Config.Int("DELIVERY_ZONE_AIMAG").pipe(Config.withDefault(0)),
+    green: optionalZoneId("DELIVERY_ZONE_GREEN"),
+    yellow: optionalZoneId("DELIVERY_ZONE_YELLOW"),
+    red: optionalZoneId("DELIVERY_ZONE_RED"),
+    aimag: optionalZoneId("DELIVERY_ZONE_AIMAG"),
   }),
 });
 
@@ -244,43 +248,49 @@ export const tuLayer = (config: Effect.Success<typeof tuConfig>) =>
       const http = HttpClient.filterStatusOk(yield* HttpClient.HttpClient);
 
       return TuDeliveryPort.of({
-        dispatchOrder: Effect.fn("tu.dispatchOrder")(
-          function* dispatchOrder(input: TuDispatchRequest) {
-            const deliveryDate = DateTime.formatIsoDate(
-              DateTime.add(yield* DateTime.now, { hours: 8 }),
-            );
+        dispatchOrder: Effect.fn("tu.dispatchOrder")(function* dispatchOrder(
+          input: TuDispatchRequest,
+        ) {
+          const zoneId = yield* Option.match(config.zones[input.zone], {
+            onNone: () => Effect.fail(new TuZoneNotConfigured({ zone: input.zone })),
+            onSome: Effect.succeed,
+          });
 
-            const request = HttpClientRequest.post(
-              `${config.url.replace(/\/$/u, "")}/setDelivery`,
-            ).pipe(
-              HttpClientRequest.basicAuth(config.username, config.password),
-              HttpClientRequest.setHeader("Idempotency-Key", input.fingerprint),
-              HttpClientRequest.bodyJsonUnsafe({
-                order: {
-                  orderId: stripAuPrefix(input.externalOrderNumber),
-                  orderNumber: input.externalOrderNumber,
-                  recipientPhone: input.phone,
-                  recipientAddress: input.address,
-                  recipientAddressZoneId: config.zones[input.zone],
-                  senderId: config.sender,
-                  getMoney: input.getMoney,
-                  orderDesc: input.note ?? "",
-                  deliveryDate,
-                },
-              }),
-            );
+          const deliveryDate = DateTime.formatIsoDate(
+            DateTime.add(yield* DateTime.now, { hours: 8 }),
+          );
 
-            const response = yield* http.execute(request);
+          const request = HttpClientRequest.post(
+            `${config.url.replace(/\/$/u, "")}/setDelivery`,
+          ).pipe(
+            HttpClientRequest.basicAuth(config.username, config.password),
+            HttpClientRequest.setHeader("Idempotency-Key", input.fingerprint),
+            HttpClientRequest.bodyJsonUnsafe({
+              order: {
+                orderId: stripAuPrefix(input.externalOrderNumber),
+                orderNumber: input.externalOrderNumber,
+                recipientPhone: input.phone,
+                recipientAddress: input.address,
+                recipientAddressZoneId: zoneId,
+                senderId: config.sender,
+                getMoney: input.getMoney,
+                orderDesc: input.note ?? "",
+                deliveryDate,
+              },
+            }),
+          );
 
-            const body = yield* HttpClientResponse.schemaBodyJson(
-              Schema.Struct({ orderId: Schema.Int.check(Schema.isGreaterThan(0)) }),
-            )(response);
-
-            return { externalId: TuExternalId.make(String(body.orderId)) };
-          },
-          Effect.timeout("20 seconds"),
-          Effect.mapError(() => new TuDeliveryUnavailable()),
-        ),
+          return yield* http.execute(request).pipe(
+            Effect.flatMap(
+              HttpClientResponse.schemaBodyJson(
+                Schema.Struct({ orderId: Schema.Int.check(Schema.isGreaterThan(0)) }),
+              ),
+            ),
+            Effect.map((body) => ({ externalId: TuExternalId.make(String(body.orderId)) })),
+            Effect.timeout("20 seconds"),
+            Effect.mapError(() => new TuDeliveryUnavailable()),
+          );
+        }),
       });
     }),
   ).pipe(Layer.provide(FetchHttpClient.layer));
@@ -467,10 +477,15 @@ export const dispatchTuBatch = Effect.fn("tu.dispatchBatch")(function* dispatchT
 
           return yield* Result.match(response, {
             onFailure: (error) =>
-              Effect.logWarning("TU dispatch pending", {
-                dispatchId: result.dispatchId,
-                error: error._tag,
-              }).pipe(Effect.as(result)),
+              Match.value(error).pipe(
+                Match.tag("TuZoneNotConfigured", (zoneError) => Effect.fail(zoneError)),
+                Match.orElse((unavailable) =>
+                  Effect.logWarning("TU dispatch pending", {
+                    dispatchId: result.dispatchId,
+                    error: unavailable._tag,
+                  }).pipe(Effect.as(result)),
+                ),
+              ),
             onSuccess: ({ externalId }) => confirmDispatch(result, externalId, actor),
           });
         }),

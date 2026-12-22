@@ -90,6 +90,13 @@ export class TuDeliveryUnavailable extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("TuDeliveryUnavailable", {}) {}
 
+export class TuZoneNotConfigured extends Schema.TaggedError<
+  TuZoneNotConfigured,
+  { readonly brand: unique symbol }
+>()("TuZoneNotConfigured", {
+  zone: DeliveryZone,
+}) {}
+
 export const CourierHandoff = Schema.Struct({
   orderId: OrderId,
   dispatchId: DeliveryDispatchId,

@@ -96,7 +96,10 @@ const StubServices = Layer.mergeAll(
   Layer.succeed(
     Authenticated,
     Authenticated.of((effect) =>
-      Effect.provideService(effect, CurrentUser, { email: "admin@amerikvitamin.mn" }),
+      Effect.provideService(effect, CurrentUser, {
+        email: "admin@amerikvitamin.mn",
+        role: "owner",
+      }),
     ),
   ),
 );

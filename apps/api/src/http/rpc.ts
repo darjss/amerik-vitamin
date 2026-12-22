@@ -180,6 +180,7 @@ const readCachedSearch = (query: string) =>
 
 export const ApiHandlers = Api.toLayer({
   health: () => Effect.as(pingDatabase, { database: "ok" } satisfies { database: "ok" }),
+  me: () => withActor(() => CurrentUser.useSync(({ email, role }) => ({ email, role }))),
   listOrders: (input) => withActor(() => listOrders(input)),
   getOrder: ({ orderId }) => withActor(() => getOrder(orderId)),
   findCustomer: ({ phone }) => withActor(() => findCustomer(phone)),

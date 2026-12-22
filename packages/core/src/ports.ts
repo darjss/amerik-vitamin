@@ -11,6 +11,7 @@ import type {
   QPayPaymentStatus,
   QPayUnavailable,
   TuDeliveryUnavailable,
+  TuZoneNotConfigured,
   TuExternalId,
   TuDispatchRequest,
   Fulfillment,
@@ -219,7 +220,10 @@ export type TuDeliveryDispatchInput = TuDispatchRequest;
 export interface TuDeliveryPortApi {
   readonly dispatchOrder: (
     input: TuDeliveryDispatchInput,
-  ) => Effect.Effect<{ readonly externalId: TuExternalId }, TuDeliveryUnavailable>;
+  ) => Effect.Effect<
+    { readonly externalId: TuExternalId },
+    TuDeliveryUnavailable | TuZoneNotConfigured
+  >;
 }
 
 export class TuDeliveryPort extends Context.Service<TuDeliveryPort, TuDeliveryPortApi>()(
