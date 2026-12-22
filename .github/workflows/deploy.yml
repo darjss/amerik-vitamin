@@ -78,7 +78,6 @@ jobs:
             BETTER_AUTH_SECRET
             GOOGLE_CLIENT_ID
             GOOGLE_CLIENT_SECRET
-            DASHBOARD_EMAILS
             QPAY_URL
             QPAY_USERNAME
             QPAY_PASSWORD
@@ -103,6 +102,10 @@ jobs:
             for name in "${missing[@]}"; do
               echo "  - $name"
             done
+            exit 1
+          fi
+          if [ -z "${OWNER_EMAILS:-}" ] && [ -z "${DASHBOARD_EMAILS:-}" ]; then
+            echo "ERROR: at least one of OWNER_EMAILS or DASHBOARD_EMAILS must be set"
             exit 1
           fi
       - run: vp run -r build

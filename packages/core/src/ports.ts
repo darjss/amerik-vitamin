@@ -2,6 +2,7 @@ import type * as Rpc from "effect/rpc/Rpc";
 import type * as RpcGroup from "effect/rpc/RpcGroup";
 import type {
   Api,
+  DeliveryZone,
   StoreConfigView,
   TelegramUnavailable,
   WeSendUnavailable,
@@ -218,6 +219,7 @@ export class QPayPort extends Context.Service<QPayPort, QPayPortApi>()("amerik/Q
 export type TuDeliveryDispatchInput = TuDispatchRequest;
 
 export interface TuDeliveryPortApi {
+  readonly validateZone: (zone: DeliveryZone) => Effect.Effect<void, TuZoneNotConfigured>;
   readonly dispatchOrder: (
     input: TuDeliveryDispatchInput,
   ) => Effect.Effect<

@@ -241,6 +241,12 @@ export const tuConfig = Config.all({
   }),
 });
 
+const requireZoneId = (config: Effect.Success<typeof tuConfig>, zone: DeliveryZone) =>
+  Option.match(config.zones[zone], {
+    onNone: () => Effect.fail(new TuZoneNotConfigured({ zone })),
+    onSome: Effect.succeed,
+  });
+
 export const tuLayer = (config: Effect.Success<typeof tuConfig>) =>
   Layer.effect(
     TuDeliveryPort,
@@ -248,13 +254,11 @@ export const tuLayer = (config: Effect.Success<typeof tuConfig>) =>
       const http = HttpClient.filterStatusOk(yield* HttpClient.HttpClient);
 
       return TuDeliveryPort.of({
+        validateZone: (zone) => Effect.asVoid(requireZoneId(config, zone)),
         dispatchOrder: Effect.fn("tu.dispatchOrder")(function* dispatchOrder(
           input: TuDispatchRequest,
         ) {
-          const zoneId = yield* Option.match(config.zones[input.zone], {
-            onNone: () => Effect.fail(new TuZoneNotConfigured({ zone: input.zone })),
-            onSome: Effect.succeed,
-          });
+          const zoneId = yield* requireZoneId(config, input.zone);
 
           const deliveryDate = DateTime.formatIsoDate(
             DateTime.add(yield* DateTime.now, { hours: 8 }),
@@ -297,6 +301,7 @@ export const tuLayer = (config: Effect.Success<typeof tuConfig>) =>
 
 const claimBatch = Effect.fn("tu.claimBatch")(function* claimBatch(ids: ReadonlyArray<OrderId>) {
   const db = yield* Database;
+  const client = yield* TuDeliveryPort;
 
   return yield* Effect.forEach([...new Set(ids)].toSorted(), (orderId) =>
     Effect.gen(function* claim() {
@@ -357,6 +362,7 @@ const claimBatch = Effect.fn("tu.claimBatch")(function* claimBatch(ids: Readonly
               ),
             );
             yield* requirePackingLines(orderId);
+            yield* client.validateZone(zone);
 
             const [inserted] = yield* db
               .insert(deliveryDispatches)
