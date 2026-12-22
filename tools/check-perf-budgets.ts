@@ -60,6 +60,8 @@ const formatJs = findAsset("format-", ".js");
 
 const logoMark = join(storeClient, "logo-mark.webp");
 
+const hasStoreServer = existsSync(storeServer);
+
 const checks: ReadonlyArray<BudgetCheck> = [
   { name: "store entry CSS (gz)", actual: gzipBytes(entryCss), limit: 12 * 1024 },
   { name: "store fonts total (raw)", actual: sumFontBytes(), limit: 50 * 1024 },
@@ -70,7 +72,9 @@ const checks: ReadonlyArray<BudgetCheck> = [
   },
   { name: "store format chunk (gz)", actual: gzipBytes(formatJs), limit: 5 * 1024 },
   { name: "store logo-mark.webp (raw)", actual: rawBytes(logoMark), limit: 5 * 1024 },
-  { name: "store server.js (raw)", actual: rawBytes(storeServer), limit: 320 * 1024 },
+  ...(hasStoreServer
+    ? [{ name: "store server.js (raw)", actual: rawBytes(storeServer), limit: 320 * 1024 }]
+    : []),
 ];
 
 const failures: Array<string> = [];
@@ -84,6 +88,12 @@ for (const check of checks) {
   if (!ok) {
     failures.push(`${check.name} exceeded budget (${actualKb} KB > ${limitKb} KB)`);
   }
+}
+
+if (!hasStoreServer) {
+  console.log(
+    "SKIP store server.js (raw): apps/store/dist/server/server.js is only emitted when ALCHEMY_CLOUDFLARE_VITE_INJECTED=1",
+  );
 }
 
 const verifyHeaders = (filePath: string, label: string, requiredLines: ReadonlyArray<string>) => {
