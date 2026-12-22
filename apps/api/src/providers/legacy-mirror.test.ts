@@ -47,6 +47,7 @@ const SETUP_LEGACY_SCHEMA_STATEMENTS = [
     order_number varchar(8) NOT NULL UNIQUE,
     customer_phone text NOT NULL,
     status text NOT NULL,
+    source text,
     delivery_provider text NOT NULL,
     address text,
     notes text,
@@ -486,5 +487,69 @@ describe("legacy-mirror (Postgres 17)", () => {
 
     expect(result.second.paymentsInserted).toBe(0);
     expect(result.paymentCount).toBe(3);
+  });
+
+  it("reads explicit source, keeps orphan orders via LEFT JOIN, and stops flipping old pending to delivered", async () => {
+    const result = await withTestDb(
+      Effect.gen(function* testHazardFixes() {
+        const db = yield* Database;
+
+        yield* db.$client.unsafe(`
+          INSERT INTO public.ecom_vit_order
+            (id, order_number, customer_phone, status, source, delivery_provider, address, notes, total, created_at, updated_at, deleted_at)
+          VALUES
+            (1004, 'ORD1004', '99110001', 'pending', 'admin', 'self', 'Admin COD with fee', NULL, 52000, '2026-12-03 06:00:00', '2026-12-03 06:00:00', NULL),
+            (1005, 'ORD1005', '88001122', 'pending', 'messenger', 'self', 'Orphan customer addr', NULL, 52000, '2026-12-03 07:00:00', '2026-12-03 07:00:00', NULL),
+            (1006, 'ORD1006', '99110002', 'pending', 'web', 'tu-delivery', 'Old unpaid pending', NULL, 52000, '2026-09-01 06:00:00', '2026-09-01 06:00:00', NULL),
+            (1007, 'ORD1007', 'badphone', 'pending', 'admin', 'self', 'Invalid phone orphan', NULL, 45000, '2026-09-02 06:00:00', '2026-09-02 06:00:00', NULL)
+        `);
+
+        yield* db.$client.unsafe(`
+          INSERT INTO public.ecom_vit_order_detail (id, order_id, product_id, quantity, price, deleted_at) VALUES
+            (3006, 1004, 501, 1, 45000, NULL),
+            (3007, 1005, 501, 1, 45000, NULL),
+            (3008, 1006, 501, 1, 45000, NULL),
+            (3009, 1007, 501, 1, 45000, NULL)
+        `);
+
+        const first = yield* runLegacyOrderMirror();
+        const second = yield* runLegacyOrderMirror();
+
+        const mirroredOrders = yield* db.select().from(orders).orderBy(asc(orders.legacyId));
+        const allCustomers = yield* db.select().from(customers).orderBy(asc(customers.phone));
+
+        return { first, second, mirroredOrders, allCustomers };
+      }),
+    );
+
+    const byLegacyId = new Map(result.mirroredOrders.map((row) => [row.legacyId, row]));
+
+    const adminOrder = byLegacyId.get(1004);
+    expect(adminOrder?.source).toBe("messenger_human");
+    expect(adminOrder?.terms).toBe("cod");
+    expect(adminOrder?.deliveryFee).toBe(7000);
+
+    const orphanOrder = byLegacyId.get(1005);
+    expect(orphanOrder).toBeDefined();
+    expect(orphanOrder?.source).toBe("messenger_bot");
+    expect(orphanOrder?.terms).toBe("cod");
+    expect(orphanOrder?.customerId).not.toBeNull();
+
+    const fallbackCustomer = result.allCustomers.find((row) => row.phone === "88001122");
+    expect(fallbackCustomer).toBeDefined();
+    expect(orphanOrder?.customerId).toBe(fallbackCustomer?.id);
+
+    const oldPending = byLegacyId.get(1006);
+    expect(oldPending?.status).toBe("new");
+    expect(oldPending?.source).toBe("web");
+    expect(oldPending?.terms).toBe("prepay");
+
+    const invalidPhoneOrder = byLegacyId.get(1007);
+    expect(invalidPhoneOrder).toBeDefined();
+    expect(invalidPhoneOrder?.customerId).toBeNull();
+    expect(invalidPhoneOrder?.status).toBe("new");
+
+    expect(result.second.ordersInserted).toBe(0);
+    expect(result.second.customersUpserted).toBe(0);
   });
 });

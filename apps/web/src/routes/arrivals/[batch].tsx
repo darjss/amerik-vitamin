@@ -1,5 +1,5 @@
 import { Day } from "@amerik/contracts";
-import type { BatchProduct, ProductId, ShopProduct } from "@amerik/contracts";
+import type { BatchProduct, ProductId, ReceiveBatch, ShopProduct } from "@amerik/contracts";
 import { useLocation, useParams, useSearchParams } from "@solidjs/router";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -50,7 +50,6 @@ export default function BatchPage() {
   const { write, busy, failed, setFailed } = createWrite({ source: batch });
   const [writing, setWriting] = createSignal<string>();
   const [pricing, setPricing] = createSignal(false);
-  const [expiryNotes, setExpiryNotes] = createStore<Record<string, string>>({});
 
   const done = () => query.view === "done";
   const lines = () => batch().products.filter((line) => line.expected > 0 !== done());
@@ -65,13 +64,34 @@ export default function BatchPage() {
       line.product === null ? [] : [{ ...line, product: line.product }],
     );
 
-  const receive = (line: PricedLine, count: number) => {
+  const receive = (
+    line: PricedLine,
+    input: {
+      count: number;
+      expiryDate?: string;
+      quarantinedQty?: number;
+      weightGrams?: number;
+    },
+  ) => {
     setWriting(keyOf(line));
 
+    const expiryDate = input.expiryDate?.trim();
+
+    const payload = {
+      productId: line.product.id,
+      batch: day(),
+      received: input.count,
+      expiryDate: expiryDate !== undefined && expiryDate.length > 0 ? expiryDate : undefined,
+      quarantinedQty:
+        input.quarantinedQty !== undefined && input.quarantinedQty > 0
+          ? input.quarantinedQty
+          : undefined,
+      weightGrams:
+        input.weightGrams !== undefined && input.weightGrams > 0 ? input.weightGrams : undefined,
+    } satisfies ReceiveBatch;
+
     void write(
-      ApiClient.use((api) =>
-        api.receiveBatch({ productId: line.product.id, batch: day(), received: count }),
-      ),
+      ApiClient.use((api) => api.receiveBatch(payload)),
       () => undefined,
     );
   };
@@ -152,20 +172,14 @@ export default function BatchPage() {
                   {(line) => (
                     <Row
                       line={line()}
-                      expiryNote={expiryNotes[keyOf(line())] ?? ""}
-                      onExpiryNote={(value) =>
-                        setExpiryNotes((draft) => {
-                          draft[keyOf(line())] = value;
-                        })
-                      }
                       busy={busy()}
                       failed={writing() === keyOf(line()) ? failed() : undefined}
-                      onReceive={(count) => {
+                      onReceive={(input) => {
                         const current = line();
 
                         return current.product === null
                           ? undefined
-                          : receive({ ...current, product: current.product }, count);
+                          : receive({ ...current, product: current.product }, input);
                       }}
                       onClose={() => {
                         const current = line();
@@ -217,18 +231,34 @@ export default function BatchPage() {
 
 function Row(props: {
   line: Line;
-  expiryNote: string;
-  onExpiryNote: (value: string) => void;
   busy: boolean;
   failed: string | undefined;
-  onReceive: (count: number) => void;
+  onReceive: (input: {
+    count: number;
+    expiryDate?: string;
+    quarantinedQty?: number;
+    weightGrams?: number;
+  }) => void;
   onClose: () => void;
   onApplyPrice: (suggested: number) => void;
 }) {
   const [count, setCount] = createSignal(() => props.line.expected);
+  const [expiryDate, setExpiryDate] = createSignal(() => props.line.expiryDate ?? "");
+  const [quarantined, setQuarantined] = createSignal(() => "");
+
+  const [weight, setWeight] = createSignal(() =>
+    props.line.weightGrams === null ? "" : String(props.line.weightGrams),
+  );
+
   const [confirmingClose, setConfirmingClose] = createSignal(false);
   const open = () => props.line.expected > 0;
   const missing = () => props.line.ordered - props.line.received - props.line.expected;
+
+  const parsePositiveInt = (raw: string) => {
+    const parsed = Number.parseInt(raw.trim(), 10);
+
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
+  };
 
   const steppedSuggestion = () =>
     props.line.suggestedPrice === null ? null : roundToPriceStep(props.line.suggestedPrice);
@@ -273,12 +303,22 @@ function Row(props: {
             <Show when={props.line.unitCostCents}>
               {(cents) => <span class="sep">Amazon {dollars(cents())}</span>}
             </Show>
+            <Show when={props.line.weightGrams}>
+              {(grams) => <span class="sep">{grams()} г</span>}
+            </Show>
           </div>
           <div class="num mt-1 flex flex-wrap items-center gap-2 text-[12.5px]">
             <Show when={props.line.product}>
               {(product) => (
                 <span class="text-ink-2">
                   Одоо <b class="font-semibold text-ink">{money(product().price)}</b>
+                </span>
+              )}
+            </Show>
+            <Show when={props.line.landedCostTugrik}>
+              {(cost) => (
+                <span class="text-ink-2">
+                  Өртөг <b class="font-semibold text-ink">{money(cost())}</b>
                 </span>
               )}
             </Show>
@@ -304,16 +344,30 @@ function Row(props: {
               </button>
             </Show>
           </div>
-          <Show when={props.line.received > 0 || missing() > 0}>
+          <Show
+            when={
+              props.line.received > 0 ||
+              missing() > 0 ||
+              props.line.expiryDate !== null ||
+              props.line.quarantinedQty > 0
+            }
+          >
             <div class="mt-1 flex flex-wrap items-center gap-1.5">
-              <Pill tone={missing() > 0 || open() ? "wait" : "ok"}>
-                <span class="num">
-                  {props.line.received} / {props.line.ordered} ирсэн
-                  {missing() > 0 ? ` · ${missing()} ирэхгүй` : ""}
-                </span>
-              </Pill>
-              <Show when={props.expiryNote.trim().length > 0}>
-                <Pill tone="neutral">Хүчинтэй: {props.expiryNote.trim()}</Pill>
+              <Show when={props.line.received > 0 || missing() > 0}>
+                <Pill tone={missing() > 0 || open() ? "wait" : "ok"}>
+                  <span class="num">
+                    {props.line.received} / {props.line.ordered} ирсэн
+                    {missing() > 0 ? ` · ${missing()} ирэхгүй` : ""}
+                  </span>
+                </Pill>
+              </Show>
+              <Show when={props.line.expiryDate}>
+                {(value) => <Pill tone="neutral">Хүчинтэй: {value()}</Pill>}
+              </Show>
+              <Show when={props.line.quarantinedQty > 0}>
+                <Pill tone="owe">
+                  <span class="num">Карантин: {props.line.quarantinedQty} ш</span>
+                </Pill>
               </Show>
             </div>
           </Show>
@@ -332,15 +386,39 @@ function Row(props: {
       <Show when={open() && props.line.product !== null}>
         <div class="space-y-2.5">
           <Failed text={props.failed} />
-          <label class="field !h-9">
-            <span class="flex-none text-[12.5px] font-semibold text-ink-3">Хугацаа</span>
-            <input
-              type="text"
-              placeholder="Жишээ нь: 2028-04"
-              value={props.expiryNote}
-              onInput={(event) => props.onExpiryNote(event.currentTarget.value)}
-            />
-          </label>
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <label class="field !h-9">
+              <span class="flex-none text-[12.5px] font-semibold text-ink-3">Хугацаа</span>
+              <input
+                type="date"
+                value={expiryDate()}
+                onInput={(event) => setExpiryDate(event.currentTarget.value)}
+              />
+            </label>
+            <label class="field !h-9">
+              <span class="flex-none text-[12.5px] font-semibold text-ink-3">Карантин</span>
+              <input
+                type="number"
+                inputmode="numeric"
+                min={0}
+                max={count()}
+                placeholder="0"
+                value={quarantined()}
+                onInput={(event) => setQuarantined(event.currentTarget.value)}
+              />
+            </label>
+            <label class="field !h-9">
+              <span class="flex-none text-[12.5px] font-semibold text-ink-3">Жин (г)</span>
+              <input
+                type="number"
+                inputmode="numeric"
+                min={1}
+                placeholder="Жишээ: 350"
+                value={weight()}
+                onInput={(event) => setWeight(event.currentTarget.value)}
+              />
+            </label>
+          </div>
           <div class="flex flex-wrap items-center gap-2">
             <div class="w-32 flex-none">
               <Stepper
@@ -389,7 +467,14 @@ function Row(props: {
             <button
               type="button"
               disabled={props.busy || count() < 1}
-              onClick={() => props.onReceive(count())}
+              onClick={() =>
+                props.onReceive({
+                  count: count(),
+                  expiryDate: expiryDate(),
+                  quarantinedQty: parsePositiveInt(quarantined()),
+                  weightGrams: parsePositiveInt(weight()),
+                })
+              }
               class={button({ tone: "primary", size: "sm" })}
             >
               <CheckIcon class="size-4" />
