@@ -333,18 +333,17 @@ export const placeStoreOrder = Effect.fn("placeStoreOrder")(function* placeStore
 
   const pricedLines = yield* Effect.forEach(input.lines, (line) => {
     const row = productById.get(line.productId);
-    const available = row?.stock ?? 0;
 
     return row === undefined
       ? Effect.fail<ProductUnavailable | InsufficientStock>(
           new ProductUnavailable({ productId: line.productId }),
         )
-      : row.stock === null || available <= 0 || available < line.quantity
+      : row.stock !== null && (row.stock <= 0 || row.stock < line.quantity)
         ? Effect.fail<ProductUnavailable | InsufficientStock>(
             new InsufficientStock({
               productId: line.productId,
               nameMn: row.nameMn,
-              available: Math.max(0, available),
+              available: Math.max(0, row.stock),
             }),
           )
         : Effect.succeed({

@@ -269,9 +269,11 @@ function PayView(props: {
                 </div>
 
                 <p class="mt-4 rounded-2xl bg-surface/80 px-3.5 py-2.5 text-[13px] text-ink">
-                  {props.beforeCutoff
-                    ? `Таны захиалга савлагаанд орлоо. ${formatCutoffTime(config())} хүртэл баталгаажсан тул өнөөдөр хүргэлтэнд гарна.`
-                    : `Таны захиалга савлагаанд орлоо. Маргааш хүргэлтэнд гарна.`}
+                  {order().fulfillment === "pickup"
+                    ? "Таны захиалга савлагаанд орлоо. Ирж авах хаяг, цагийг бид утсаар эсвэл Facebook хуудсаар тохирно."
+                    : props.beforeCutoff
+                      ? `Таны захиалга савлагаанд орлоо. ${formatCutoffTime(config())} хүртэл баталгаажсан тул өнөөдөр хүргэлтэнд гарна.`
+                      : `Таны захиалга савлагаанд орлоо. Маргааш хүргэлтэнд гарна.`}
                 </p>
 
                 <a
@@ -302,7 +304,7 @@ function PayView(props: {
                 </ul>
                 <div class="mt-2 space-y-1 border-t border-line pt-2.5 text-[13.5px] tabular-nums">
                   <div class="flex justify-between text-ink-muted">
-                    <span>Хүргэлт</span>
+                    <span>{order().fulfillment === "pickup" ? "Ирж авах" : "Хүргэлт"}</span>
                     <span>{money(order().deliveryFee)}</span>
                   </div>
                   <div class="flex justify-between font-bold text-ink">

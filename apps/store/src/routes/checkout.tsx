@@ -75,7 +75,7 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
     const cutoff = formatCutoffTime(props.config);
 
     return isPickup()
-      ? "Төлбөр баталгаажмагц ирж авах цаг, байршлыг SMS-ээр илгээнэ"
+      ? "Ирж авах · төлбөр баталгаажмагц бид тантай утсаар эсвэл Facebook хуудсаар холбогдож хаяг, цаг тохирно"
       : region() === "aimag"
         ? props.beforeCutoff
           ? `${cutoff} хүртэл төлбөр баталгаажвал өнөөдөр Замын Унаагаар илгээнэ`
@@ -403,7 +403,7 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
                 fallback={
                   <div class="rounded-xl border border-accent/25 bg-accent-soft px-3.5 py-2.5 text-[13px] text-ink">
                     Хүргэлтийн төлбөр <b>{money(0)}</b>. Төлбөр баталгаажмагц ирж авах хаяг, цагийг
-                    энэ утсаар мэдэгдэнэ.
+                    утсаар эсвэл Facebook хуудсаар тохирно.
                   </div>
                 }
               >
