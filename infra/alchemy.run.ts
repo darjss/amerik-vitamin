@@ -17,6 +17,7 @@ import {
   productionHost,
   storeBetaHost,
 } from "../apps/api/infra/stage";
+import { storeCachePurgeSecret } from "../apps/api/infra/cache-purge";
 import { localDatabase } from "../apps/api/infra/database";
 import { apiHostname } from "../apps/api/infra/domain";
 import { ProductImages } from "../apps/api/infra/images";
@@ -91,6 +92,8 @@ export default Alchemy.Stack(
       rootDir: webRoot,
     });
 
+    const purgeSecret = yield* storeCachePurgeSecret;
+
     const store = yield* Cloudflare.Website.Vite("Store", {
       cache: { enabled: true },
       compatibility: {
@@ -102,6 +105,7 @@ export default Alchemy.Stack(
       env: {
         API: api,
         API_PUBLIC_URL: stage === "production" ? `https://${apiHostname}` : "",
+        STORE_CACHE_PURGE_SECRET: purgeSecret,
       },
       observability: {
         enabled: true,
