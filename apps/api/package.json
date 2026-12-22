@@ -12,6 +12,7 @@
     "@amerik/contracts": "workspace:*",
     "@amerik/core": "workspace:*",
     "@amerik/db": "workspace:*",
+    "@amerik/ops": "workspace:*",
     "@better-auth/drizzle-adapter": "catalog:",
     "alchemy": "catalog:",
     "better-auth": "catalog:",
