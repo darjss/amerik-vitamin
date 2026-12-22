@@ -1,6 +1,5 @@
 import type { StoreConfigView, StoreProductCard } from "@amerik/contracts";
-import { IMAGE_HOST, money } from "@amerik/sdk/format";
-import { transformProps } from "@unpic/core";
+import { money, responsiveImageProps } from "@amerik/sdk/format";
 import * as Match from "effect/Match";
 import type { JSX } from "@solidjs/web";
 
@@ -10,29 +9,15 @@ import { toCartProductSeed } from "../lib/cart";
 import { POLICY_LINKS } from "../lib/seo";
 import { formatCutoffTime, formText, productStockState, stockLabel } from "../lib/store-format";
 
-const imageOrigin = `https://${IMAGE_HOST}/`;
+const CARD_IMAGE_BREAKPOINTS = [180, 240, 360, 480] as const;
 
-const serverImageUrl = (url: string, width: number): string => {
-  const result = url.startsWith(imageOrigin)
-    ? `${imageOrigin}cdn-cgi/image/width=${width},quality=82,format=auto/${url.slice(imageOrigin.length)}`
-    : url.startsWith("/img/")
-      ? import.meta.env.DEV
-        ? url
-        : `/cdn-cgi/image/width=${width},quality=82,format=auto${url}`
-      : transformProps({ src: url, width, aspectRatio: 1, layout: "constrained" }).src;
-
-  return result === undefined ? url : String(result);
-};
-
-const serverImageSrcset = (url: string, baseWidth: number) =>
-  url.startsWith("/img/")
-    ? undefined
-    : [1, 2].map((density) => `${serverImageUrl(url, baseWidth * density)} ${density}x`).join(", ");
+const CARD_IMAGE_SIZES = "(max-width: 640px) 45vw, (max-width: 1024px) 30vw, 260px";
 
 function StaticBottleImage(props: {
   src: string | undefined;
   alt: string;
   width: number;
+  priority?: boolean;
   eager?: boolean;
   class?: string;
 }) {
@@ -45,25 +30,38 @@ function StaticBottleImage(props: {
         </div>
       }
     >
-      {(src) => (
-        <img
-          src={serverImageUrl(src(), props.width)}
-          srcset={serverImageSrcset(src(), props.width)}
-          alt={props.alt}
-          width={props.width}
-          height={props.width}
-          loading={props.eager ? "eager" : "lazy"}
-          fetchpriority={props.eager ? "high" : undefined}
-          decoding="async"
-          class={props.class ?? "h-full w-full object-contain"}
-        />
-      )}
+      {(src) => {
+        const attrs = responsiveImageProps({
+          src: src(),
+          width: props.width,
+          breakpoints: CARD_IMAGE_BREAKPOINTS,
+          sizes: CARD_IMAGE_SIZES,
+          priority: props.priority,
+          eager: props.eager,
+        });
+
+        return (
+          <img
+            src={attrs.src}
+            srcset={attrs.srcset}
+            sizes={attrs.sizes}
+            alt={props.alt}
+            width={attrs.width}
+            height={attrs.height}
+            loading={attrs.loading}
+            fetchpriority={attrs.fetchpriority}
+            decoding={attrs.decoding}
+            class={props.class ?? "h-full w-full object-contain"}
+          />
+        );
+      }}
     </Show>
   );
 }
 
 export function StaticProductCard(props: {
   product: StoreProductCard;
+  priority?: boolean;
   eager?: boolean;
   children?: JSX.Element;
 }) {
@@ -110,6 +108,7 @@ export function StaticProductCard(props: {
             src={props.product.images[0]}
             alt={`${props.product.brandName} ${props.product.name}`}
             width={360}
+            priority={props.priority}
             eager={props.eager}
             class="h-full w-full object-contain transition duration-300 group-hover:scale-[1.03]"
           />

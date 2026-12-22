@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { IMAGE_HOST, responsiveImageProps } from "../packages/sdk/src/format.ts";
 import {
   assertLoopbackTarget,
   buildAgentRoConfig,
@@ -69,5 +70,59 @@ describe("sync-dev-db guards and PII scrubber", () => {
     expect(scrubbed.description).not.toContain("99112233");
     expect(scrubbed.description).not.toContain("test@example.com");
     expect(scrubbed.description).toContain("SYNTH-3");
+  });
+});
+
+describe("responsiveImageProps", () => {
+  it("preserves the R2 CDN host on src and every srcset candidate", () => {
+    const attrs = responsiveImageProps({
+      src: `https://${IMAGE_HOST}/products/B074PYY8RP/0.jpg`,
+      width: 360,
+      breakpoints: [180, 240, 360, 480],
+      sizes: "(max-width: 640px) 45vw, 260px",
+      priority: true,
+    });
+
+    const prefix = `https://${IMAGE_HOST}/cdn-cgi/image/`;
+    expect(attrs.src.startsWith(prefix)).toBe(true);
+    expect(attrs.src.endsWith("/products/B074PYY8RP/0.jpg")).toBe(true);
+    expect(attrs.loading).toBe("eager");
+    expect(attrs.fetchpriority).toBe("high");
+    expect(attrs.sizes).toBe("(max-width: 640px) 45vw, 260px");
+
+    const candidates = (attrs.srcset ?? "").split(/,\s+(?=https?:|\/)/u);
+    expect(candidates).toHaveLength(4);
+
+    for (const [index, expectedWidth] of [180, 240, 360, 480].entries()) {
+      const candidate = candidates[index] ?? "";
+      const [url, descriptor, extra] = candidate.trim().split(/\s+/u);
+      expect(extra).toBeUndefined();
+      expect(url?.startsWith(prefix)).toBe(true);
+      expect(url).toContain("fit=scale-down,quality=78,metadata=none");
+      expect(url?.endsWith("/products/B074PYY8RP/0.jpg")).toBe(true);
+      expect(descriptor).toBe(`${expectedWidth}w`);
+    }
+  });
+
+  it("keeps lazy loading without fetchpriority for non-priority cards and passes through non-R2 paths", () => {
+    const lazyCard = responsiveImageProps({
+      src: `https://${IMAGE_HOST}/products/B074PYY8RP/0.jpg`,
+      width: 360,
+      breakpoints: [180, 360],
+    });
+
+    expect(lazyCard.loading).toBe("lazy");
+    expect(lazyCard.fetchpriority).toBeUndefined();
+
+    const local = responsiveImageProps({
+      src: "/img/drafts/bottle.jpg",
+      width: 360,
+      eager: true,
+    });
+
+    expect(local.src).toBe("/img/drafts/bottle.jpg");
+    expect(local.srcset).toBeUndefined();
+    expect(local.loading).toBe("eager");
+    expect(local.fetchpriority).toBeUndefined();
   });
 });

@@ -50,6 +50,7 @@ const OWNER_ONLY_RPCS: ReadonlySet<string> = new Set([
   "archiveProduct",
   "createProduct",
   "updateProduct",
+  "uploadProductImage",
   "saveBrand",
   "saveCategory",
   "assignKhanCredit",

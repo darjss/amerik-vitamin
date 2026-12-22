@@ -17,7 +17,8 @@
     "alchemy": "catalog:",
     "better-auth": "catalog:",
     "drizzle-orm": "catalog:",
-    "effect": "catalog:"
+    "effect": "catalog:",
+    "file-type": "catalog:"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "catalog:",

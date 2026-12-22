@@ -19,7 +19,6 @@
     "@solidjs/web": "catalog:",
     "@tailwindcss/vite": "catalog:",
     "@ui-sdk/core": "catalog:",
-    "@unpic/core": "catalog:",
     "effect": "catalog:",
     "filesystem-routing": "catalog:",
     "solid-js": "catalog:",

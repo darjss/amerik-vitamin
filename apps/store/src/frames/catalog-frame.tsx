@@ -98,7 +98,9 @@ export async function catalogResultsFrame(input: CatalogResultsFrameInput) {
     >
       <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
         <For each={filteredProducts} keyed={(product) => product.id}>
-          {(product, index) => <StaticProductCard product={product()} eager={index() < 4} />}
+          {(product, index) => (
+            <StaticProductCard product={product()} priority={index() === 0} eager={index() < 4} />
+          )}
         </For>
       </div>
     </Show>
@@ -250,7 +252,13 @@ export async function catalogFrame(input: CatalogFrameInput) {
           >
             <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
               <For each={filteredProducts} keyed={(product) => product.id}>
-                {(product, index) => <StaticProductCard product={product()} eager={index() < 4} />}
+                {(product, index) => (
+                  <StaticProductCard
+                    product={product()}
+                    priority={index() === 0}
+                    eager={index() < 4}
+                  />
+                )}
               </For>
             </div>
           </Show>

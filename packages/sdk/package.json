@@ -10,6 +10,7 @@
   "dependencies": {
     "@amerik/contracts": "workspace:*",
     "@solidjs/web": "catalog:",
+    "@unpic/core": "catalog:",
     "effect": "catalog:",
     "solid-js": "catalog:"
   },

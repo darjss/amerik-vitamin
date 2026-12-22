@@ -93,6 +93,7 @@ const StubServices = Layer.mergeAll(
   Layer.succeed(Drafts, {
     workflow: { create: () => Effect.die("unused"), get: () => Effect.die("unused") } as never,
     bucket: { get: () => Effect.succeed(null), put: () => Effect.die("unused") } as never,
+    origin: "https://img.amerikvitamin.mn",
   }),
   Layer.succeed(
     Authenticated,
@@ -628,22 +629,20 @@ describe("edge-cache, binary RPC, and storefront perf", () => {
       ),
     );
 
+    const okUrl = "http://api.test/img/products/d3-120.jpg";
+
     try {
-      const okRes = await handler(new Request("http://api.test/img/products/d3-120.jpg"));
+      const okRes = await handler(new Request(okUrl));
       expect(okRes.status).toBe(200);
       expect(okRes.headers.get("cache-control")).toBe(IMAGE_CACHE_CONTROL);
+      expect(okRes.headers.get("x-content-type-options")).toBe("nosniff");
       expect(okRes.headers.get("etag")).toBe(etag);
       expect(okRes.headers.get("cache-tag")).toBe(
         `${IMAGES_CACHE_TAG},${imageCacheTag("products/d3-120.jpg")}`,
       );
       expect(new Uint8Array(await okRes.arrayBuffer())).toEqual(sampleBytes);
 
-      const notModRes = await handler(
-        new Request("http://api.test/img/products/d3-120.jpg", {
-          headers: { "if-none-match": etag },
-        }),
-      );
-
+      const notModRes = await handler(new Request(okUrl, { headers: { "if-none-match": etag } }));
       expect(notModRes.status).toBe(304);
       expect(notModRes.headers.get("cache-control")).toBe(IMAGE_CACHE_CONTROL);
 
