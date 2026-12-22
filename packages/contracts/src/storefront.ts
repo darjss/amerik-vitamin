@@ -111,6 +111,15 @@ export const PlaceStoreOrder = Schema.Struct({
 
 export type PlaceStoreOrder = typeof PlaceStoreOrder.Type;
 
+export class InsufficientStock extends Schema.TaggedError<
+  InsufficientStock,
+  { readonly brand: unique symbol }
+>()("InsufficientStock", {
+  productId: ProductId,
+  nameMn: Schema.String,
+  available: Schema.Int,
+}) {}
+
 export const PlaceStoreOrderResult = Schema.Struct({
   orderId: OrderId,
   number: OrderNumber,
@@ -118,6 +127,7 @@ export const PlaceStoreOrderResult = Schema.Struct({
   deliveryFee: Schema.Int,
   discountTotal: Schema.Int,
   paymentCode: Schema.String,
+  trackingToken: Schema.String,
   expiresAt: Schema.NullOr(Schema.String),
 });
 
@@ -125,6 +135,7 @@ export type PlaceStoreOrderResult = typeof PlaceStoreOrderResult.Type;
 
 export const ResolvedPaymentLink = Schema.Struct({
   code: Schema.String,
+  trackingToken: Schema.String,
   expiresAt: Schema.NullOr(Schema.String),
   order: Schema.Struct({
     id: OrderId,
@@ -181,3 +192,13 @@ export const QPayInvoiceView = Schema.Struct({
 });
 
 export type QPayInvoiceView = typeof QPayInvoiceView.Type;
+
+export const ResolvedOrderTracking = Schema.Struct({
+  token: Schema.String,
+  expiresAt: Schema.String,
+  paymentCode: Schema.NullOr(Schema.String),
+  order: ResolvedPaymentLink.fields.order,
+  storeConfig: ResolvedPaymentLink.fields.storeConfig,
+});
+
+export type ResolvedOrderTracking = typeof ResolvedOrderTracking.Type;

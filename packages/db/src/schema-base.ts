@@ -429,6 +429,17 @@ export const qpayInvoices = shop.table(
       .notNull()
       .references(() => orders.id),
     amount: integer("amount").notNull(),
+    qrText: text("qr_text"),
+    qrImage: text("qr_image"),
+    shortUrl: text("short_url"),
+    urls: jsonb("urls").$type<
+      ReadonlyArray<{
+        readonly name: string;
+        readonly description: string;
+        readonly link: string;
+        readonly logo: string;
+      }>
+    >(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
   },
   (table) => [index("qpay_invoices_order_idx").on(table.orderId)],
