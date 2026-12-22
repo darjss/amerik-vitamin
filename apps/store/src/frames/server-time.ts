@@ -36,6 +36,15 @@ export const serverFailureText = (
       Match.value(error).pipe(
         Match.tag("StoreProductNotFound", () => "Бүтээгдэхүүн олдсонгүй."),
         Match.tag("ProductUnavailable", () => "Зарим бүтээгдэхүүн одоогоор боломжгүй байна."),
+        Match.tag("InsufficientStock", (details) => {
+          const record = details as { readonly nameMn?: string; readonly available?: number };
+          const label = record.nameMn ?? "Бүтээгдэхүүн";
+          const available = record.available ?? 0;
+
+          return available <= 0
+            ? `${label} дууссан байна.`
+            : `${label} зөвхөн ${available} ш үлдсэн байна.`;
+        }),
         Match.tag("InvalidOrder", () => "Захиалгын мэдээлэл буруу байна. Сагсаа шалгана уу."),
         Match.tag(
           "PaymentLinkNotFound",

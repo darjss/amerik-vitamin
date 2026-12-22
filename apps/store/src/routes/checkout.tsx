@@ -30,11 +30,15 @@ import {
 
 type Region = "ub" | "aimag";
 
+type CheckoutFulfillment = "courier" | "pickup";
+
 function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean }) {
   const cart = useCart();
   const navigate = useNavigate();
 
   const [phone, setPhone] = createSignal("");
+  const [customerName, setCustomerName] = createSignal("");
+  const [fulfillment, setFulfillment] = createSignal<CheckoutFulfillment>("courier");
   const [region, setRegion] = createSignal<Region>("ub");
   const [district, setDistrict] = createSignal("");
   const [address, setAddress] = createSignal("");
@@ -45,7 +49,8 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
   const [submitError, setSubmitError] = createSignal<string>();
   const [busy, setBusy] = createOptimistic(false);
 
-  const summary = () => cart.totals(props.config);
+  const isPickup = () => fulfillment() === "pickup";
+  const summary = () => cart.totals(props.config, fulfillment());
 
   const phoneError = () =>
     isValidPhone(phone())
@@ -53,15 +58,15 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
       : "8 оронтой утасны дугаар оруулна уу (6, 7, 8, 9-өөр эхэлнэ)";
 
   const districtError = () =>
-    region() === "ub" && district().length === 0 ? "Дүүргээ сонгоно уу" : undefined;
+    !isPickup() && region() === "ub" && district().length === 0 ? "Дүүргээ сонгоно уу" : undefined;
 
   const addressError = () =>
-    region() === "ub" && address().trim().length < 5
+    !isPickup() && region() === "ub" && address().trim().length < 5
       ? "Хороо, байр, орц, тоотоо дэлгэрэнгүй бичнэ үү"
       : undefined;
 
   const aimagError = () =>
-    region() === "aimag" && aimag().length === 0 ? "Аймгаа сонгоно уу" : undefined;
+    !isPickup() && region() === "aimag" && aimag().length === 0 ? "Аймгаа сонгоно уу" : undefined;
 
   const hasValidationErrors = () =>
     Boolean(phoneError() || districtError() || addressError() || aimagError());
@@ -69,25 +74,29 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
   const deliveryEtaText = () => {
     const cutoff = formatCutoffTime(props.config);
 
-    return region() === "aimag"
-      ? props.beforeCutoff
-        ? `${cutoff} хүртэл төлбөр баталгаажвал өнөөдөр Замын Унаагаар илгээнэ`
-        : `${cutoff} өнгөрсөн тул маргааш Замын Унаагаар илгээнэ`
-      : isRemoteDistrict(district())
-        ? "Алслагдсан дүүрэг · маргааш 14:00–21:00 хүргэнэ"
-        : props.beforeCutoff
-          ? `${cutoff} хүртэл төлбөр баталгаажвал өнөөдөр хүргэлтэнд гарна`
-          : `${cutoff} өнгөрсөн · маргааш хүргэлтэнд гарна`;
+    return isPickup()
+      ? "Ирж авах · төлбөр баталгаажмагц бид тантай утсаар эсвэл Facebook хуудсаар холбогдож хаяг, цаг тохирно"
+      : region() === "aimag"
+        ? props.beforeCutoff
+          ? `${cutoff} хүртэл төлбөр баталгаажвал өнөөдөр Замын Унаагаар илгээнэ`
+          : `${cutoff} өнгөрсөн тул маргааш Замын Унаагаар илгээнэ`
+        : isRemoteDistrict(district())
+          ? "Алслагдсан дүүрэг · маргааш 14:00–21:00 хүргэнэ"
+          : props.beforeCutoff
+            ? `${cutoff} хүртэл төлбөр баталгаажвал өнөөдөр хүргэлтэнд гарна`
+            : `${cutoff} өнгөрсөн · маргааш хүргэлтэнд гарна`;
   };
 
   const formattedAddress = () => {
     const detail = aimagNote().trim();
 
-    return region() === "ub"
-      ? `${district()} дүүрэг, ${address().trim()}`
-      : detail.length > 0
-        ? `${aimag()} аймаг · Замын унаа (${detail})`
-        : `${aimag()} аймаг · Замын унаа`;
+    return isPickup()
+      ? undefined
+      : region() === "ub"
+        ? `${district()} дүүрэг, ${address().trim()}`
+        : detail.length > 0
+          ? `${aimag()} аймаг · Замын унаа (${detail})`
+          : `${aimag()} аймаг · Замын унаа`;
   };
 
   const placeOrder = action(async function* submitCheckout() {
@@ -99,14 +108,16 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
       quantity: item.quantity,
     }));
 
+    const trimmedName = customerName().trim();
     const trimmedNotes = notes().trim();
 
     const result = await placeStoreOrderAction({
       phone: phone(),
-      fulfillment: "courier",
-      address: formattedAddress(),
+      name: trimmedName.length > 0 ? trimmedName : null,
+      fulfillment: fulfillment(),
+      address: formattedAddress() ?? null,
       notes: trimmedNotes.length > 0 ? trimmedNotes : null,
-      deliveryZone: resolveDeliveryZone(region(), district()),
+      deliveryZone: isPickup() ? null : resolveDeliveryZone(region(), district()),
       lines,
     });
 
@@ -274,7 +285,11 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
                 </Show>
                 <div class="flex justify-between">
                   <span class="text-ink-muted">
-                    {region() === "aimag" ? "Хүргэлт (Замын унаа)" : "Хүргэлт (Улаанбаатар)"}
+                    {isPickup()
+                      ? "Ирж авах"
+                      : region() === "aimag"
+                        ? "Хүргэлт (Замын унаа)"
+                        : "Хүргэлт (Улаанбаатар)"}
                   </span>
                   <span class="tabular-nums">{money(summary().deliveryFee)}</span>
                 </div>
@@ -327,148 +342,226 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
               </div>
 
               <div class="space-y-1.5">
-                <span class="block text-[13px] font-semibold text-ink">Хүргэх бүс</span>
+                <label for="checkout-name" class="block text-[13px] font-semibold text-ink">
+                  Нэр <span class="font-normal text-ink-muted">(заавал биш)</span>
+                </label>
+                <input
+                  id="checkout-name"
+                  type="text"
+                  autocomplete="name"
+                  value={customerName()}
+                  onInput={(event) => {
+                    setCustomerName(event.currentTarget.value);
+                  }}
+                  placeholder="Таны нэр"
+                  class="h-12 w-full rounded-xl border border-line bg-canvas px-3.5 text-[16px] text-ink focus:border-ink focus:outline-none"
+                />
+              </div>
+
+              <div class="space-y-1.5">
+                <span class="block text-[13px] font-semibold text-ink">Авах хэлбэр</span>
                 <div
                   role="radiogroup"
-                  aria-label="Хүргэх бүс"
+                  aria-label="Авах хэлбэр"
                   class="grid grid-cols-2 gap-1.5 rounded-xl border border-line bg-canvas p-1"
                 >
                   <button
                     type="button"
                     role="radio"
-                    aria-checked={region() === "ub" ? "true" : "false"}
+                    aria-checked={!isPickup() ? "true" : "false"}
                     onClick={() => {
-                      setRegion("ub");
+                      setFulfillment("courier");
                     }}
                     class={
-                      region() === "ub"
-                        ? "h-11 rounded-lg bg-surface text-[13.5px] font-semibold text-ink shadow-xs ring-1 ring-line"
-                        : "h-11 rounded-lg text-[13.5px] font-medium text-ink-muted"
+                      !isPickup()
+                        ? "h-11 rounded-lg bg-surface text-[13.5px] font-semibold text-ink shadow-xs ring-1 ring-line tabular-nums"
+                        : "h-11 rounded-lg text-[13.5px] font-medium text-ink-muted tabular-nums"
                     }
                   >
-                    Улаанбаатар
+                    Хүргэлтээр ({money(props.config.deliveryFee)})
                   </button>
                   <button
                     type="button"
                     role="radio"
-                    aria-checked={region() === "aimag" ? "true" : "false"}
+                    aria-checked={isPickup() ? "true" : "false"}
                     onClick={() => {
-                      setRegion("aimag");
+                      setFulfillment("pickup");
                     }}
                     class={
-                      region() === "aimag"
-                        ? "h-11 rounded-lg bg-surface text-[13.5px] font-semibold text-ink shadow-xs ring-1 ring-line"
-                        : "h-11 rounded-lg text-[13.5px] font-medium text-ink-muted"
+                      isPickup()
+                        ? "h-11 rounded-lg bg-surface text-[13.5px] font-semibold text-ink shadow-xs ring-1 ring-line tabular-nums"
+                        : "h-11 rounded-lg text-[13.5px] font-medium text-ink-muted tabular-nums"
                     }
                   >
-                    Хөдөө орон нутаг
+                    Ирж авах ({money(0)})
                   </button>
                 </div>
               </div>
 
               <Show
-                when={region() === "ub"}
+                when={!isPickup()}
                 fallback={
-                  <div class="space-y-3.5">
-                    <div class="space-y-1.5">
-                      <label for="checkout-aimag" class="block text-[13px] font-semibold text-ink">
-                        Аймаг
-                      </label>
-                      <select
-                        id="checkout-aimag"
-                        value={aimag()}
-                        onChange={(event) => {
-                          setAimag(event.currentTarget.value);
-                        }}
-                        class={
-                          showErrors() && aimagError()
-                            ? "h-12 w-full rounded-xl border-2 border-danger bg-canvas px-3.5 text-[16px] text-ink focus:outline-none"
-                            : "h-12 w-full rounded-xl border border-line bg-canvas px-3.5 text-[16px] text-ink focus:border-ink focus:outline-none"
-                        }
-                      >
-                        <option value="">Аймгаа сонгоно уу</option>
-                        <For each={AIMAGS} keyed={false}>
-                          {(name) => <option value={name()}>{name()}</option>}
-                        </For>
-                      </select>
-                      <Show when={showErrors() && aimagError()}>
-                        {(msg) => <p class="text-[12px] font-medium text-danger">{msg()}</p>}
-                      </Show>
-                    </div>
-
-                    <div class="space-y-1.5">
-                      <label
-                        for="checkout-aimag-note"
-                        class="block text-[13px] font-semibold text-ink"
-                      >
-                        Замын унаа / хүлээн авагчийн мэдээлэл
-                      </label>
-                      <textarea
-                        id="checkout-aimag-note"
-                        rows={2}
-                        value={aimagNote()}
-                        onInput={(event) => {
-                          setAimagNote(event.currentTarget.value);
-                        }}
-                        placeholder="Жнь: Драгон төвөөс унаанд өгөх, сум / хүлээн авагчийн нэр"
-                        class="w-full rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-[16px] text-ink focus:border-ink focus:outline-none"
-                      />
-                      <p class="text-[12px] text-ink-muted">
-                        Драгон төвөөс Замын Унаагаар илгээж, жолоочийн дугаарыг SMS-ээр явуулна.
-                      </p>
-                    </div>
+                  <div class="rounded-xl border border-accent/25 bg-accent-soft px-3.5 py-2.5 text-[13px] text-ink">
+                    Хүргэлтийн төлбөр <b>{money(0)}</b>. Төлбөр баталгаажмагц ирж авах хаяг, цагийг
+                    утсаар эсвэл Facebook хуудсаар тохирно.
                   </div>
                 }
               >
-                <div class="space-y-3.5">
+                <div class="space-y-4">
                   <div class="space-y-1.5">
-                    <label for="checkout-district" class="block text-[13px] font-semibold text-ink">
-                      Дүүрэг
-                    </label>
-                    <select
-                      id="checkout-district"
-                      value={district()}
-                      onChange={(event) => {
-                        setDistrict(event.currentTarget.value);
-                      }}
-                      class={
-                        showErrors() && districtError()
-                          ? "h-12 w-full rounded-xl border-2 border-danger bg-canvas px-3.5 text-[16px] text-ink focus:outline-none"
-                          : "h-12 w-full rounded-xl border border-line bg-canvas px-3.5 text-[16px] text-ink focus:border-ink focus:outline-none"
-                      }
+                    <span class="block text-[13px] font-semibold text-ink">Хүргэх бүс</span>
+                    <div
+                      role="radiogroup"
+                      aria-label="Хүргэх бүс"
+                      class="grid grid-cols-2 gap-1.5 rounded-xl border border-line bg-canvas p-1"
                     >
-                      <option value="">Дүүргээ сонгоно уу</option>
-                      <For each={UB_DISTRICTS} keyed={false}>
-                        {(name) => <option value={name()}>{name()}</option>}
-                      </For>
-                    </select>
-                    <Show when={showErrors() && districtError()}>
-                      {(msg) => <p class="text-[12px] font-medium text-danger">{msg()}</p>}
-                    </Show>
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={region() === "ub" ? "true" : "false"}
+                        onClick={() => {
+                          setRegion("ub");
+                        }}
+                        class={
+                          region() === "ub"
+                            ? "h-11 rounded-lg bg-surface text-[13.5px] font-semibold text-ink shadow-xs ring-1 ring-line"
+                            : "h-11 rounded-lg text-[13.5px] font-medium text-ink-muted"
+                        }
+                      >
+                        Улаанбаатар
+                      </button>
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={region() === "aimag" ? "true" : "false"}
+                        onClick={() => {
+                          setRegion("aimag");
+                        }}
+                        class={
+                          region() === "aimag"
+                            ? "h-11 rounded-lg bg-surface text-[13.5px] font-semibold text-ink shadow-xs ring-1 ring-line"
+                            : "h-11 rounded-lg text-[13.5px] font-medium text-ink-muted"
+                        }
+                      >
+                        Хөдөө орон нутаг
+                      </button>
+                    </div>
                   </div>
 
-                  <div class="space-y-1.5">
-                    <label for="checkout-address" class="block text-[13px] font-semibold text-ink">
-                      Дэлгэрэнгүй хаяг
-                    </label>
-                    <textarea
-                      id="checkout-address"
-                      rows={2}
-                      value={address()}
-                      onInput={(event) => {
-                        setAddress(event.currentTarget.value);
-                      }}
-                      placeholder="Хороо, хотхон, байр, орц, давхар, тоот"
-                      class={
-                        showErrors() && addressError()
-                          ? "w-full rounded-xl border-2 border-danger bg-canvas px-3.5 py-2.5 text-[16px] text-ink focus:outline-none"
-                          : "w-full rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-[16px] text-ink focus:border-ink focus:outline-none"
-                      }
-                    />
-                    <Show when={showErrors() && addressError()}>
-                      {(msg) => <p class="text-[12px] font-medium text-danger">{msg()}</p>}
-                    </Show>
-                  </div>
+                  <Show
+                    when={region() === "ub"}
+                    fallback={
+                      <div class="space-y-3.5">
+                        <div class="space-y-1.5">
+                          <label
+                            for="checkout-aimag"
+                            class="block text-[13px] font-semibold text-ink"
+                          >
+                            Аймаг
+                          </label>
+                          <select
+                            id="checkout-aimag"
+                            value={aimag()}
+                            onChange={(event) => {
+                              setAimag(event.currentTarget.value);
+                            }}
+                            class={
+                              showErrors() && aimagError()
+                                ? "h-12 w-full rounded-xl border-2 border-danger bg-canvas px-3.5 text-[16px] text-ink focus:outline-none"
+                                : "h-12 w-full rounded-xl border border-line bg-canvas px-3.5 text-[16px] text-ink focus:border-ink focus:outline-none"
+                            }
+                          >
+                            <option value="">Аймгаа сонгоно уу</option>
+                            <For each={AIMAGS} keyed={false}>
+                              {(name) => <option value={name()}>{name()}</option>}
+                            </For>
+                          </select>
+                          <Show when={showErrors() && aimagError()}>
+                            {(msg) => <p class="text-[12px] font-medium text-danger">{msg()}</p>}
+                          </Show>
+                        </div>
+
+                        <div class="space-y-1.5">
+                          <label
+                            for="checkout-aimag-note"
+                            class="block text-[13px] font-semibold text-ink"
+                          >
+                            Замын унаа / хүлээн авагчийн мэдээлэл
+                          </label>
+                          <textarea
+                            id="checkout-aimag-note"
+                            rows={2}
+                            value={aimagNote()}
+                            onInput={(event) => {
+                              setAimagNote(event.currentTarget.value);
+                            }}
+                            placeholder="Жнь: Драгон төвөөс унаанд өгөх, сум / хүлээн авагчийн нэр"
+                            class="w-full rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-[16px] text-ink focus:border-ink focus:outline-none"
+                          />
+                          <p class="text-[12px] text-ink-muted">
+                            Драгон төвөөс Замын Унаагаар илгээж, жолоочийн дугаарыг SMS-ээр явуулна.
+                          </p>
+                        </div>
+                      </div>
+                    }
+                  >
+                    <div class="space-y-3.5">
+                      <div class="space-y-1.5">
+                        <label
+                          for="checkout-district"
+                          class="block text-[13px] font-semibold text-ink"
+                        >
+                          Дүүрэг
+                        </label>
+                        <select
+                          id="checkout-district"
+                          value={district()}
+                          onChange={(event) => {
+                            setDistrict(event.currentTarget.value);
+                          }}
+                          class={
+                            showErrors() && districtError()
+                              ? "h-12 w-full rounded-xl border-2 border-danger bg-canvas px-3.5 text-[16px] text-ink focus:outline-none"
+                              : "h-12 w-full rounded-xl border border-line bg-canvas px-3.5 text-[16px] text-ink focus:border-ink focus:outline-none"
+                          }
+                        >
+                          <option value="">Дүүргээ сонгоно уу</option>
+                          <For each={UB_DISTRICTS} keyed={false}>
+                            {(name) => <option value={name()}>{name()}</option>}
+                          </For>
+                        </select>
+                        <Show when={showErrors() && districtError()}>
+                          {(msg) => <p class="text-[12px] font-medium text-danger">{msg()}</p>}
+                        </Show>
+                      </div>
+
+                      <div class="space-y-1.5">
+                        <label
+                          for="checkout-address"
+                          class="block text-[13px] font-semibold text-ink"
+                        >
+                          Дэлгэрэнгүй хаяг
+                        </label>
+                        <textarea
+                          id="checkout-address"
+                          rows={2}
+                          value={address()}
+                          onInput={(event) => {
+                            setAddress(event.currentTarget.value);
+                          }}
+                          placeholder="Хороо, хотхон, байр, орц, давхар, тоот"
+                          class={
+                            showErrors() && addressError()
+                              ? "w-full rounded-xl border-2 border-danger bg-canvas px-3.5 py-2.5 text-[16px] text-ink focus:outline-none"
+                              : "w-full rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-[16px] text-ink focus:border-ink focus:outline-none"
+                          }
+                        />
+                        <Show when={showErrors() && addressError()}>
+                          {(msg) => <p class="text-[12px] font-medium text-danger">{msg()}</p>}
+                        </Show>
+                      </div>
+                    </div>
+                  </Show>
                 </div>
               </Show>
 

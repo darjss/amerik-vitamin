@@ -1,4 +1,4 @@
-import type { OrderStatus, ResolvedPaymentLink } from "@amerik/contracts";
+import type { OrderStatus, ResolvedOrderTracking } from "@amerik/contracts";
 import { useParams } from "@solidjs/router";
 import { createMemo, Errored, For, Loading, Show } from "solid-js";
 
@@ -10,7 +10,7 @@ import { SeoHead } from "../../components/SeoHead";
 import { money } from "@amerik/sdk/format";
 
 import { formatCutoffTime } from "../../lib/store-format";
-import { resolvePaymentLinkAction } from "../../frames/store-actions";
+import { resolveOrderTrackingAction } from "../../frames/store-actions";
 
 const TIMELINE_STEPS = [
   { key: "new", title: "Шинэ", note: "Захиалга бүртгэгдсэн" },
@@ -38,11 +38,7 @@ const STATUS_LABEL: Record<OrderStatus, string> = {
   cancelled: "Цуцлагдсан",
 };
 
-function OrderStatusView(props: {
-  token: string;
-  data: ResolvedPaymentLink;
-  beforeCutoff: boolean;
-}) {
+function OrderStatusView(props: { data: ResolvedOrderTracking; beforeCutoff: boolean }) {
   const order = () => props.data.order;
   const config = () => props.data.storeConfig;
   const stepIndex = () => STATUS_INDEX[order().status];
@@ -85,12 +81,16 @@ function OrderStatusView(props: {
             <p class="mt-1 text-[13px] text-ink-muted tabular-nums">
               Үлдэгдэл төлбөр: <b>{money(order().balance)}</b>
             </p>
-            <a
-              href={`/pay/${props.token}`}
-              class="mt-3 flex h-11 w-full items-center justify-center rounded-xl bg-ink px-4 text-[14px] font-semibold text-surface no-underline"
-            >
-              Төлбөр төлөх · {money(order().balance)} →
-            </a>
+            <Show when={props.data.paymentCode}>
+              {(code) => (
+                <a
+                  href={`/pay/${code()}`}
+                  class="mt-3 flex h-11 w-full items-center justify-center rounded-xl bg-ink px-4 text-[14px] font-semibold text-surface no-underline"
+                >
+                  Төлбөр төлөх · {money(order().balance)} →
+                </a>
+              )}
+            </Show>
           </div>
         </Show>
 
@@ -221,7 +221,7 @@ function OrderStatusView(props: {
 export default function OrderTrackingPage() {
   const params = useParams();
 
-  const resolved = createMemo(() => resolvePaymentLinkAction(params.token ?? ""));
+  const resolved = createMemo(() => resolveOrderTrackingAction(params.token ?? ""));
 
   return (
     <Errored fallback={() => <Problem message="Захиалгын мэдээлэл олдсонгүй." />}>
@@ -239,13 +239,7 @@ export default function OrderTrackingPage() {
           {(() => {
             const ok = resolved() as Extract<ReturnType<typeof resolved>, { readonly ok: true }>;
 
-            return (
-              <OrderStatusView
-                token={params.token ?? ""}
-                data={ok.data}
-                beforeCutoff={ok.beforeCutoff}
-              />
-            );
+            return <OrderStatusView data={ok.data} beforeCutoff={ok.beforeCutoff} />;
           })()}
         </Show>
       </Loading>
