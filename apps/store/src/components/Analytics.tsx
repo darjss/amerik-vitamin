@@ -88,6 +88,12 @@ type QueuedPosthogEvent = {
   readonly properties: PosthogEventProperties;
 };
 
+type QueuedPixelEvent = {
+  readonly event: MetaPixelEvent;
+  readonly params: PixelParams;
+  readonly options?: PixelOptions;
+};
+
 const PRIVATE_PATH_PREFIXES = [
   "/_internal/",
   "/checkout",
@@ -100,6 +106,8 @@ const PRIVATE_PATH_PREFIXES = [
 const MAX_POSTHOG_QUEUE = 50;
 
 const posthogQueue: Array<QueuedPosthogEvent> = [];
+
+const metaPixelQueue: Array<QueuedPixelEvent> = [];
 
 let posthogReady = false;
 
@@ -158,10 +166,26 @@ const posthogAssetUrl = (host: string) =>
     ? "https://eu-assets.i.posthog.com/static/array.js"
     : "https://us-assets.i.posthog.com/static/array.js";
 
+const enqueuePixel = (event: MetaPixelEvent, params: PixelParams, options?: PixelOptions) => {
+  const _trimmed = metaPixelQueue.length >= MAX_POSTHOG_QUEUE ? metaPixelQueue.shift() : undefined;
+
+  metaPixelQueue.push({ event, params, options });
+};
+
+const flushPixelQueue = (fbq: FbqFn) => {
+  metaPixelQueue.splice(0).forEach((entry) => {
+    fbq("track", entry.event, entry.params, entry.options);
+  });
+};
+
 const trackPixel = (event: MetaPixelEvent, params: PixelParams, options?: PixelOptions) => {
   const _tracked = isCurrentRoutePrivate()
     ? undefined
-    : window.fbq?.("track", event, params, options);
+    : window.fbq
+      ? window.fbq("track", event, params, options)
+      : metaPixelCode()
+        ? enqueuePixel(event, params, options)
+        : undefined;
 };
 
 const enqueuePosthog = (event: string, properties: PosthogEventProperties) => {
@@ -315,6 +339,7 @@ const installMetaPixel = (code: string) => {
     document.head.appendChild(script);
 
     fbq("init", code);
+    flushPixelQueue(fbq);
 
     return fbq;
   };

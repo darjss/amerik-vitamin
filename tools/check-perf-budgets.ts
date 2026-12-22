@@ -1,0 +1,123 @@
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { gzipSync } from "node:zlib";
+
+const root = process.cwd();
+
+const storeClient = join(root, "apps/store/dist/client");
+
+const storeAssets = join(storeClient, "assets");
+
+const storeFonts = join(storeClient, "fonts");
+
+const storeServer = join(root, "apps/store/dist/server/server.js");
+
+const webHeaders = join(root, "apps/web/dist/client/_headers");
+
+const gzipBytes = (filePath: string) => gzipSync(readFileSync(filePath)).byteLength;
+
+const rawBytes = (filePath: string) => statSync(filePath).size;
+
+const findAsset = (prefix: string, suffix: string) => {
+  const match = readdirSync(storeAssets).find(
+    (name) => name.startsWith(prefix) && name.endsWith(suffix),
+  );
+
+  if (!match) {
+    throw new Error(`Missing built asset matching ${prefix}*${suffix} in ${storeAssets}`);
+  }
+
+  return join(storeAssets, match);
+};
+
+const sumFontBytes = () => {
+  const fromFonts = existsSync(storeFonts)
+    ? readdirSync(storeFonts)
+        .filter((name) => name.endsWith(".woff2"))
+        .reduce((sum, name) => sum + rawBytes(join(storeFonts, name)), 0)
+    : 0;
+
+  const fromAssets = readdirSync(storeAssets)
+    .filter((name) => name.endsWith(".woff2"))
+    .reduce((sum, name) => sum + rawBytes(join(storeAssets, name)), 0);
+
+  return fromFonts + fromAssets;
+};
+
+type BudgetCheck = {
+  readonly name: string;
+  readonly actual: number;
+  readonly limit: number;
+};
+
+const entryCss = findAsset("virtual_solid-ssr-entry-client-", ".css");
+
+const entryJs = findAsset("virtual_solid-ssr-entry-client-", ".js");
+
+const cartJs = findAsset("cart-", ".js");
+
+const formatJs = findAsset("format-", ".js");
+
+const logoMark = join(storeClient, "logo-mark.webp");
+
+const checks: ReadonlyArray<BudgetCheck> = [
+  { name: "store entry CSS (gz)", actual: gzipBytes(entryCss), limit: 12 * 1024 },
+  { name: "store fonts total (raw)", actual: sumFontBytes(), limit: 50 * 1024 },
+  {
+    name: "store eager JS (entry + cart, gz)",
+    actual: gzipBytes(entryJs) + gzipBytes(cartJs),
+    limit: 80 * 1024,
+  },
+  { name: "store format chunk (gz)", actual: gzipBytes(formatJs), limit: 5 * 1024 },
+  { name: "store logo-mark.webp (raw)", actual: rawBytes(logoMark), limit: 5 * 1024 },
+  { name: "store server.js (raw)", actual: rawBytes(storeServer), limit: 320 * 1024 },
+];
+
+const failures: Array<string> = [];
+
+for (const check of checks) {
+  const ok = check.actual <= check.limit;
+  const actualKb = (check.actual / 1024).toFixed(2);
+  const limitKb = (check.limit / 1024).toFixed(1);
+  console.log(`${ok ? "PASS" : "FAIL"} ${check.name}: ${actualKb} KB / ${limitKb} KB`);
+
+  if (!ok) {
+    failures.push(`${check.name} exceeded budget (${actualKb} KB > ${limitKb} KB)`);
+  }
+}
+
+const verifyHeaders = (filePath: string, label: string, requiredLines: ReadonlyArray<string>) => {
+  if (!existsSync(filePath)) {
+    failures.push(`Missing ${label} at ${filePath}`);
+
+    return;
+  }
+
+  const text = readFileSync(filePath, "utf8");
+
+  for (const needle of requiredLines) {
+    if (!text.includes(needle)) {
+      failures.push(`${label} missing required rule: ${needle}`);
+    }
+  }
+};
+
+verifyHeaders(join(storeClient, "_headers"), "store _headers", [
+  "/assets/*",
+  "/fonts/*",
+  "public, max-age=31536000, immutable",
+]);
+
+verifyHeaders(webHeaders, "web _headers", ["/assets/*", "public, max-age=31536000, immutable"]);
+
+if (failures.length > 0) {
+  console.error("\nPerformance budget violations:");
+
+  for (const item of failures) {
+    console.error(`- ${item}`);
+  }
+
+  process.exit(1);
+}
+
+console.log("All storefront and web performance budgets passed.");
