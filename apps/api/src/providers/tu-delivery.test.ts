@@ -17,6 +17,8 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Redacted from "effect/Redacted";
 import * as Scope from "effect/Scope";
 import { TestClock } from "effect/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
@@ -26,6 +28,7 @@ import {
   dispatchTuBatch,
   handleTuWebhook,
   stripAuPrefix,
+  tuLayer,
   verifyTuWebhookSignature,
 } from "./tu-delivery.ts";
 
@@ -81,6 +84,7 @@ describe("TU Delivery v3.2", () => {
     const calls: Array<TuDispatchRequest> = [];
 
     const layer = Layer.succeed(TuDeliveryPort, {
+      validateZone: () => Effect.void,
       dispatchOrder: (request) =>
         Effect.sync(() => {
           calls.push(request);
@@ -389,6 +393,7 @@ describe("TU Delivery v3.2", () => {
     const ids = [first.orderId, second.orderId];
 
     const client = Layer.succeed(TuDeliveryPort, {
+      validateZone: () => Effect.void,
       dispatchOrder: (request) =>
         Effect.gen(function* checkClaim() {
           const [claim] = yield* db
@@ -427,6 +432,7 @@ describe("TU Delivery v3.2", () => {
     });
 
     const client = Layer.succeed(TuDeliveryPort, {
+      validateZone: () => Effect.void,
       dispatchOrder: ({ externalOrderNumber }) =>
         handleTuWebhook({ orderNumber: externalOrderNumber, status: "delivered" }).pipe(
           Effect.provideService(Database, db),
@@ -508,5 +514,57 @@ describe("TU Delivery v3.2", () => {
     );
 
     expect(deliveredEvents).toHaveLength(1);
+  });
+
+  it("rolls back claimBatch with TuZoneNotConfigured and leaves zero stuck pending rows", async () => {
+    const greenOrder = await insertOrder({
+      terms: "prepay",
+      status: "paid",
+      paidAmount: 55_000 + feeFromConfig,
+      address: "СБД 1-р хороолол 5-р байр",
+    });
+
+    const redOrder = await insertOrder({
+      terms: "prepay",
+      status: "paid",
+      paidAmount: 55_000 + feeFromConfig,
+      address: "Налайх дүүрэг 2-р хороо",
+    });
+
+    const partialZoneLayer = tuLayer({
+      url: "https://tu.example.test",
+      username: "u",
+      password: Redacted.make("p"),
+      sender: 1,
+      zones: {
+        green: Option.some(101),
+        yellow: Option.none(),
+        red: Option.none(),
+        aimag: Option.none(),
+      },
+    });
+
+    const exit = await Effect.runPromiseExit(
+      dispatchTuBatch([greenOrder.orderId, redOrder.orderId], "mom").pipe(
+        Effect.provide(Layer.mergeAll(dbLayer, partialZoneLayer)),
+      ),
+    );
+
+    expect(Exit.isFailure(exit)).toBe(true);
+    expect(Exit.isFailure(exit) ? String(exit.cause) : "").toContain("TuZoneNotConfigured");
+
+    const greenRows = await Effect.runPromise(
+      db
+        .select()
+        .from(deliveryDispatches)
+        .where(eq(deliveryDispatches.orderId, greenOrder.orderId)),
+    );
+
+    const redRows = await Effect.runPromise(
+      db.select().from(deliveryDispatches).where(eq(deliveryDispatches.orderId, redOrder.orderId)),
+    );
+
+    expect(greenRows).toHaveLength(0);
+    expect(redRows).toHaveLength(0);
   });
 });

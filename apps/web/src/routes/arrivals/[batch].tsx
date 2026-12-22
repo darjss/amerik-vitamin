@@ -22,6 +22,7 @@ import { ApiClient, createWrite, dayRange, dollars, money, runEffect } from "@am
 
 import { NavBar, Tab, Tabs } from "../../components/Bars";
 import { Tile } from "../../components/Photos";
+import { useIsOwner } from "../../components/Shell";
 import { ListSkeleton } from "../../components/Skeletons";
 import { Drawer, EmptyState, Failed, Pill, Problem, SaveButton } from "../../components/Ui";
 import { Stepper } from "../../features/products/ProductsView";
@@ -38,6 +39,7 @@ const roundToPriceStep = (value: number) => Math.round(value / 5000) * 5000;
 export default function BatchPage() {
   const params = useParams();
   const location = useLocation();
+  const isOwner = useIsOwner();
   const [query] = useSearchParams<{ view?: string }>();
   const day = () => Schema.decodeUnknownSync(Day)(params.batch);
 
@@ -111,18 +113,20 @@ export default function BatchPage() {
                     ирсэн · {batch().products.length} бараа
                   </span>
                 </div>
-                <button
-                  type="button"
-                  disabled={priced().length === 0}
-                  onClick={() => {
-                    setFailed(undefined);
-                    setPricing(true);
-                  }}
-                  class={button({ size: "sm" })}
-                >
-                  <TagIcon class="size-4" />
-                  Бүх үнэ
-                </button>
+                <Show when={isOwner()}>
+                  <button
+                    type="button"
+                    disabled={priced().length === 0}
+                    onClick={() => {
+                      setFailed(undefined);
+                      setPricing(true);
+                    }}
+                    class={button({ size: "sm" })}
+                  >
+                    <TagIcon class="size-4" />
+                    Бүх үнэ
+                  </button>
+                </Show>
               </div>
               <div class="meter" data-full={complete() ? "" : undefined}>
                 <i style={{ transform: `scaleX(${ratio()})` }} />
@@ -152,6 +156,7 @@ export default function BatchPage() {
                   {(line) => (
                     <Row
                       line={line()}
+                      isOwner={isOwner()}
                       expiryNote={expiryNotes[keyOf(line())] ?? ""}
                       onExpiryNote={(value) =>
                         setExpiryNotes((draft) => {
@@ -217,6 +222,7 @@ export default function BatchPage() {
 
 function Row(props: {
   line: Line;
+  isOwner: boolean;
   expiryNote: string;
   onExpiryNote: (value: string) => void;
   busy: boolean;
@@ -289,7 +295,7 @@ function Row(props: {
                 </span>
               )}
             </Show>
-            <Show when={canUpdatePrice()}>
+            <Show when={props.isOwner && canUpdatePrice()}>
               <button
                 type="button"
                 disabled={props.busy}
@@ -317,7 +323,7 @@ function Row(props: {
               </Show>
             </div>
           </Show>
-          <Show when={open() && props.line.product === null}>
+          <Show when={props.isOwner && open() && props.line.product === null}>
             <a
               href={`/products/new?url=${encodeURIComponent(`https://www.amazon.com/dp/${props.line.asin}`)}`}
               class={cx(button({ tone: "primary", size: "sm" }), "mt-2")}
@@ -329,7 +335,7 @@ function Row(props: {
         </div>
       </div>
 
-      <Show when={open() && props.line.product !== null}>
+      <Show when={props.isOwner && open() && props.line.product !== null}>
         <div class="space-y-2.5">
           <Failed text={props.failed} />
           <label class="field !h-9">

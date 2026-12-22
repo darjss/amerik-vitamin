@@ -26,6 +26,7 @@ import { ApiClient, clock, createWrite, dayTitle, money, phone, runEffect } from
 
 import { NavBar } from "../../components/Bars";
 import { Tile } from "../../components/Photos";
+import { useIsOwner } from "../../components/Shell";
 import { DetailSkeleton } from "../../components/Skeletons";
 import { createCopied, Dock, Drawer, Failed, Pill, Problem } from "../../components/Ui";
 import {
@@ -51,6 +52,7 @@ const owing = (order: OrderDetail) => order.balance > 0 && order.status !== "can
 
 export default function OrderPage() {
   const params = useParams();
+  const isOwner = useIsOwner();
   const orderId = () => Schema.decodeUnknownSync(OrderId)(params.id);
 
   const order = createMemo(() => {
@@ -182,7 +184,7 @@ export default function OrderPage() {
                 >
                   Хаяг, тэмдэглэл засах
                 </button>
-                <Show when={editable(order())}>
+                <Show when={isOwner() && editable(order())}>
                   <button
                     type="button"
                     onClick={() => open("cancel")}
