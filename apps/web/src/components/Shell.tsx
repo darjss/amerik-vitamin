@@ -7,7 +7,6 @@ import BellIcon from "~icons/ph/bell";
 import BellFillIcon from "~icons/ph/bell-fill";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
-import CheckIcon from "~icons/ph/check-bold";
 import ChartLineUpIcon from "~icons/ph/chart-line-up";
 import ChartLineUpFillIcon from "~icons/ph/chart-line-up-fill";
 import ClipboardListIcon from "~icons/ph/clipboard-text";
@@ -21,18 +20,14 @@ import ListChecksFillIcon from "~icons/ph/list-checks-fill";
 import ListIcon from "~icons/ph/list-bold";
 import PackageIcon from "~icons/ph/package";
 import PackageFillIcon from "~icons/ph/package-fill";
-import PaletteIcon from "~icons/ph/palette";
 import PillIcon from "~icons/ph/pill";
 import PillFillIcon from "~icons/ph/pill-fill";
 import TruckIcon from "~icons/ph/truck";
 import TruckFillIcon from "~icons/ph/truck-fill";
 import UsersIcon from "~icons/ph/users";
 import UsersFillIcon from "~icons/ph/users-fill";
-import XIcon from "~icons/ph/x-bold";
 
 import { cx } from "../lib/styles";
-import { SCHEMES, useTheme } from "./Theme";
-import type { Scheme } from "./Theme";
 import { Drawer } from "./Ui";
 import type { Icon } from "./Ui";
 
@@ -102,43 +97,6 @@ export function Brand(props: { small?: boolean }) {
   );
 }
 
-function SchemeDots(props: { s: Scheme }) {
-  return (
-    <span class="ml-auto flex -space-x-1" aria-hidden="true">
-      <i
-        class="block size-3.5 rounded-full ring-2 ring-surface"
-        style={{
-          background: props.s.p.bg,
-          "box-shadow": `inset 0 0 0 1px ${props.s.p.line2}`,
-        }}
-      />
-      <i
-        class="block size-3.5 rounded-full ring-2 ring-surface"
-        style={{ background: props.s.p.primary }}
-      />
-      <i
-        class="block size-3.5 rounded-full ring-2 ring-surface"
-        style={{ background: props.s.p.accent }}
-      />
-    </span>
-  );
-}
-
-export function StyleButton() {
-  const { setPickerOpen } = useTheme();
-
-  return (
-    <button
-      type="button"
-      class="btn btn-ghost btn-icon btn-sm btn-round flex-none"
-      aria-label="Өнгө ба загвар"
-      onClick={() => setPickerOpen(true)}
-    >
-      <PaletteIcon class="size-[19px]" />
-    </button>
-  );
-}
-
 const MenuContext = createContext<() => void>(() => {});
 
 function MobileMenuButton() {
@@ -191,8 +149,6 @@ function MobileMenuDrawer(props: { open: boolean; onClose: () => void }) {
 export function Sidebar() {
   const location = useLocation();
   const isOwner = useIsOwner();
-  const { scheme, setPickerOpen } = useTheme();
-  const activeScheme = () => SCHEMES.find((entry) => entry.id === scheme()) ?? SCHEMES[1];
   const quickItems = () => QUICK_ITEMS.filter((item) => !item.ownerOnly || isOwner());
 
   return (
@@ -233,13 +189,6 @@ export function Sidebar() {
             }}
           </For>
         </div>
-      </div>
-      <div class="mt-auto flex flex-col gap-1 px-1 pt-4">
-        <button type="button" class="navlink w-full" onClick={() => setPickerOpen(true)}>
-          <PaletteIcon class="size-[18px]" />
-          <span class="whitespace-nowrap">Өнгө ба загвар</span>
-          <SchemeDots s={activeScheme()} />
-        </button>
       </div>
     </aside>
   );
@@ -301,7 +250,6 @@ export function AppShell(props: { children: JSX.Element }) {
           </main>
           <BottomTabBar />
           <MobileMenuDrawer open={menuOpen()} onClose={() => setMenuOpen(false)} />
-          <StylePicker />
         </div>
       </MenuContext>
     </RoleContext>
@@ -336,156 +284,15 @@ export function PageHead(props: {
             </h1>
           </Show>
           <Show when={props.sub}>
-            <div class="mt-0.5 truncate text-[13px] text-ink-2 lg:text-[14px]">{props.sub}</div>
+            {(sub) => (
+              <div class="mt-0.5 truncate text-[13px] text-ink-2 lg:text-[14px]">{sub()}</div>
+            )}
           </Show>
         </div>
         {props.action}
-        <StyleButton />
         <MobileMenuButton />
       </div>
       {props.children}
     </header>
-  );
-}
-
-function StylePicker() {
-  const { density, pickerOpen, setDensity, setPickerOpen } = useTheme();
-
-  return (
-    <Drawer
-      open={pickerOpen()}
-      title="Өнгө ба загвар"
-      side="right"
-      onClose={() => setPickerOpen(false)}
-      class="bg-bg p-0"
-    >
-      <header class="flex items-center gap-2 px-4 pt-3 pb-2">
-        <div class="min-w-0 flex-1">
-          <h2 class="text-[19px] font-bold tracking-tight">Өнгө ба загвар</h2>
-          <p class="text-[13px] text-ink-2">Шууд солигдоно · энэ төхөөрөмжид хадгална</p>
-        </div>
-        <button
-          type="button"
-          class="btn btn-ghost btn-icon btn-sm btn-round"
-          aria-label="Хаах"
-          onClick={() => setPickerOpen(false)}
-        >
-          <XIcon class="size-[19px]" />
-        </button>
-      </header>
-      <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(env(safe-area-inset-bottom)+16px)]">
-        <div class="grid gap-2.5" role="radiogroup" aria-label="Өнгөний схем">
-          <For each={SCHEMES}>{(entry) => <SchemeCard s={entry} />}</For>
-        </div>
-        <div class="mt-5">
-          <p class="label mb-2">Нягтрал</p>
-          <div class="seg seg-full" role="tablist" aria-label="Нягтрал">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={density() === "comfy" ? "true" : "false"}
-              onClick={() => setDensity("comfy")}
-            >
-              Тав тухтай
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={density() === "compact" ? "true" : "false"}
-              onClick={() => setDensity("compact")}
-            >
-              Нягт
-            </button>
-          </div>
-        </div>
-      </div>
-    </Drawer>
-  );
-}
-
-function SchemeCard(props: { s: Scheme }) {
-  const { scheme, setScheme } = useTheme();
-  const palette = () => props.s.p;
-  const active = () => scheme() === props.s.id;
-
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={active() ? "true" : "false"}
-      data-scheme-id={props.s.id}
-      class="swatch"
-      onClick={() => setScheme(props.s.id)}
-    >
-      <div class="flex items-center gap-3 px-3 py-3" style={{ background: palette().bg }}>
-        <div
-          class="min-w-0 flex-1 px-3 py-2.5"
-          style={{
-            background: palette().surface,
-            "border-radius": palette().radiusLg,
-            border: `1px solid ${palette().line}`,
-          }}
-        >
-          <div class="flex items-center gap-2">
-            <span class="num text-[15px] font-bold" style={{ color: palette().ink }}>
-              3.7 сая₮
-            </span>
-            <span class="text-[11.5px] font-semibold" style={{ color: palette().ok }}>
-              ↗ 12%
-            </span>
-          </div>
-          <div class="mt-1.5 flex items-end gap-[3px]" style={{ height: "20px" }}>
-            <For each={[9, 13, 8, 15, 11, 17, 12, 19, 14, 20]}>
-              {(height, index) => (
-                <i
-                  class="block w-full"
-                  style={{
-                    height: `${height}px`,
-                    background: index() === 9 ? palette().accent : palette().chart,
-                    "border-radius": props.s.id === "swiss" ? "0" : "2px",
-                  }}
-                />
-              )}
-            </For>
-          </div>
-        </div>
-        <div class="flex flex-none flex-col items-end gap-1.5">
-          <span
-            class="px-2.5 py-1 text-[12px] font-semibold"
-            style={{
-              background: palette().primary,
-              color: palette().onPrimary,
-              "border-radius": palette().radius,
-            }}
-          >
-            Савлах →
-          </span>
-          <span class="flex items-center gap-1.5">
-            <span
-              class="py-px pr-1.5 pl-2 text-[11px] font-semibold"
-              style={{
-                background: palette().hiSoft,
-                color: palette().hiText,
-                "border-left": `2px solid ${palette().hi}`,
-              }}
-            >
-              Тэмдэглэл
-            </span>
-          </span>
-        </div>
-      </div>
-      <div class="flex items-center gap-2 px-3 py-2.5">
-        <span class="num text-[13px] font-bold text-ink-3">{props.s.n}</span>
-        <div class="min-w-0 flex-1">
-          <div class="text-[15px] font-bold leading-tight">{props.s.name}</div>
-          <div class="truncate text-[12.5px] text-ink-3">{props.s.note}</div>
-        </div>
-        <Show when={active()}>
-          <span class="grid size-6 place-items-center rounded-full bg-ink text-surface">
-            <CheckIcon class="size-3.5" />
-          </span>
-        </Show>
-      </div>
-    </button>
   );
 }

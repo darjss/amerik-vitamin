@@ -56,58 +56,45 @@ export default function Home() {
             {date().weekday}, {date().date}
           </span>
         }
-        action={
-          <a href="/cockpit" class="btn btn-line btn-sm">
-            Кокпит
-          </a>
-        }
       />
 
       <Errored fallback={(error) => <Problem error={error()} />}>
         <Loading fallback={<HomeSkeleton />}>
           <div class="enter grid gap-3 lg:max-w-[1120px] lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:items-start lg:gap-5">
             <div class="flex min-w-0 flex-col gap-3 lg:gap-5">
-              <section
-                class="overflow-hidden rounded-[var(--radius-lg)] bg-primary text-on-primary"
-                aria-label="Одоо хийх"
-              >
-                <div class="pad">
-                  <div class="num flex items-center gap-1.5 text-[13px] font-semibold opacity-80">
-                    <ClockIcon class="size-4 flex-none" />
-                    <span>{cutoff().label}</span>
-                  </div>
-                  <Show
-                    when={home().toShip > 0}
-                    fallback={
-                      <div class="mt-2 flex items-center gap-2.5 text-[17px] font-semibold">
-                        <CheckCircleIcon class="size-6 flex-none" />
-                        <span>Савлах захиалга алга. Бүх ажил хийгдсэн.</span>
-                      </div>
-                    }
-                  >
-                    <div class="num mt-1.5 text-[22px] font-bold leading-snug tracking-tight">
-                      {home().toShip} илгээмж · {home().toShipPieces} ш савлах
-                    </div>
-                    <div class="mt-3.5 flex flex-wrap items-center gap-3">
-                      <a
-                        href="/pack"
-                        class="btn btn-round bg-surface px-5 text-ink hover:opacity-90"
-                      >
-                        <PackageIcon class="size-[18px]" />
-                        Савлах
-                        <ArrowRightIcon class="size-4" />
-                      </a>
-                      <Show when={home().awaitingPayment > 0}>
-                        <a
-                          href="/orders?view=awaiting"
-                          class="num text-[14px] font-semibold underline decoration-1 underline-offset-4 opacity-85 hover:opacity-100"
-                        >
-                          {home().awaitingPayment} төлбөр шалгах
-                        </a>
-                      </Show>
-                    </div>
-                  </Show>
+              <section class="card pad" aria-label="Одоо хийх">
+                <div class="num flex items-center gap-1.5 text-[13px] font-semibold text-ink-3">
+                  <ClockIcon class="size-4 flex-none" />
+                  <span>{cutoff().label}</span>
                 </div>
+                <Show
+                  when={home().toShip > 0}
+                  fallback={
+                    <div class="mt-2 flex items-center gap-2.5 text-[17px] font-semibold">
+                      <CheckCircleIcon class="size-6 flex-none" />
+                      <span>Савлах захиалга алга. Бүх ажил хийгдсэн.</span>
+                    </div>
+                  }
+                >
+                  <div class="num mt-1.5 text-[22px] font-bold leading-snug tracking-tight">
+                    {home().toShip} илгээмж · {home().toShipPieces} ш савлах
+                  </div>
+                  <div class="mt-3.5 flex flex-col gap-3">
+                    <a href="/pack" class="btn btn-primary w-full">
+                      <PackageIcon class="size-[18px]" />
+                      Савлах
+                      <ArrowRightIcon class="size-4" />
+                    </a>
+                    <Show when={home().awaitingPayment > 0}>
+                      <a
+                        href="/orders?view=awaiting"
+                        class="num text-[14px] font-semibold text-accent-text underline decoration-1 underline-offset-4"
+                      >
+                        {home().awaitingPayment} төлбөр шалгах
+                      </a>
+                    </Show>
+                  </div>
+                </Show>
               </section>
 
               <Show when={khanCredits().length > 0}>
