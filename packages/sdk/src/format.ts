@@ -57,6 +57,12 @@ const defaultBreakpoints = (width: number) => {
   return [...new Set([half, width, double])].sort((left, right) => left - right);
 };
 
+const ensureImageHost = (candidate: string) =>
+  candidate.startsWith("/cdn-cgi/image/") ? `https://${IMAGE_HOST}${candidate}` : candidate;
+
+const ensureSrcsetHost = (srcset: string) =>
+  srcset.replaceAll(/(^|,\s*)(\/cdn-cgi\/image\/)/gu, `$1https://${IMAGE_HOST}$2`);
+
 export const responsiveImageProps = (input: ResponsiveImageInput): ResponsiveImageAttrs => {
   const height = input.height ?? input.width;
   const priority = input.priority ?? false;
@@ -80,8 +86,8 @@ export const responsiveImageProps = (input: ResponsiveImageInput): ResponsiveIma
         });
 
         return {
-          src: transformed.src ? String(transformed.src) : input.src,
-          srcset: transformed.srcset ? String(transformed.srcset) : undefined,
+          src: transformed.src ? ensureImageHost(String(transformed.src)) : input.src,
+          srcset: transformed.srcset ? ensureSrcsetHost(String(transformed.srcset)) : undefined,
           sizes: transformed.sizes ? String(transformed.sizes) : input.sizes,
           width: input.width,
           height,

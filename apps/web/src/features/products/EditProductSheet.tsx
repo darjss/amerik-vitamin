@@ -17,18 +17,39 @@ import CloseIcon from "~icons/ph/x-bold";
 import { Drawer, Failed, SaveButton } from "../../components/Ui";
 import { formText } from "../../lib/words";
 
-const fileToJpegBase64 = async (file: File) => {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+const fileToJpegBase64 = (file: File): Promise<string | undefined> =>
+  createImageBitmap(file)
+    .then((bitmap) => {
+      const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(bitmap.width * scale);
+      canvas.height = Math.round(bitmap.height * scale);
+      const ctx = canvas.getContext("2d");
 
-  return dataUrl.slice(dataUrl.indexOf(",") + 1);
-};
+      const encoded =
+        ctx === null
+          ? undefined
+          : (() => {
+              ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+              const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+
+              return dataUrl.slice(dataUrl.indexOf(",") + 1);
+            })();
+
+      bitmap.close();
+
+      return encoded;
+    })
+    .then(
+      (encoded) => encoded,
+      () => undefined,
+    );
+
+const parseImageLines = (raw: string): ReadonlyArray<string> =>
+  raw
+    .split(/\r?\n/u)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
 
 const moveItem = <T,>(items: ReadonlyArray<T>, from: number, to: number): ReadonlyArray<T> => {
   const next = [...items];
@@ -116,22 +137,66 @@ function EditProductForm(props: {
 
   const [description, setDescription] = createSignal(initial.description ?? "");
   const [images, setImages] = createSignal<ReadonlyArray<string>>([...initial.images]);
+  const [rawUrls, setRawUrls] = createSignal(initial.images.join("\n"));
+  const [uploadingBatch, setUploadingBatch] = createSignal(false);
+  const [decodeFailed, setDecodeFailed] = createSignal<string | undefined>();
   const [active, setActive] = createSignal(initial.active);
   const [twinIds, setTwinIds] = createSignal<ReadonlyArray<ProductId>>(initial.twinProductIds);
   const upload = createWrite();
 
+  const updateImages = (updater: (current: ReadonlyArray<string>) => ReadonlyArray<string>) => {
+    setImages((current) => {
+      const next = updater(current);
+      setRawUrls(next.join("\n"));
+
+      return next;
+    });
+  };
+
+  const isUploading = () => uploadingBatch() || upload.busy();
+
+  const uploadError = () => {
+    const messages = [decodeFailed(), upload.failed()].filter(
+      (entry): entry is string => entry !== undefined && entry.length > 0,
+    );
+
+    return messages.length > 0 ? messages.join(" · ") : undefined;
+  };
+
+  const uploadSingleFile = async (file: File, unreadable: Array<string>) => {
+    const data = await fileToJpegBase64(file);
+
+    return data === undefined
+      ? void unreadable.push(file.name)
+      : upload.write(
+          ApiClient.use((api) => api.uploadProductImage({ data })),
+          ({ url }) => {
+            updateImages((current) => (current.includes(url) ? current : [...current, url]));
+          },
+        );
+  };
+
   const uploadFiles = async (fileList: FileList | null) => {
     const files = fileList === null ? [] : Array.from(fileList);
 
-    for (const file of files) {
-      const data = await fileToJpegBase64(file);
-      await upload.write(
-        ApiClient.use((api) => api.uploadProductImage({ data })),
-        ({ url }) => {
-          setImages((current) => (current.includes(url) ? current : [...current, url]));
-        },
-      );
-    }
+    const runBatch = async () => {
+      setUploadingBatch(true);
+      setDecodeFailed(undefined);
+      const unreadable: Array<string> = [];
+
+      try {
+        for (const file of files) {
+          await uploadSingleFile(file, unreadable);
+        }
+      } finally {
+        setUploadingBatch(false);
+        setDecodeFailed(
+          unreadable.length > 0 ? `Зураг уншиж чадсангүй: ${unreadable.join(", ")}` : undefined,
+        );
+      }
+    };
+
+    return files.length === 0 ? undefined : runBatch();
   };
 
   const toggleTwin = (id: ProductId) => {
@@ -146,7 +211,7 @@ function EditProductForm(props: {
 
   const canSave = () =>
     !props.busy &&
-    !upload.busy() &&
+    !isUploading() &&
     name().trim().length > 0 &&
     nameMn().trim().length > 0 &&
     brand().trim().length > 0 &&
@@ -360,14 +425,20 @@ function EditProductForm(props: {
       <div class="grid gap-2">
         <div class="flex items-center justify-between gap-2">
           <span class="label">Зургууд ({images().length})</span>
-          <label class="btn h-8 cursor-pointer px-3 text-[13px]">
+          <label
+            aria-disabled={isUploading() ? "true" : undefined}
+            class={[
+              "btn h-8 px-3 text-[13px]",
+              isUploading() ? "pointer-events-none opacity-60" : "cursor-pointer",
+            ]}
+          >
             <CameraIcon class="size-4" />
-            <span>{upload.busy() ? "Оруулж байна…" : "+ Зураг нэмэх"}</span>
+            <span>{isUploading() ? "Оруулж байна…" : "+ Зураг нэмэх"}</span>
             <input
               type="file"
               accept="image/*"
               multiple
-              disabled={upload.busy()}
+              disabled={isUploading()}
               onChange={(event) => {
                 void uploadFiles(event.currentTarget.files);
                 event.currentTarget.value = "";
@@ -377,7 +448,7 @@ function EditProductForm(props: {
           </label>
         </div>
 
-        <Failed text={upload.failed()} />
+        <Failed text={uploadError()} />
 
         <Show
           when={images().length > 0}
@@ -422,7 +493,9 @@ function EditProductForm(props: {
                         type="button"
                         aria-label={`Зураг ${index + 1} урагшлуулах`}
                         disabled={index === 0}
-                        onClick={() => setImages((current) => moveItem(current, index, index - 1))}
+                        onClick={() =>
+                          updateImages((current) => moveItem(current, index, index - 1))
+                        }
                         class="btn btn-icon size-7 disabled:opacity-35"
                       >
                         <ArrowLeftIcon class="size-3.5" />
@@ -431,7 +504,9 @@ function EditProductForm(props: {
                         type="button"
                         aria-label={`Зураг ${index + 1} хойшлуулах`}
                         disabled={index === images().length - 1}
-                        onClick={() => setImages((current) => moveItem(current, index, index + 1))}
+                        onClick={() =>
+                          updateImages((current) => moveItem(current, index, index + 1))
+                        }
                         class="btn btn-icon size-7 disabled:opacity-35"
                       >
                         <ArrowRightIcon class="size-3.5" />
@@ -440,7 +515,9 @@ function EditProductForm(props: {
                         type="button"
                         aria-label={`Зураг ${index + 1} устгах`}
                         onClick={() =>
-                          setImages((current) => current.filter((_, itemIdx) => itemIdx !== index))
+                          updateImages((current) =>
+                            current.filter((_, itemIdx) => itemIdx !== index),
+                          )
                         }
                         class="btn btn-icon size-7 text-danger"
                       >
@@ -460,14 +537,11 @@ function EditProductForm(props: {
           </summary>
           <textarea
             class="input num mt-1.5 min-h-[72px] py-2 text-[12.5px]"
-            value={images().join("\n")}
+            value={rawUrls()}
             onInput={(event) => {
-              setImages(
-                event.currentTarget.value
-                  .split(/\r?\n/u)
-                  .map((line) => line.trim())
-                  .filter((line) => line.length > 0),
-              );
+              const nextRaw = event.currentTarget.value;
+              setRawUrls(nextRaw);
+              setImages(parseImageLines(nextRaw));
             }}
           />
         </details>
