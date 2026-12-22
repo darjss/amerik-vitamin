@@ -4,9 +4,10 @@ import { transformProps } from "@unpic/core";
 import * as Match from "effect/Match";
 import type { JSX } from "@solidjs/web";
 
-import { Show } from "solid-js";
+import { For, Show } from "solid-js";
 
 import { toCartProductSeed } from "../lib/cart";
+import { POLICY_LINKS } from "../lib/seo";
 import { formatCutoffTime, formText, productStockState, stockLabel } from "../lib/store-format";
 
 const imageOrigin = `https://${IMAGE_HOST}/`;
@@ -167,23 +168,41 @@ export function StaticProductCard(props: {
 export function StaticFooter(props: { config: StoreConfigView }) {
   return (
     <footer class="mt-14 border-t border-line bg-surface">
-      <div class="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-8 text-[13px] text-ink-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <div class="flex items-center gap-2.5">
-          <img
-            src="/logo.png"
-            alt="Amerik Vitamin"
-            width={24}
-            height={24}
-            class="h-6 w-6 rounded-full border border-line bg-surface object-cover"
-          />
-          <span class="font-semibold text-ink">Amerik Vitamin</span>
-          <span>· АНУ-аас импортлосон бүтээгдэхүүн</span>
+      <div class="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-8 text-[13px] text-ink-muted sm:px-6">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div class="flex items-center gap-2.5">
+            <img
+              src="/logo.png"
+              alt="Amerik Vitamin"
+              width={24}
+              height={24}
+              class="h-6 w-6 rounded-full border border-line bg-surface object-cover"
+            />
+            <span class="font-semibold text-ink">Amerik Vitamin</span>
+            <span>· АНУ-аас импортлосон бүтээгдэхүүн</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums">
+            <span>Хүргэлт: {money(props.config.deliveryFee)}</span>
+            <span>Өдөр бүр {formatCutoffTime(props.config)} хүртэл захиалсан бол өнөөдөр</span>
+          </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums">
-          <span>Хүргэлт: {money(props.config.deliveryFee)}</span>
-          <span>Өдөр бүр {formatCutoffTime(props.config)} хүртэл захиалсан бол өнөөдөр</span>
-        </div>
+        <nav
+          aria-label="Мэдээлэл"
+          class="flex flex-wrap gap-x-4 gap-y-2 border-t border-line/70 pt-4"
+        >
+          <For each={POLICY_LINKS} keyed={(link) => link.href}>
+            {(link) => (
+              <a
+                href={link().href}
+                class="text-[12.5px] text-ink-muted no-underline transition hover:text-ink"
+              >
+                {link().label}
+              </a>
+            )}
+          </For>
+        </nav>
       </div>
     </footer>
   );
