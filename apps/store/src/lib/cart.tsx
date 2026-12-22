@@ -1,4 +1,4 @@
-import type { ProductId, StoreConfigView } from "@amerik/contracts";
+import type { Fulfillment, ProductId, StoreConfigView } from "@amerik/contracts";
 import { isServer } from "@solidjs/web";
 import {
   createContext,
@@ -9,6 +9,7 @@ import {
   useContext,
 } from "solid-js";
 
+import { trackAddToCart } from "../components/Analytics";
 import { bundleDiscountPct, bundleLineUnitPrice } from "./store-format";
 
 const CART_STORAGE_KEY = "amerik.store.cart.v1";
@@ -203,10 +204,13 @@ export const createCartState = () => {
   );
 
   const addItem = (product: CartProductSeed, quantity = 1) => {
+    const current = state.items.find((item) => item.product.id === product.id)?.quantity ?? 0;
+    const maxStock = product.stock === null ? 99 : Math.max(0, product.stock);
+    const nextQty = Math.min(maxStock, current + quantity);
+    const added = nextQty - current;
+
     setState((draft) => {
       const existing = draft.items.find((item) => item.product.id === product.id);
-      const maxStock = product.stock === null ? 99 : Math.max(0, product.stock);
-      const nextQty = Math.min(maxStock, (existing?.quantity ?? 0) + quantity);
 
       const _updated =
         nextQty <= 0
@@ -215,6 +219,16 @@ export const createCartState = () => {
             ? (existing.quantity = nextQty)
             : draft.items.push({ product, quantity: nextQty });
     });
+
+    const _tracked =
+      added > 0
+        ? trackAddToCart({
+            id: product.id,
+            name: product.nameMn,
+            price: product.price,
+            quantity: added,
+          })
+        : undefined;
   };
 
   const setQuantity = (productId: ProductId, quantity: number) => {
@@ -257,7 +271,7 @@ export const createCartState = () => {
     });
   };
 
-  const totals = (config: StoreConfigView) => {
+  const totals = (config: StoreConfigView, fulfillment: Fulfillment = "courier") => {
     const totalBottles = state.items.reduce((sum, item) => sum + item.quantity, 0);
     const subtotal = state.items.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
 
@@ -271,7 +285,7 @@ export const createCartState = () => {
 
     const maxLineQty = state.items.reduce((max, item) => Math.max(max, item.quantity), 0);
     const discountPct = bundleDiscountPct(maxLineQty, config);
-    const deliveryFee = totalBottles > 0 ? config.deliveryFee : 0;
+    const deliveryFee = totalBottles > 0 && fulfillment !== "pickup" ? config.deliveryFee : 0;
     const grandTotal = discountedSubtotal + deliveryFee;
 
     return {

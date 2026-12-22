@@ -18,6 +18,27 @@ const { paymentLinks } = schema;
 
 const LINK_TTL_DAYS = 7;
 
+const TRACKING_TTL_DAYS = 365;
+
+const signPaymentNonce = (nonce: string, secret: Redacted.Redacted<string>) =>
+  Effect.map(signHmacSha256(Redacted.value(secret), nonce), Base64Url.encode);
+
+export const createTrackingToken = Effect.fn("createTrackingToken")(function* createTrackingToken(
+  orderId: OrderId,
+  secret: Redacted.Redacted<string>,
+) {
+  const nowDt = yield* DateTime.now;
+  const expiresAtDt = DateTime.add(nowDt, { days: TRACKING_TTL_DAYS });
+  const expiresAtSec = Math.floor(DateTime.toEpochMillis(expiresAtDt) / 1000);
+  const message = `tracking:${orderId}:${expiresAtSec}`;
+  const signature = Base64Url.encode(yield* signHmacSha256(Redacted.value(secret), message));
+
+  return {
+    token: `${orderId}.${expiresAtSec}.${signature}`,
+    expiresAt: DateTime.toDateUtc(expiresAtDt).toISOString(),
+  };
+});
+
 export const createPaymentLinkInTx = Effect.fn("createPaymentLinkInTx")(
   function* createPaymentLinkInTx(orderId: OrderId, secret: Redacted.Redacted<string>) {
     const db = yield* Database;
@@ -121,9 +142,11 @@ export const resolvePaymentLink = Effect.fn("resolvePaymentLink")(function* reso
   ]);
 
   const order = yield* Effect.fromNullishOr(row).pipe(Effect.mapError(missing));
+  const tracking = yield* createTrackingToken(order.id, secret);
 
   return {
     code,
+    trackingToken: tracking.token,
     expiresAt: link.expiresAt?.toISOString() ?? null,
     order: {
       id: order.id,
@@ -152,6 +175,110 @@ export const resolvePaymentLink = Effect.fn("resolvePaymentLink")(function* reso
     },
   };
 }, dieOnDatabaseError);
+
+export const resolveOrderTracking = Effect.fn("resolveOrderTracking")(
+  function* resolveOrderTracking(token: string, secret: Redacted.Redacted<string>) {
+    const db = yield* Database;
+    const isLegacyPaymentCode = /^[A-Za-z0-9_-]{24}\.[A-Za-z0-9_-]{43}$/u.test(token);
+
+    return yield* isLegacyPaymentCode
+      ? resolvePaymentLink(token, secret).pipe(
+          Effect.map((resolved) => ({
+            token: resolved.trackingToken,
+            expiresAt: resolved.expiresAt ?? new Date(0).toISOString(),
+            paymentCode: resolved.code,
+            order: resolved.order,
+            storeConfig: resolved.storeConfig,
+          })),
+        )
+      : Effect.gen(function* resolveTracking() {
+          const [rawOrderId, rawExpires, signature] = token.split(".");
+          const missing = () => new PaymentLinkNotFound({ code: token });
+
+          yield* Effect.succeed(
+            /^[0-9a-f-]{36}\.[0-9]{10,12}\.[A-Za-z0-9_-]{43}$/u.test(token),
+          ).pipe(Effect.filterOrFail(Boolean, missing));
+
+          const message = `tracking:${rawOrderId}:${rawExpires}`;
+          yield* verifyHmacSha256(Redacted.value(secret), message, signature, "base64url").pipe(
+            Effect.filterOrFail(Boolean, missing),
+          );
+
+          const nowDt = yield* DateTime.now;
+          const nowDate = DateTime.toDateUtc(nowDt);
+          const expiresAtMs = Number(rawExpires) * 1000;
+
+          yield* Effect.succeed(expiresAtMs > DateTime.toEpochMillis(nowDt)).pipe(
+            Effect.filterOrFail(Boolean, missing),
+          );
+
+          const orderId = OrderId.make(rawOrderId);
+
+          const [[row], lines, paid, [activeLink], config] = yield* Effect.all([
+            db.select().from(orders).where(eq(orders.id, orderId)),
+            db
+              .select({
+                productId: orderLines.productId,
+                name: products.name,
+                nameMn: products.nameMn,
+                quantity: orderLines.quantity,
+                unitPrice: orderLines.unitPrice,
+              })
+              .from(orderLines)
+              .innerJoin(products, eq(products.id, orderLines.productId))
+              .where(eq(orderLines.orderId, orderId))
+              .orderBy(asc(products.name)),
+            paidSum(orderId),
+            db
+              .select({ code: paymentLinks.code })
+              .from(paymentLinks)
+              .where(
+                and(
+                  eq(paymentLinks.orderId, orderId),
+                  or(isNull(paymentLinks.expiresAt), gt(paymentLinks.expiresAt, nowDate)),
+                ),
+              )
+              .orderBy(desc(paymentLinks.createdAt))
+              .limit(1),
+            loadStoreConfig(),
+          ]);
+
+          const order = yield* Effect.fromNullishOr(row).pipe(Effect.mapError(missing));
+
+          const paymentCode =
+            activeLink !== undefined && /^[A-Za-z0-9_-]{24}$/u.test(activeLink.code)
+              ? `${activeLink.code}.${yield* signPaymentNonce(activeLink.code, secret)}`
+              : null;
+
+          return {
+            token,
+            expiresAt: new Date(expiresAtMs).toISOString(),
+            paymentCode,
+            order: {
+              id: order.id,
+              number: order.number,
+              status: order.status,
+              terms: order.terms,
+              fulfillment: order.fulfillment,
+              deliveryFee: order.deliveryFee,
+              total: order.total,
+              paid,
+              balance: order.total - paid,
+              lines,
+            },
+            storeConfig: {
+              khanAccount: config.khanAccount,
+              khanAccountFull: config.khanAccountFull,
+              khanAccountName: config.khanAccountName,
+              deliveryFee: config.deliveryFee,
+              cutoffHourUb: config.cutoffHourUb,
+              cutoffMinuteUb: config.cutoffMinuteUb,
+            },
+          };
+        });
+  },
+  dieOnDatabaseError,
+);
 
 export const paymentLinkRoute = Effect.fn("paymentLinkRoute")(
   function* handlePaymentLink(secret: Redacted.Redacted<string>) {

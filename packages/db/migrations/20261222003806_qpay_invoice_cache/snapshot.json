@@ -1,0 +1,149 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "f5a25768-fde7-444d-9cd6-78261169bddf",
+  "prevIds": [
+    "fe83a8a7-08b4-4a8c-9957-c7f004a5f88e"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "shop",
+        "qpay_invoices",
+        "qr_text"
+      ],
+      "writes": [
+        "s|col|shop.qpay_invoices.qr_text",
+        "n|col|shop.qpay_invoices.qr_text",
+        "e|col|shop.qpay_invoices.qr_text"
+      ],
+      "reads": [
+        "n|tbl|shop.qpay_invoices",
+        "n|sch|shop"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "shop",
+        "qpay_invoices",
+        "qr_image"
+      ],
+      "writes": [
+        "s|col|shop.qpay_invoices.qr_image",
+        "n|col|shop.qpay_invoices.qr_image",
+        "e|col|shop.qpay_invoices.qr_image"
+      ],
+      "reads": [
+        "n|tbl|shop.qpay_invoices",
+        "n|sch|shop"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "shop",
+        "qpay_invoices",
+        "short_url"
+      ],
+      "writes": [
+        "s|col|shop.qpay_invoices.short_url",
+        "n|col|shop.qpay_invoices.short_url",
+        "e|col|shop.qpay_invoices.short_url"
+      ],
+      "reads": [
+        "n|tbl|shop.qpay_invoices",
+        "n|sch|shop"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "shop",
+        "qpay_invoices",
+        "urls"
+      ],
+      "writes": [
+        "s|col|shop.qpay_invoices.urls",
+        "n|col|shop.qpay_invoices.urls",
+        "e|col|shop.qpay_invoices.urls"
+      ],
+      "reads": [
+        "n|tbl|shop.qpay_invoices",
+        "n|sch|shop"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "qpay_invoices",
+        "name": "qr_text",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "qpay_invoices",
+        "name": "qr_image",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "qpay_invoices",
+        "name": "short_url",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "qpay_invoices",
+        "name": "urls",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

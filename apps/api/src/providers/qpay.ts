@@ -9,7 +9,7 @@ import {
   WrongOrderStatus,
 } from "@amerik/contracts";
 import { Database, dieOnDatabaseError, schema } from "@amerik/db";
-import { eq, gt } from "drizzle-orm";
+import { and, desc, eq, gt, isNotNull } from "drizzle-orm";
 import * as Config from "effect/Config";
 import { QPayPort } from "@amerik/core";
 import * as Option from "effect/Option";
@@ -124,6 +124,8 @@ const make = Effect.fn("QPay.make")(function* make(
 export const qpayLayer = (config: Effect.Success<typeof qpayConfig>, callbackUrl: string) =>
   Layer.effect(QPayPort, make(config, callbackUrl)).pipe(Layer.provide(FetchHttpClient.layer));
 
+const INVOICE_REUSE_HOURS = 24;
+
 export const createQPayInvoice = Effect.fn("createQPayInvoice")(function* createQPayInvoice(
   orderId: OrderId,
 ) {
@@ -149,25 +151,68 @@ export const createQPayInvoice = Effect.fn("createQPayInvoice")(function* create
     ),
   );
 
-  const createdAt = DateTime.toDateUtc(yield* DateTime.now);
+  const nowDt = yield* DateTime.now;
+  const reuseSince = DateTime.toDateUtc(DateTime.subtract(nowDt, { hours: INVOICE_REUSE_HOURS }));
 
-  const invoice = yield* qpay.createInvoice({
-    orderId: order.id,
-    senderInvoiceNo: `${order.number}-${createdAt.getTime()}`,
-    amount,
-    description: `Amerik Vitamin #${order.number}`,
-  });
+  const [existing] = yield* db
+    .select()
+    .from(qpayInvoices)
+    .where(
+      and(
+        eq(qpayInvoices.orderId, orderId),
+        eq(qpayInvoices.amount, amount),
+        gt(qpayInvoices.createdAt, reuseSince),
+        isNotNull(qpayInvoices.qrText),
+        isNotNull(qpayInvoices.qrImage),
+        isNotNull(qpayInvoices.urls),
+      ),
+    )
+    .orderBy(desc(qpayInvoices.createdAt))
+    .limit(1);
 
-  yield* db.insert(qpayInvoices).values({ id: invoice.invoice_id, orderId, amount, createdAt });
+  return yield* existing !== undefined &&
+  existing.qrText !== null &&
+  existing.qrImage !== null &&
+  existing.urls !== null &&
+  existing.urls.length > 0
+    ? Effect.succeed({
+        invoiceId: existing.id,
+        amount: existing.amount,
+        qrText: existing.qrText,
+        qrImage: existing.qrImage,
+        shortUrl: existing.shortUrl ?? "",
+        urls: existing.urls,
+      })
+    : Effect.gen(function* issueInvoice() {
+        const createdAt = DateTime.toDateUtc(nowDt);
 
-  return {
-    invoiceId: invoice.invoice_id,
-    amount,
-    qrText: invoice.qr_text,
-    qrImage: invoice.qr_image,
-    shortUrl: invoice.qPay_shortUrl,
-    urls: invoice.urls,
-  };
+        const invoice = yield* qpay.createInvoice({
+          orderId: order.id,
+          senderInvoiceNo: `${order.number}-${createdAt.getTime()}`,
+          amount,
+          description: `Amerik Vitamin #${order.number}`,
+        });
+
+        yield* db.insert(qpayInvoices).values({
+          id: invoice.invoice_id,
+          orderId,
+          amount,
+          qrText: invoice.qr_text,
+          qrImage: invoice.qr_image,
+          shortUrl: invoice.qPay_shortUrl,
+          urls: invoice.urls,
+          createdAt,
+        });
+
+        return {
+          invoiceId: invoice.invoice_id,
+          amount,
+          qrText: invoice.qr_text,
+          qrImage: invoice.qr_image,
+          shortUrl: invoice.qPay_shortUrl,
+          urls: invoice.urls,
+        };
+      });
 }, dieOnDatabaseError);
 
 export const checkQPayInvoices = Effect.fn("checkQPayInvoices")(function* checkQPayInvoices(

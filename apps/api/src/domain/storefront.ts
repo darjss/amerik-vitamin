@@ -1,4 +1,5 @@
 import {
+  InsufficientStock,
   InvalidOrder,
   newId,
   OrderEventId,
@@ -16,7 +17,11 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import type * as Redacted from "effect/Redacted";
 
-import { createPaymentLinkInTx, resolvePaymentLink } from "../http/payment-links";
+import {
+  createPaymentLinkInTx,
+  createTrackingToken,
+  resolvePaymentLink,
+} from "../http/payment-links";
 import { createQPayInvoice } from "../providers/qpay";
 import { sold30ByProduct, sold30Since, sold30Subquery } from "./sold30";
 import { loadStoreConfig } from "./store";
@@ -313,30 +318,45 @@ export const placeStoreOrder = Effect.fn("placeStoreOrder")(function* placeStore
   const productIds = input.lines.map((line) => line.productId);
 
   const found = yield* db
-    .select({ id: products.id, price: products.price })
+    .select({
+      id: products.id,
+      price: products.price,
+      nameMn: products.nameMn,
+      stock: products.stock,
+    })
     .from(products)
     .where(
       and(inArray(products.id, productIds), eq(products.active, true), isNull(products.archivedAt)),
     );
 
-  const priceById = new Map(found.map((row) => [row.id, row.price]));
+  const productById = new Map(found.map((row) => [row.id, row]));
 
   const pricedLines = yield* Effect.forEach(input.lines, (line) => {
-    const basePrice = priceById.get(line.productId);
+    const row = productById.get(line.productId);
 
-    return basePrice === undefined
-      ? Effect.fail(new ProductUnavailable({ productId: line.productId }))
-      : Effect.succeed({
-          productId: line.productId,
-          quantity: line.quantity,
-          basePrice,
-          unitPrice: bundleUnitPrice(
-            basePrice,
-            line.quantity,
-            config.bundle2DiscountPct,
-            config.bundle3DiscountPct,
-          ),
-        });
+    return row === undefined
+      ? Effect.fail<ProductUnavailable | InsufficientStock>(
+          new ProductUnavailable({ productId: line.productId }),
+        )
+      : row.stock !== null && (row.stock <= 0 || row.stock < line.quantity)
+        ? Effect.fail<ProductUnavailable | InsufficientStock>(
+            new InsufficientStock({
+              productId: line.productId,
+              nameMn: row.nameMn,
+              available: Math.max(0, row.stock),
+            }),
+          )
+        : Effect.succeed({
+            productId: line.productId,
+            quantity: line.quantity,
+            basePrice: row.price,
+            unitPrice: bundleUnitPrice(
+              row.price,
+              line.quantity,
+              config.bundle2DiscountPct,
+              config.bundle3DiscountPct,
+            ),
+          });
   });
 
   const deliveryFee = input.fulfillment === "pickup" ? 0 : config.deliveryFee;
@@ -401,6 +421,8 @@ export const placeStoreOrder = Effect.fn("placeStoreOrder")(function* placeStore
     Effect.catchTag("OrderNotFound", Effect.die),
   );
 
+  const tracking = yield* createTrackingToken(orderId, paymentSecret);
+
   return {
     orderId,
     number: order.number,
@@ -408,6 +430,7 @@ export const placeStoreOrder = Effect.fn("placeStoreOrder")(function* placeStore
     deliveryFee,
     discountTotal,
     paymentCode: link.code,
+    trackingToken: tracking.token,
     expiresAt: link.expiresAt?.toISOString() ?? null,
   };
 }, transaction);
