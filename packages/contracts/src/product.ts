@@ -86,6 +86,7 @@ export const ProductDetail = Schema.Struct({
   nameMn: Schema.String,
   brand: Schema.String,
   category: Schema.String,
+  categorySlug: Schema.String,
   potency: Schema.NullOr(Schema.String),
   count: Schema.Int,
   form: ProductForm,
@@ -93,6 +94,8 @@ export const ProductDetail = Schema.Struct({
   base: Schema.NullOr(Schema.String),
   price: Schema.Int,
   stock: Schema.NullOr(Schema.Int),
+  weightGrams: Schema.NullOr(Schema.Int),
+  asin: Schema.NullOr(Schema.String),
   gtin: Schema.NullOr(Schema.String),
   images: Schema.Array(Schema.String),
   description: Schema.NullOr(Schema.String),
@@ -100,7 +103,9 @@ export const ProductDetail = Schema.Struct({
   servingSize: Schema.NullOr(Schema.Int),
   servings: Schema.NullOr(Schema.Int),
   dailyUnits: Schema.NullOr(Schema.Int),
+  active: Schema.Boolean,
   archivedAt: Schema.NullOr(Schema.Date),
+  twinProductIds: Schema.Array(ProductId),
   sold30: Schema.Int,
   moves: Schema.Array(StockMove),
 });
@@ -231,3 +236,28 @@ export const NewProduct = Schema.Struct({
 });
 
 export type NewProduct = typeof NewProduct.Type;
+
+export const UpdateProduct = Schema.Struct({
+  productId: ProductId,
+  name: Trimmed,
+  nameMn: Trimmed,
+  brand: Trimmed,
+  category: Trimmed,
+  potency: Schema.NullOr(Schema.String),
+  count: Schema.Int.check(Schema.isGreaterThan(0)),
+  form: ProductForm,
+  flavor: Schema.NullOr(Schema.String),
+  base: Schema.NullOr(Schema.String),
+  description: Schema.NullOr(Schema.String),
+  images: Schema.Array(Schema.String),
+  weightGrams: Schema.NullOr(Schema.Int.check(Schema.isGreaterThan(0))),
+  gtin: Schema.NullOr(Schema.String),
+  asin: Schema.NullOr(Schema.String),
+  servingSize: Schema.NullOr(Schema.Int),
+  servings: Schema.NullOr(Schema.Int),
+  dailyUnits: Schema.NullOr(Schema.Int),
+  active: Schema.Boolean,
+  twinProductIds: Schema.optional(Schema.Array(ProductId)),
+});
+
+export type UpdateProduct = typeof UpdateProduct.Type;

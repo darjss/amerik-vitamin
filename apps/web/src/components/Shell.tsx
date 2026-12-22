@@ -2,18 +2,23 @@ import type { Role } from "@amerik/contracts";
 import { ApiClient, RuntimeContext } from "@amerik/sdk";
 import { useLocation } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
+import { createContext, createSignal, For, onSettled, Show, useContext } from "solid-js";
+import BellIcon from "~icons/ph/bell";
+import BellFillIcon from "~icons/ph/bell-fill";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
-import { createContext, createSignal, For, onSettled, Show, useContext } from "solid-js";
 import CheckIcon from "~icons/ph/check-bold";
 import ChartLineUpIcon from "~icons/ph/chart-line-up";
 import ChartLineUpFillIcon from "~icons/ph/chart-line-up-fill";
 import ClipboardListIcon from "~icons/ph/clipboard-text";
 import ClipboardListFillIcon from "~icons/ph/clipboard-text-fill";
+import FoldersIcon from "~icons/ph/folders";
+import FoldersFillIcon from "~icons/ph/folders-fill";
 import HouseIcon from "~icons/ph/house";
 import HouseFillIcon from "~icons/ph/house-fill";
 import ListChecksIcon from "~icons/ph/list-checks";
 import ListChecksFillIcon from "~icons/ph/list-checks-fill";
+import ListIcon from "~icons/ph/list-bold";
 import PackageIcon from "~icons/ph/package";
 import PackageFillIcon from "~icons/ph/package-fill";
 import PaletteIcon from "~icons/ph/palette";
@@ -21,6 +26,8 @@ import PillIcon from "~icons/ph/pill";
 import PillFillIcon from "~icons/ph/pill-fill";
 import TruckIcon from "~icons/ph/truck";
 import TruckFillIcon from "~icons/ph/truck-fill";
+import UsersIcon from "~icons/ph/users";
+import UsersFillIcon from "~icons/ph/users-fill";
 import XIcon from "~icons/ph/x-bold";
 
 import { cx } from "../lib/styles";
@@ -57,6 +64,9 @@ const QUICK_ITEMS: ReadonlyArray<{
     Active: ChartLineUpFillIcon,
     ownerOnly: true,
   },
+  { href: "/customers", label: "Харилцагч", Icon: UsersIcon, Active: UsersFillIcon },
+  { href: "/catalog", label: "Брэнд · Ангилал", Icon: FoldersIcon, Active: FoldersFillIcon },
+  { href: "/waitlist", label: "Хүлээлэг", Icon: BellIcon, Active: BellFillIcon },
 ];
 
 const RoleContext = createContext<() => Role>(() => "packer");
@@ -126,6 +136,55 @@ export function StyleButton() {
     >
       <PaletteIcon class="size-[19px]" />
     </button>
+  );
+}
+
+const MenuContext = createContext<() => void>(() => {});
+
+function MobileMenuButton() {
+  const openMenu = useContext(MenuContext);
+
+  return (
+    <button
+      type="button"
+      class="btn btn-ghost btn-icon btn-sm btn-round flex-none lg:hidden"
+      aria-label="Цэс"
+      onClick={() => openMenu()}
+    >
+      <ListIcon class="size-[19px]" />
+    </button>
+  );
+}
+
+function MobileMenuDrawer(props: { open: boolean; onClose: () => void }) {
+  const location = useLocation();
+  const isOwner = useIsOwner();
+  const quickItems = () => QUICK_ITEMS.filter((item) => !item.ownerOnly || isOwner());
+
+  return (
+    <Drawer open={props.open} title="Цэс" side="right" onClose={props.onClose}>
+      <nav class="card divide overflow-hidden" aria-label="Нэмэлт цэс">
+        <For each={quickItems()}>
+          {(item) => {
+            const active = () => isCurrent(location.pathname, item.href);
+
+            return (
+              <a
+                href={item.href}
+                onClick={() => props.onClose()}
+                class="flex items-center gap-3 px-4 py-3 text-[15px] font-medium hover:bg-sunk/60"
+                aria-current={active() ? "page" : undefined}
+              >
+                <Show when={active()} fallback={<item.Icon class="size-[20px] text-ink-2" />}>
+                  <item.Active class="size-[20px] text-accent-text" />
+                </Show>
+                <span>{item.label}</span>
+              </a>
+            );
+          }}
+        </For>
+      </nav>
+    </Drawer>
   );
 }
 
@@ -217,6 +276,7 @@ export function BottomTabBar() {
 export function AppShell(props: { children: JSX.Element }) {
   const runtime = useContext(RuntimeContext);
   const [role, setRole] = createSignal<Role>("packer");
+  const [menuOpen, setMenuOpen] = createSignal(false);
 
   onSettled(() => {
     const fiber = runtime.runFork(
@@ -233,14 +293,17 @@ export function AppShell(props: { children: JSX.Element }) {
 
   return (
     <RoleContext value={role}>
-      <div class="min-h-dvh">
-        <Sidebar />
-        <main class="min-w-0 px-3 pt-0 pb-[calc(env(safe-area-inset-bottom)+5.75rem)] lg:ml-[236px] lg:px-8 lg:pt-7 lg:pb-12">
-          {props.children}
-        </main>
-        <BottomTabBar />
-        <StylePicker />
-      </div>
+      <MenuContext value={() => setMenuOpen(true)}>
+        <div class="min-h-dvh">
+          <Sidebar />
+          <main class="min-w-0 px-3 pt-0 pb-[calc(env(safe-area-inset-bottom)+5.75rem)] lg:ml-[236px] lg:px-8 lg:pt-7 lg:pb-12">
+            {props.children}
+          </main>
+          <BottomTabBar />
+          <MobileMenuDrawer open={menuOpen()} onClose={() => setMenuOpen(false)} />
+          <StylePicker />
+        </div>
+      </MenuContext>
     </RoleContext>
   );
 }
@@ -278,6 +341,7 @@ export function PageHead(props: {
         </div>
         {props.action}
         <StyleButton />
+        <MobileMenuButton />
       </div>
       {props.children}
     </header>

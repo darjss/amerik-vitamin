@@ -10,6 +10,7 @@ import CaretRightIcon from "~icons/ph/caret-right-bold";
 import CopyIcon from "~icons/ph/copy-bold";
 import HashIcon from "~icons/ph/hash";
 import PackageIcon from "~icons/ph/package";
+import PencilIcon from "~icons/ph/pencil-simple";
 import BagIcon from "~icons/ph/shopping-bag-open";
 import TagIcon from "~icons/ph/tag";
 
@@ -30,6 +31,7 @@ import {
   sheetRow,
 } from "../../components/Ui";
 import type { Icon } from "../../components/Ui";
+import { EditProductSheet } from "../../features/products/EditProductSheet";
 import {
   FactsTable,
   NumberSheet,
@@ -41,7 +43,7 @@ import type { StockMode } from "../../features/products/ProductsView";
 import { button, cx } from "../../lib/styles";
 import { copyText, formText, reasonText } from "../../lib/words";
 
-type SheetKind = StockMode | "price" | "menu";
+type SheetKind = StockMode | "price" | "menu" | "edit";
 
 export default function ProductPage() {
   const params = useParams();
@@ -62,6 +64,9 @@ export default function ProductPage() {
 
     return runEffect(ApiClient.use((api) => api.getProduct({ productId: id })));
   });
+
+  const options = createMemo(() => runEffect(ApiClient.use((api) => api.catalogOptions())));
+  const allProducts = createMemo(() => runEffect(ApiClient.use((api) => api.listProducts())));
 
   const now = createMemo(() => runEffect(DateTime.nowAsDate));
   const [sheet, setSheet] = createSignal<SheetKind>();
@@ -96,7 +101,7 @@ export default function ProductPage() {
               <Gallery product={product()} />
               <Heading product={product()} />
               <StockPanel product={product()} isOwner={isOwner()} onOpen={open} />
-              <Facts product={product()} />
+              <Facts product={product()} isOwner={isOwner()} onEdit={() => open("edit")} />
               <Show when={product().label}>{(label) => <Label label={label()} />}</Show>
               <Show when={product().description}>
                 {(description) => <Description text={description()} />}
@@ -145,9 +150,25 @@ export default function ProductPage() {
               busy={busy()}
               failed={failed()}
               onClose={close}
+              onEdit={() => open("edit")}
               onArchive={(archived) =>
                 void write(
                   ApiClient.use((api) => api.archiveProduct({ productId: productId(), archived })),
+                  close,
+                )
+              }
+            />
+            <EditProductSheet
+              open={sheet() === "edit"}
+              product={product()}
+              options={options()}
+              allProducts={allProducts()}
+              busy={busy()}
+              failed={failed()}
+              onClose={close}
+              onSave={(input) =>
+                void write(
+                  ApiClient.use((api) => api.updateProduct(input)),
                   close,
                 )
               }
@@ -345,10 +366,18 @@ const facts = (product: ProductDetail) =>
     ["Бар код", product.gtin],
   ].flatMap(([label, value]) => (value ? [{ label, value }] : []));
 
-function Facts(props: { product: ProductDetail }) {
+function Facts(props: { product: ProductDetail; isOwner: boolean; onEdit: () => void }) {
   return (
     <section>
-      <h2 class="label mb-1.5 px-1">Мэдээлэл</h2>
+      <div class="mb-1.5 flex items-center justify-between px-1">
+        <h2 class="label">Мэдээлэл</h2>
+        <Show when={props.isOwner}>
+          <button type="button" class="btn btn-quiet btn-sm" onClick={() => props.onEdit()}>
+            <PencilIcon class="size-4" />
+            Засах
+          </button>
+        </Show>
+      </div>
       <dl class="card divide overflow-hidden">
         <For each={facts(props.product)} keyed={(fact) => fact.label}>
           {(fact) => (
@@ -479,6 +508,7 @@ function MenuSheet(props: {
   busy: boolean;
   failed: string | undefined;
   onClose: () => void;
+  onEdit: () => void;
   onArchive: (archived: boolean) => void;
 }) {
   return (
@@ -494,6 +524,12 @@ function MenuSheet(props: {
       }
       onClose={props.onClose}
     >
+      <div class="card mb-3 overflow-hidden">
+        <button type="button" disabled={props.busy} onClick={() => props.onEdit()} class={sheetRow}>
+          <PencilIcon class="size-5" />
+          Засах
+        </button>
+      </div>
       <Show
         when={props.product.archivedAt === null}
         fallback={

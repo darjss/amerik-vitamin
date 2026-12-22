@@ -254,7 +254,10 @@ function KhanPanel(props: {
                   <div class="num flex flex-wrap items-center gap-2">
                     <b class="text-[18px] font-bold text-ok">{money(credit().amount)}</b>
                     <span class="pill">{credit().account}</span>
-                    <span class="text-[13px] text-ink-3">{clock.format(credit().happenedAt)}</span>
+                    <span class="text-[13px] text-ink-3">
+                      {clock.format(credit().happenedAt)} (ирсэн:{" "}
+                      {clock.format(credit().receivedAt)})
+                    </span>
                   </div>
                   <div class="mt-0.5 text-[14px] font-medium text-ink">
                     {credit().senderName ?? "Нэргүй илгээгч"}
