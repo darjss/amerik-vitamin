@@ -4,7 +4,14 @@ import { createAPIHandler } from "filesystem-routing/api";
 
 const api = createAPIHandler(routes);
 
-const PRIVATE_PREFIXES = ["/checkout", "/pay/", "/order/", "/_server", "/rpc"] as const;
+const PRIVATE_PREFIXES = [
+  "/_internal/",
+  "/checkout",
+  "/pay/",
+  "/order/",
+  "/_server",
+  "/rpc",
+] as const;
 
 const isPrivatePath = (pathname: string) =>
   PRIVATE_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(prefix)) ||
@@ -49,7 +56,7 @@ const applyHeaders = (request: Request, response: Response, durationMs: number) 
     : shouldEdgeCache
       ? (headers.set(
           "Cache-Control",
-          "public, max-age=30, s-maxage=3600, stale-while-revalidate=86400",
+          "public, max-age=30, s-maxage=604800, stale-while-revalidate=2592000",
         ),
         headers.set("Cache-Tag", cacheTagFor(url.pathname)))
       : undefined;

@@ -1,18 +1,16 @@
 import { Api } from "@amerik/contracts";
 import { Database } from "@amerik/db";
 import * as Cloudflare from "@alchemy.run/cloudflare";
-import * as Alchemy from "alchemy";
 import { RuntimeContext } from "alchemy";
-import * as Output from "alchemy/Output";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import * as RpcSerialization from "effect/rpc/RpcSerialization";
 import * as RpcServer from "effect/rpc/RpcServer";
 
+import { managedSecret, storeCachePurgeSecret, storePublicUrl } from "../infra/cache-purge";
 import { Postgres } from "../infra/database";
 import { apiDevPort, apiDomain, apiOrigin } from "../infra/domain";
 import { ProductImages } from "../infra/images";
@@ -33,20 +31,13 @@ import { qpayConfig, qpayLayer, sweepQPayInvoices } from "./providers/qpay";
 import { tuConfig, tuLayer } from "./providers/tu-delivery";
 import { ApiWorker } from "./worker";
 
-const managedSecret = (envKey: string, randomKey: string) =>
-  Config.Redacted(envKey).pipe(
-    Config.option,
-    Effect.orDie,
-    Effect.flatMap(
-      Option.match({
-        onSome: (secret) => Effect.succeed(Output.asOutput(secret)),
-        onNone: () => Alchemy.makeRandom(randomKey),
-      }),
-    ),
-  );
-
 const runtimeSecret = (envKey: string) =>
   globalThis.__ALCHEMY_RUNTIME__ ? Config.Redacted(envKey) : Effect.succeed(Redacted.make(""));
+
+const runtimeString = (envKey: string) =>
+  globalThis.__ALCHEMY_RUNTIME__
+    ? Config.String(envKey).pipe(Config.withDefault(""))
+    : Effect.succeed("");
 
 export default ApiWorker.make(
   Effect.gen(function* props() {
@@ -54,6 +45,8 @@ export default ApiWorker.make(
     const paymentLinkSecret = yield* managedSecret("PAYMENT_LINK_SECRET", "PaymentLinkSecret");
     const khanSmsSecret = yield* managedSecret("KHAN_SMS_SECRET", "KhanSmsSecret");
     const tuWebhookSecret = yield* managedSecret("TU_WEBHOOK_SECRET", "TuWebhookSecret");
+    const purgeSecret = yield* storeCachePurgeSecret;
+    const storeUrl = yield* storePublicUrl;
 
     return {
       compatibility: { date: "2026-09-08", flags: ["nodejs_compat"] },
@@ -69,6 +62,8 @@ export default ApiWorker.make(
         PAYMENT_LINK_SECRET: paymentLinkSecret,
         KHAN_SMS_SECRET: khanSmsSecret,
         TU_WEBHOOK_SECRET: tuWebhookSecret,
+        STORE_CACHE_PURGE_SECRET: purgeSecret,
+        STORE_PUBLIC_URL: storeUrl,
       },
       main: import.meta.url,
     };
@@ -81,7 +76,11 @@ export default ApiWorker.make(
     const bucket = yield* Cloudflare.R2.ReadWriteBucket(yield* ProductImages);
 
     const runtime = Layer.succeed(RuntimeContext, yield* Cloudflare.Worker);
-    const edgeCache = cloudflareEdgeCacheLayer(workerCache, workerContext, runtime);
+
+    const edgeCache = cloudflareEdgeCacheLayer(workerCache, workerContext, runtime, {
+      publicUrl: yield* runtimeString("STORE_PUBLIC_URL"),
+      secret: yield* runtimeSecret("STORE_CACHE_PURGE_SECRET"),
+    });
 
     const database = Layer.unwrap(Effect.map(hyperdrive.connectionString, Database.fromUrl)).pipe(
       Layer.provide(runtime),
