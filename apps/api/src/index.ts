@@ -59,6 +59,11 @@ export default ApiWorker.make(
       compatibility: { date: "2026-09-08", flags: ["nodejs_compat"] },
       dev: { port: apiDevPort, strictPort: true },
       domain,
+      observability: {
+        enabled: true,
+        logs: { enabled: true, invocationLogs: true },
+        traces: { enabled: true },
+      },
       placement: { region: "aws:ap-southeast-1" },
       env: {
         PAYMENT_LINK_SECRET: paymentLinkSecret,

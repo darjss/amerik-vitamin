@@ -1,7 +1,6 @@
 "use server";
 
 import type { ProductLabel, StoreConfigView, StoreProductDetail } from "@amerik/contracts";
-import { ApiClient } from "@amerik/sdk";
 import { money } from "@amerik/sdk/format";
 import { getRequestEvent } from "@solidjs/web";
 import type { Slot } from "@solidjs/web/frames/server";
@@ -9,7 +8,7 @@ import * as Exit from "effect/Exit";
 import * as Match from "effect/Match";
 import { For, Show } from "solid-js";
 
-import { runServerEffect, runServerExit } from "../api/server-rpc";
+import { fetchStoreProduct } from "../api/store-read";
 import { SeoHead } from "../components/SeoHead";
 import type { CartProductSeed } from "../lib/cart";
 import { toCartProductSeed } from "../lib/cart";
@@ -159,7 +158,7 @@ const applyResponseStatus = (status: number, location?: string) => {
 };
 
 export async function productDetailFrame(slug: string) {
-  const exit = await runServerExit(ApiClient.use((api) => api.getStoreProduct({ slug })));
+  const exit = await fetchStoreProduct(slug);
 
   return Exit.isFailure(exit)
     ? (() => {
@@ -175,7 +174,7 @@ export async function productDetailFrame(slug: string) {
         }),
         Match.tag("Product", async (data) => {
           const { product, twins, storeConfig } = data;
-          const beforeCutoff = await runServerEffect(isBeforeCutoffNow(storeConfig));
+          const beforeCutoff = isBeforeCutoffNow(storeConfig);
           const stockState = productStockState(product.stock);
           const outOfStock = stockState === "out";
 

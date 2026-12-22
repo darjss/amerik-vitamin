@@ -49,7 +49,7 @@ const applyHeaders = (request: Request, response: Response, durationMs: number) 
     : shouldEdgeCache
       ? (headers.set(
           "Cache-Control",
-          "public, max-age=30, s-maxage=300, stale-while-revalidate=3600",
+          "public, max-age=30, s-maxage=3600, stale-while-revalidate=86400",
         ),
         headers.set("Cache-Tag", cacheTagFor(url.pathname)))
       : undefined;

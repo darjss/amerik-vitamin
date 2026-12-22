@@ -6,6 +6,7 @@ import type { Slot } from "@solidjs/web/frames/server";
 import { For, Show } from "solid-js";
 
 import { runServerEffect } from "../api/server-rpc";
+import { fetchStoreCatalog } from "../api/store-read";
 import { SeoHead } from "../components/SeoHead";
 import { StaticFooter, StaticProductCard } from "./frame-helpers";
 import { isBeforeCutoffNow } from "./server-time";
@@ -69,9 +70,10 @@ const buildItemListJsonLd = (
 export async function catalogResultsFrame(input: CatalogResultsFrameInput) {
   const trimmed = input.searchQuery.trim();
 
-  const baseProducts = await runServerEffect(
-    ApiClient.use((api) => api.searchStoreProducts({ query: trimmed })),
-  );
+  const baseProducts =
+    trimmed.length === 0
+      ? (await fetchStoreCatalog()).products
+      : await runServerEffect(ApiClient.use((api) => api.searchStoreProducts({ query: trimmed })));
 
   const filteredProducts = filterProducts(
     baseProducts,
@@ -104,8 +106,8 @@ export async function catalogResultsFrame(input: CatalogResultsFrameInput) {
 }
 
 export async function catalogFrame(input: CatalogFrameInput) {
-  const catalog = await runServerEffect(ApiClient.use((api) => api.listStoreCatalog()));
-  const beforeCutoff = await runServerEffect(isBeforeCutoffNow(catalog.storeConfig));
+  const catalog = await fetchStoreCatalog();
+  const beforeCutoff = isBeforeCutoffNow(catalog.storeConfig);
 
   const filteredProducts = filterProducts(
     catalog.products,
