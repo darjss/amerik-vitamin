@@ -7,7 +7,6 @@ import {
   count,
   desc,
   eq,
-  gt,
   gte,
   inArray,
   isNotNull,
@@ -91,6 +90,8 @@ const lineViews = Effect.fn("lineViews")(function* lineViews(orderIds: ReadonlyA
 
 export const listOrders = Effect.fn("listOrders")(function* listOrders(input: ListOrders) {
   const db = yield* Database;
+  const pageLimit = Math.min(Math.max(input.limit ?? 100, 1), 500);
+  const pageOffset = Math.max(input.offset ?? 0, 0);
 
   const rows = yield* db
     .select(summary)
@@ -108,7 +109,8 @@ export const listOrders = Effect.fn("listOrders")(function* listOrders(input: Li
     )
     .groupBy(orders.id, customers.id)
     .orderBy(desc(orders.createdAt))
-    .limit(100)
+    .limit(pageLimit)
+    .offset(pageOffset)
     .pipe(dieOnDatabaseError);
 
   const lines = yield* lineViews(rows.map((row) => row.id));
@@ -206,7 +208,7 @@ export const home = Effect.fn("home")(function* home() {
     db
       .select({ amount: sum(payments.amount).mapWith(Number) })
       .from(payments)
-      .where(and(gte(payments.createdAt, today), gt(payments.amount, 0))),
+      .where(gte(payments.createdAt, today)),
 
     db
       .select({ total: orders.total, paid: sum(payments.amount).mapWith(Number) })

@@ -1,5 +1,6 @@
 import { Api } from "@amerik/contracts";
 import { Database } from "@amerik/db";
+import { enqueueDailyDigest } from "@amerik/ops";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { RuntimeContext } from "alchemy";
 import * as Config from "effect/Config";
@@ -22,11 +23,20 @@ import {
 } from "./http/edge-cache";
 import { apiRoutes } from "./http/routes";
 import { ApiHandlers, domainServices, HideDefectsLive } from "./http/rpc";
+import { cancelExpiredPrepayOrders, remindAbandonedCheckouts } from "./domain/orders";
 import { AuthenticatedLive, authSettings } from "./providers/auth";
 import { Drafts, ProductDraftWorkflow } from "./providers/drafts";
 import { checkIphoneHeartbeat } from "./providers/khan-sms";
 import { legacyMirrorEnabled, runLegacyOrderMirror } from "./providers/legacy-mirror";
-import { dispatchOutbox, telegramConfig, telegramLayer } from "./providers/outbox";
+import {
+  dispatchOutbox,
+  metaCapiConfig,
+  metaCapiLayer,
+  telegramConfig,
+  telegramLayer,
+  wesendConfig,
+  wesendLayer,
+} from "./providers/outbox";
 import { qpayConfig, qpayLayer, sweepQPayInvoices } from "./providers/qpay";
 import { tuConfig, tuLayer } from "./providers/tu-delivery";
 import { ApiWorker } from "./worker";
@@ -102,6 +112,8 @@ export default ApiWorker.make(
       database,
       qpayLayer(yield* qpayConfig, `${yield* apiOrigin}/qpay/callback`),
       telegramLayer(yield* telegramConfig),
+      wesendLayer(yield* wesendConfig),
+      metaCapiLayer(yield* metaCapiConfig),
       tuLayer(tu),
     );
 
@@ -118,9 +130,24 @@ export default ApiWorker.make(
         [
           sweepQPayInvoices().pipe(Effect.provide(services), logFailure("qpay sweep")),
           checkIphoneHeartbeat().pipe(Effect.provide(services), logFailure("iphone heartbeat")),
-          dispatch,
+          remindAbandonedCheckouts().pipe(
+            Effect.provide(services),
+            logFailure("abandoned checkout reminder"),
+          ),
+          cancelExpiredPrepayOrders().pipe(
+            Effect.provide(services),
+            logFailure("expired prepay auto-cancel"),
+          ),
         ],
         { discard: true },
+      ).pipe(Effect.andThen(dispatch)),
+    );
+
+    yield* Cloudflare.Workers.cron("0 0 * * *", () =>
+      enqueueDailyDigest().pipe(
+        Effect.provide(services),
+        logFailure("daily digest"),
+        Effect.andThen(dispatch),
       ),
     );
 

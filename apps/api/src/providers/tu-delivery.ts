@@ -388,13 +388,32 @@ const shipDispatch = Effect.fn("tu.shipDispatch")(function* shipDispatch(
   dispatch: typeof deliveryDispatches.$inferSelect,
   actor: string,
 ) {
+  const db = yield* Database;
   const { id: orderId, number: orderNumber } = order;
   const { zone, externalId, fingerprint } = dispatch;
+
+  const [customer] =
+    order.customerId === null
+      ? []
+      : yield* db
+          .select({ phone: customers.phone })
+          .from(customers)
+          .where(eq(customers.id, order.customerId))
+          .limit(1);
+
   yield* deductOrderStockOnce(order, actor);
   yield* setStatus(orderId, "shipped", actor);
   yield* notify("order_dispatched", `TU Delivery-д өглөө #${orderNumber} (${zone})`, {
     idempotencyKey: `order_dispatched:${orderId}:${fingerprint}`,
-    payload: { orderId, orderNumber, provider: "tu_delivery", zone, externalId, getMoney: 0 },
+    payload: {
+      orderId,
+      orderNumber,
+      phone: customer?.phone ?? null,
+      provider: "tu_delivery",
+      zone,
+      externalId,
+      getMoney: 0,
+    },
   });
 });
 

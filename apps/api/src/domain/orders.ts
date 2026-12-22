@@ -21,16 +21,26 @@ import type {
   ProductId,
   RecordPayment,
 } from "@amerik/contracts";
-import { customerByPhone, Database, moveStock, notify, schema, transaction } from "@amerik/db";
-import { and, eq, inArray, isNull, like, sum } from "drizzle-orm";
+import {
+  customerByPhone,
+  Database,
+  dieOnDatabaseError,
+  moveStock,
+  notify,
+  schema,
+  transaction,
+} from "@amerik/db";
+import { and, asc, eq, gt, inArray, isNotNull, isNull, like, lte, sum } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
 import { findManualCredit } from "./khan-credit";
+import { loadStoreConfig } from "./store";
 import * as Option from "effect/Option";
 import { tugrik } from "../providers/outbox";
 
 const {
+  customers,
   deliveryDispatches,
   legacyOrderLines,
   khanBankCredits,
@@ -40,6 +50,10 @@ const {
   payments,
   products,
 } = schema;
+
+const ABANDONED_REMINDER_MINUTES = 30;
+
+const PREPAY_CANCEL_HOURS = 72;
 
 const SELF_SERVE = new Set<OrderSource>(["messenger_bot", "web", "brand_site"]);
 
@@ -299,7 +313,15 @@ export const placeOrder = Effect.fn("placeOrder")(function* placeOrder(
     Effect.when(Effect.succeed(input.terms === "cod" && WEB_PREPAY_ONLY.has(input.source))),
   );
   const lines = yield* priceLines(input.lines, new Map());
-  const total = totalOf(lines, input.deliveryFee);
+  const isPickupOrStore = input.fulfillment === "pickup" || input.fulfillment === "in_store";
+
+  const deliveryFee = isPickupOrStore
+    ? 0
+    : SELF_SERVE.has(input.source)
+      ? (yield* loadStoreConfig()).deliveryFee
+      : input.deliveryFee;
+
+  const total = totalOf(lines, deliveryFee);
 
   const customerId =
     input.phone === undefined
@@ -319,7 +341,7 @@ export const placeOrder = Effect.fn("placeOrder")(function* placeOrder(
       fulfillment: input.fulfillment,
       address: input.address,
       notes: input.notes,
-      deliveryFee: input.deliveryFee,
+      deliveryFee,
       total,
       createdAt: yield* now,
     })
@@ -506,6 +528,7 @@ export const markShipped = Effect.fn("markShipped")(function* markShipped(
   orderId: OrderId,
   actor: string,
 ) {
+  const db = yield* Database;
   const order = yield* lockOrder(orderId);
   yield* ensureMutable(order);
   yield* Effect.fail(new WrongOrderStatus({ orderId, status: order.status })).pipe(
@@ -514,6 +537,29 @@ export const markShipped = Effect.fn("markShipped")(function* markShipped(
   yield* requirePackingLines(orderId);
   yield* deductOrderStockOnce(order, actor);
   yield* setStatus(orderId, "shipped", actor);
+
+  const [customer] =
+    order.customerId === null
+      ? []
+      : yield* db
+          .select({ phone: customers.phone })
+          .from(customers)
+          .where(eq(customers.id, order.customerId))
+          .limit(1);
+
+  yield* notify(
+    "order_dispatched",
+    `Amerik Vitamin: Zahialga #${order.number} hurgeltend garlaa.`,
+    {
+      idempotencyKey: `order_dispatched:${orderId}`,
+      payload: {
+        orderId,
+        orderNumber: order.number,
+        phone: customer?.phone ?? null,
+        provider: "manual",
+      },
+    },
+  );
 }, transaction);
 
 export const markDelivered = Effect.fn("markDelivered")(function* markDelivered(
@@ -540,3 +586,96 @@ export const cancelOrder = Effect.fn("cancelOrder")(function* cancelOrder(
   );
   yield* setStatus(orderId, "cancelled", actor);
 }, transaction);
+
+export const remindAbandonedCheckouts = Effect.fn("orders.remindAbandonedCheckouts")(
+  function* remindAbandonedCheckouts() {
+    const db = yield* Database;
+    const current = yield* DateTime.now;
+
+    const remindBefore = DateTime.toDateUtc(
+      DateTime.subtract(current, { minutes: ABANDONED_REMINDER_MINUTES }),
+    );
+
+    const expireAfter = DateTime.toDateUtc(
+      DateTime.subtract(current, { hours: PREPAY_CANCEL_HOURS }),
+    );
+
+    const candidates = yield* db
+      .select({
+        id: orders.id,
+        number: orders.number,
+        total: orders.total,
+        phone: customers.phone,
+      })
+      .from(orders)
+      .innerJoin(customers, eq(customers.id, orders.customerId))
+      .where(
+        and(
+          eq(orders.status, "new"),
+          eq(orders.terms, "prepay"),
+          isNotNull(customers.phone),
+          lte(orders.createdAt, remindBefore),
+          gt(orders.createdAt, expireAfter),
+        ),
+      )
+      .orderBy(asc(orders.createdAt))
+      .limit(50);
+
+    yield* Effect.forEach(
+      candidates,
+      (order) =>
+        Effect.gen(function* maybeRemind() {
+          const paid = yield* paidSum(order.id);
+          yield* notify(
+            "abandoned_pay_reminder",
+            `Amerik Vitamin: Zahialga #${order.number} (${tugrik(order.total)}) tulbur huleej baina.`,
+            {
+              idempotencyKey: `abandoned_pay_reminder:${order.id}`,
+              payload: {
+                orderId: order.id,
+                orderNumber: order.number,
+                phone: order.phone,
+                total: order.total,
+              },
+            },
+          ).pipe(Effect.when(Effect.succeed(paid === 0)));
+        }),
+      { discard: true },
+    );
+  },
+  dieOnDatabaseError,
+);
+
+export const cancelExpiredPrepayOrders = Effect.fn("orders.cancelExpiredPrepayOrders")(
+  function* cancelExpiredPrepayOrders() {
+    const db = yield* Database;
+    const current = yield* DateTime.now;
+    const cutoff = DateTime.toDateUtc(DateTime.subtract(current, { hours: PREPAY_CANCEL_HOURS }));
+
+    const expired = yield* db
+      .select({ id: orders.id })
+      .from(orders)
+      .where(
+        and(eq(orders.status, "new"), eq(orders.terms, "prepay"), lte(orders.createdAt, cutoff)),
+      )
+      .orderBy(asc(orders.createdAt))
+      .limit(50);
+
+    yield* Effect.forEach(
+      expired,
+      (order) =>
+        Effect.gen(function* maybeCancel() {
+          const paid = yield* paidSum(order.id);
+          yield* cancelOrder(order.id, "system:auto-cancel").pipe(
+            Effect.when(Effect.succeed(paid === 0)),
+            Effect.catchTags({
+              OrderNotFound: () => Effect.void,
+              WrongOrderStatus: () => Effect.void,
+            }),
+          );
+        }),
+      { discard: true },
+    );
+  },
+  dieOnDatabaseError,
+);
