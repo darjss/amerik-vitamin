@@ -18,7 +18,7 @@ My mom imports supplements from the US and sells them in Mongolia. NatureBell. M
 
 She does all of it from one phone.
 
-Every reply on Messenger, she types herself. Every price, she quotes from memory. Every bank transfer, she checks against a screenshot a customer sent. Every delivery, she arranges. Every post, she makes by hand: a collage of product photos with prices drawn on them, a caption that says `Amerikaas irsen vitamin zarj bna. Utas 99993950. hurgelt 5000`, and an $8 boost.
+Every reply on Messenger, she types herself. Every price, she quotes from memory. Every bank transfer, she checks against a screenshot a customer sent. Every delivery, she arranges. Every post, she makes by hand: a collage of product photos with prices drawn on them, a caption that says `Amerikaas irsen vitamin zarj bna. Utas 99993950. hurgelt 7000`, and an $8 boost.
 
 That collage looks like it was made in 2014 and it **outsells every pretty thing we've ever designed.** Remember that. It's going to come back.
 
@@ -146,7 +146,7 @@ Meta wouldn't publish my Flue bot. My coworker said Zernio. Zernio carries it no
 - Live prices. Live stock. **Expiry dates** (113 conversations in the export asked about expiry, the customers are telling us something).
 - Code handles every tap, every order, every payment. The model answers questions. **The model never moves money.**
 - Bot orders go through the exact same order function as mom's dashboard. **Every chat sale lands in the database.** This single fact fixes more of the business than any UI ever will.
-- Bot orders are prepay: QPay or transfer before anything gets packed.
+- Bot orders default to cash on delivery (`COD`, shipped via local `/courier`, never TU), with optional Khan transfer before packing. Website orders are 100% prepay only (QPay or Khan transfer) and ship via TU Delivery (`getMoney: 0`).
 - Hard stuff gets handed to a human: a Telegram ping, one tap to take over, and the bot shuts up. She answers in the page inbox like she always has. One more tap gives the chat back. No timers. The bot never wakes up mid-conversation on its own.
 - It pilots on the small NatureBell + Micro Ingredients page first. Two brands, small catalog, fewer ways to embarrass us.
 
@@ -274,7 +274,7 @@ Mom's ugly collage beat them. Here's why, and this is law now:
 mom's collage                     the pretty stuff
 ───────────────────────────       ───────────────────────────
 price visible, every product      no price
-"Utas 99993950, hurgelt 5000"     no way to buy, or links to a website
+"Utas 99993950, hurgelt 7000"     no way to buy, or links to a website
                                   when customers buy in Messenger
 answers the buying question       answers "what is boron" (nobody asked)
 one name                          three names for one shop

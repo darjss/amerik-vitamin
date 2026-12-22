@@ -29,13 +29,15 @@ export const SELECT_ORDERS_SQL = `
   classified AS (
     SELECT
       o.*,
+      nullif(btrim(o.source), '') AS legacy_source,
       c.id AS customer_legacy_id,
+      CASE WHEN o.customer_phone::text ~ '^[0-9]{8}$' THEN o.customer_phone::text END AS customer_phone_normalized,
       coalesce(paid.paid_amount, 0) >= o.total AS is_paid,
       coalesce(l.priced AND l.amount = o.total, false) AS manual,
       coalesce(l.priced, false) AS lines_priced,
       coalesce(l.amount, 0) AS line_amount
     FROM public.ecom_vit_order o
-    JOIN public.ecom_vit_customer c ON c.phone = o.customer_phone
+    LEFT JOIN public.ecom_vit_customer c ON c.phone = o.customer_phone
     LEFT JOIN paid ON paid.order_id = o.id
     LEFT JOIN line_totals l ON l.order_id = o.id
     WHERE o.deleted_at IS NULL
@@ -44,17 +46,28 @@ export const SELECT_ORDERS_SQL = `
     id AS "legacyId",
     coalesce(nullif(btrim(order_number), ''), id::text) AS "legacyNumber",
     customer_legacy_id AS "customerLegacyId",
+    customer_phone_normalized AS "customerPhone",
     status AS "legacyStatus",
     CASE
       WHEN status = 'created' THEN 'cancelled'
-      WHEN status = 'pending' AND created_at < '2026-10-15' THEN 'delivered'
       WHEN status = 'pending' AND is_paid THEN 'paid'
       WHEN status = 'pending' THEN 'new'
       WHEN status IN ('shipped', 'delivered') THEN 'delivered'
       WHEN status IN ('cancelled', 'refunded') THEN 'cancelled'
     END AS status,
-    CASE WHEN manual THEN 'cod' ELSE 'prepay' END AS terms,
-    CASE WHEN manual THEN 'messenger_human' ELSE 'web' END AS source,
+    CASE
+      WHEN legacy_source IN ('messenger', 'admin') THEN 'cod'
+      WHEN legacy_source = 'web' THEN 'prepay'
+      WHEN manual THEN 'cod'
+      ELSE 'prepay'
+    END AS terms,
+    CASE
+      WHEN legacy_source = 'messenger' THEN 'messenger_bot'
+      WHEN legacy_source = 'admin' THEN 'messenger_human'
+      WHEN legacy_source = 'web' THEN 'web'
+      WHEN manual THEN 'messenger_human'
+      ELSE 'web'
+    END AS source,
     CASE
       WHEN delivery_provider IN ('tu-delivery', 'avidaa', 'self') THEN 'courier'
       WHEN delivery_provider = 'pick-up' THEN 'pickup'
@@ -111,7 +124,6 @@ export const SELECT_LINES_SQL = `
 export const LEGACY_ORDER_AGG_SQL = `
   SELECT count(*)::int AS rows, coalesce(sum(o.total), 0)::int AS amount
   FROM public.ecom_vit_order o
-  JOIN public.ecom_vit_customer c ON c.phone = o.customer_phone
   WHERE o.deleted_at IS NULL
 `;
 

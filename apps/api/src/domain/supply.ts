@@ -231,6 +231,12 @@ export const getBatch = Effect.fn("getBatch")(function* getBatch(batch: string) 
       received: supplierOrderLines.received,
       closedAt: supplierOrderLines.closedAt,
       unitCostCents: supplierOrderLines.unitCostCents,
+      expiryDate: supplierOrderLines.expiryDate,
+      quarantinedQty: supplierOrderLines.quarantinedQty,
+      landedCostTugrik: supplierOrderLines.landedCostTugrik,
+      fxRate: supplierOrders.fxRate,
+      shippingUsdCents: supplierOrders.shippingUsdCents,
+      weightGrams: products.weightGrams,
       ...shopProductColumns,
     })
     .from(supplierOrderLines)
@@ -246,14 +252,24 @@ export const getBatch = Effect.fn("getBatch")(function* getBatch(batch: string) 
     .pipe(dieOnDatabaseError);
 
   const grouped = Map.groupBy(lines, (line) => line.product?.id ?? line.asin).values();
+  const fxRate = lines.findLast((line) => line.fxRate !== null)?.fxRate ?? null;
+
+  const shippingUsdCents =
+    lines.findLast((line) => line.shippingUsdCents !== null)?.shippingUsdCents ?? null;
 
   return {
     from,
     to,
+    fxRate,
+    shippingUsdCents,
     products: [...grouped].map((group) => {
       const [first] = group;
       const { asin, title } = first;
       const cost = group.findLast((line) => line.unitCostCents !== null)?.unitCostCents ?? null;
+      const expiryDate = group.findLast((line) => line.expiryDate !== null)?.expiryDate ?? null;
+
+      const landedCostTugrik =
+        group.findLast((line) => line.landedCostTugrik !== null)?.landedCostTugrik ?? null;
 
       return {
         product: shopProduct(first),
@@ -264,6 +280,10 @@ export const getBatch = Effect.fn("getBatch")(function* getBatch(batch: string) 
         received: group.reduce((total, line) => total + line.received, 0),
         unitCostCents: cost,
         suggestedPrice: cost === null ? null : priceFromAmazon(cost),
+        weightGrams: first.product === null ? null : first.weightGrams,
+        expiryDate,
+        quarantinedQty: group.reduce((total, line) => total + line.quarantinedQty, 0),
+        landedCostTugrik,
       };
     }),
   };
@@ -276,12 +296,32 @@ export const receiveBatch = Effect.fn("receiveBatch")(function* receiveBatch(
   const db = yield* Database;
   const { from, to } = yield* findBatch(input.batch);
 
+  const [beforeProduct] = yield* db
+    .select({ stock: products.stock, weightGrams: products.weightGrams })
+    .from(products)
+    .where(eq(products.id, input.productId))
+    .for("update");
+
+  const nextWeightGrams = input.weightGrams ?? beforeProduct?.weightGrams ?? null;
+
+  yield* input.weightGrams === undefined
+    ? Effect.void
+    : db
+        .update(products)
+        .set({ weightGrams: input.weightGrams })
+        .where(eq(products.id, input.productId));
+
   const open = yield* db
     .select({
       orderId: supplierOrderLines.orderId,
       asin: supplierOrderLines.asin,
       qty: supplierOrderLines.qty,
       received: supplierOrderLines.received,
+      quarantinedQty: supplierOrderLines.quarantinedQty,
+      unitCostCents: supplierOrderLines.unitCostCents,
+      landedCostTugrik: supplierOrderLines.landedCostTugrik,
+      fxRate: supplierOrders.fxRate,
+      shippingUsdCents: supplierOrders.shippingUsdCents,
       day: supplierOrders.orderedOn,
     })
     .from(supplierOrderLines)
@@ -306,28 +346,129 @@ export const receiveBatch = Effect.fn("receiveBatch")(function* receiveBatch(
     ...open.filter((line) => line.day < from),
   ];
 
+  const quarantinedTotal = Math.min(input.received, input.quarantinedQty ?? 0);
+  const sellableReceived = input.received - quarantinedTotal;
+
   const updates: Array<{
     readonly orderId: SupplierOrderId;
     readonly asin: string;
     readonly received: number;
+    readonly quarantinedQty: number;
+    readonly take: number;
+    readonly unitCostCents: number | null;
+    readonly landedCostTugrik: number | null;
+    readonly fxRate: number | null;
+    readonly shippingUsdCents: number | null;
   }> = [];
 
   let remaining = input.received;
+  let remainingQuarantine = quarantinedTotal;
 
   for (const line of orderedOpen) {
     const take = Math.min(remaining, line.qty - line.received);
+    const takeQuarantine = Math.min(remainingQuarantine, take);
     remaining -= take;
+    remainingQuarantine -= takeQuarantine;
 
     const _pushed =
       take > 0
-        ? updates.push({ orderId: line.orderId, asin: line.asin, received: line.received + take })
+        ? updates.push({
+            orderId: line.orderId,
+            asin: line.asin,
+            received: line.received + take,
+            quarantinedQty: line.quarantinedQty + takeQuarantine,
+            take,
+            unitCostCents: line.unitCostCents,
+            landedCostTugrik: line.landedCostTugrik,
+            fxRate: input.fxRate ?? line.fxRate,
+            shippingUsdCents: input.shippingUsdCents ?? line.shippingUsdCents,
+          })
         : undefined;
   }
 
+  const orderIds = [...new Set(updates.map((update) => update.orderId))];
+
+  const orderUpdateSet: Partial<typeof supplierOrders.$inferInsert> = {};
+
+  const _setFxRate =
+    input.fxRate === undefined ? undefined : (orderUpdateSet.fxRate = input.fxRate);
+
+  const _setShipping =
+    input.shippingUsdCents === undefined
+      ? undefined
+      : (orderUpdateSet.shippingUsdCents = input.shippingUsdCents);
+
+  yield* Object.keys(orderUpdateSet).length === 0 || orderIds.length === 0
+    ? Effect.void
+    : db.update(supplierOrders).set(orderUpdateSet).where(inArray(supplierOrders.id, orderIds));
+
+  const siblingLines =
+    orderIds.length === 0
+      ? []
+      : yield* db
+          .select({
+            orderId: supplierOrderLines.orderId,
+            qty: supplierOrderLines.qty,
+            weightGrams: products.weightGrams,
+          })
+          .from(supplierOrderLines)
+          .leftJoin(products, eq(products.id, supplierOrderLines.productId))
+          .where(inArray(supplierOrderLines.orderId, orderIds));
+
+  const orderWeights = Map.groupBy(siblingLines, (line) => line.orderId);
+
+  const computeLandedCost = (update: (typeof updates)[number]) => {
+    const canCompute =
+      update.landedCostTugrik === null &&
+      update.unitCostCents !== null &&
+      update.fxRate !== null &&
+      update.fxRate > 0 &&
+      update.shippingUsdCents !== null;
+
+    const siblings = orderWeights.get(update.orderId) ?? [];
+    const allWeighted = siblings.length > 0 && siblings.every((s) => (s.weightGrams ?? 0) > 0);
+
+    const totalWeightGrams = siblings.reduce(
+      (sum, sibling) => sum + (sibling.weightGrams ?? 0) * sibling.qty,
+      0,
+    );
+
+    const shippingShareCents =
+      update.shippingUsdCents === 0
+        ? 0
+        : allWeighted && nextWeightGrams !== null && nextWeightGrams > 0 && totalWeightGrams > 0
+          ? ((update.shippingUsdCents ?? 0) * nextWeightGrams) / totalWeightGrams
+          : null;
+
+    const computed =
+      canCompute && shippingShareCents !== null
+        ? Math.round(
+            (((update.unitCostCents ?? 0) + shippingShareCents) / 100) * (update.fxRate ?? 0),
+          )
+        : null;
+
+    return computed !== null && computed > 0 ? computed : null;
+  };
+
+  let frozenLandedCost: number | null = null;
+
   for (const update of updates) {
+    const newlyFrozen = computeLandedCost(update);
+    frozenLandedCost = newlyFrozen ?? update.landedCostTugrik ?? frozenLandedCost;
+
+    const lineSet: Partial<typeof supplierOrderLines.$inferInsert> = {
+      received: update.received,
+      quarantinedQty: update.quarantinedQty,
+    };
+
+    const _setExpiry =
+      input.expiryDate === undefined ? undefined : (lineSet.expiryDate = input.expiryDate);
+
+    const _setLanded = newlyFrozen === null ? undefined : (lineSet.landedCostTugrik = newlyFrozen);
+
     yield* db
       .update(supplierOrderLines)
-      .set({ received: update.received })
+      .set(lineSet)
       .where(
         and(
           eq(supplierOrderLines.orderId, update.orderId),
@@ -336,22 +477,29 @@ export const receiveBatch = Effect.fn("receiveBatch")(function* receiveBatch(
       );
   }
 
-  const [beforeProduct] = yield* db
-    .select({ stock: products.stock })
-    .from(products)
-    .where(eq(products.id, input.productId))
-    .for("update");
+  yield* frozenLandedCost === null
+    ? Effect.void
+    : db.update(products).set({ cost: frozenLandedCost }).where(eq(products.id, input.productId));
 
-  const moved = yield* moveStock({
-    productId: input.productId,
-    change: input.received,
-    reason: "receipt",
-    note: `Amazon ${from}`,
-    actor,
-  });
+  const moved =
+    sellableReceived > 0
+      ? yield* moveStock({
+          productId: input.productId,
+          change: sellableReceived,
+          reason: "receipt",
+          note:
+            quarantinedTotal > 0
+              ? `Amazon ${from} (карантин ${quarantinedTotal})`
+              : `Amazon ${from}`,
+          actor,
+        })
+      : { stock: beforeProduct?.stock ?? null };
 
-  const nextStock = moved.stock ?? input.received;
-  yield* wakeRestockWaitlist(input.productId, beforeProduct?.stock ?? null, nextStock);
+  const nextStock = moved.stock ?? beforeProduct?.stock ?? 0;
+
+  yield* sellableReceived > 0
+    ? wakeRestockWaitlist(input.productId, beforeProduct?.stock ?? null, nextStock)
+    : Effect.void;
 
   return { received: input.received, stock: nextStock };
 }, transaction);

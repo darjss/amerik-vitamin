@@ -58,6 +58,10 @@ export const BatchProduct = Schema.Struct({
   received: Schema.Int,
   unitCostCents: Schema.NullOr(Schema.Int),
   suggestedPrice: Schema.NullOr(Schema.Int),
+  weightGrams: Schema.NullOr(Schema.Int),
+  expiryDate: Schema.NullOr(Day),
+  quarantinedQty: Schema.Int,
+  landedCostTugrik: Schema.NullOr(Schema.Int),
 });
 
 export type BatchProduct = typeof BatchProduct.Type;
@@ -65,6 +69,8 @@ export type BatchProduct = typeof BatchProduct.Type;
 export const BatchDetail = Schema.Struct({
   from: Day,
   to: Day,
+  fxRate: Schema.NullOr(Schema.Int),
+  shippingUsdCents: Schema.NullOr(Schema.Int),
   products: Schema.Array(BatchProduct),
 });
 
@@ -72,6 +78,11 @@ export const ReceiveBatch = Schema.Struct({
   productId: ProductId,
   batch: Day,
   received: Schema.Int.check(Schema.isGreaterThan(0)),
+  expiryDate: Schema.optional(Schema.NullOr(Day)),
+  quarantinedQty: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
+  weightGrams: Schema.optional(Schema.Int.check(Schema.isGreaterThan(0))),
+  fxRate: Schema.optional(Schema.Int.check(Schema.isGreaterThan(0))),
+  shippingUsdCents: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
 });
 
 export type ReceiveBatch = typeof ReceiveBatch.Type;

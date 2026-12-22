@@ -51,7 +51,8 @@ const LegacyCustomer = Schema.Struct({
 const LegacyOrder = Schema.Struct({
   legacyId: Schema.Int,
   legacyNumber: Schema.String,
-  customerLegacyId: Schema.Int,
+  customerLegacyId: Schema.NullOr(Schema.Int),
+  customerPhone: Schema.NullOr(Schema.String),
   legacyStatus: Schema.String,
   status: OrderStatus,
   terms: PaymentTerms,
@@ -116,13 +117,15 @@ const SELECT_ORDERS_SQL = `
   classified AS (
     SELECT
       o.*,
+      nullif(btrim(o.source), '') AS legacy_source,
       c.id AS customer_legacy_id,
+      CASE WHEN o.customer_phone::text ~ '^[0-9]{8}$' THEN o.customer_phone::text END AS customer_phone_normalized,
       coalesce(paid.paid_amount,0) >= o.total AS is_paid,
       coalesce(l.priced AND l.amount = o.total, false) AS manual,
       coalesce(l.priced, false) AS lines_priced,
       coalesce(l.amount, 0) AS line_amount
     FROM public.ecom_vit_order o
-    JOIN public.ecom_vit_customer c ON c.phone = o.customer_phone
+    LEFT JOIN public.ecom_vit_customer c ON c.phone = o.customer_phone
     LEFT JOIN paid ON paid.order_id = o.id
     LEFT JOIN line_totals l ON l.order_id = o.id
     WHERE o.deleted_at IS NULL
@@ -131,17 +134,28 @@ const SELECT_ORDERS_SQL = `
     id AS "legacyId",
     coalesce(nullif(btrim(order_number), ''), id::text) AS "legacyNumber",
     customer_legacy_id AS "customerLegacyId",
+    customer_phone_normalized AS "customerPhone",
     status AS "legacyStatus",
     CASE
       WHEN status = 'created' THEN 'cancelled'
-      WHEN status = 'pending' AND created_at < '2026-10-15' THEN 'delivered'
       WHEN status = 'pending' AND is_paid THEN 'paid'
       WHEN status = 'pending' THEN 'new'
       WHEN status IN ('shipped', 'delivered') THEN 'delivered'
       WHEN status IN ('cancelled', 'refunded') THEN 'cancelled'
     END AS status,
-    CASE WHEN manual THEN 'cod' ELSE 'prepay' END AS terms,
-    CASE WHEN manual THEN 'messenger_human' ELSE 'web' END AS source,
+    CASE
+      WHEN legacy_source IN ('messenger', 'admin') THEN 'cod'
+      WHEN legacy_source = 'web' THEN 'prepay'
+      WHEN manual THEN 'cod'
+      ELSE 'prepay'
+    END AS terms,
+    CASE
+      WHEN legacy_source = 'messenger' THEN 'messenger_bot'
+      WHEN legacy_source = 'admin' THEN 'messenger_human'
+      WHEN legacy_source = 'web' THEN 'web'
+      WHEN manual THEN 'messenger_human'
+      ELSE 'web'
+    END AS source,
     CASE
       WHEN delivery_provider IN ('tu-delivery', 'avidaa', 'self') THEN 'courier'
       WHEN delivery_provider = 'pick-up' THEN 'pickup'
@@ -261,6 +275,68 @@ const mirrorOrders = Effect.fn("LegacyMirror.mirrorOrders")(function* mirrorOrde
 ) {
   const db = yield* Database;
 
+  const orphanPhones = [
+    ...new Set(
+      legacyOrders.flatMap((row) =>
+        row.customerLegacyId === null && row.customerPhone !== null ? [row.customerPhone] : [],
+      ),
+    ),
+  ];
+
+  const existingByPhone =
+    orphanPhones.length === 0
+      ? []
+      : yield* db
+          .select({ id: customers.id, phone: customers.phone })
+          .from(customers)
+          .where(inArray(customers.phone, orphanPhones));
+
+  const customerByPhone = new Map<string, CustomerId>(
+    existingByPhone.flatMap((row) => (row.phone === null ? [] : [[row.phone, row.id] as const])),
+  );
+
+  const missingOrphans = orphanPhones.filter((phone) => !customerByPhone.has(phone));
+
+  const fallbackCustomers = yield* Effect.forEach(missingOrphans, (phone) => {
+    const sample = legacyOrders.find(
+      (row) => row.customerLegacyId === null && row.customerPhone === phone,
+    );
+
+    return newId(CustomerId).pipe(
+      Effect.map((id) => ({
+        id,
+        phone,
+        address: sample?.address ?? null,
+        legacyId: null,
+        createdAt: sample?.createdAt ?? new Date(0),
+      })),
+    );
+  });
+
+  yield* fallbackCustomers.length === 0
+    ? Effect.void
+    : db
+        .insert(customers)
+        .values(fallbackCustomers)
+        .onConflictDoNothing({ target: customers.phone });
+
+  const resolvedFallback =
+    fallbackCustomers.length === 0
+      ? []
+      : yield* db
+          .select({ id: customers.id, phone: customers.phone })
+          .from(customers)
+          .where(
+            inArray(
+              customers.phone,
+              fallbackCustomers.map((row) => row.phone),
+            ),
+          );
+
+  for (const row of resolvedFallback) {
+    const _set = row.phone === null ? undefined : customerByPhone.set(row.phone, row.id);
+  }
+
   const existing = yield* db
     .select({
       id: orders.id,
@@ -302,6 +378,7 @@ const mirrorOrders = Effect.fn("LegacyMirror.mirrorOrders")(function* mirrorOrde
     Effect.gen(function* prepare() {
       const {
         customerLegacyId,
+        customerPhone,
         legacyId,
         legacyNumber,
         createdAt,
@@ -310,9 +387,12 @@ const mirrorOrders = Effect.fn("LegacyMirror.mirrorOrders")(function* mirrorOrde
         ...rest
       } = row;
 
-      const customerId = yield* Effect.fromNullishOr(customerIds.get(customerLegacyId)).pipe(
-        Effect.orDie,
-      );
+      const customerId =
+        customerLegacyId !== null
+          ? (customerIds.get(customerLegacyId) ?? null)
+          : customerPhone !== null
+            ? (customerByPhone.get(customerPhone) ?? null)
+            : null;
 
       const current = known.get(legacyId);
       const fields = { ...rest, customerId };
