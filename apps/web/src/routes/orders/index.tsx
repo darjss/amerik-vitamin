@@ -34,7 +34,7 @@ import {
 } from "@amerik/sdk";
 
 import { Tile } from "../../components/Photos";
-import { PageHead } from "../../components/Shell";
+import { PageHead, useIsOwner } from "../../components/Shell";
 import { ListSkeleton } from "../../components/Skeletons";
 import { Drawer, EmptyState, Failed, Pill, Problem } from "../../components/Ui";
 import { HeldSteps, nextStep, payment, StepButton } from "../../features/orders/OrdersView";
@@ -229,6 +229,7 @@ function KhanPanel(props: {
   orders: ReadonlyArray<OrderSummary>;
   onAssigned: () => Promise<void>;
 }) {
+  const isOwner = useIsOwner();
   const [matching, setMatching] = createSignal<KhanCreditSummary>();
   const { write, busy, failed, setFailed } = createWrite();
 
@@ -263,17 +264,19 @@ function KhanPanel(props: {
                   </div>
                   <div class="truncate text-[13px] text-ink-2">{credit().description}</div>
                 </div>
-                <button
-                  type="button"
-                  class="btn btn-primary btn-sm flex-none"
-                  onClick={() => {
-                    setFailed(undefined);
-                    setMatching(credit());
-                  }}
-                >
-                  <LinkIcon class="size-4" />
-                  Захиалгатай холбох
-                </button>
+                <Show when={isOwner()}>
+                  <button
+                    type="button"
+                    class="btn btn-primary btn-sm flex-none"
+                    onClick={() => {
+                      setFailed(undefined);
+                      setMatching(credit());
+                    }}
+                  >
+                    <LinkIcon class="size-4" />
+                    Захиалгатай холбох
+                  </button>
+                </Show>
               </div>
             )}
           </For>

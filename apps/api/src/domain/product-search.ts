@@ -229,6 +229,41 @@ const VITAMIN_LETTER_MAP = new Map<string, string>(Object.entries(VITAMIN_LETTER
 
 const CODE_LETTER_MAP = new Map<string, string>(Object.entries(CODE_LETTERS));
 
+const CODE_PAIRS = [
+  ["d3", "д3"],
+  ["d2", "д2"],
+  ["d", "д"],
+  ["b12", "б12"],
+  ["b6", "б6"],
+  ["b1", "б1"],
+  ["b2", "б2"],
+  ["b3", "б3"],
+  ["b5", "б5"],
+  ["b7", "б7"],
+  ["b9", "б9"],
+  ["b", "б"],
+  ["k2", "к2"],
+  ["k", "к"],
+  ["c", "с"],
+  ["c", "ц"],
+] as const;
+
+const CODE_VARIANT_MAP = (() => {
+  const map = new Map<string, Array<string>>();
+
+  for (const [latin, cyrillic] of CODE_PAIRS) {
+    map.set(latin, [...(map.get(latin) ?? []), cyrillic]);
+    map.set(cyrillic, [...(map.get(cyrillic) ?? []), latin]);
+  }
+
+  return map;
+})();
+
+const expandCodeVariants = (token: string): ReadonlyArray<string> => [
+  token,
+  ...(CODE_VARIANT_MAP.get(token) ?? []),
+];
+
 export const normalizeSearchText = (value: string | null | undefined) =>
   (value ?? "")
     .normalize("NFKC")
@@ -355,13 +390,26 @@ export const expandSymptomIngredients = (
 };
 
 export const expandStoreSearchTerms = (raw: string) => {
+  const rawTrimmed = raw.trim().toLowerCase();
   const parsed = parseSearchQuery(raw);
   const symptomTerms = expandSymptomIngredients(parsed.phrase);
   const spellings = parsed.tokens.flatMap((token) => searchSpellings(token));
 
+  const codeVariants = [...parsed.tokens, ...spellings].flatMap((token) =>
+    expandCodeVariants(token),
+  );
+
+  const rawTokens = rawTrimmed
+    .split(/\s+/u)
+    .filter((token) => token.length > 0)
+    .flatMap((token) => expandCodeVariants(token));
+
   const expanded = Array.from(
-    new Set(
-      [
+    new Set([
+      ...(rawTrimmed.length > 0 ? [rawTrimmed] : []),
+      ...rawTokens,
+      ...codeVariants,
+      ...[
         parsed.phrase,
         ...parsed.tokens,
         ...spellings,
@@ -372,12 +420,12 @@ export const expandStoreSearchTerms = (raw: string) => {
 
         return normalized.length > 0 ? [normalized] : [];
       }),
-    ),
+    ]),
   );
 
   return {
-    raw: normalizeSearchText(raw),
+    raw: rawTrimmed,
     phrase: parsed.phrase,
-    terms: expanded.slice(0, 24),
+    terms: expanded.slice(0, 32),
   };
 };

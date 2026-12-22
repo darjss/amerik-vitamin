@@ -128,7 +128,20 @@ export function CartDrawer(props: { config?: StoreConfigView }) {
           </For>
         </ul>
 
-        <Show when={summary()}>
+        <Show
+          when={summary()}
+          fallback={
+            <div class="border-t border-line bg-canvas/70 px-5 py-4">
+              <a
+                href="/checkout"
+                onClick={() => cart.closeCart()}
+                class="flex h-12 w-full items-center justify-center rounded-xl bg-ink px-4 text-[14.5px] font-semibold text-surface no-underline transition hover:bg-ink/90 active:scale-[0.99]"
+              >
+                Захиалга үргэлжлүүлэх
+              </a>
+            </div>
+          }
+        >
           {(s) => (
             <div class="space-y-3 border-t border-line bg-canvas/70 px-5 py-4">
               <div class="space-y-1.5 text-[13.5px]">

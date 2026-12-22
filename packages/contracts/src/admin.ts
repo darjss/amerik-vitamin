@@ -63,6 +63,11 @@ export class CustomerIdNotFound extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("CustomerIdNotFound", { customerId: CustomerId }) {}
 
+export class InvalidSlug extends Schema.TaggedError<
+  InvalidSlug,
+  { readonly brand: unique symbol }
+>()("InvalidSlug", { value: Schema.String }) {}
+
 export const BrandRow = Schema.Struct({
   id: BrandId,
   name: Schema.String,

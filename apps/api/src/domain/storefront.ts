@@ -230,10 +230,10 @@ export const getStoreProduct = Effect.fn("getStoreProduct")(function* getStorePr
 export const searchStoreProducts = Effect.fn("searchStoreProducts")(function* searchStoreProducts(
   query: string,
 ) {
-  const { phrase, terms } = expandStoreSearchTerms(query);
+  const { raw, phrase, terms } = expandStoreSearchTerms(query);
   const since = yield* sold30Since();
 
-  const rows = yield* searchProductsTrgm({ phrase, terms, since });
+  const rows = yield* searchProductsTrgm({ raw, phrase, terms, since });
 
   return rows.map(({ soldChange, images, ...row }) => ({
     ...row,

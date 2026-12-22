@@ -18,6 +18,7 @@ import { ApiClient, createWrite, imageSrcset, imageUrl, money, runEffect, when }
 
 import { NavBar } from "../../components/Bars";
 import { Zoom } from "../../components/Photos";
+import { useIsOwner } from "../../components/Shell";
 import { DetailSkeleton } from "../../components/Skeletons";
 import {
   createCopied,
@@ -47,6 +48,7 @@ type SheetKind = StockMode | "price" | "menu" | "edit";
 export default function ProductPage() {
   const params = useParams();
   const location = useLocation();
+  const isOwner = useIsOwner();
   const productId = () => Schema.decodeUnknownSync(ProductId)(params.id);
 
   const back = () => {
@@ -92,14 +94,14 @@ export default function ProductPage() {
               back={back()}
               backLabel="Бараа"
               title={product().brand}
-              onMore={() => open("menu")}
+              onMore={isOwner() ? () => open("menu") : undefined}
             />
 
             <div class="space-y-4">
               <Gallery product={product()} />
               <Heading product={product()} />
-              <StockPanel product={product()} onOpen={open} />
-              <Facts product={product()} onEdit={() => open("edit")} />
+              <StockPanel product={product()} isOwner={isOwner()} onOpen={open} />
+              <Facts product={product()} isOwner={isOwner()} onEdit={() => open("edit")} />
               <Show when={product().label}>{(label) => <Label label={label()} />}</Show>
               <Show when={product().description}>
                 {(description) => <Description text={description()} />}
@@ -264,22 +266,36 @@ function QuickAction(props: { icon: Icon; label: string; onClick?: () => void; h
   );
 }
 
-function StockPanel(props: { product: ProductDetail; onOpen: (sheet: SheetKind) => void }) {
+function StockPanel(props: {
+  product: ProductDetail;
+  isOwner: boolean;
+  onOpen: (sheet: SheetKind) => void;
+}) {
   const { copied, copy } = createCopied();
   const level = () => stockLevel(props.product.stock);
 
   return (
     <div class="space-y-2.5">
       <div class="card divide overflow-hidden">
-        <button
-          type="button"
-          onClick={() => props.onOpen("price")}
-          class="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-sunk/40"
+        <Show
+          when={props.isOwner}
+          fallback={
+            <div class="flex w-full items-center gap-3 px-4 py-3 text-left">
+              <span class="flex-1 text-[15px]">Үнэ</span>
+              <b class="num text-[16px] font-bold">{money(props.product.price)}</b>
+            </div>
+          }
         >
-          <span class="flex-1 text-[15px]">Үнэ</span>
-          <b class="num text-[16px] font-bold">{money(props.product.price)}</b>
-          <CaretRightIcon class="size-4 text-ink-3" />
-        </button>
+          <button
+            type="button"
+            onClick={() => props.onOpen("price")}
+            class="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-sunk/40"
+          >
+            <span class="flex-1 text-[15px]">Үнэ</span>
+            <b class="num text-[16px] font-bold">{money(props.product.price)}</b>
+            <CaretRightIcon class="size-4 text-ink-3" />
+          </button>
+        </Show>
         <button
           type="button"
           onClick={() => props.onOpen("count")}
@@ -296,18 +312,22 @@ function StockPanel(props: { product: ProductDetail; onOpen: (sheet: SheetKind) 
           <Pill tone={stockTone[level()]}>{stockText(props.product.stock)}</Pill>
           <CaretRightIcon class="size-4 text-ink-3" />
         </button>
-        <div class="grid grid-cols-4 px-1">
+        <div class={cx("grid px-1", props.isOwner ? "grid-cols-4" : "grid-cols-3")}>
           <QuickAction icon={HashIcon} label="Тоолох" onClick={() => props.onOpen("count")} />
           <QuickAction icon={PackageIcon} label="Ирсэн" onClick={() => props.onOpen("receive")} />
-          <QuickAction icon={TagIcon} label="Үнэ" onClick={() => props.onOpen("price")} />
+          <Show when={props.isOwner}>
+            <QuickAction icon={TagIcon} label="Үнэ" onClick={() => props.onOpen("price")} />
+          </Show>
           <Show
             when={props.product.archivedAt === null}
             fallback={
-              <QuickAction
-                icon={ArchiveIcon}
-                label="Сэргээх"
-                onClick={() => props.onOpen("menu")}
-              />
+              <Show when={props.isOwner}>
+                <QuickAction
+                  icon={ArchiveIcon}
+                  label="Сэргээх"
+                  onClick={() => props.onOpen("menu")}
+                />
+              </Show>
             }
           >
             <QuickAction
@@ -346,15 +366,17 @@ const facts = (product: ProductDetail) =>
     ["Бар код", product.gtin],
   ].flatMap(([label, value]) => (value ? [{ label, value }] : []));
 
-function Facts(props: { product: ProductDetail; onEdit: () => void }) {
+function Facts(props: { product: ProductDetail; isOwner: boolean; onEdit: () => void }) {
   return (
     <section>
       <div class="mb-1.5 flex items-center justify-between px-1">
         <h2 class="label">Мэдээлэл</h2>
-        <button type="button" class="btn btn-quiet btn-sm" onClick={() => props.onEdit()}>
-          <PencilIcon class="size-4" />
-          Засах
-        </button>
+        <Show when={props.isOwner}>
+          <button type="button" class="btn btn-quiet btn-sm" onClick={() => props.onEdit()}>
+            <PencilIcon class="size-4" />
+            Засах
+          </button>
+        </Show>
       </div>
       <dl class="card divide overflow-hidden">
         <For each={facts(props.product)} keyed={(fact) => fact.label}>

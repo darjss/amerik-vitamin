@@ -4,13 +4,14 @@ import { createMemo, createSignal, Errored, For, Loading, Show, untrack } from "
 import PencilIcon from "~icons/ph/pencil-simple";
 import PlusIcon from "~icons/ph/plus-bold";
 
-import { PageHead } from "../components/Shell";
+import { PageHead, useIsOwner } from "../components/Shell";
 import { ListSkeleton } from "../components/Skeletons";
 import { Drawer, EmptyState, Problem, SaveButton } from "../components/Ui";
 
 type Tab = "brands" | "categories";
 
 export default function CatalogPage() {
+  const isOwner = useIsOwner();
   const [tab, setTab] = createSignal<Tab>("brands");
   const [editingBrand, setEditingBrand] = createSignal<BrandRow | "new">();
   const [editingCategory, setEditingCategory] = createSignal<CategoryRow | "new">();
@@ -25,18 +26,20 @@ export default function CatalogPage() {
       <PageHead
         title="Брэнд · Ангилал"
         action={
-          <button
-            type="button"
-            class="btn btn-primary btn-sm"
-            onClick={() => {
-              brandWrite.setFailed(undefined);
-              categoryWrite.setFailed(undefined);
-              const _ = tab() === "brands" ? setEditingBrand("new") : setEditingCategory("new");
-            }}
-          >
-            <PlusIcon class="size-4" />
-            Шинэ
-          </button>
+          <Show when={isOwner()}>
+            <button
+              type="button"
+              class="btn btn-primary btn-sm"
+              onClick={() => {
+                brandWrite.setFailed(undefined);
+                categoryWrite.setFailed(undefined);
+                const _ = tab() === "brands" ? setEditingBrand("new") : setEditingCategory("new");
+              }}
+            >
+              <PlusIcon class="size-4" />
+              Шинэ
+            </button>
+          </Show>
         }
       >
         <div class="stabs mt-2 lg:mt-4" role="tablist" aria-label="Каталогийн ангилал">
@@ -84,11 +87,12 @@ export default function CatalogPage() {
                       {(category) => (
                         <button
                           type="button"
+                          disabled={!isOwner()}
                           onClick={() => {
                             categoryWrite.setFailed(undefined);
                             setEditingCategory(category());
                           }}
-                          class="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-sunk/40"
+                          class="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-sunk/40 disabled:cursor-default disabled:hover:bg-transparent"
                         >
                           <span class="num w-7 text-[13.5px] font-semibold text-ink-3">
                             {category().position}
@@ -100,7 +104,9 @@ export default function CatalogPage() {
                           <span class="num text-[13px] text-ink-3">
                             {category().productCount} бараа
                           </span>
-                          <PencilIcon class="size-4 text-ink-3" />
+                          <Show when={isOwner()}>
+                            <PencilIcon class="size-4 text-ink-3" />
+                          </Show>
                         </button>
                       )}
                     </For>
@@ -121,18 +127,21 @@ export default function CatalogPage() {
                     {(brand) => (
                       <button
                         type="button"
+                        disabled={!isOwner()}
                         onClick={() => {
                           brandWrite.setFailed(undefined);
                           setEditingBrand(brand());
                         }}
-                        class="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-sunk/40"
+                        class="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-sunk/40 disabled:cursor-default disabled:hover:bg-transparent"
                       >
                         <div class="min-w-0 flex-1">
                           <div class="text-[15px] font-semibold">{brand().name}</div>
                           <div class="num text-[12.5px] text-ink-3">{brand().slug}</div>
                         </div>
                         <span class="num text-[13px] text-ink-3">{brand().productCount} бараа</span>
-                        <PencilIcon class="size-4 text-ink-3" />
+                        <Show when={isOwner()}>
+                          <PencilIcon class="size-4 text-ink-3" />
+                        </Show>
                       </button>
                     )}
                   </For>

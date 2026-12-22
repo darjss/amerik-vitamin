@@ -86,6 +86,7 @@ const StubServices = Layer.mergeAll(
   }),
   Layer.succeed(TelegramPort, { send: () => Effect.void }),
   Layer.succeed(TuDeliveryPort, {
+    validateZone: () => Effect.void,
     dispatchOrder: () => Effect.fail(new TuDeliveryUnavailable()),
   }),
   Layer.succeed(RuntimeContext, {} as never),
@@ -96,7 +97,10 @@ const StubServices = Layer.mergeAll(
   Layer.succeed(
     Authenticated,
     Authenticated.of((effect) =>
-      Effect.provideService(effect, CurrentUser, { email: "admin@amerikvitamin.mn" }),
+      Effect.provideService(effect, CurrentUser, {
+        email: "admin@amerikvitamin.mn",
+        role: "owner",
+      }),
     ),
   ),
 );

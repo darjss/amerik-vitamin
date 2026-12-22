@@ -23,6 +23,7 @@ import {
   CourierHandoff,
   TuDispatchResult,
   TuDeliveryUnavailable,
+  TuZoneNotConfigured,
   CodOrderNotAllowedForTu,
   OrderUnpaidForTu,
 } from "./delivery.ts";
@@ -38,12 +39,13 @@ import {
   CustomerIdNotFound,
   CustomerListInput,
   CustomerSummary,
+  InvalidSlug,
   ListRestockWaitlist,
   RestockWaitlistRow,
   SaveBrand,
   SaveCategory,
 } from "./admin.ts";
-import { Authenticated } from "./auth.ts";
+import { Authenticated, SessionUser } from "./auth.ts";
 import { Home } from "./home.ts";
 import {
   BrandId,
@@ -127,6 +129,7 @@ const BatchOrders = { orderIds: Schema.NonEmptyArray(OrderId) };
 const PackingError = Schema.Union([InvalidPackingQuantity, OrderNotFound]);
 
 const Dashboard = RpcGroup.make(
+  Rpc.make("me", { success: SessionUser }),
   Rpc.make("listPackingQueue", { success: PackingQueueResponse }),
   Rpc.make("markOrderReadyToPack", {
     payload: OrderAction,
@@ -149,6 +152,7 @@ const Dashboard = RpcGroup.make(
     error: Schema.Union([
       OrderWrite,
       TuDeliveryUnavailable,
+      TuZoneNotConfigured,
       OrderUnpaidForTu,
       CodOrderNotAllowedForTu,
       IncompletePackingLines,
@@ -261,9 +265,9 @@ const Dashboard = RpcGroup.make(
     error: CustomerIdNotFound,
   }),
   Rpc.make("listBrands", { success: Schema.Array(BrandRow) }),
-  Rpc.make("saveBrand", { payload: SaveBrand, success: BrandId }),
+  Rpc.make("saveBrand", { payload: SaveBrand, success: BrandId, error: InvalidSlug }),
   Rpc.make("listCategories", { success: Schema.Array(CategoryRow) }),
-  Rpc.make("saveCategory", { payload: SaveCategory, success: CategoryId }),
+  Rpc.make("saveCategory", { payload: SaveCategory, success: CategoryId, error: InvalidSlug }),
   Rpc.make("listRestockWaitlist", {
     payload: ListRestockWaitlist,
     success: Schema.Array(RestockWaitlistRow),

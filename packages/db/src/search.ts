@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, isNull, or, sql, sum } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, or, sql, sum } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 
 import { Database, dieOnDatabaseError } from "./database.ts";
@@ -8,6 +8,7 @@ const DEFAULT_SEARCH_LIMIT = 60;
 
 export const searchProductsTrgm = Effect.fn("searchProductsTrgm")(
   function* searchProductsTrgm(input: {
+    readonly raw: string;
     readonly phrase: string;
     readonly terms: ReadonlyArray<string>;
     readonly since: Date;
@@ -19,15 +20,10 @@ export const searchProductsTrgm = Effect.fn("searchProductsTrgm")(
     const sold30 = db
       .select({
         productId: stockMoves.productId,
-        change: sum(stockMoves.change).mapWith(Number).as("change"),
+        change: sum(stockMoves.change).mapWith(Number).as("sold_change"),
       })
       .from(stockMoves)
-      .where(
-        and(
-          inArray(stockMoves.reason, ["sale", "cancel", "edit"]),
-          gte(stockMoves.createdAt, input.since),
-        ),
-      )
+      .where(and(eq(stockMoves.reason, "sale"), gte(stockMoves.createdAt, input.since)))
       .groupBy(stockMoves.productId)
       .as("sold30");
 
@@ -75,7 +71,13 @@ export const searchProductsTrgm = Effect.fn("searchProductsTrgm")(
           .limit(maxRows)
           .pipe(dieOnDatabaseError)
       : (() => {
-          const primary = input.phrase.length > 0 ? input.phrase : (input.terms[0] ?? "");
+          const primary =
+            input.phrase.length > 0
+              ? input.phrase
+              : input.raw.length > 0
+                ? input.raw
+                : (input.terms[0] ?? "");
+
           const prefixPattern = `${primary}%`;
           const containsPattern = `%${primary}%`;
 
@@ -85,6 +87,7 @@ export const searchProductsTrgm = Effect.fn("searchProductsTrgm")(
             return [
               sql`${products.name} ILIKE ${pattern}`,
               sql`${products.nameMn} ILIKE ${pattern}`,
+              sql`${products.slug} ILIKE ${pattern}`,
               sql`${products.line} ILIKE ${pattern}`,
               sql`${brands.name} ILIKE ${pattern}`,
               sql`${categories.name} ILIKE ${pattern}`,
@@ -97,19 +100,21 @@ export const searchProductsTrgm = Effect.fn("searchProductsTrgm")(
               sql`word_similarity(${term}, ${products.name}) >= 0.35`,
               sql`word_similarity(${term}, ${products.nameMn}) >= 0.35`,
               sql`word_similarity(${term}, ${products.line}) >= 0.35`,
+              sql`word_similarity(${term}, ${products.slug}) >= 0.5`,
             ];
           });
 
           const exactOrPrefix = sql<number>`CASE
-          WHEN lower(${products.name}) = ${primary} OR lower(${products.nameMn}) = ${primary} THEN 3
-          WHEN ${products.name} ILIKE ${prefixPattern} OR ${products.nameMn} ILIKE ${prefixPattern} OR ${brands.name} ILIKE ${prefixPattern} THEN 2
-          WHEN ${products.name} ILIKE ${containsPattern} OR ${products.nameMn} ILIKE ${containsPattern} OR ${products.line} ILIKE ${containsPattern} THEN 1
+          WHEN lower(${products.name}) = ${primary} OR lower(${products.nameMn}) = ${primary} OR lower(${products.slug}) = ${input.raw} THEN 3
+          WHEN ${products.name} ILIKE ${prefixPattern} OR ${products.nameMn} ILIKE ${prefixPattern} OR ${products.slug} ILIKE ${`${input.raw}%`} OR ${brands.name} ILIKE ${prefixPattern} THEN 2
+          WHEN ${products.name} ILIKE ${containsPattern} OR ${products.nameMn} ILIKE ${containsPattern} OR ${products.slug} ILIKE ${`%${input.raw}%`} OR ${products.line} ILIKE ${containsPattern} THEN 1
           ELSE 0
         END`;
 
           const trgmScore = sql<number>`GREATEST(
           similarity(${products.name}, ${primary}),
           similarity(${products.nameMn}, ${primary}),
+          similarity(${products.slug}, ${input.raw}),
           similarity(${products.line}, ${primary}),
           word_similarity(${primary}, ${products.name}),
           word_similarity(${primary}, ${products.nameMn}),

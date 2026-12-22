@@ -3,6 +3,7 @@ import { fileRoutes } from "@solidjs/router/fs";
 import { pageRoutes } from "virtual:file-routes";
 import { Loading } from "solid-js";
 
+import { Analytics } from "./components/Analytics";
 import { CartContext, createCartState } from "./lib/cart";
 
 import "./app.css";
@@ -12,7 +13,14 @@ const Router = createRouter({ routes: fileRoutes(pageRoutes), preloadLinks: inte
 export default function App() {
   return (
     <CartContext value={createCartState()}>
-      <Router>{(props) => <Loading fallback={<main />}>{props.children}</Loading>}</Router>
+      <Router>
+        {(props) => (
+          <>
+            <Analytics />
+            <Loading fallback={<main />}>{props.children}</Loading>
+          </>
+        )}
+      </Router>
     </CartContext>
   );
 }

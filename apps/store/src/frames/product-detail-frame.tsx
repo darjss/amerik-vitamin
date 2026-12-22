@@ -12,6 +12,7 @@ import { fetchStoreProduct } from "../api/store-read";
 import { SeoHead } from "../components/SeoHead";
 import type { CartProductSeed } from "../lib/cart";
 import { toCartProductSeed } from "../lib/cart";
+import { REDIRECT_CACHE_CONTROL } from "../lib/seo";
 import { formText, productStockState, stockLabel } from "../lib/store-format";
 import { StaticFooter, StaticProductCard } from "./frame-helpers";
 import { isBeforeCutoffNow } from "./server-time";
@@ -153,7 +154,10 @@ const applyResponseStatus = (status: number, location?: string) => {
 
   const _applied = event
     ? ((event.response.status = status),
-      location ? event.response.headers.set("Location", location) : undefined)
+      location
+        ? (event.response.headers.set("Location", location),
+          event.response.headers.set("Cache-Control", REDIRECT_CACHE_CONTROL))
+        : undefined)
     : undefined;
 };
 
@@ -190,6 +194,10 @@ export async function productDetailFrame(slug: string) {
               <SeoHead
                 title={`${product.nameMn} — ${product.brandName} | Amerik Vitamin`}
                 description={`${product.brandName} ${product.name}. ${product.count} ш ${formText[product.form]}. ${money(product.price)}.`}
+                canonical={`/p/${product.slug}`}
+                ogType="product"
+                image={product.images[0]}
+                imageAlt={`${product.brandName} ${product.name}`}
                 jsonLd={jsonLd}
               />
               <props.header config={storeConfig} beforeCutoff={beforeCutoff} />

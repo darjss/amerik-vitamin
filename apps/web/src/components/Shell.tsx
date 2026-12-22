@@ -1,8 +1,12 @@
+import type { Role } from "@amerik/contracts";
+import { ApiClient, RuntimeContext } from "@amerik/sdk";
 import { useLocation } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
-import { For, Show } from "solid-js";
+import { createContext, createSignal, For, onSettled, Show, useContext } from "solid-js";
 import BellIcon from "~icons/ph/bell";
 import BellFillIcon from "~icons/ph/bell-fill";
+import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import CheckIcon from "~icons/ph/check-bold";
 import ChartLineUpIcon from "~icons/ph/chart-line-up";
 import ChartLineUpFillIcon from "~icons/ph/chart-line-up-fill";
@@ -14,6 +18,7 @@ import HouseIcon from "~icons/ph/house";
 import HouseFillIcon from "~icons/ph/house-fill";
 import ListChecksIcon from "~icons/ph/list-checks";
 import ListChecksFillIcon from "~icons/ph/list-checks-fill";
+import ListIcon from "~icons/ph/list-bold";
 import PackageIcon from "~icons/ph/package";
 import PackageFillIcon from "~icons/ph/package-fill";
 import PaletteIcon from "~icons/ph/palette";
@@ -49,13 +54,30 @@ const QUICK_ITEMS: ReadonlyArray<{
   label: string;
   Icon: Icon;
   Active: Icon;
+  ownerOnly?: boolean;
 }> = [
   { href: "/count", label: "Тооллого", Icon: ListChecksIcon, Active: ListChecksFillIcon },
-  { href: "/cockpit", label: "Кокпит", Icon: ChartLineUpIcon, Active: ChartLineUpFillIcon },
+  {
+    href: "/cockpit",
+    label: "Кокпит",
+    Icon: ChartLineUpIcon,
+    Active: ChartLineUpFillIcon,
+    ownerOnly: true,
+  },
   { href: "/customers", label: "Харилцагч", Icon: UsersIcon, Active: UsersFillIcon },
   { href: "/catalog", label: "Брэнд · Ангилал", Icon: FoldersIcon, Active: FoldersFillIcon },
   { href: "/waitlist", label: "Хүлээлэг", Icon: BellIcon, Active: BellFillIcon },
 ];
+
+const RoleContext = createContext<() => Role>(() => "packer");
+
+const useRole = () => useContext(RoleContext);
+
+export const useIsOwner = () => {
+  const role = useRole();
+
+  return () => role() === "owner";
+};
 
 const isCurrent = (pathname: string, href: string) =>
   href === "/" ? pathname === "/" : pathname.startsWith(href);
@@ -117,10 +139,61 @@ export function StyleButton() {
   );
 }
 
+const MenuContext = createContext<() => void>(() => {});
+
+function MobileMenuButton() {
+  const openMenu = useContext(MenuContext);
+
+  return (
+    <button
+      type="button"
+      class="btn btn-ghost btn-icon btn-sm btn-round flex-none lg:hidden"
+      aria-label="Цэс"
+      onClick={() => openMenu()}
+    >
+      <ListIcon class="size-[19px]" />
+    </button>
+  );
+}
+
+function MobileMenuDrawer(props: { open: boolean; onClose: () => void }) {
+  const location = useLocation();
+  const isOwner = useIsOwner();
+  const quickItems = () => QUICK_ITEMS.filter((item) => !item.ownerOnly || isOwner());
+
+  return (
+    <Drawer open={props.open} title="Цэс" side="right" onClose={props.onClose}>
+      <nav class="card divide overflow-hidden" aria-label="Нэмэлт цэс">
+        <For each={quickItems()}>
+          {(item) => {
+            const active = () => isCurrent(location.pathname, item.href);
+
+            return (
+              <a
+                href={item.href}
+                onClick={() => props.onClose()}
+                class="flex items-center gap-3 px-4 py-3 text-[15px] font-medium hover:bg-sunk/60"
+                aria-current={active() ? "page" : undefined}
+              >
+                <Show when={active()} fallback={<item.Icon class="size-[20px] text-ink-2" />}>
+                  <item.Active class="size-[20px] text-accent-text" />
+                </Show>
+                <span>{item.label}</span>
+              </a>
+            );
+          }}
+        </For>
+      </nav>
+    </Drawer>
+  );
+}
+
 export function Sidebar() {
   const location = useLocation();
+  const isOwner = useIsOwner();
   const { scheme, setPickerOpen } = useTheme();
   const activeScheme = () => SCHEMES.find((entry) => entry.id === scheme()) ?? SCHEMES[1];
+  const quickItems = () => QUICK_ITEMS.filter((item) => !item.ownerOnly || isOwner());
 
   return (
     <aside class="side fixed inset-y-0 left-0 z-20 hidden w-[236px] flex-col px-3 py-5 lg:flex">
@@ -145,7 +218,7 @@ export function Sidebar() {
       </nav>
       <div class="hair-t mt-4 pt-4">
         <div class="flex flex-col gap-0.5">
-          <For each={QUICK_ITEMS}>
+          <For each={quickItems()}>
             {(item) => {
               const active = () => isCurrent(location.pathname, item.href);
 
@@ -201,15 +274,37 @@ export function BottomTabBar() {
 }
 
 export function AppShell(props: { children: JSX.Element }) {
+  const runtime = useContext(RuntimeContext);
+  const [role, setRole] = createSignal<Role>("packer");
+  const [menuOpen, setMenuOpen] = createSignal(false);
+
+  onSettled(() => {
+    const fiber = runtime.runFork(
+      ApiClient.use((api) => api.me()).pipe(
+        Effect.tap(({ role: nextRole }) => Effect.sync(() => setRole(nextRole))),
+        Effect.catchCause(() => Effect.void),
+      ),
+    );
+
+    return () => {
+      Effect.runFork(Fiber.interrupt(fiber));
+    };
+  });
+
   return (
-    <div class="min-h-dvh">
-      <Sidebar />
-      <main class="min-w-0 px-3 pt-0 pb-[calc(env(safe-area-inset-bottom)+5.75rem)] lg:ml-[236px] lg:px-8 lg:pt-7 lg:pb-12">
-        {props.children}
-      </main>
-      <BottomTabBar />
-      <StylePicker />
-    </div>
+    <RoleContext value={role}>
+      <MenuContext value={() => setMenuOpen(true)}>
+        <div class="min-h-dvh">
+          <Sidebar />
+          <main class="min-w-0 px-3 pt-0 pb-[calc(env(safe-area-inset-bottom)+5.75rem)] lg:ml-[236px] lg:px-8 lg:pt-7 lg:pb-12">
+            {props.children}
+          </main>
+          <BottomTabBar />
+          <MobileMenuDrawer open={menuOpen()} onClose={() => setMenuOpen(false)} />
+          <StylePicker />
+        </div>
+      </MenuContext>
+    </RoleContext>
   );
 }
 
@@ -246,6 +341,7 @@ export function PageHead(props: {
         </div>
         {props.action}
         <StyleButton />
+        <MobileMenuButton />
       </div>
       {props.children}
     </header>

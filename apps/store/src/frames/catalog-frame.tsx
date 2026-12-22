@@ -148,6 +148,16 @@ export async function catalogFrame(input: CatalogFrameInput) {
       ? `${heading} брэндийн бүтээгдэхүүнүүд. АНУ-аас импортлосон витамин, эрдэс бодис.`
       : "АНУ-аас импортлосон витамин, эрдэс бодис, хүнсний нэмэлт. Улаанбаатар хотод өдөр бүр хүргэлттэй.";
 
+  const canonicalPath = matchedCategory
+    ? `/c/${matchedCategory.slug}`
+    : matchedBrand
+      ? `/b/${matchedBrand.slug}`
+      : input.activeCategorySlug
+        ? `/c/${input.activeCategorySlug}`
+        : input.activeBrandSlug
+          ? `/b/${input.activeBrandSlug}`
+          : "/";
+
   const jsonLd = buildItemListJsonLd(
     matchedCategory || matchedBrand ? heading : undefined,
     filteredProducts,
@@ -155,7 +165,12 @@ export async function catalogFrame(input: CatalogFrameInput) {
 
   return (props: CatalogFrameSlots) => (
     <div class="flex min-h-dvh flex-col bg-canvas">
-      <SeoHead title={seoTitle} description={seoDescription} jsonLd={jsonLd} />
+      <SeoHead
+        title={seoTitle}
+        description={seoDescription}
+        canonical={canonicalPath}
+        jsonLd={jsonLd}
+      />
       <props.header config={catalog.storeConfig} beforeCutoff={beforeCutoff} />
 
       <main class="mx-auto w-full max-w-6xl flex-1 px-4 pb-10 pt-4 sm:px-6 sm:pt-5">

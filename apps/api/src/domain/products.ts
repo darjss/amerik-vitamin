@@ -379,6 +379,13 @@ export const updateProduct = Effect.fn("updateProduct")(function* updateProduct(
     })
     .where(eq(products.id, input.productId));
 
+  yield* input.asin === null
+    ? Effect.void
+    : db
+        .update(supplierOrderLines)
+        .set({ productId: input.productId })
+        .where(and(eq(supplierOrderLines.asin, input.asin), isNull(supplierOrderLines.productId)));
+
   yield* input.twinProductIds === undefined
     ? Effect.void
     : Effect.gen(function* syncTwins() {

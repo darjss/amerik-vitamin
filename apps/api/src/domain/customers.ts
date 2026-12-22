@@ -1,12 +1,16 @@
 import { CustomerIdNotFound, CustomerNotFound } from "@amerik/contracts";
 import type { CustomerId, CustomerListInput } from "@amerik/contracts";
-import { Database, dieOnDatabaseError, schema } from "@amerik/db";
-import { and, count, desc, eq, ilike, max, ne, or, sum } from "drizzle-orm";
+import {
+  Database,
+  dieOnDatabaseError,
+  getCustomerQuery,
+  listCustomersQuery,
+  schema,
+} from "@amerik/db";
+import { count, desc, eq } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 
 const { customers, orders } = schema;
-
-const DEFAULT_CUSTOMER_LIMIT = 50;
 
 export const findCustomer = Effect.fn("findCustomer")(function* findCustomer(phone: string) {
   const db = yield* Database;
@@ -33,64 +37,12 @@ export const findCustomer = Effect.fn("findCustomer")(function* findCustomer(pho
 export const listCustomers = Effect.fn("listCustomers")(function* listCustomers(
   input: CustomerListInput,
 ) {
-  const db = yield* Database;
-  const trimmed = (input.query ?? "").trim();
-  const limit = input.limit ?? DEFAULT_CUSTOMER_LIMIT;
-  const offset = input.offset ?? 0;
-
-  const filter =
-    trimmed.length === 0
-      ? undefined
-      : or(ilike(customers.phone, `%${trimmed}%`), ilike(customers.name, `%${trimmed}%`));
-
-  const rows = yield* db
-    .select({
-      id: customers.id,
-      phone: customers.phone,
-      name: customers.name,
-      address: customers.address,
-      orderCount: count(orders.id),
-      totalSpent: sum(orders.total).mapWith(Number),
-      lastOrderAt: max(orders.createdAt),
-    })
-    .from(customers)
-    .leftJoin(orders, and(eq(orders.customerId, customers.id), ne(orders.status, "cancelled")))
-    .where(filter)
-    .groupBy(customers.id)
-    .orderBy(desc(max(orders.createdAt)), desc(customers.createdAt))
-    .limit(limit)
-    .offset(offset)
-    .pipe(dieOnDatabaseError);
-
-  return rows.map((row) => ({
-    id: row.id,
-    phone: row.phone,
-    name: row.name,
-    address: row.address,
-    orderCount: row.orderCount,
-    totalSpent: row.totalSpent ?? 0,
-    lastOrderAt: row.lastOrderAt,
-  }));
+  return yield* listCustomersQuery(input);
 });
 
 export const getCustomer = Effect.fn("getCustomer")(function* getCustomer(customerId: CustomerId) {
   const db = yield* Database;
-
-  const [selected] = yield* db
-    .select({
-      id: customers.id,
-      phone: customers.phone,
-      name: customers.name,
-      address: customers.address,
-      orderCount: count(orders.id),
-      totalSpent: sum(orders.total).mapWith(Number),
-      lastOrderAt: max(orders.createdAt),
-    })
-    .from(customers)
-    .leftJoin(orders, and(eq(orders.customerId, customers.id), ne(orders.status, "cancelled")))
-    .where(eq(customers.id, customerId))
-    .groupBy(customers.id)
-    .pipe(dieOnDatabaseError);
+  const selected = yield* getCustomerQuery(customerId);
 
   const customer = yield* selected === undefined
     ? Effect.fail(new CustomerIdNotFound({ customerId }))
@@ -110,14 +62,5 @@ export const getCustomer = Effect.fn("getCustomer")(function* getCustomer(custom
     .limit(50)
     .pipe(dieOnDatabaseError);
 
-  return {
-    id: customer.id,
-    phone: customer.phone,
-    name: customer.name,
-    address: customer.address,
-    orderCount: customer.orderCount,
-    totalSpent: customer.totalSpent ?? 0,
-    lastOrderAt: customer.lastOrderAt,
-    orders: customerOrders,
-  };
+  return { ...customer, orders: customerOrders };
 });

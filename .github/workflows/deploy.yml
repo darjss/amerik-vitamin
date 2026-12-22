@@ -31,6 +31,8 @@ jobs:
       GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
       GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
       DASHBOARD_EMAILS: ${{ secrets.DASHBOARD_EMAILS }}
+      OWNER_EMAILS: ${{ secrets.OWNER_EMAILS }}
+      PACKER_EMAILS: ${{ secrets.PACKER_EMAILS }}
       QPAY_URL: ${{ secrets.QPAY_URL }}
       QPAY_USERNAME: ${{ secrets.QPAY_USERNAME }}
       QPAY_PASSWORD: ${{ secrets.QPAY_PASSWORD }}
@@ -47,6 +49,8 @@ jobs:
       KHAN_SMS_SECRET: ${{ secrets.KHAN_SMS_SECRET }}
       TU_WEBHOOK_SECRET: ${{ secrets.TU_WEBHOOK_SECRET }}
       API_SERVICE_TOKEN: ${{ secrets.API_SERVICE_TOKEN }}
+      MESSENGER_BOT_API_TOKEN: ${{ secrets.MESSENGER_BOT_API_TOKEN }}
+      OPS_CLI_API_TOKEN: ${{ secrets.OPS_CLI_API_TOKEN }}
       DELIVERY_ZONE_GREEN: ${{ secrets.DELIVERY_ZONE_GREEN }}
       DELIVERY_ZONE_YELLOW: ${{ secrets.DELIVERY_ZONE_YELLOW }}
       DELIVERY_ZONE_RED: ${{ secrets.DELIVERY_ZONE_RED }}
@@ -74,7 +78,6 @@ jobs:
             BETTER_AUTH_SECRET
             GOOGLE_CLIENT_ID
             GOOGLE_CLIENT_SECRET
-            DASHBOARD_EMAILS
             QPAY_URL
             QPAY_USERNAME
             QPAY_PASSWORD
@@ -101,6 +104,10 @@ jobs:
             done
             exit 1
           fi
+          if [ -z "${OWNER_EMAILS:-}" ] && [ -z "${DASHBOARD_EMAILS:-}" ]; then
+            echo "ERROR: at least one of OWNER_EMAILS or DASHBOARD_EMAILS must be set"
+            exit 1
+          fi
       - run: vp run -r build
       - name: Deploy production stack
         run: |
@@ -109,6 +116,10 @@ jobs:
             KHAN_SMS_SECRET
             TU_WEBHOOK_SECRET
             API_SERVICE_TOKEN
+            OWNER_EMAILS
+            PACKER_EMAILS
+            MESSENGER_BOT_API_TOKEN
+            OPS_CLI_API_TOKEN
             DELIVERY_ZONE_GREEN
             DELIVERY_ZONE_YELLOW
             DELIVERY_ZONE_RED
