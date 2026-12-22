@@ -47,7 +47,7 @@ import {
   placeOrder,
   recordPayment,
 } from "../domain/orders";
-import { getDraft, startDraft } from "../providers/drafts";
+import { getDraft, startDraft, uploadProductImage } from "../providers/drafts";
 import {
   archiveProduct,
   catalogOptions,
@@ -238,6 +238,7 @@ export const ApiHandlers = Api.toLayer({
     withCatalogPurge(
       withActor((actor) => CatalogService.use((service) => service.updateProduct(input, actor))),
     ),
+  uploadProductImage: ({ data }) => withActor(() => uploadProductImage(data)),
   listCustomers: (input) => withActor(() => listCustomers(input)),
   getCustomer: ({ customerId }) => withActor(() => getCustomer(customerId)),
   listBrands: () => withActor(() => listBrands()),

@@ -14,8 +14,11 @@ export {
   matches,
   money,
   phone,
+  responsiveImageProps,
   thousands,
 } from "./format";
+
+export type { ResponsiveImageAttrs, ResponsiveImageInput } from "./format";
 
 export { daysBetween, dayTitle, failureText, longDate, offline, when } from "./format-effect";
 

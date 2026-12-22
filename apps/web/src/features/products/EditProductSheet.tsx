@@ -6,10 +6,36 @@ import type {
   ProductRow,
   UpdateProduct,
 } from "@amerik/contracts";
+import { ApiClient, createWrite, responsiveImageProps } from "@amerik/sdk";
+import { ProductImage } from "@amerik/ui";
 import { createSignal, For, Show, untrack } from "solid-js";
+import ArrowLeftIcon from "~icons/ph/arrow-left-bold";
+import ArrowRightIcon from "~icons/ph/arrow-right-bold";
+import CameraIcon from "~icons/ph/camera";
+import CloseIcon from "~icons/ph/x-bold";
 
-import { Drawer, SaveButton } from "../../components/Ui";
+import { Drawer, Failed, SaveButton } from "../../components/Ui";
 import { formText } from "../../lib/words";
+
+const fileToJpegBase64 = async (file: File) => {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+
+  return dataUrl.slice(dataUrl.indexOf(",") + 1);
+};
+
+const moveItem = <T,>(items: ReadonlyArray<T>, from: number, to: number): ReadonlyArray<T> => {
+  const next = [...items];
+  const [moved] = next.splice(from, 1);
+
+  return moved === undefined ? items : (next.splice(to, 0, moved), next);
+};
 
 const toNull = (value: string) => {
   const trimmed = value.trim();
@@ -89,9 +115,24 @@ function EditProductForm(props: {
   );
 
   const [description, setDescription] = createSignal(initial.description ?? "");
-  const [imagesText, setImagesText] = createSignal(initial.images.join("\n"));
+  const [images, setImages] = createSignal<ReadonlyArray<string>>([...initial.images]);
   const [active, setActive] = createSignal(initial.active);
   const [twinIds, setTwinIds] = createSignal<ReadonlyArray<ProductId>>(initial.twinProductIds);
+  const upload = createWrite();
+
+  const uploadFiles = async (fileList: FileList | null) => {
+    const files = fileList === null ? [] : Array.from(fileList);
+
+    for (const file of files) {
+      const data = await fileToJpegBase64(file);
+      await upload.write(
+        ApiClient.use((api) => api.uploadProductImage({ data })),
+        ({ url }) => {
+          setImages((current) => (current.includes(url) ? current : [...current, url]));
+        },
+      );
+    }
+  };
 
   const toggleTwin = (id: ProductId) => {
     setTwinIds((current) =>
@@ -105,6 +146,7 @@ function EditProductForm(props: {
 
   const canSave = () =>
     !props.busy &&
+    !upload.busy() &&
     name().trim().length > 0 &&
     nameMn().trim().length > 0 &&
     brand().trim().length > 0 &&
@@ -113,11 +155,6 @@ function EditProductForm(props: {
     parsedCount() > 0;
 
   const submit = () => {
-    const images = imagesText()
-      .split(/\r?\n/u)
-      .map((line) => line.trim())
-      .filter((line) => line.length > 0);
-
     props.onSave({
       productId: props.product.id,
       name: name().trim(),
@@ -130,7 +167,7 @@ function EditProductForm(props: {
       flavor: toNull(flavor()),
       base: toNull(base()),
       description: toNull(description()),
-      images,
+      images: [...images()],
       weightGrams: toIntOrNull(weightGrams()),
       gtin: toNull(gtin()),
       asin: toNull(asin()),
@@ -320,14 +357,121 @@ function EditProductForm(props: {
         />
       </label>
 
-      <label class="grid gap-1">
-        <span class="label">Зургууд (мөр бүрт 1)</span>
-        <textarea
-          class="input num min-h-[72px] py-2 text-[13px]"
-          value={imagesText()}
-          onInput={(event) => setImagesText(event.currentTarget.value)}
-        />
-      </label>
+      <div class="grid gap-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="label">Зургууд ({images().length})</span>
+          <label class="btn h-8 cursor-pointer px-3 text-[13px]">
+            <CameraIcon class="size-4" />
+            <span>{upload.busy() ? "Оруулж байна…" : "+ Зураг нэмэх"}</span>
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              disabled={upload.busy()}
+              onChange={(event) => {
+                void uploadFiles(event.currentTarget.files);
+                event.currentTarget.value = "";
+              }}
+              class="sr-only"
+            />
+          </label>
+        </div>
+
+        <Failed text={upload.failed()} />
+
+        <Show
+          when={images().length > 0}
+          fallback={
+            <div class="card px-3.5 py-4 text-center text-[13px] text-ink-3">
+              Зураг алга. Дээрх товчоор зураг оруулна уу.
+            </div>
+          }
+        >
+          <div class="grid grid-cols-3 gap-2">
+            <For each={images()} keyed={false}>
+              {(src, index) => {
+                const attrs = () =>
+                  responsiveImageProps({
+                    src: src(),
+                    width: 120,
+                    breakpoints: [120, 240],
+                    sizes: "120px",
+                  });
+
+                return (
+                  <div class="card relative flex flex-col gap-1.5 bg-white p-2">
+                    <div class="relative aspect-square w-full">
+                      <ProductImage
+                        src={attrs().src}
+                        srcset={attrs().srcset}
+                        sizes={attrs().sizes}
+                        alt={`Зураг ${index + 1}`}
+                        width={120}
+                        height={120}
+                        loading="lazy"
+                        class="h-full w-full"
+                      />
+                      <Show when={index === 0}>
+                        <span class="absolute top-0 left-0 rounded bg-ink px-1.5 py-0.5 text-[10px] font-semibold text-surface">
+                          Үндсэн
+                        </span>
+                      </Show>
+                    </div>
+                    <div class="flex items-center justify-between gap-1">
+                      <button
+                        type="button"
+                        aria-label={`Зураг ${index + 1} урагшлуулах`}
+                        disabled={index === 0}
+                        onClick={() => setImages((current) => moveItem(current, index, index - 1))}
+                        class="btn btn-icon size-7 disabled:opacity-35"
+                      >
+                        <ArrowLeftIcon class="size-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Зураг ${index + 1} хойшлуулах`}
+                        disabled={index === images().length - 1}
+                        onClick={() => setImages((current) => moveItem(current, index, index + 1))}
+                        class="btn btn-icon size-7 disabled:opacity-35"
+                      >
+                        <ArrowRightIcon class="size-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Зураг ${index + 1} устгах`}
+                        onClick={() =>
+                          setImages((current) => current.filter((_, itemIdx) => itemIdx !== index))
+                        }
+                        class="btn btn-icon size-7 text-danger"
+                      >
+                        <CloseIcon class="size-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              }}
+            </For>
+          </div>
+        </Show>
+
+        <details class="text-[12.5px] text-ink-3">
+          <summary class="cursor-pointer select-none py-1 font-medium text-ink-2">
+            URL-ээр засах
+          </summary>
+          <textarea
+            class="input num mt-1.5 min-h-[72px] py-2 text-[12.5px]"
+            value={images().join("\n")}
+            onInput={(event) => {
+              setImages(
+                event.currentTarget.value
+                  .split(/\r?\n/u)
+                  .map((line) => line.trim())
+                  .filter((line) => line.length > 0),
+              );
+            }}
+          />
+        </details>
+      </div>
 
       <label class="card flex cursor-pointer items-center justify-between px-3.5 py-2.5">
         <span class="text-[14.5px] font-medium">Дэлгүүрт харагдах (идэвхтэй)</span>

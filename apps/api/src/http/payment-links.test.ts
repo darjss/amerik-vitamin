@@ -1,6 +1,7 @@
 import { BrandId, CategoryId, Phone, ProductId, QPayInvoiceId } from "@amerik/contracts";
 import { Database, schema } from "@amerik/db";
 import { testDatabase } from "@amerik/db/testing";
+import { RuntimeContext } from "alchemy";
 import { eq } from "drizzle-orm";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -21,6 +22,9 @@ import {
   resolveUserRole,
 } from "../providers/auth.ts";
 import { placeOrder } from "../domain/orders.ts";
+import { Drafts, uploadProductImage } from "../providers/drafts.ts";
+import { inspectImageBytes, storeImageBytes } from "../providers/images.ts";
+import { IMAGE_CACHE_CONTROL } from "./edge-cache.ts";
 import { createPaymentLink, resolvePaymentLink } from "./payment-links.ts";
 import { receiveStock } from "../domain/stock.ts";
 import { subscribeRestockWaitlist } from "../domain/store.ts";
@@ -389,6 +393,9 @@ describe("payment-links", () => {
     expect(
       Exit.isFailure(await Effect.runPromiseExit(authorizePrincipal(packer, "cancelOrder"))),
     ).toBe(true);
+    expect(
+      Exit.isFailure(await Effect.runPromiseExit(authorizePrincipal(packer, "uploadProductImage"))),
+    ).toBe(true);
   });
 
   it("wakes restock waitlist once when receiveStock crosses from 0 to positive", async () => {
@@ -409,5 +416,80 @@ describe("payment-links", () => {
     );
 
     expect(notified).toHaveLength(1);
+  });
+
+  it("sniffs image magic bytes, content-addresses R2 keys with 1y immutable cacheControl, and rejects non-images", async () => {
+    const pngBytes = new Uint8Array([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44,
+      0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f,
+      0x15, 0xc4, 0x89,
+    ]);
+
+    const inspected = await Effect.runPromise(inspectImageBytes(pngBytes));
+    expect(inspected).toEqual({ contentType: "image/png", ext: "png" });
+
+    const svgBytes = new TextEncoder().encode("<svg xmlns='http://www.w3.org/2000/svg'></svg>");
+    const rejectedSvg = await Effect.runPromise(Effect.flip(inspectImageBytes(svgBytes)));
+    expect(rejectedSvg._tag).toBe("InvalidImage");
+    expect(rejectedSvg.reason).toBe("unsupported_type");
+
+    const rejectedEmpty = await Effect.runPromise(Effect.flip(inspectImageBytes(new Uint8Array())));
+    expect(rejectedEmpty.reason).toBe("empty");
+
+    const storedCalls: Array<{ key: string; contentType?: string; cacheControl?: string }> = [];
+
+    const mockBucket = {
+      put: (
+        key: string,
+        _body: Uint8Array,
+        options?: { httpMetadata?: { contentType?: string; cacheControl?: string } },
+      ) =>
+        Effect.sync(() => {
+          storedCalls.push({
+            key,
+            contentType: options?.httpMetadata?.contentType,
+            cacheControl: options?.httpMetadata?.cacheControl,
+          });
+
+          return null;
+        }),
+    };
+
+    const runtimeLayer = Layer.succeed(RuntimeContext, {} as never);
+
+    const first = await Effect.runPromise(
+      storeImageBytes(mockBucket as never, "products", pngBytes).pipe(Effect.provide(runtimeLayer)),
+    );
+
+    const second = await Effect.runPromise(
+      storeImageBytes(mockBucket as never, "products", pngBytes).pipe(Effect.provide(runtimeLayer)),
+    );
+
+    expect(first.key).toMatch(/^products\/[0-9a-f]{64}\.png$/u);
+    expect(second.key).toBe(first.key);
+    expect(storedCalls[0]).toEqual({
+      key: first.key,
+      contentType: "image/png",
+      cacheControl: IMAGE_CACHE_CONTROL,
+    });
+
+    const base64Png = Buffer.from(pngBytes).toString("base64");
+
+    const uploaded = await Effect.runPromise(
+      uploadProductImage(`data:image/png;base64,${base64Png}`).pipe(
+        Effect.provide(
+          Layer.merge(
+            Layer.succeed(Drafts, {
+              workflow: {} as never,
+              bucket: mockBucket as never,
+              origin: "https://img.amerikvitamin.mn",
+            }),
+            runtimeLayer,
+          ),
+        ),
+      ),
+    );
+
+    expect(uploaded.url).toBe(`https://img.amerikvitamin.mn/${first.key}`);
   });
 });

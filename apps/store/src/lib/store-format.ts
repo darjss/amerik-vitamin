@@ -17,20 +17,6 @@ export const formText: Record<ProductForm, string> = {
   other: "Бусад",
 };
 
-export const storeImageUrl = (url: string, width: number): string =>
-  url.startsWith("https://img.amerikvitamin.mn/")
-    ? `https://img.amerikvitamin.mn/cdn-cgi/image/width=${width},quality=82,format=auto/${url.slice("https://img.amerikvitamin.mn/".length)}`
-    : url.startsWith("/img/")
-      ? import.meta.env.DEV
-        ? url
-        : `/cdn-cgi/image/width=${width},quality=82,format=auto${url}`
-      : url;
-
-export const storeImageSrcset = (url: string, baseWidth: number) =>
-  url.startsWith("/img/")
-    ? undefined
-    : [1, 2].map((density) => `${storeImageUrl(url, baseWidth * density)} ${density}x`).join(", ");
-
 export const bundleDiscountPct = (quantity: number, config: StoreConfigView) =>
   quantity >= 3 ? config.bundle3DiscountPct : quantity === 2 ? config.bundle2DiscountPct : 0;
 

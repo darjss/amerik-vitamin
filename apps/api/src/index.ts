@@ -14,7 +14,7 @@ import * as RpcServer from "effect/rpc/RpcServer";
 import { managedSecret, storeCachePurgeSecret, storePublicUrl } from "../infra/cache-purge";
 import { Postgres } from "../infra/database";
 import { apiDevPort, apiDomain, apiOrigin } from "../infra/domain";
-import { ProductImages } from "../infra/images";
+import { imageOrigin, ProductImages } from "../infra/images";
 import {
   cloudflareEdgeCacheLayer,
   isSchemaBinaryHeader,
@@ -98,7 +98,11 @@ export default ApiWorker.make(
     );
 
     const drafts = Layer.merge(
-      Layer.succeed(Drafts, { workflow: yield* ProductDraftWorkflow, bucket }),
+      Layer.succeed(Drafts, {
+        workflow: yield* ProductDraftWorkflow,
+        bucket,
+        origin: yield* imageOrigin,
+      }),
       runtime,
     );
 

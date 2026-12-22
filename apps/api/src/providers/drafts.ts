@@ -18,6 +18,7 @@ import {
   imageCacheTag,
   NO_STORE_CACHE_CONTROL,
 } from "../http/edge-cache";
+import { decodeBase64Image, storeImageBytes, storeOptionalImageBytes } from "./images";
 import type { AmazonPage } from "./firecrawl";
 import { Facts, Firecrawl, firecrawlConfig } from "./firecrawl";
 import type { Part } from "./model";
@@ -227,11 +228,12 @@ const readBottle = (bucket: Bucket, key: string) =>
       ? Effect.die(`draft photo ${key} is gone`)
       : Effect.succeed(rawObject);
 
-    const jpeg = Base64.encode(yield* object.bytes());
+    const mime = object.httpMetadata?.contentType ?? "image/jpeg";
+    const encoded = Base64.encode(yield* object.bytes());
 
     const content: ReadonlyArray<Part> = [
       { type: "text", text: readBottlePrompt },
-      { type: "image_url", image_url: { url: `data:image/jpeg;base64,${jpeg}` } },
+      { type: "image_url", image_url: { url: `data:${mime};base64,${encoded}` } },
     ];
 
     return yield* (yield* Model).json(Bottle, content);
@@ -413,21 +415,22 @@ const keepPhotos = (bucket: Bucket, origin: string, page: AmazonPage, prefix: st
     const chosen = kept.length > 0 ? kept : page.images.slice(0, 1);
     const http = (yield* HttpClient.HttpClient).pipe(HttpClient.filterStatusOk);
 
-    return yield* Effect.forEach(
+    const stored = yield* Effect.forEach(
       chosen,
-      (url, index) =>
+      (url) =>
         Effect.gen(function* () {
           const bytes = yield* http
             .get(url)
             .pipe(Effect.flatMap((response) => response.arrayBuffer));
 
-          const key = `${prefix}/${index}.jpg`;
-          yield* bucket.put(key, bytes, { httpMetadata: { contentType: "image/jpeg" } });
+          const saved = yield* storeOptionalImageBytes(bucket, prefix, new Uint8Array(bytes));
 
-          return `${origin}/${key}`;
+          return saved === undefined ? undefined : `${origin}/${saved.key}`;
         }),
       { concurrency: 4 },
     );
+
+    return stored.filter((url): url is string => url !== undefined);
   });
 
 export const servePhoto = Effect.fn("servePhoto")(function* servePhoto(bucket: Bucket) {
@@ -454,6 +457,7 @@ export const servePhoto = Effect.fn("servePhoto")(function* servePhoto(bucket: B
       const cacheHeaders = {
         "cache-control": IMAGE_CACHE_CONTROL,
         "cache-tag": `${IMAGES_CACHE_TAG},${imageCacheTag(key)}`,
+        "x-content-type-options": "nosniff",
         etag,
       };
 
@@ -480,8 +484,19 @@ export class Drafts extends Context.Service<
   {
     readonly workflow: Cloudflare.WorkflowHandle<DraftInput, ProductDraft>;
     readonly bucket: Bucket;
+    readonly origin: string;
   }
 >()("amerik/Drafts") {}
+
+export const uploadProductImage = Effect.fn("uploadProductImage")(function* uploadProductImage(
+  data: string,
+) {
+  const { bucket, origin } = yield* Drafts;
+  const bytes = yield* decodeBase64Image(data);
+  const stored = yield* storeImageBytes(bucket, "products", bytes);
+
+  return { url: `${origin}/${stored.key}` };
+});
 
 export const startDraft = Effect.fn("startDraft")(function* startDraft(source: DraftSource) {
   const { workflow, bucket } = yield* Drafts;
@@ -491,13 +506,10 @@ export const startDraft = Effect.fn("startDraft")(function* startDraft(source: D
     amazon: (amazon): Effect.Effect<DraftInput["source"]> => Effect.succeed(amazon),
     photo: ({ jpeg }) =>
       Effect.gen(function* () {
-        const bytes = yield* Effect.fromResult(Base64.decode(jpeg)).pipe(Effect.orDie);
-        const key = `uploads/${crypto.randomUUID()}.jpg`;
-        yield* bucket
-          .put(key, bytes, { httpMetadata: { contentType: "image/jpeg" } })
-          .pipe(Effect.orDie);
+        const bytes = yield* decodeBase64Image(jpeg).pipe(Effect.orDie);
+        const stored = yield* storeImageBytes(bucket, "uploads", bytes).pipe(Effect.orDie);
 
-        return { _tag: "photo" as const, key };
+        return { _tag: "photo" as const, key: stored.key };
       }),
   });
 

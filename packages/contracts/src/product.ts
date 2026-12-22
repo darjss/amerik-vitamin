@@ -154,6 +154,19 @@ export class DraftNotFound extends Schema.TaggedError<
   draftId: DraftId,
 }) {}
 
+export class InvalidImage extends Schema.TaggedError<
+  InvalidImage,
+  { readonly brand: unique symbol }
+>()("InvalidImage", {
+  reason: Schema.Literals(["empty", "too_large", "unsupported_type", "invalid_base64"]),
+}) {}
+
+export const UploadProductImage = Schema.Struct({
+  data: Schema.String.check(Schema.isMinLength(16), Schema.isMaxLength(14_000_000)),
+});
+
+export type UploadProductImage = typeof UploadProductImage.Type;
+
 export const CatalogOptions = Schema.Struct({
   brands: Schema.Array(Schema.String),
   categories: Schema.Array(Schema.Struct({ slug: Schema.String, name: Schema.String })),

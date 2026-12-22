@@ -15,6 +15,14 @@ export const sha256Hex = (input: string) =>
     Hex.encode(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(input)))),
   );
 
+export const sha256BytesHex = (bytes: Uint8Array) =>
+  Effect.promise(async () => {
+    const copy = new Uint8Array(bytes.byteLength);
+    copy.set(bytes);
+
+    return Hex.encode(new Uint8Array(await crypto.subtle.digest("SHA-256", copy.buffer)));
+  });
+
 export const signHmacSha256 = (secret: string, message: string) =>
   Effect.promise(
     async () =>

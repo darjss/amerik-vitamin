@@ -14,7 +14,7 @@ import PencilIcon from "~icons/ph/pencil-simple";
 import BagIcon from "~icons/ph/shopping-bag-open";
 import TagIcon from "~icons/ph/tag";
 
-import { ApiClient, createWrite, imageSrcset, imageUrl, money, runEffect, when } from "@amerik/sdk";
+import { ApiClient, createWrite, money, responsiveImageProps, runEffect, when } from "@amerik/sdk";
 
 import { NavBar } from "../../components/Bars";
 import { Zoom } from "../../components/Photos";
@@ -191,26 +191,39 @@ function Gallery(props: { product: ProductDetail }) {
     >
       <div class="card scroll-x flex snap-x snap-mandatory bg-white">
         <For each={props.product.images}>
-          {(src, index) => (
-            <button
-              type="button"
-              aria-label={`Зураг ${index() + 1} томоор харах`}
-              onClick={() => zoom({ ...props.product, image: src })}
-              class={cx(
-                "h-[280px] flex-none cursor-zoom-in snap-start p-4",
-                several() ? "w-[80%]" : "w-full",
-              )}
-            >
-              <img
-                src={imageUrl(src, 640)}
-                srcset={imageSrcset(src, 320)}
-                alt={`${props.product.brand} ${props.product.name}`}
-                loading={index() === 0 ? "eager" : "lazy"}
-                decoding="async"
-                class="h-full w-full object-contain"
-              />
-            </button>
-          )}
+          {(src, index) => {
+            const attrs = () =>
+              responsiveImageProps({
+                src,
+                width: 640,
+                breakpoints: [320, 480, 640, 960],
+                sizes: "(max-width: 768px) 85vw, 560px",
+                priority: index() === 0,
+              });
+
+            return (
+              <button
+                type="button"
+                aria-label={`Зураг ${index() + 1} томоор харах`}
+                onClick={() => zoom({ ...props.product, image: src })}
+                class={cx(
+                  "h-[280px] flex-none cursor-zoom-in snap-start p-4",
+                  several() ? "w-[80%]" : "w-full",
+                )}
+              >
+                <img
+                  src={attrs().src}
+                  srcset={attrs().srcset}
+                  sizes={attrs().sizes}
+                  alt={`${props.product.brand} ${props.product.name}`}
+                  loading={attrs().loading}
+                  fetchpriority={attrs().fetchpriority}
+                  decoding={attrs().decoding}
+                  class="h-full w-full object-contain"
+                />
+              </button>
+            );
+          }}
         </For>
       </div>
     </Show>

@@ -57,7 +57,14 @@ function ProductGallery(props: { images: ReadonlyArray<string>; alt: string; nam
   return (
     <div class="flex flex-col gap-3">
       <div class="aspect-square w-full overflow-hidden rounded-3xl border border-line bg-surface p-6 sm:p-10">
-        <StoreImage src={activeImage()} alt={props.alt} width={640} eager />
+        <StoreImage
+          src={activeImage()}
+          alt={props.alt}
+          width={640}
+          breakpoints={[360, 480, 640, 960]}
+          sizes="(max-width: 768px) 92vw, 520px"
+          priority
+        />
       </div>
 
       <Show when={props.images.length > 1}>
@@ -76,7 +83,13 @@ function ProductGallery(props: { images: ReadonlyArray<string>; alt: string; nam
                     : "h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-line bg-surface p-1.5 hover:border-ink/30"
                 }
               >
-                <StoreImage src={src()} alt={`${props.nameMn} ${index + 1}`} width={120} />
+                <StoreImage
+                  src={src()}
+                  alt={`${props.nameMn} ${index + 1}`}
+                  width={120}
+                  breakpoints={[120, 240]}
+                  sizes="80px"
+                />
               </button>
             )}
           </For>
