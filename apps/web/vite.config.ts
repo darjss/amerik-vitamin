@@ -39,7 +39,18 @@ const workerSsr =
 export default defineConfig({
   optimizeDeps: { exclude: ["@ui-sdk/core"] },
   environments: {
-    client: { build: { rolldownOptions: { external: [/^cloudflare:/u] } } },
+    client: {
+      build: {
+        target: "es2023",
+        rolldownOptions: {
+          external: [/^cloudflare:/u],
+          optimization: {
+            inlineConst: true,
+            pifeForModuleWrappers: true,
+          },
+        },
+      },
+    },
     ssr: { build: { rolldownOptions: { external: [/^cloudflare:/u] } } },
   },
   plugins: [

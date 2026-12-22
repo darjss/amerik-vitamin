@@ -3,6 +3,49 @@ import { fileRoutes } from "filesystem-routing/vite";
 import solid from "@solidjs/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite-plus";
+import type { Plugin } from "vite-plus";
+
+const INLINE_CSS_VIRTUAL_ID = "virtual:amerik-inline-css";
+
+const INLINE_CSS_RESOLVED_ID = `\0${INLINE_CSS_VIRTUAL_ID}`;
+
+const inlineStoreCssPlugin = (): Plugin => {
+  let captured = { href: "", css: "" };
+
+  return {
+    name: "amerik-inline-store-css",
+    resolveId(id) {
+      return id === INLINE_CSS_VIRTUAL_ID ? INLINE_CSS_RESOLVED_ID : undefined;
+    },
+    load(id) {
+      return id === INLINE_CSS_RESOLVED_ID
+        ? `export const inlineCss = ${JSON.stringify(captured)};`
+        : undefined;
+    },
+    generateBundle(_options, bundle) {
+      const entry =
+        this.environment.name === "client"
+          ? Object.values(bundle).find(
+              (item) =>
+                item.type === "asset" &&
+                item.fileName.startsWith("assets/virtual_solid-ssr-entry-client-") &&
+                item.fileName.endsWith(".css"),
+            )
+          : undefined;
+
+      captured =
+        entry && entry.type === "asset"
+          ? {
+              href: `/${entry.fileName}`,
+              css:
+                entry.source instanceof Uint8Array
+                  ? new TextDecoder().decode(entry.source)
+                  : entry.source,
+            }
+          : captured;
+    },
+  };
+};
 
 const workerSsr =
   process.env.ALCHEMY_CLOUDFLARE_VITE_INJECTED === "1"
@@ -12,12 +55,24 @@ const workerSsr =
 export default defineConfig({
   optimizeDeps: { exclude: ["@ui-sdk/core"] },
   environments: {
-    client: { build: { rolldownOptions: { external: [/^cloudflare:/u] } } },
+    client: {
+      build: {
+        target: "es2023",
+        rolldownOptions: {
+          external: [/^cloudflare:/u],
+          optimization: {
+            inlineConst: true,
+            pifeForModuleWrappers: true,
+          },
+        },
+      },
+    },
     ssr: { build: { rolldownOptions: { external: [/^cloudflare:/u] } } },
   },
   plugins: [
     ...workerSsr,
     tailwindcss(),
+    inlineStoreCssPlugin(),
     solid({
       extensions: [".jsx", ".tsx"],
       ssr: true,

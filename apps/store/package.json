@@ -14,7 +14,6 @@
     "@amerik/contracts": "workspace:*",
     "@amerik/sdk": "workspace:*",
     "@amerik/ui": "workspace:*",
-    "@fontsource-variable/onest": "catalog:",
     "@solidjs/router": "catalog:",
     "@solidjs/web": "catalog:",
     "@tailwindcss/vite": "catalog:",

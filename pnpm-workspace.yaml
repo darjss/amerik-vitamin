@@ -26,7 +26,6 @@ catalog:
   "@types/node": 26.6.5
   "@ui-sdk/core": 0.1.0-beta.25
   "@ui-sdk/solid": 0.1.0-beta.25
-  "@unpic/core": 1.0.3
   alchemy: 2.0.0-beta.88
   better-auth: 1.7.30
   drizzle-kit: 1.0.0-rc.6
@@ -42,6 +41,7 @@ catalog:
   solid-js: 2.0.4
   tailwindcss: 4.3.5
   typescript: 7.0.2
+  unpic: 4.2.2
   unplugin-icons: 24.0.0
   vite: npm:@voidzero-dev/vite-plus-core@8.4.0
   vite-plus: 1.9.0

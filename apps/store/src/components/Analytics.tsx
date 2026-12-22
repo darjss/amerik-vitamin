@@ -35,8 +35,13 @@ type PosthogCaptureEvent = {
 
 type PosthogInitConfig = {
   readonly api_host: string;
+  readonly autocapture: boolean;
   readonly capture_pageview: boolean;
   readonly capture_pageleave: boolean;
+  readonly disable_surveys: boolean;
+  readonly session_recording: {
+    readonly maskAllInputs: boolean;
+  };
   readonly capture_exceptions: {
     readonly capture_unhandled_errors: boolean;
     readonly capture_unhandled_rejections: boolean;
@@ -83,6 +88,12 @@ type QueuedPosthogEvent = {
   readonly properties: PosthogEventProperties;
 };
 
+type QueuedPixelEvent = {
+  readonly event: MetaPixelEvent;
+  readonly params: PixelParams;
+  readonly options?: PixelOptions;
+};
+
 const PRIVATE_PATH_PREFIXES = [
   "/_internal/",
   "/checkout",
@@ -95,6 +106,8 @@ const PRIVATE_PATH_PREFIXES = [
 const MAX_POSTHOG_QUEUE = 50;
 
 const posthogQueue: Array<QueuedPosthogEvent> = [];
+
+const metaPixelQueue: Array<QueuedPixelEvent> = [];
 
 let posthogReady = false;
 
@@ -153,10 +166,26 @@ const posthogAssetUrl = (host: string) =>
     ? "https://eu-assets.i.posthog.com/static/array.js"
     : "https://us-assets.i.posthog.com/static/array.js";
 
+const enqueuePixel = (event: MetaPixelEvent, params: PixelParams, options?: PixelOptions) => {
+  const _trimmed = metaPixelQueue.length >= MAX_POSTHOG_QUEUE ? metaPixelQueue.shift() : undefined;
+
+  metaPixelQueue.push({ event, params, options });
+};
+
+const flushPixelQueue = (fbq: FbqFn) => {
+  metaPixelQueue.splice(0).forEach((entry) => {
+    fbq("track", entry.event, entry.params, entry.options);
+  });
+};
+
 const trackPixel = (event: MetaPixelEvent, params: PixelParams, options?: PixelOptions) => {
   const _tracked = isCurrentRoutePrivate()
     ? undefined
-    : window.fbq?.("track", event, params, options);
+    : window.fbq
+      ? window.fbq("track", event, params, options)
+      : metaPixelCode()
+        ? enqueuePixel(event, params, options)
+        : undefined;
 };
 
 const enqueuePosthog = (event: string, properties: PosthogEventProperties) => {
@@ -310,6 +339,7 @@ const installMetaPixel = (code: string) => {
     document.head.appendChild(script);
 
     fbq("init", code);
+    flushPixelQueue(fbq);
 
     return fbq;
   };
@@ -343,8 +373,13 @@ const installPosthog = (key: string, host: string) => {
   const init = () => {
     window.posthog?.init(key, {
       api_host: host,
+      autocapture: false,
       capture_pageview: false,
       capture_pageleave: false,
+      disable_surveys: true,
+      session_recording: {
+        maskAllInputs: true,
+      },
       capture_exceptions: {
         capture_unhandled_errors: true,
         capture_unhandled_rejections: true,
@@ -369,23 +404,86 @@ const installPosthog = (key: string, host: string) => {
       })();
 };
 
+const ANALYTICS_IDLE_TIMEOUT_MS = 2500;
+
+const scheduleDeferred = (callback: () => void) => {
+  let done = false;
+  let idleHandle: number | undefined;
+  let timerHandle: number | undefined;
+
+  const cleanup = () => {
+    window.removeEventListener("pointerdown", trigger, { capture: true });
+    window.removeEventListener("keydown", trigger, { capture: true });
+    window.removeEventListener("load", onLoad);
+
+    const _cancelIdle =
+      idleHandle !== undefined && window.cancelIdleCallback
+        ? window.cancelIdleCallback(idleHandle)
+        : undefined;
+
+    const _cancelTimer = timerHandle !== undefined ? window.clearTimeout(timerHandle) : undefined;
+  };
+
+  const trigger = () => {
+    const _run = done ? undefined : ((done = true), cleanup(), callback());
+  };
+
+  const scheduleIdle = () => {
+    const _idle = window.requestIdleCallback
+      ? (idleHandle = window.requestIdleCallback(trigger, { timeout: ANALYTICS_IDLE_TIMEOUT_MS }))
+      : (timerHandle = window.setTimeout(trigger, ANALYTICS_IDLE_TIMEOUT_MS));
+  };
+
+  const onLoad = () => {
+    scheduleIdle();
+  };
+
+  window.addEventListener("pointerdown", trigger, { capture: true, once: true, passive: true });
+  window.addEventListener("keydown", trigger, { capture: true, once: true, passive: true });
+
+  const _ready =
+    document.readyState === "complete"
+      ? scheduleIdle()
+      : window.addEventListener("load", onLoad, { once: true });
+};
+
 export function Analytics() {
   const location = useLocation();
   let lastTrackedPath = "";
+  let deferredScheduled = false;
+  let analyticsUnlocked = false;
+
+  const installAndTrack = (pathname: string) => {
+    const isPublic = !isServer && !isPrivateAnalyticsPath(pathname);
+    const code = metaPixelCode();
+    const phKey = posthogKey();
+
+    const _ph = isPublic && phKey ? installPosthog(phKey, posthogHost()) : undefined;
+
+    const _tracked =
+      isPublic && code && pathname !== lastTrackedPath
+        ? ((lastTrackedPath = pathname),
+          isReferrerPrivate() ? undefined : installMetaPixel(code)("track", "PageView"))
+        : undefined;
+  };
 
   createEffect(
     () => location.pathname,
     (pathname) => {
       const isPublic = !isServer && !isPrivateAnalyticsPath(pathname);
-      const code = metaPixelCode();
-      const phKey = posthogKey();
+      const hasAny = Boolean(metaPixelCode() || posthogKey());
 
-      const _ph = isPublic && phKey ? installPosthog(phKey, posthogHost()) : undefined;
-
-      const _tracked =
-        isPublic && code && pathname !== lastTrackedPath
-          ? ((lastTrackedPath = pathname),
-            isReferrerPrivate() ? undefined : installMetaPixel(code)("track", "PageView"))
+      const _run =
+        isPublic && hasAny
+          ? analyticsUnlocked
+            ? installAndTrack(pathname)
+            : deferredScheduled
+              ? undefined
+              : ((deferredScheduled = true),
+                scheduleDeferred(() => {
+                  analyticsUnlocked = true;
+                  installAndTrack(location.pathname);
+                }))
           : undefined;
     },
   );

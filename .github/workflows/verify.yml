@@ -24,6 +24,7 @@ jobs:
       - run: vp run check:versions
       - run: vp run check:knip
       - run: vp run -r build
+      - run: vp run check:budgets
 
   verify-core:
     runs-on: ubuntu-latest

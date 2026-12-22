@@ -171,7 +171,7 @@ export function StaticFooter(props: { config: StoreConfigView }) {
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div class="flex items-center gap-2.5">
             <img
-              src="/logo.png"
+              src="/logo-mark.webp"
               alt="Amerik Vitamin"
               width={24}
               height={24}

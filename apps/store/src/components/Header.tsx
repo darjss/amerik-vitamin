@@ -14,7 +14,7 @@ export function Header(props: { config?: CutoffConfig; beforeCutoff?: boolean })
       <div class="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
         <a href="/" class="flex min-w-0 items-center gap-2.5 text-ink no-underline">
           <img
-            src="/logo.png"
+            src="/logo-mark.webp"
             alt="Amerik Vitamin"
             width={30}
             height={30}

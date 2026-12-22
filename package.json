@@ -8,6 +8,7 @@
     "build": "vp run -r build",
     "check": "vp check",
     "check:versions": "node tools/check-exact-versions.ts",
+    "check:budgets": "node tools/check-perf-budgets.ts",
     "check:knip": "knip",
     "check:changed": "vp check && vp run check:versions && vp run check:knip && vp run test",
     "sync-dev-db": "node tools/sync-dev-db.ts",

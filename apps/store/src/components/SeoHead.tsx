@@ -22,6 +22,13 @@ export function SeoHead(props: {
       <title>{props.title}</title>
       <link rel="icon" type="image/png" href="/logo.png" />
       <link rel="preconnect" href={`https://${IMAGE_HOST}`} crossorigin="" />
+      <link
+        rel="preload"
+        as="font"
+        type="font/woff2"
+        href="/fonts/onest-mn-var.woff2"
+        crossorigin=""
+      />
       <meta name="description" content={props.description} />
       <Show when={canonicalUrl()}>{(url) => <link rel="canonical" href={url()} />}</Show>
       <Show when={props.noindex}>
