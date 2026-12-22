@@ -2,7 +2,7 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "workspaces": {
     ".": {
-      "entry": ["lint.config.ts", "tools/*.ts"],
+      "entry": ["lint.config.ts", "tools/*.ts", "scripts/*.mjs"],
       "ignoreDependencies": ["fast-check", "vite"]
     },
     "apps/api": {
