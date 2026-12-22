@@ -7,18 +7,10 @@ import {
   type PlaceStoreOrder,
   ProductUnavailable,
   QPayUnavailable,
-  StockMoveId,
   StoreProductNotFound,
 } from "@amerik/contracts";
 import { QPayPort } from "@amerik/core";
-import {
-  customerByPhone,
-  Database,
-  dieOnDatabaseError,
-  reserveProductStock,
-  schema,
-  transaction,
-} from "@amerik/db";
+import { customerByPhone, Database, dieOnDatabaseError, schema, transaction } from "@amerik/db";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -34,17 +26,8 @@ import { createQPayInvoice } from "../providers/qpay";
 import { sold30ByProduct, sold30Since, sold30Subquery } from "./sold30";
 import { loadStoreConfig } from "./store";
 
-const {
-  brands,
-  categories,
-  orderEvents,
-  orderLines,
-  orders,
-  products,
-  productTwins,
-  slugHistory,
-  stockMoves,
-} = schema;
+const { brands, categories, orderEvents, orderLines, orders, products, productTwins, slugHistory } =
+  schema;
 
 const SYNONYM_PAIRS: ReadonlyArray<readonly [string, string]> = [
   ["магни", "magnesium"],
@@ -350,34 +333,31 @@ export const placeStoreOrder = Effect.fn("placeStoreOrder")(function* placeStore
 
   const pricedLines = yield* Effect.forEach(input.lines, (line) => {
     const row = productById.get(line.productId);
+    const available = row?.stock ?? 0;
 
     return row === undefined
       ? Effect.fail<ProductUnavailable | InsufficientStock>(
           new ProductUnavailable({ productId: line.productId }),
         )
-      : reserveProductStock(line.productId, line.quantity).pipe(
-          Effect.flatMap((reserved) =>
-            reserved
-              ? Effect.succeed({
-                  productId: line.productId,
-                  quantity: line.quantity,
-                  basePrice: row.price,
-                  unitPrice: bundleUnitPrice(
-                    row.price,
-                    line.quantity,
-                    config.bundle2DiscountPct,
-                    config.bundle3DiscountPct,
-                  ),
-                })
-              : Effect.fail<ProductUnavailable | InsufficientStock>(
-                  new InsufficientStock({
-                    productId: line.productId,
-                    nameMn: row.nameMn,
-                    available: Math.max(0, row.stock ?? 0),
-                  }),
-                ),
-          ),
-        );
+      : row.stock === null || available <= 0 || available < line.quantity
+        ? Effect.fail<ProductUnavailable | InsufficientStock>(
+            new InsufficientStock({
+              productId: line.productId,
+              nameMn: row.nameMn,
+              available: Math.max(0, available),
+            }),
+          )
+        : Effect.succeed({
+            productId: line.productId,
+            quantity: line.quantity,
+            basePrice: row.price,
+            unitPrice: bundleUnitPrice(
+              row.price,
+              line.quantity,
+              config.bundle2DiscountPct,
+              config.bundle3DiscountPct,
+            ),
+          });
   });
 
   const deliveryFee = input.fulfillment === "pickup" ? 0 : config.deliveryFee;
@@ -428,23 +408,6 @@ export const placeStoreOrder = Effect.fn("placeStoreOrder")(function* placeStore
       quantity: line.quantity,
       unitPrice: line.unitPrice,
     })),
-  );
-
-  yield* Effect.forEach(
-    pricedLines,
-    (line) =>
-      Effect.flatMap(newId(StockMoveId), (id) =>
-        db.insert(stockMoves).values({
-          id,
-          productId: line.productId,
-          change: -line.quantity,
-          reason: "sale",
-          orderId,
-          actor: "web-guest",
-          createdAt: now,
-        }),
-      ),
-    { discard: true },
   );
 
   yield* db.insert(orderEvents).values({

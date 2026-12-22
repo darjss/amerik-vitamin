@@ -1,6 +1,6 @@
 import { newId, StockMoveId } from "@amerik/contracts";
 import type { OrderId, ProductId, StockMoveReason } from "@amerik/contracts";
-import { and, eq, gt, gte, isNull, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
@@ -48,27 +48,4 @@ export const moveStock = Effect.fn("moveStock")(function* moveStock(move: {
   });
 
   return product;
-});
-
-export const reserveProductStock = Effect.fn("reserveProductStock")(function* reserveProductStock(
-  productId: ProductId,
-  quantity: number,
-) {
-  const db = yield* Database;
-
-  const [decremented] = yield* db
-    .update(products)
-    .set({ stock: sql`${products.stock} - ${quantity}` })
-    .where(
-      and(
-        eq(products.id, productId),
-        eq(products.active, true),
-        isNull(products.archivedAt),
-        gt(products.stock, 0),
-        gte(products.stock, quantity),
-      ),
-    )
-    .returning({ id: products.id });
-
-  return decremented !== undefined;
 });
