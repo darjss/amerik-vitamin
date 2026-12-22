@@ -71,9 +71,11 @@ import {
   SetPrice,
 } from "./product.ts";
 import {
+  InsufficientStock,
   PlaceStoreOrder,
   PlaceStoreOrderResult,
   QPayInvoiceView,
+  ResolvedOrderTracking,
   ResolvedPaymentLink,
   StoreCatalog,
   StoreProductCard,
@@ -247,11 +249,16 @@ export class Api extends RpcGroup.make(
   Rpc.make("placeStoreOrder", {
     payload: PlaceStoreOrder,
     success: PlaceStoreOrderResult,
-    error: Schema.Union([InvalidOrder, ProductUnavailable]),
+    error: Schema.Union([InvalidOrder, ProductUnavailable, InsufficientStock]),
   }),
   Rpc.make("resolvePaymentLink", {
     payload: { code: Schema.String },
     success: ResolvedPaymentLink,
+    error: PaymentLinkNotFound,
+  }),
+  Rpc.make("resolveOrderTracking", {
+    payload: { token: Schema.String },
+    success: ResolvedOrderTracking,
     error: PaymentLinkNotFound,
   }),
   Rpc.make("createQPayForLink", {

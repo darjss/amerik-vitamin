@@ -14,6 +14,7 @@ import {
 
 import { digits, money } from "@amerik/sdk/format";
 
+import { trackViewContent } from "../../components/Analytics";
 import { AddToCartButton, LazyCartDrawer } from "../../components/CatalogFrameView";
 import { Header } from "../../components/Header";
 import { CatalogSkeleton, Problem } from "../../components/Problem";
@@ -238,6 +239,18 @@ function RestockWaitlist(props: { productId: StoreProductDetail["id"] }) {
 function ProductBuyBox(props: { product: StoreProductDetail; config: StoreConfigView }) {
   const cart = useCart();
   const [selectedQty, setSelectedQty] = createSignal(1);
+
+  createEffect(
+    () => props.product.id,
+    () => {
+      trackViewContent({
+        id: props.product.id,
+        name: props.product.nameMn,
+        price: props.product.price,
+        slug: props.product.slug,
+      });
+    },
+  );
 
   const outOfStock = () => productStockState(props.product.stock) === "out";
   const quote = () => bundleQuote(props.product.price, selectedQty(), props.config);

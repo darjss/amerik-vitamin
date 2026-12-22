@@ -19,7 +19,7 @@ import {
 } from "../domain/packing";
 import { dispatchTuBatch } from "../providers/tu-delivery";
 import { listUnmatchedKhanCredits, assignKhanCredit } from "../providers/khan-sms";
-import { createPaymentLink, resolvePaymentLink } from "./payment-links";
+import { createPaymentLink, resolveOrderTracking, resolvePaymentLink } from "./payment-links";
 import { loadStoreConfig, subscribeRestockWaitlist } from "../domain/store";
 import {
   createQPayForLink,
@@ -279,6 +279,8 @@ export const ApiHandlers = Api.toLayer({
     withCatalogPurge(StorefrontSecret.use((secret) => placeStoreOrder(input, secret))),
   resolvePaymentLink: ({ code }) =>
     StorefrontSecret.use((secret) => resolvePaymentLink(code, secret)),
+  resolveOrderTracking: ({ token }) =>
+    StorefrontSecret.use((secret) => resolveOrderTracking(token, secret)),
   createQPayForLink: ({ code }) =>
     StorefrontSecret.use((secret) => createQPayForLink(code, secret)),
 });

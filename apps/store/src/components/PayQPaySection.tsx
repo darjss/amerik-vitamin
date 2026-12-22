@@ -1,7 +1,38 @@
 import type { QPayInvoiceView } from "@amerik/contracts";
-import { For, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 
 import type { RankedBankApp } from "../lib/mongolia";
+
+function BankBadge(props: { app: RankedBankApp }) {
+  const [broken, setBroken] = createSignal(false);
+
+  return (
+    <Show
+      when={!broken() && props.app.logo}
+      fallback={
+        <span
+          class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[9.5px] font-bold text-surface"
+          style={{ "background-color": props.app.color }}
+        >
+          {props.app.short}
+        </span>
+      }
+    >
+      {(src) => (
+        <img
+          src={src()}
+          alt=""
+          width={28}
+          height={28}
+          loading="lazy"
+          decoding="async"
+          onError={() => setBroken(true)}
+          class="h-7 w-7 shrink-0 rounded-lg border border-line/60 bg-surface object-cover"
+        />
+      )}
+    </Show>
+  );
+}
 
 export type HandoffState =
   | { readonly status: "idle" }
@@ -135,12 +166,7 @@ export function PayQPaySection(props: {
                           : "flex min-h-12 items-center gap-2 rounded-xl border border-line bg-canvas px-2.5 py-2 text-left text-[12.5px] font-semibold text-ink no-underline transition hover:border-ink/30"
                       }
                     >
-                      <span
-                        class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[9.5px] font-bold text-surface"
-                        style={{ "background-color": app().color }}
-                      >
-                        {app().short}
-                      </span>
+                      <BankBadge app={app()} />
                       <span class="min-w-0 flex-1 truncate">
                         <span class="block truncate">{app().label}</span>
                         <Show when={app().hero}>
