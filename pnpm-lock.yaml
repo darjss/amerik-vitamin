@@ -319,6 +319,9 @@ importers:
       '@amerik/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@amerik/ops':
+        specifier: workspace:*
+        version: link:../../packages/ops
       '@better-auth/drizzle-adapter':
         specifier: 'catalog:'
         version: 1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.2.12)(kysely@0.29.7)(nanostores@1.5.5))(@better-auth/utils@0.5.2)(drizzle-orm@1.0.0-rc.6(@cloudflare/workers-types@5.20261012.1)(effect@4.2.0))

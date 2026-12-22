@@ -42,6 +42,15 @@ export const wakeRestockWaitlist = Effect.fn("wakeRestockWaitlist")(function* wa
       const now = DateTime.toDateUtc(yield* DateTime.now);
       const restockKey = `restock_waitlist:${productId}:${now.toISOString()}`;
 
+      const [product] = yield* db
+        .select({ name: products.name, nameMn: products.nameMn })
+        .from(products)
+        .where(eq(products.id, productId))
+        .limit(1);
+
+      const productLabel = product?.nameMn || product?.name || "Baraa";
+      const smsName = product?.name || product?.nameMn || "Baraa";
+
       yield* db
         .update(restockWaitlists)
         .set({ notifiedAt: now, notifiedRestockKey: restockKey })
@@ -55,11 +64,12 @@ export const wakeRestockWaitlist = Effect.fn("wakeRestockWaitlist")(function* wa
       yield* Effect.forEach(
         waiting,
         (row) =>
-          notify("restock_waitlist", `Бараа ирлээ (${productId})`, {
+          notify("restock_waitlist", `Amerik Vitamin: ${smsName} dahin orloo!`, {
             idempotencyKey: `restock_waitlist:${row.id}`,
             payload: {
               waitlistId: row.id,
               productId,
+              productName: productLabel,
               channel: row.channel,
               contact: row.contact,
             },

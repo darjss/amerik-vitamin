@@ -118,6 +118,10 @@ export const ListOrders = Schema.Struct({
 
   phone: Schema.optional(Schema.String.check(Schema.isPattern(/^[0-9]{3,8}$/u))),
   number: Schema.optional(OrderNumber),
+  limit: Schema.optional(
+    Schema.Int.check(Schema.isGreaterThan(0), Schema.isLessThanOrEqualTo(500)),
+  ),
+  offset: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
 });
 
 export type ListOrders = typeof ListOrders.Type;
