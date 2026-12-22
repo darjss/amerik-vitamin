@@ -13,7 +13,7 @@ import {
 } from "@amerik/contracts";
 import type { ProductId } from "@amerik/contracts";
 import { Database, dieOnDatabaseError, schema, transaction } from "@amerik/db";
-import { and, count, eq, isNotNull, isNull, sum } from "drizzle-orm";
+import { and, count, eq, inArray, isNotNull, isNull, sum } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
@@ -53,7 +53,8 @@ const LegacyCustomer = Schema.Struct({
 const LegacyOrder = Schema.Struct({
   legacyId: Schema.Int,
   legacyNumber: Schema.String,
-  customerLegacyId: Schema.Int,
+  customerLegacyId: Schema.NullOr(Schema.Int),
+  customerPhone: Schema.NullOr(Schema.String),
   legacyStatus: Schema.String,
   status: OrderStatus,
   terms: PaymentTerms,
@@ -334,6 +335,68 @@ const importOrders = Effect.fn("Ops.importOrders")(function* importOrders(
 ) {
   const db = yield* Database;
 
+  const orphanPhones = [
+    ...new Set(
+      legacyOrders.flatMap((row) =>
+        row.customerLegacyId === null && row.customerPhone !== null ? [row.customerPhone] : [],
+      ),
+    ),
+  ];
+
+  const existingByPhone =
+    orphanPhones.length === 0
+      ? []
+      : yield* db
+          .select({ id: customers.id, phone: customers.phone })
+          .from(customers)
+          .where(inArray(customers.phone, orphanPhones));
+
+  const customerByPhone = new Map<string, CustomerId>(
+    existingByPhone.flatMap((row) => (row.phone === null ? [] : [[row.phone, row.id] as const])),
+  );
+
+  const missingOrphans = orphanPhones.filter((phone) => !customerByPhone.has(phone));
+
+  const fallbackCustomers = yield* Effect.forEach(missingOrphans, (phone) => {
+    const sample = legacyOrders.find(
+      (row) => row.customerLegacyId === null && row.customerPhone === phone,
+    );
+
+    return newId(CustomerId).pipe(
+      Effect.map((id) => ({
+        id,
+        phone,
+        address: sample?.address ?? null,
+        legacyId: null,
+        createdAt: sample?.createdAt ?? new Date(0),
+      })),
+    );
+  });
+
+  yield* fallbackCustomers.length === 0
+    ? Effect.void
+    : db
+        .insert(customers)
+        .values(fallbackCustomers)
+        .onConflictDoNothing({ target: customers.phone });
+
+  const resolvedFallback =
+    fallbackCustomers.length === 0
+      ? []
+      : yield* db
+          .select({ id: customers.id, phone: customers.phone })
+          .from(customers)
+          .where(
+            inArray(
+              customers.phone,
+              fallbackCustomers.map((row) => row.phone),
+            ),
+          );
+
+  for (const row of resolvedFallback) {
+    const _set = row.phone === null ? undefined : customerByPhone.set(row.phone, row.id);
+  }
+
   const existingRows = yield* db
     .select({
       id: orders.id,
@@ -357,9 +420,12 @@ const importOrders = Effect.fn("Ops.importOrders")(function* importOrders(
 
   const entries = yield* Effect.forEach(legacyOrders, (row) =>
     Effect.gen(function* prepareOrder() {
-      const customerId = yield* Effect.fromNullishOr(customerIds.get(row.customerLegacyId)).pipe(
-        Effect.orDie,
-      );
+      const customerId =
+        row.customerLegacyId !== null
+          ? (customerIds.get(row.customerLegacyId) ?? null)
+          : row.customerPhone !== null
+            ? (customerByPhone.get(row.customerPhone) ?? null)
+            : null;
 
       const current = known.get(row.legacyId);
 

@@ -12,7 +12,7 @@ import {
   PaymentTerms,
 } from "@amerik/contracts";
 import * as PgClient from "@effect/sql-pg/PgClient";
-import { count, eq, isNotNull, isNull, sql, sum } from "drizzle-orm";
+import { count, eq, inArray, isNotNull, isNull, sql, sum } from "drizzle-orm";
 import * as Config from "effect/Config";
 import * as Console from "effect/Console";
 import * as Context from "effect/Context";
@@ -50,7 +50,8 @@ const LegacyCustomer = Schema.Struct({
 
 const LegacyOrder = Schema.Struct({
   legacyId: Schema.Int,
-  customerLegacyId: Schema.Int,
+  customerLegacyId: Schema.NullOr(Schema.Int),
+  customerPhone: Schema.NullOr(Schema.String),
   legacyStatus: Schema.String,
   status: OrderStatus,
   terms: PaymentTerms,
@@ -98,31 +99,48 @@ const readLegacy = Effect.fn("LegacyImport.readLegacy")(function* readLegacy(
       FROM ecom_vit_order_detail WHERE deleted_at IS NULL GROUP BY order_id
     ),
     classified AS (
-      SELECT o.*, c.id AS customer_legacy_id, paid.order_id IS NOT NULL AS is_paid,
-        coalesce(l.priced AND l.amount = o.total, false) AS manual
+      SELECT o.*, nullif(btrim(o.source), '') AS legacy_source, c.id AS customer_legacy_id,
+        CASE WHEN o.customer_phone::text ~ '^[0-9]{8}$' THEN o.customer_phone::text END AS customer_phone_normalized,
+        paid.order_id IS NOT NULL AS is_paid,
+        coalesce(l.priced AND l.amount = o.total, false) AS manual,
+        coalesce(l.priced, false) AS lines_priced,
+        coalesce(l.amount, 0) AS line_amount
       FROM ecom_vit_order o
-      JOIN ecom_vit_customer c ON c.phone = o.customer_phone
+      LEFT JOIN ecom_vit_customer c ON c.phone = o.customer_phone
       LEFT JOIN paid ON paid.order_id = o.id
       LEFT JOIN line_totals l ON l.order_id = o.id
       WHERE o.deleted_at IS NULL
     ),
     mapped_orders AS (
-      SELECT id AS legacy_id, customer_legacy_id, status AS legacy_status,
+      SELECT id AS legacy_id, customer_legacy_id, customer_phone_normalized, status AS legacy_status,
         CASE
           WHEN status = 'created' THEN 'cancelled'
-          WHEN status = 'pending' AND created_at < '2026-10-15' THEN 'delivered'
           WHEN status = 'pending' AND is_paid THEN 'paid'
           WHEN status = 'pending' THEN 'new'
           WHEN status IN ('shipped', 'delivered') THEN 'delivered'
           WHEN status IN ('cancelled', 'refunded') THEN 'cancelled'
         END AS v2_status,
-        CASE WHEN manual THEN 'cod' ELSE 'prepay' END AS terms,
-        CASE WHEN manual THEN 'messenger_human' ELSE 'web' END AS source,
+        CASE
+          WHEN legacy_source IN ('messenger', 'admin') THEN 'cod'
+          WHEN legacy_source = 'web' THEN 'prepay'
+          WHEN manual THEN 'cod'
+          ELSE 'prepay'
+        END AS terms,
+        CASE
+          WHEN legacy_source = 'messenger' THEN 'messenger_bot'
+          WHEN legacy_source = 'admin' THEN 'messenger_human'
+          WHEN legacy_source = 'web' THEN 'web'
+          WHEN manual THEN 'messenger_human'
+          ELSE 'web'
+        END AS source,
         CASE
           WHEN delivery_provider IN ('tu-delivery', 'avidaa', 'self') THEN 'courier'
           WHEN delivery_provider = 'pick-up' THEN 'pickup'
         END AS fulfillment,
-        CASE WHEN manual THEN 0 ELSE 6000 END AS delivery_fee,
+        CASE
+          WHEN lines_priced THEN greatest(0, total - line_amount)::int
+          ELSE 0
+        END AS delivery_fee,
         nullif(btrim(address), '') AS address, nullif(btrim(notes), '') AS notes, total,
         created_at AT TIME ZONE 'UTC' AS created_at,
         greatest(created_at, updated_at) AT TIME ZONE 'UTC' AS changed_at
@@ -154,6 +172,7 @@ const readLegacy = Effect.fn("LegacyImport.readLegacy")(function* readLegacy(
     orders: yield* legacy`
       WITH ${mappedOrders}
       SELECT legacy_id AS "legacyId", customer_legacy_id AS "customerLegacyId",
+        customer_phone_normalized AS "customerPhone",
         legacy_status AS "legacyStatus", v2_status AS status, terms, source, fulfillment,
         address, notes, delivery_fee AS "deliveryFee", total,
         created_at AS "createdAt", changed_at AS "changedAt"
@@ -227,6 +246,68 @@ const importAll = Effect.fn("LegacyImport.importAll")(function* importAll(legacy
       .where(isNotNull(customers.legacyId))).map(({ legacyId, id }) => [legacyId, id]),
   );
 
+  const orphanPhones = [
+    ...new Set(
+      legacy.orders.flatMap((row) =>
+        row.customerLegacyId === null && row.customerPhone !== null ? [row.customerPhone] : [],
+      ),
+    ),
+  ];
+
+  const existingByPhone =
+    orphanPhones.length === 0
+      ? []
+      : yield* db
+          .select({ id: customers.id, phone: customers.phone })
+          .from(customers)
+          .where(inArray(customers.phone, orphanPhones));
+
+  const customerByPhone = new Map<string, CustomerId>(
+    existingByPhone.flatMap((row) => (row.phone === null ? [] : [[row.phone, row.id] as const])),
+  );
+
+  const missingOrphans = orphanPhones.filter((phone) => !customerByPhone.has(phone));
+
+  const fallbackCustomers = yield* Effect.forEach(missingOrphans, (phone) => {
+    const sample = legacy.orders.find(
+      (row) => row.customerLegacyId === null && row.customerPhone === phone,
+    );
+
+    return newId(CustomerId).pipe(
+      Effect.map((id) => ({
+        id,
+        phone,
+        address: sample?.address ?? null,
+        legacyId: null,
+        createdAt: sample?.createdAt ?? new Date(0),
+      })),
+    );
+  });
+
+  yield* fallbackCustomers.length === 0
+    ? Effect.void
+    : db
+        .insert(customers)
+        .values(fallbackCustomers)
+        .onConflictDoNothing({ target: customers.phone });
+
+  const resolvedFallback =
+    fallbackCustomers.length === 0
+      ? []
+      : yield* db
+          .select({ id: customers.id, phone: customers.phone })
+          .from(customers)
+          .where(
+            inArray(
+              customers.phone,
+              fallbackCustomers.map((row) => row.phone),
+            ),
+          );
+
+  for (const row of resolvedFallback) {
+    const _set = row.phone === null ? undefined : customerByPhone.set(row.phone, row.id);
+  }
+
   const known = new Map(
     (yield* db
       .select({
@@ -257,11 +338,12 @@ const importAll = Effect.fn("LegacyImport.importAll")(function* importAll(legacy
   }> = [];
 
   for (const row of legacy.orders) {
-    const rawCustomerId = customerIds.get(row.customerLegacyId);
-
-    const customerId = yield* rawCustomerId === undefined
-      ? Effect.die(`order ${row.legacyId} has no customer`)
-      : Effect.succeed(rawCustomerId);
+    const customerId =
+      row.customerLegacyId !== null
+        ? (customerIds.get(row.customerLegacyId) ?? null)
+        : row.customerPhone !== null
+          ? (customerByPhone.get(row.customerPhone) ?? null)
+          : null;
 
     const { status, terms, source, fulfillment, address, notes, deliveryFee, total } = row;
 

@@ -234,6 +234,8 @@ export const getBatch = Effect.fn("getBatch")(function* getBatch(batch: string) 
       expiryDate: supplierOrderLines.expiryDate,
       quarantinedQty: supplierOrderLines.quarantinedQty,
       landedCostTugrik: supplierOrderLines.landedCostTugrik,
+      fxRate: supplierOrders.fxRate,
+      shippingUsdCents: supplierOrders.shippingUsdCents,
       weightGrams: products.weightGrams,
       ...shopProductColumns,
     })
@@ -250,10 +252,16 @@ export const getBatch = Effect.fn("getBatch")(function* getBatch(batch: string) 
     .pipe(dieOnDatabaseError);
 
   const grouped = Map.groupBy(lines, (line) => line.product?.id ?? line.asin).values();
+  const fxRate = lines.findLast((line) => line.fxRate !== null)?.fxRate ?? null;
+
+  const shippingUsdCents =
+    lines.findLast((line) => line.shippingUsdCents !== null)?.shippingUsdCents ?? null;
 
   return {
     from,
     to,
+    fxRate,
+    shippingUsdCents,
     products: [...grouped].map((group) => {
       const [first] = group;
       const { asin, title } = first;

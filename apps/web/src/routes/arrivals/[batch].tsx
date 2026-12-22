@@ -50,6 +50,31 @@ export default function BatchPage() {
   const { write, busy, failed, setFailed } = createWrite({ source: batch });
   const [writing, setWriting] = createSignal<string>();
   const [pricing, setPricing] = createSignal(false);
+  const [fxDraft, setFxDraft] = createSignal<string>();
+  const [shippingDraft, setShippingDraft] = createSignal<string>();
+
+  const fxInput = () => fxDraft() ?? (batch().fxRate === null ? "" : String(batch().fxRate));
+
+  const shippingInput = () => {
+    const saved = batch().shippingUsdCents;
+
+    return shippingDraft() ?? (saved === null ? "" : String(saved / 100));
+  };
+
+  const parseFxRate = () => {
+    const parsed = Number.parseInt(fxInput().trim(), 10);
+
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
+  };
+
+  const parseShippingCents = () => {
+    const raw = shippingInput().trim();
+    const parsed = Number.parseFloat(raw);
+
+    return raw.length > 0 && Number.isFinite(parsed) && parsed >= 0
+      ? Math.round(parsed * 100)
+      : undefined;
+  };
 
   const done = () => query.view === "done";
   const lines = () => batch().products.filter((line) => line.expected > 0 !== done());
@@ -74,7 +99,6 @@ export default function BatchPage() {
     },
   ) => {
     setWriting(keyOf(line));
-
     const expiryDate = input.expiryDate?.trim();
 
     const payload = {
@@ -82,12 +106,10 @@ export default function BatchPage() {
       batch: day(),
       received: input.count,
       expiryDate: expiryDate !== undefined && expiryDate.length > 0 ? expiryDate : undefined,
-      quarantinedQty:
-        input.quarantinedQty !== undefined && input.quarantinedQty > 0
-          ? input.quarantinedQty
-          : undefined,
-      weightGrams:
-        input.weightGrams !== undefined && input.weightGrams > 0 ? input.weightGrams : undefined,
+      quarantinedQty: (input.quarantinedQty ?? 0) > 0 ? input.quarantinedQty : undefined,
+      weightGrams: (input.weightGrams ?? 0) > 0 ? input.weightGrams : undefined,
+      fxRate: parseFxRate(),
+      shippingUsdCents: parseShippingCents(),
     } satisfies ReceiveBatch;
 
     void write(
@@ -147,6 +169,31 @@ export default function BatchPage() {
               <div class="meter" data-full={complete() ? "" : undefined}>
                 <i style={{ transform: `scaleX(${ratio()})` }} />
               </div>
+              <div class="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-2">
+                <label class="field !h-9">
+                  <span class="flex-none text-[12.5px] font-semibold text-ink-3">Ханш (₮/$)</span>
+                  <input
+                    type="number"
+                    inputmode="numeric"
+                    min={1}
+                    placeholder="Жишээ: 3500"
+                    value={fxInput()}
+                    onInput={(event) => setFxDraft(event.currentTarget.value)}
+                  />
+                </label>
+                <label class="field !h-9">
+                  <span class="flex-none text-[12.5px] font-semibold text-ink-3">Тээвэр ($)</span>
+                  <input
+                    type="number"
+                    inputmode="decimal"
+                    step="0.01"
+                    min={0}
+                    placeholder="Жишээ: 12.50"
+                    value={shippingInput()}
+                    onInput={(event) => setShippingDraft(event.currentTarget.value)}
+                  />
+                </label>
+              </div>
             </div>
 
             <Tabs current={done() ? "done" : "todo"}>
@@ -175,28 +222,21 @@ export default function BatchPage() {
                       busy={busy()}
                       failed={writing() === keyOf(line()) ? failed() : undefined}
                       onReceive={(input) => {
-                        const current = line();
+                        const p = line().product;
 
-                        return current.product === null
-                          ? undefined
-                          : receive({ ...current, product: current.product }, input);
+                        return p === null ? undefined : receive({ ...line(), product: p }, input);
                       }}
                       onClose={() => {
-                        const current = line();
+                        const p = line().product;
 
-                        return current.product === null
-                          ? undefined
-                          : closeLine({ ...current, product: current.product });
+                        return p === null ? undefined : closeLine({ ...line(), product: p });
                       }}
                       onApplyPrice={(suggested) => {
-                        const current = line();
+                        const p = line().product;
 
-                        return current.product === null
+                        return p === null
                           ? undefined
-                          : applySuggestedPrice(
-                              { ...current, product: current.product },
-                              suggested,
-                            );
+                          : applySuggestedPrice({ ...line(), product: p }, suggested);
                       }}
                     />
                   )}

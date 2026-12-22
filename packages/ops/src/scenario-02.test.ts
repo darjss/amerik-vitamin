@@ -65,6 +65,7 @@ const SETUP_LEGACY_DDL = [
     order_number varchar(8) NOT NULL UNIQUE,
     customer_phone text NOT NULL,
     status text NOT NULL,
+    source text,
     delivery_provider text NOT NULL,
     address text,
     notes text,

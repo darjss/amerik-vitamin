@@ -69,6 +69,8 @@ export type BatchProduct = typeof BatchProduct.Type;
 export const BatchDetail = Schema.Struct({
   from: Day,
   to: Day,
+  fxRate: Schema.NullOr(Schema.Int),
+  shippingUsdCents: Schema.NullOr(Schema.Int),
   products: Schema.Array(BatchProduct),
 });
 
