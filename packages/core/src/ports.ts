@@ -243,7 +243,13 @@ interface OutboxMessage {
 
 export interface WeSendPortApi {
   readonly sendSms: (
-    message: OutboxMessage & { readonly kind: "wesend_sms" | "restock_waitlist" },
+    message: OutboxMessage & {
+      readonly kind:
+        | "wesend_sms"
+        | "restock_waitlist"
+        | "order_dispatched"
+        | "abandoned_pay_reminder";
+    },
   ) => Effect.Effect<void, WeSendUnavailable>;
 }
 

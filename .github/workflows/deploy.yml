@@ -53,6 +53,9 @@ jobs:
       DELIVERY_ZONE_AIMAG: ${{ secrets.DELIVERY_ZONE_AIMAG }}
       LEGACY_MIRROR_ENABLED: ${{ secrets.LEGACY_MIRROR_ENABLED }}
       STORE_CACHE_PURGE_SECRET: ${{ secrets.STORE_CACHE_PURGE_SECRET }}
+      WESEND_API_KEY: ${{ secrets.WESEND_API_KEY }}
+      META_PIXEL_ID: ${{ secrets.META_PIXEL_ID }}
+      META_CAPI_TOKEN: ${{ secrets.META_CAPI_TOKEN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: voidzero-dev/setup-vp@d5616419e3a9637febec6da1475cee9d07a317fd # v1.20.0
@@ -112,6 +115,9 @@ jobs:
             DELIVERY_ZONE_AIMAG
             LEGACY_MIRROR_ENABLED
             STORE_CACHE_PURGE_SECRET
+            WESEND_API_KEY
+            META_PIXEL_ID
+            META_CAPI_TOKEN
           )
           for name in "${optional[@]}"; do
             if [ -z "${!name:-}" ]; then

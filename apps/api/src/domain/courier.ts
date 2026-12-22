@@ -101,6 +101,7 @@ export const handoffToCourier = Effect.fn("courier.handoff")(function* handoffTo
                 payload: {
                   orderId,
                   orderNumber: order.number,
+                  phone: phone === "" ? null : phone,
                   provider: "local_courier",
                   getMoney,
                 },
