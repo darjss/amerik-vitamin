@@ -89,10 +89,18 @@ const CHROME_CANDIDATES = [
 
 const OBSERVER_SCRIPT = `(() => {
   window.__PERF = { fcp: null, lcp: null, lcpTag: null, lcpUrl: null, cls: 0, longTasks: [] };
+  let winVal = 0, winStart = 0, winPrev = 0;
   const obs = (type, cb) => { try { new PerformanceObserver(cb).observe({ type, buffered: true }); } catch {} };
   obs('paint', (l) => { for (const e of l.getEntries()) if (e.name === 'first-contentful-paint' && window.__PERF.fcp === null) window.__PERF.fcp = e.startTime; });
   obs('largest-contentful-paint', (l) => { const es = l.getEntries(); if (es.length) { const e = es[es.length - 1]; window.__PERF.lcp = e.startTime; window.__PERF.lcpTag = e.element ? e.element.tagName : null; window.__PERF.lcpUrl = e.url || (e.element && e.element.currentSrc) || null; } });
-  obs('layout-shift', (l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__PERF.cls += e.value; });
+  obs('layout-shift', (l) => {
+    for (const e of l.getEntries()) {
+      if (e.hadRecentInput) continue;
+      if (winVal > 0 && e.startTime - winPrev < 1000 && e.startTime - winStart < 5000) { winVal += e.value; } else { winVal = e.value; winStart = e.startTime; }
+      winPrev = e.startTime;
+      if (winVal > window.__PERF.cls) window.__PERF.cls = winVal;
+    }
+  });
   obs('longtask', (l) => { for (const e of l.getEntries()) window.__PERF.longTasks.push({ start: e.startTime, duration: e.duration }); });
 })();`;
 
@@ -116,7 +124,14 @@ const parseArgs = (argv) => {
     if (arg === "--profile" && argv[i + 1]) {
       opts.profile = argv[++i];
     } else if (arg === "--runs" && argv[i + 1]) {
-      opts.runs = Math.max(1, Number(argv[++i]));
+      const rawRuns = argv[++i];
+      const parsedRuns = Number(rawRuns);
+
+      if (!Number.isSafeInteger(parsedRuns) || parsedRuns < 1) {
+        throw new Error(`Invalid --runs value (expected positive integer): ${rawRuns}`);
+      }
+
+      opts.runs = parsedRuns;
     } else if (arg === "--sites" && argv[i + 1]) {
       opts.sites = new Set(argv[++i].split(","));
     } else if (arg === "--ssh" && argv[i + 1]) {
@@ -372,7 +387,18 @@ const measureOnce = async (cdp, url, profile) => {
     await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: OBSERVER_SCRIPT }, sessionId);
     await cdp.send("Page.navigate", { url }, sessionId);
 
-    await Promise.race([loadPromise, sleep(25000)]);
+    let timedOut = false;
+    let loadTimer;
+
+    const timeoutPromise = new Promise((resolve) => {
+      loadTimer = setTimeout(() => {
+        timedOut = true;
+        resolve();
+      }, 25000);
+    });
+
+    await Promise.race([loadPromise, timeoutPromise]);
+    clearTimeout(loadTimer);
     await sleep(1500);
 
     const evalRes = await cdp.send(
@@ -381,58 +407,42 @@ const measureOnce = async (cdp, url, profile) => {
         returnByValue: true,
         expression: `(() => {
           const nav = performance.getEntriesByType('navigation')[0];
-          const resources = performance.getEntriesByType('resource');
-          const jsDecoded = resources
+          const jsDecoded = performance.getEntriesByType('resource')
             .filter((r) => r.initiatorType === 'script' || /\\.m?js(\\?|$)/.test(r.name))
             .reduce((sum, r) => sum + (r.decodedBodySize || 0), 0);
-          const imgs = Array.from(document.images);
-          const brokenImgs = imgs.filter((img) => img.complete && img.naturalWidth === 0).length;
-          const perf = window.__PERF || { fcp: null, lcp: null, lcpTag: null, lcpUrl: null, cls: 0, longTasks: [] };
-          const loadMs = nav ? nav.loadEventEnd - nav.startTime : null;
-          const ttfbMs = nav ? nav.responseStart - nav.startTime : null;
-          const fcp = perf.fcp ?? 0;
+          const brokenImgs = Array.from(document.images).filter((i) => i.complete && i.naturalWidth === 0).length;
+          const p = window.__PERF || { fcp: null, lcp: null, lcpTag: null, lcpUrl: null, cls: 0, longTasks: [] };
+          const loadMs = nav && nav.loadEventEnd > 0 ? nav.loadEventEnd - nav.startTime : null;
+          const ttfbMs = nav && nav.responseStart > 0 ? nav.responseStart - nav.startTime : null;
+          const fcp = p.fcp ?? 0;
           const cutoff = (loadMs || 15000) + 1500;
-          let tbt = 0;
-          let maxLongTask = 0;
-          for (const task of perf.longTasks) {
-            if (task.duration > maxLongTask) maxLongTask = task.duration;
-            if (task.start + task.duration > fcp && task.start < cutoff) {
-              tbt += Math.max(0, task.duration - 50);
-            }
+          let tbt = 0, maxLongTask = 0;
+          for (const t of p.longTasks) {
+            if (t.duration > maxLongTask) maxLongTask = t.duration;
+            if (t.start + t.duration > fcp && t.start < cutoff) tbt += Math.max(0, t.duration - 50);
           }
-          return {
-            ttfbMs,
-            fcpMs: perf.fcp,
-            lcpMs: perf.lcp,
-            lcpTag: perf.lcpTag,
-            lcpUrl: perf.lcpUrl,
-            loadMs,
-            tbtMs: tbt,
-            maxLongTaskMs: maxLongTask,
-            cls: perf.cls,
-            domNodes: document.querySelectorAll('*').length,
-            jsDecodedBytes: jsDecoded,
-            brokenImgs,
-          };
+          return { ttfbMs, fcpMs: p.fcp, lcpMs: p.lcp, lcpTag: p.lcpTag, lcpUrl: p.lcpUrl, loadMs, tbtMs: tbt, maxLongTaskMs: maxLongTask, cls: p.cls, domNodes: document.querySelectorAll('*').length, jsDecodedBytes: jsDecoded, brokenImgs };
         })()`,
       },
       sessionId,
     );
 
     const metrics = evalRes.result.value;
+    const roundOrNull = (v) => (Number.isFinite(v) ? Math.round(v) : null);
 
     return {
       status: mainDoc.status,
+      timedOut,
       cfCache: mainDoc.cfCache,
       cacheControl: mainDoc.cacheControl,
-      ttfbMs: Math.round(metrics.ttfbMs ?? 0),
-      fcpMs: Math.round(metrics.fcpMs ?? 0),
-      lcpMs: Math.round(metrics.lcpMs ?? 0),
+      ttfbMs: roundOrNull(metrics.ttfbMs),
+      fcpMs: roundOrNull(metrics.fcpMs),
+      lcpMs: roundOrNull(metrics.lcpMs),
       lcpTag: metrics.lcpTag,
       lcpUrl: metrics.lcpUrl,
       tbtMs: Math.round(metrics.tbtMs ?? 0),
       maxLongTaskMs: Math.round(metrics.maxLongTaskMs ?? 0),
-      loadMs: Math.round(metrics.loadMs ?? 0),
+      loadMs: timedOut ? null : roundOrNull(metrics.loadMs),
       cls: Number((metrics.cls ?? 0).toFixed(4)),
       domNodes: metrics.domNodes,
       totalBytes,
@@ -455,39 +465,48 @@ const measureOnce = async (cdp, url, profile) => {
   }
 };
 
-const summarizeTarget = (target, profile, trials) => ({
-  id: target.id,
-  label: target.label,
-  site: target.site,
-  route: target.route,
-  url: target.url,
-  profile: profile.id,
-  runs: trials.length,
-  median: {
-    status: trials[0]?.status ?? 0,
-    cfCache: trials.map((t) => t.cfCache).join("/"),
-    ttfbMs: Math.round(median(trials.map((t) => t.ttfbMs)) ?? 0),
-    fcpMs: Math.round(median(trials.map((t) => t.fcpMs)) ?? 0),
-    lcpMs: Math.round(median(trials.map((t) => t.lcpMs)) ?? 0),
-    lcpTag: trials[trials.length - 1]?.lcpTag ?? null,
-    lcpUrl: trials[trials.length - 1]?.lcpUrl ?? null,
-    tbtMs: Math.round(median(trials.map((t) => t.tbtMs)) ?? 0),
-    maxLongTaskMs: Math.round(median(trials.map((t) => t.maxLongTaskMs)) ?? 0),
-    loadMs: Math.round(median(trials.map((t) => t.loadMs)) ?? 0),
-    cls: Number((median(trials.map((t) => t.cls)) ?? 0).toFixed(4)),
-    domNodes: Math.round(median(trials.map((t) => t.domNodes)) ?? 0),
-    totalKb: Number(((median(trials.map((t) => t.totalBytes)) ?? 0) / 1024).toFixed(1)),
-    jsWireKb: Number(((median(trials.map((t) => t.bytesByType.Script)) ?? 0) / 1024).toFixed(1)),
-    jsDecodedKb: Number(((median(trials.map((t) => t.jsDecodedBytes)) ?? 0) / 1024).toFixed(1)),
-    imgKb: Number(((median(trials.map((t) => t.bytesByType.Image)) ?? 0) / 1024).toFixed(1)),
-    imgReqs: Math.round(median(trials.map((t) => t.imgReqs)) ?? 0),
-    reqCount: Math.round(median(trials.map((t) => t.reqCount)) ?? 0),
-    failedReqs: Math.round(median(trials.map((t) => t.failedReqs)) ?? 0),
-    consoleErrors: Math.round(median(trials.map((t) => t.consoleErrors)) ?? 0),
-    brokenImgs: Math.round(median(trials.map((t) => t.brokenImgs)) ?? 0),
-  },
-  trials,
-});
+const summarizeTarget = (target, profile, trials) => {
+  const medMs = (fn) => {
+    const val = median(trials.map(fn));
+
+    return val === null ? null : Math.round(val);
+  };
+
+  return {
+    id: target.id,
+    label: target.label,
+    site: target.site,
+    route: target.route,
+    url: target.url,
+    profile: profile.id,
+    runs: trials.length,
+    timedOutRuns: trials.filter((t) => t.timedOut).length,
+    median: {
+      status: trials[0]?.status ?? 0,
+      cfCache: trials.map((t) => t.cfCache).join("/"),
+      ttfbMs: medMs((t) => t.ttfbMs),
+      fcpMs: medMs((t) => t.fcpMs),
+      lcpMs: medMs((t) => t.lcpMs),
+      lcpTag: trials[trials.length - 1]?.lcpTag ?? null,
+      lcpUrl: trials[trials.length - 1]?.lcpUrl ?? null,
+      tbtMs: Math.round(median(trials.map((t) => t.tbtMs)) ?? 0),
+      maxLongTaskMs: Math.round(median(trials.map((t) => t.maxLongTaskMs)) ?? 0),
+      loadMs: medMs((t) => t.loadMs),
+      cls: Number((median(trials.map((t) => t.cls)) ?? 0).toFixed(4)),
+      domNodes: Math.round(median(trials.map((t) => t.domNodes)) ?? 0),
+      totalKb: Number(((median(trials.map((t) => t.totalBytes)) ?? 0) / 1024).toFixed(1)),
+      jsWireKb: Number(((median(trials.map((t) => t.bytesByType.Script)) ?? 0) / 1024).toFixed(1)),
+      jsDecodedKb: Number(((median(trials.map((t) => t.jsDecodedBytes)) ?? 0) / 1024).toFixed(1)),
+      imgKb: Number(((median(trials.map((t) => t.bytesByType.Image)) ?? 0) / 1024).toFixed(1)),
+      imgReqs: Math.round(median(trials.map((t) => t.imgReqs)) ?? 0),
+      reqCount: Math.round(median(trials.map((t) => t.reqCount)) ?? 0),
+      failedReqs: Math.round(median(trials.map((t) => t.failedReqs)) ?? 0),
+      consoleErrors: Math.round(median(trials.map((t) => t.consoleErrors)) ?? 0),
+      brokenImgs: Math.round(median(trials.map((t) => t.brokenImgs)) ?? 0),
+    },
+    trials,
+  };
+};
 
 const runRemote = (opts) =>
   new Promise((resolve, reject) => {
@@ -521,18 +540,25 @@ const runRemote = (opts) =>
         return;
       }
 
-      const raw = Buffer.concat(chunks).toString("utf8").trim();
+      try {
+        const raw = Buffer.concat(chunks).toString("utf8").trim();
+        const parsed = JSON.parse(raw);
 
-      if (opts.out) {
-        writeFileSync(opts.out, `${raw}\n`, "utf8");
+        if (opts.out) {
+          writeFileSync(opts.out, `${JSON.stringify(parsed, null, 2)}\n`, "utf8");
+        }
+
+        resolve(parsed);
+      } catch (err) {
+        reject(err);
       }
-
-      resolve(JSON.parse(raw));
     });
 
     child.stdin.write(source);
     child.stdin.end();
   });
+
+const fmtMs = (val) => (val === null ? "timeout" : `${val}ms`);
 
 const printTable = (report) => {
   console.log(`\nVantage: colo=${report.trace.colo} loc=${report.trace.loc} | runs=${report.runs}`);
@@ -543,11 +569,11 @@ const printTable = (report) => {
     const rows = results.map((r) => ({
       target: r.id,
       cf: r.median.cfCache,
-      ttfb: `${r.median.ttfbMs}ms`,
-      fcp: `${r.median.fcpMs}ms`,
-      lcp: `${r.median.lcpMs}ms`,
+      ttfb: fmtMs(r.median.ttfbMs),
+      fcp: fmtMs(r.median.fcpMs),
+      lcp: fmtMs(r.median.lcpMs),
       tbt: `${r.median.tbtMs}ms`,
-      load: `${r.median.loadMs}ms`,
+      load: fmtMs(r.median.loadMs),
       imgKb: `${r.median.imgKb}KB`,
       jsKb: `${r.median.jsWireKb}KB`,
       wireKb: `${r.median.totalKb}KB`,
