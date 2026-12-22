@@ -24,8 +24,9 @@ export type WebLayerOptions = {
 
 export const createWebLayer = (options: WebLayerOptions = {}) => {
   const url = options.url ?? "/rpc";
+  const useBinary = options.binary ?? true;
 
-  const serialization = options.binary
+  const serialization = useBinary
     ? RpcSerialization.layerSchemaBinary()
     : RpcSerialization.layerJson;
 
@@ -87,8 +88,9 @@ export type ServiceLayerOptions = {
 export const createServiceLayer = (options: ServiceLayerOptions = {}) => {
   const url = options.url ?? "http://api/rpc";
   const forwardCookie = options.forwardCookie ?? true;
+  const useBinary = options.binary ?? true;
 
-  const serialization = options.binary
+  const serialization = useBinary
     ? RpcSerialization.layerSchemaBinary()
     : RpcSerialization.layerJson;
 

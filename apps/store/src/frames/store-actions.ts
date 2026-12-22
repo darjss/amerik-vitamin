@@ -30,7 +30,7 @@ export async function getStoreConfigAction(): Promise<StoreConfigPayload> {
   return await runServerEffect(
     Effect.gen(function* loadConfig() {
       const config = yield* ApiClient.use((api) => api.storeConfig());
-      const beforeCutoff = yield* isBeforeCutoffNow(config);
+      const beforeCutoff = isBeforeCutoffNow(config);
 
       return { config, beforeCutoff };
     }),
@@ -123,7 +123,7 @@ export async function resolvePaymentLinkAction(
   const exit = await runServerExit(
     Effect.gen(function* loadPaymentLink() {
       const data = yield* ApiClient.use((api) => api.resolvePaymentLink({ code }));
-      const beforeCutoff = yield* isBeforeCutoffNow(data.storeConfig);
+      const beforeCutoff = isBeforeCutoffNow(data.storeConfig);
       const expired = yield* isIsoExpiredNow(data.expiresAt);
 
       return { data, beforeCutoff, expired };

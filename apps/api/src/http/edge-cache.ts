@@ -19,7 +19,7 @@ import { SchemaBinary } from "effect/encoding";
 import { HttpClientRequest, HttpServerRequest, HttpServerResponse } from "effect/http";
 
 export const CATALOG_CACHE_CONTROL =
-  "public, max-age=15, s-maxage=300, stale-while-revalidate=3600";
+  "public, max-age=15, s-maxage=3600, stale-while-revalidate=86400";
 
 export const IMAGE_CACHE_CONTROL = "public, max-age=31536000, immutable";
 

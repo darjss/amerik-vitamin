@@ -18,6 +18,7 @@ import {
   storeBetaHost,
 } from "../apps/api/infra/stage";
 import { localDatabase } from "../apps/api/infra/database";
+import { apiHostname } from "../apps/api/infra/domain";
 import { ProductImages } from "../apps/api/infra/images";
 import { ApiWorker } from "../apps/api/src/worker";
 
@@ -82,6 +83,11 @@ export default Alchemy.Stack(
       env: {
         API: api,
       },
+      observability: {
+        enabled: true,
+        logs: { enabled: true, invocationLogs: true },
+        traces: { enabled: true },
+      },
       rootDir: webRoot,
     });
 
@@ -95,6 +101,12 @@ export default Alchemy.Stack(
       domain: stage === "production" ? storeBetaHost : undefined,
       env: {
         API: api,
+        API_PUBLIC_URL: stage === "production" ? `https://${apiHostname}` : "",
+      },
+      observability: {
+        enabled: true,
+        logs: { enabled: true, invocationLogs: true },
+        traces: { enabled: true },
       },
       rootDir: storeRoot,
     });

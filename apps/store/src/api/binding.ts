@@ -54,7 +54,7 @@ export const serverLayer = Layer.mergeAll(
       RpcClient.layerProtocolHttp({
         transformClient: HttpClient.mapRequest(HttpClientRequest.setUrl("http://api/rpc")),
         url: "http://api/rpc",
-      }).pipe(Layer.provide([RpcSerialization.layerJson, FetchHttpClient.layer])),
+      }).pipe(Layer.provide([RpcSerialization.layerSchemaBinary(), FetchHttpClient.layer])),
     ),
   ),
   Layer.succeed(FetchHttpClient.Fetch, fetchApi),
