@@ -180,6 +180,32 @@ export const createCartState = () => {
 
   const [hydrated, setHydrated] = createSignal(false);
 
+  const [listOpen, setListOpen] = createSignal(false);
+  const [saved, setSaved] = createSignal<string[]>([]);
+
+  const toggleSaved = (slug: string) =>
+    setSaved((items) =>
+      items.includes(slug) ? items.filter((item) => item !== slug) : [...items, slug],
+    );
+
+  const savedKey = "amerik.saved.v1";
+  onSettled(() => {
+    try {
+      setSaved((localStorage.getItem(savedKey) ?? "").split(",").filter(Boolean));
+    } catch {
+      return;
+    }
+  });
+  createEffect(
+    () => (hydrated() ? saved().join(",") : undefined),
+    (items) => {
+      try {
+        const _saved = items === undefined ? undefined : localStorage.setItem(savedKey, items);
+      } catch {
+        return;
+      }
+    },
+  );
   onSettled(() => {
     const stored = readStoredCart();
 
@@ -301,6 +327,10 @@ export const createCartState = () => {
 
   return {
     state,
+    saved,
+    toggleSaved,
+    listOpen,
+    setListOpen,
     addItem,
     setQuantity,
     removeItem,

@@ -1,67 +1,55 @@
-import { Show } from "solid-js";
-
+import { lazy, Loading, Show } from "solid-js";
 import { useCart } from "../lib/cart";
 import type { CutoffConfig } from "../lib/store-format";
 import { formatCutoffTime } from "../lib/store-format";
 
+const Saved = lazy(() => import("./Saved").then((mod) => ({ default: mod.Saved })));
+
 export function Header(props: { config?: CutoffConfig; beforeCutoff?: boolean }) {
   const cart = useCart();
 
-  const bottleCount = () => cart.state.items.reduce((sum, item) => sum + item.quantity, 0);
-
   return (
-    <header class="sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur-md">
-      <div class="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-        <a href="/" class="flex min-w-0 items-center gap-2.5 text-ink no-underline">
-          <img
-            src="/logo-mark.webp"
-            alt="Amerik Vitamin"
-            width={30}
-            height={30}
-            class="h-7.5 w-7.5 shrink-0 rounded-full border border-line bg-surface object-cover"
-          />
-          <span class="truncate text-[15px] font-bold tracking-tight">Amerik Vitamin</span>
+    <header class="topline">
+      <a href="/">
+        <img src="/print/mark.svg" alt="" width="48" height="48" />
+        Америк витамин
+      </a>
+      <a href="/c/all">Бүтээгдэхүүн</a>
+      <a
+        href="/shipping"
+        title={
+          props.config
+            ? `Өдөр бүр ${formatCutoffTime(props.config)} хүртэл захиалбал өдөрт нь хүргэнэ`
+            : undefined
+        }
+      >
+        Хүргэлт
+      </a>
+      <div>
+        <a aria-label="Хайх" href="/#shelf">
+          <svg viewBox="0 0 24 24">
+            <circle cx="10" cy="10" r="7" />
+            <path d="m15 15 7 7" />
+          </svg>
         </a>
-
-        <div class="flex shrink-0 items-center gap-2.5">
-          <Show when={props.config}>
-            {(config) => (
-              <span
-                class={
-                  props.beforeCutoff === true
-                    ? "hidden items-center gap-1.5 rounded-full border border-accent/25 bg-accent-soft px-2.5 py-1 text-[12px] font-medium text-accent sm:inline-flex"
-                    : "hidden items-center gap-1.5 rounded-full border border-line bg-canvas px-2.5 py-1 text-[12px] font-medium text-ink-muted sm:inline-flex"
-                }
-              >
-                <span class="h-1.5 w-1.5 rounded-full bg-current" />
-                {props.beforeCutoff === undefined
-                  ? `Өдөр бүр ${formatCutoffTime(config())} хүртэл захиалсан бол өнөөдөр`
-                  : props.beforeCutoff
-                    ? `${formatCutoffTime(config())} хүртэл өнөөдөр хүргэнэ`
-                    : `${formatCutoffTime(config())} өнгөрсөн · маргааш хүргэнэ`}
-              </span>
-            )}
-          </Show>
-
-          <button
-            type="button"
-            onClick={() => cart.openCart()}
-            aria-label="Сагс нээх"
-            class="inline-flex h-9 items-center gap-2 rounded-full border border-line bg-surface px-3.5 text-[13px] font-semibold text-ink transition active:scale-[0.98]"
-          >
-            <span>Сагс</span>
-            <span
-              class={
-                bottleCount() > 0
-                  ? "inline-flex min-w-5 items-center justify-center rounded-full bg-ink px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-surface"
-                  : "inline-flex min-w-5 items-center justify-center rounded-full bg-canvas px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-ink-muted"
-              }
-            >
-              {bottleCount()}
-            </span>
-          </button>
-        </div>
+        <button type="button" onClick={() => cart.openCart()} aria-label="Сагс нээх">
+          <svg viewBox="0 0 24 24">
+            <path d="M2 9h20l-3 12H5zM7 9l5-7 5 7m-8 4v4m6-4v4" />
+          </svg>
+          {cart.state.items.reduce((sum, item) => sum + item.quantity, 0)}
+        </button>
+        <button type="button" aria-label="Миний жагсаалт" onClick={() => cart.setListOpen(true)}>
+          <svg viewBox="0 0 24 24">
+            <path d="M12 21C9 18 2 14 2 8a5.2 5.2 0 0 1 10-2 5.2 5.2 0 0 1 10 2c0 6-7 10-10 13Z" />
+          </svg>
+          {cart.saved().length}
+        </button>
       </div>
+      <Show when={cart.listOpen()}>
+        <Loading fallback={null}>
+          <Saved />
+        </Loading>
+      </Show>
     </header>
   );
 }

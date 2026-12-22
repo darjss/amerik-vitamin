@@ -1,13 +1,13 @@
 import type { StoreConfigView, StoreProductCard } from "@amerik/contracts";
 import { money, responsiveImageProps } from "@amerik/sdk/format";
-import * as Match from "effect/Match";
+
 import type { JSX } from "@solidjs/web";
 
-import { For, Show } from "solid-js";
+import { Show } from "solid-js";
 
 import { toCartProductSeed } from "../lib/cart";
-import { POLICY_LINKS } from "../lib/seo";
-import { formatCutoffTime, formText, productStockState, stockLabel } from "../lib/store-format";
+import { Footer } from "../components/Footer";
+import { formText, productStockState, stockLabel } from "../lib/store-format";
 
 const CARD_IMAGE_BREAKPOINTS = [180, 240, 360, 480] as const;
 
@@ -63,6 +63,7 @@ export function StaticProductCard(props: {
   product: StoreProductCard;
   priority?: boolean;
   eager?: boolean;
+  save?: JSX.Element;
   children?: JSX.Element;
 }) {
   const stockState = () => productStockState(props.product.stock);
@@ -74,36 +75,13 @@ export function StaticProductCard(props: {
       .join(" · ");
 
   return (
-    <article class="product-card group flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-surface transition hover:border-ink/25">
-      <a
-        href={`/p/${props.product.slug}`}
-        class="relative block w-full bg-surface px-3 pt-9 pb-3 no-underline sm:px-4 sm:pt-10 sm:pb-4"
-      >
-        <span
-          class={Match.value(stockState()).pipe(
-            Match.when(
-              "out",
-              () =>
-                "absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-danger/20 bg-danger-soft px-2 py-0.5 text-[10.5px] font-semibold leading-tight text-danger sm:left-3 sm:top-3 sm:text-[11px]",
-            ),
-            Match.when(
-              "low",
-              () =>
-                "absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-warn/25 bg-warn-soft px-2 py-0.5 text-[10.5px] font-semibold leading-tight text-warn sm:left-3 sm:top-3 sm:text-[11px]",
-            ),
-            Match.when(
-              "in",
-              () =>
-                "absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-accent/20 bg-accent-soft px-2 py-0.5 text-[10.5px] font-semibold leading-tight text-accent sm:left-3 sm:top-3 sm:text-[11px]",
-            ),
-            Match.exhaustive,
-          )}
-        >
-          <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
-          <span class="whitespace-nowrap">{stockLabel(props.product.stock)}</span>
-        </span>
-
-        <div class="aspect-square w-full lg:aspect-[6/5]">
+    <article class="product-card group relative flex h-full flex-col">
+      {props.save}
+      <a class="mat" href={`/p/${props.product.slug}`}>
+        <Show when={stockState() !== "in"}>
+          <span>{stockLabel(props.product.stock)}</span>
+        </Show>
+        <div class="aspect-square">
           <StaticBottleImage
             src={props.product.images[0]}
             alt={`${props.product.brandName} ${props.product.name}`}
@@ -115,24 +93,21 @@ export function StaticProductCard(props: {
         </div>
       </a>
 
-      <div class="flex flex-1 flex-col gap-1 border-t border-line/70 p-3 sm:p-3.5">
-        <a
-          href={`/b/${props.product.brandSlug}`}
-          class="w-fit text-[10.5px] font-semibold uppercase tracking-wide text-ink-muted no-underline hover:text-ink sm:text-[11px]"
-        >
+      <div class="flex flex-1 flex-col gap-1 pt-3">
+        <a href={`/b/${props.product.brandSlug}`} class="w-fit byline">
           {props.product.brandName}
         </a>
 
         <a
           href={`/p/${props.product.slug}`}
-          class="line-clamp-2 text-[13.5px] font-semibold leading-snug tracking-tight text-ink no-underline sm:text-[14.5px]"
+          class="text-[14px] font-semibold leading-snug tracking-tight text-ink no-underline sm:text-[17px]"
         >
           {props.product.nameMn}
         </a>
 
         <p class="text-[11.5px] text-ink-muted sm:text-[12px]">{subline()}</p>
 
-        <div class="mt-auto flex items-center justify-between gap-1.5 pt-2">
+        <div class="mt-auto flex border-t border-dashed border-line items-center justify-between gap-1.5 pt-2">
           <span class="min-w-0 truncate text-[15px] font-bold tabular-nums tracking-tight text-ink sm:text-[16px]">
             {money(props.product.price)}
           </span>
@@ -152,9 +127,10 @@ export function StaticProductCard(props: {
               <button
                 type="button"
                 data-cart-seed={JSON.stringify(toCartProductSeed(props.product))}
-                class="inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-full bg-ink px-2.5 text-[12px] font-semibold text-surface transition hover:bg-ink/85 active:scale-[0.97] sm:px-3"
+                class="plus"
+                aria-label={`Сагсанд нэмэх · ${props.product.nameMn}`}
               >
-                + Сагс
+                +
               </button>
             )}
           </Show>
@@ -165,44 +141,5 @@ export function StaticProductCard(props: {
 }
 
 export function StaticFooter(props: { config: StoreConfigView }) {
-  return (
-    <footer class="mt-14 border-t border-line bg-surface">
-      <div class="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-8 text-[13px] text-ink-muted sm:px-6">
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div class="flex items-center gap-2.5">
-            <img
-              src="/logo-mark.webp"
-              alt="Amerik Vitamin"
-              width={24}
-              height={24}
-              class="h-6 w-6 rounded-full border border-line bg-surface object-cover"
-            />
-            <span class="font-semibold text-ink">Amerik Vitamin</span>
-            <span>· АНУ-аас импортлосон бүтээгдэхүүн</span>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums">
-            <span>Хүргэлт: {money(props.config.deliveryFee)}</span>
-            <span>Өдөр бүр {formatCutoffTime(props.config)} хүртэл захиалсан бол өнөөдөр</span>
-          </div>
-        </div>
-
-        <nav
-          aria-label="Мэдээлэл"
-          class="flex flex-wrap gap-x-4 gap-y-2 border-t border-line/70 pt-4"
-        >
-          <For each={POLICY_LINKS} keyed={(link) => link.href}>
-            {(link) => (
-              <a
-                href={link().href}
-                class="text-[12.5px] text-ink-muted no-underline transition hover:text-ink"
-              >
-                {link().label}
-              </a>
-            )}
-          </For>
-        </nav>
-      </div>
-    </footer>
-  );
+  return <Footer config={props.config} />;
 }

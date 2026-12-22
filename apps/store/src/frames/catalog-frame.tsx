@@ -1,6 +1,11 @@
 "use server";
 
+import * as Match from "effect/Match";
+
 import type { StoreConfigView, StoreProductCard } from "@amerik/contracts";
+import { toCartProductSeed } from "../lib/cart";
+import { money } from "@amerik/sdk/format";
+import { formatCutoffTime } from "../lib/store-format";
 import { ApiClient } from "@amerik/sdk";
 import type { Slot } from "@solidjs/web/frames/server";
 import { For, Show } from "solid-js";
@@ -12,8 +17,6 @@ import { StaticFooter, StaticProductCard } from "./frame-helpers";
 import { isBeforeCutoffNow } from "./server-time";
 
 export type CatalogFrameInput = {
-  readonly heading?: string | null;
-  readonly subtitle?: string | null;
   readonly activeCategorySlug?: string | null;
   readonly activeBrandSlug?: string | null;
 };
@@ -27,22 +30,80 @@ export type CatalogResultsFrameInput = {
 type CatalogFrameSlots = {
   header: Slot<{ config: StoreConfigView; beforeCutoff: boolean }>;
   search: Slot;
+  save: Slot<{ slug: string }>;
+  cover: Slot<{ issues: number[] }>;
+  help: Slot;
   results: Slot;
   cartDrawer: Slot<{ config: StoreConfigView }>;
 };
 
 type CatalogResultsFrameSlots = {
   clearSearch: Slot;
+  save: Slot<{ slug: string }>;
 };
+
+const d3 = "naturebell-vitamin-d3-k2-5-000-iu-100-mcg-240-softgels-in-coconut-oil";
+
+const double = "naturebell-vitamin-d3-k2-10-000-iu-200-mcg-240-softgels-in-coconut-oil";
+
+const pouch = "micro-ingredients-vitamin-d3-k2-5-000-iu-100-mcg-300-softgels-in-coconut-oil";
+
+const glycinate = "naturebell-magnesium-glycinate-500-mg-240-capsules";
+
+const complex = "naturebell-magnesium-complex-500-mg-300-capsules";
+
+const fish =
+  "micro-ingredients-omega-3-fish-oil-4-200-mg-1-200-mg-900-mg-240-softgels-lemon-flavor";
+
+const krill = "naturebell-antarctic-krill-oil-2-000-mg-240-softgels-vanilla-flavor";
+
+const collections = new Map([
+  ["all", "Бүх бүтээгдэхүүн"],
+  ["adult", "Насанд хүрэгчдэд"],
+  ["daily", "Өдөр тутмын витамин"],
+  ["immunity", "Дархлаа · C, D, цайр"],
+  ["kids-immunity", "Хүүхдийн дархлаа · D3"],
+  ["kids-omega", "Хүүхдийн Омега-3"],
+  ["collagen", "Коллаген"],
+  ["magnesium", "Магни"],
+  ["d3-pair", "D3 + K2 · Хэмжээ"],
+  ["pack", "D3 + K2 · Савлагаа"],
+  ["omega-pair", "Омега-3 · Хоёр сонголт"],
+]);
 
 const filterProducts = (
   products: ReadonlyArray<StoreProductCard>,
   activeCategorySlug: string | null | undefined,
   activeBrandSlug: string | null | undefined,
 ) => {
-  const byCategory = activeCategorySlug
-    ? products.filter((product) => product.categorySlug === activeCategorySlug)
-    : products;
+  const slug = activeCategorySlug?.replace(/-budget$/u, "");
+
+  const byCategory = products.filter((product) => {
+    const kids = product.categorySlug === "kids";
+
+    const matches = Match.value(slug).pipe(
+      Match.when(
+        "immunity",
+        () =>
+          !kids &&
+          /^(?:vitamin-(?:c|d3)|liposomal-vitamin-c|zinc)-/u.test(
+            product.slug.slice(product.brandSlug.length + 1),
+          ),
+      ),
+      Match.when("kids-immunity", () => kids && product.slug.includes("-d3-")),
+      Match.when("kids-omega", () => kids && product.slug.includes("-omega-")),
+      Match.when("adult", () => !kids),
+      Match.when("daily", () => product.categorySlug === "vitamins"),
+      Match.when("magnesium", () => !kids && product.slug.includes("-magnesium-")),
+      Match.when("collagen", () => !kids && product.slug.includes("-collagen-")),
+      Match.when("d3-pair", () => [d3, double].includes(product.slug)),
+      Match.when("pack", () => [d3, pouch].includes(product.slug)),
+      Match.when("omega-pair", () => [fish, krill].includes(product.slug)),
+      Match.orElse(() => !slug || slug === "all" || product.categorySlug === slug),
+    );
+
+    return matches && (!activeCategorySlug?.endsWith("-budget") || product.price <= 100000);
+  });
 
   return activeBrandSlug
     ? byCategory.filter((product) => product.brandSlug === activeBrandSlug)
@@ -66,6 +127,12 @@ const buildItemListJsonLd = (
       : { "@context": "https://schema.org", "@type": "ItemList", itemListElement },
   );
 };
+
+export async function savedProducts(slugs: readonly string[]) {
+  const catalog = await fetchStoreCatalog();
+
+  return catalog.products.filter((p) => slugs.includes(p.slug)).map(toCartProductSeed);
+}
 
 export async function catalogResultsFrame(input: CatalogResultsFrameInput) {
   const trimmed = input.searchQuery.trim();
@@ -99,7 +166,12 @@ export async function catalogResultsFrame(input: CatalogResultsFrameInput) {
       <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
         <For each={filteredProducts} keyed={(product) => product.id}>
           {(product, index) => (
-            <StaticProductCard product={product()} priority={index() === 0} eager={index() < 4} />
+            <StaticProductCard
+              save={<props.save $key={product().id} slug={product().slug} />}
+              product={product()}
+              priority={index() === 0}
+              eager={index() < 4}
+            />
           )}
         </For>
       </div>
@@ -111,14 +183,38 @@ export async function catalogFrame(input: CatalogFrameInput) {
   const catalog = await fetchStoreCatalog();
   const beforeCutoff = isBeforeCutoffNow(catalog.storeConfig);
 
-  const filteredProducts = filterProducts(
-    catalog.products,
-    input.activeCategorySlug,
-    input.activeBrandSlug,
-  );
+  const home = !input.activeCategorySlug && !input.activeBrandSlug;
+  const slug = input.activeCategorySlug?.replace(/-budget$/u, "");
+  const collection = collections.get(slug ?? "");
+  const map = new Map(catalog.products.map((p) => [p.slug, p]));
+
+  const issues = [
+    [d3, double],
+    [glycinate, complex],
+    [fish, krill],
+  ].flatMap((pair, index) => (pair.every((id) => map.has(id)) ? [index] : []));
+
+  const featured = [
+    d3,
+    glycinate,
+    fish,
+    "micro-ingredients-vitamin-b12-methylcobalamin-5-000-mcg-240-chewable-tablets-strawberry-flavor",
+    complex,
+    krill,
+    pouch,
+    double,
+  ]
+    .flatMap((id) => map.get(id) ?? [])
+    .filter((p) => p.stock !== 0);
+
+  const filteredProducts = home
+    ? [...new Set([...featured, ...catalog.products])].slice(0, 4)
+    : filterProducts(catalog.products, input.activeCategorySlug, input.activeBrandSlug);
+
+  const packs = [d3, pouch].flatMap((id) => map.get(id) ?? []);
 
   const matchedCategory = input.activeCategorySlug
-    ? catalog.categories.find((cat) => cat.slug === input.activeCategorySlug)
+    ? catalog.categories.find((cat) => cat.slug === slug)
     : undefined;
 
   const matchedBrand = input.activeBrandSlug
@@ -126,21 +222,15 @@ export async function catalogFrame(input: CatalogFrameInput) {
     : undefined;
 
   const heading =
+    collection ??
     matchedCategory?.name ??
     matchedBrand?.name ??
-    input.heading ??
     input.activeCategorySlug ??
     input.activeBrandSlug ??
     "Бүх бүтээгдэхүүн";
 
-  const subtitle =
-    input.subtitle ??
-    (matchedCategory || matchedBrand
-      ? `${filteredProducts.length} бүтээгдэхүүн`
-      : "АНУ-аас импортлосон витамин, эрдэс бодис, өдөр тутмын нэмэлт бүтээгдэхүүн.");
-
   const seoTitle =
-    matchedCategory || matchedBrand
+    collection || matchedCategory || matchedBrand
       ? `${heading} — Amerik Vitamin`
       : "Amerik Vitamin — АНУ-аас импортлосон витамин, эрдэс бодис";
 
@@ -150,18 +240,20 @@ export async function catalogFrame(input: CatalogFrameInput) {
       ? `${heading} брэндийн бүтээгдэхүүнүүд. АНУ-аас импортлосон витамин, эрдэс бодис.`
       : "АНУ-аас импортлосон витамин, эрдэс бодис, хүнсний нэмэлт. Улаанбаатар хотод өдөр бүр хүргэлттэй.";
 
-  const canonicalPath = matchedCategory
-    ? `/c/${matchedCategory.slug}`
-    : matchedBrand
-      ? `/b/${matchedBrand.slug}`
-      : input.activeCategorySlug
-        ? `/c/${input.activeCategorySlug}`
-        : input.activeBrandSlug
-          ? `/b/${input.activeBrandSlug}`
-          : "/";
+  const canonicalPath = input.activeCategorySlug?.endsWith("-budget")
+    ? `/c/${input.activeCategorySlug}`
+    : matchedCategory
+      ? `/c/${matchedCategory.slug}`
+      : matchedBrand
+        ? `/b/${matchedBrand.slug}`
+        : input.activeCategorySlug
+          ? `/c/${input.activeCategorySlug}`
+          : input.activeBrandSlug
+            ? `/b/${input.activeBrandSlug}`
+            : "/";
 
   const jsonLd = buildItemListJsonLd(
-    matchedCategory || matchedBrand ? heading : undefined,
+    collection || matchedCategory || matchedBrand ? heading : undefined,
     filteredProducts,
   );
 
@@ -175,94 +267,183 @@ export async function catalogFrame(input: CatalogFrameInput) {
       />
       <props.header config={catalog.storeConfig} beforeCutoff={beforeCutoff} />
 
-      <main class="mx-auto w-full max-w-6xl flex-1 px-4 pb-10 pt-4 sm:px-6 sm:pt-5">
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 class="text-[24px] font-bold leading-tight tracking-tight text-ink sm:text-[28px]">
-              {heading}
-            </h1>
-            <p class="mt-1 max-w-2xl text-[13.5px] text-ink-muted">{subtitle}</p>
+      <main class="edition">
+        <Show when={home}>
+          <h1>
+            <img
+              class="mast"
+              width="1000"
+              height="248"
+              src="/print/mast.svg"
+              alt="Amerik Vitamin"
+            />
+          </h1>
+          <div class="rule">
+            <b>№ 02</b>
+            <i />
+            Улаанбаатар
+            <i />
+            Хүргэлт · {money(catalog.storeConfig.deliveryFee)}
           </div>
-
+          <Show when={issues.length}>
+            <props.cover issues={issues} />
+          </Show>
+        </Show>
+        <section id="shelf">
+          <div class="shelf-title">
+            <Show when={home} fallback={<h1>{heading}</h1>}>
+              <h2>Лангуун дээр</h2>
+            </Show>
+            <props.help />
+          </div>
+          <Show when={!home}>
+            <p>
+              {filteredProducts.length} бүтээгдэхүүн{" "}
+              {input.activeCategorySlug?.endsWith("-budget") ? "· 100,000₮ хүртэл" : ""}
+            </p>
+          </Show>
           <props.search />
-        </div>
-
-        <Show when={catalog.categories.length > 0}>
-          <nav aria-label="Ангилал" class="no-scrollbar mt-3.5 flex gap-2 overflow-x-auto pb-1">
-            <a
-              href="/"
-              class={
-                (input.activeCategorySlug ?? null) === null &&
-                (input.activeBrandSlug ?? null) === null
-                  ? "shrink-0 rounded-full border border-ink bg-ink px-3.5 py-1.5 text-[13px] font-semibold text-surface no-underline"
-                  : "shrink-0 rounded-full border border-line bg-surface px-3.5 py-1.5 text-[13px] font-medium text-ink no-underline hover:border-ink/30"
-              }
-            >
+          <nav class="tabs no-scrollbar" aria-label="Ангилал">
+            <a href="/c/all" aria-current={slug === "all" ? "page" : undefined}>
               Бүгд
             </a>
             <For each={catalog.categories} keyed={(cat) => cat.id}>
               {(cat) => (
                 <a
                   href={`/c/${cat().slug}`}
-                  class={
-                    input.activeCategorySlug === cat().slug
-                      ? "shrink-0 rounded-full border border-ink bg-ink px-3.5 py-1.5 text-[13px] font-semibold text-surface no-underline"
-                      : "shrink-0 rounded-full border border-line bg-surface px-3.5 py-1.5 text-[13px] font-medium text-ink no-underline hover:border-ink/30"
-                  }
+                  aria-current={slug === cat().slug ? "page" : undefined}
                 >
                   {cat().name}
                 </a>
               )}
             </For>
           </nav>
-        </Show>
-
-        <Show when={catalog.brands.length > 0}>
-          <div class="no-scrollbar mt-2 flex gap-1.5 overflow-x-auto pb-1">
-            <For each={catalog.brands} keyed={(brand) => brand.id}>
-              {(brand) => (
-                <a
-                  href={`/b/${brand().slug}`}
-                  class={
-                    input.activeBrandSlug === brand().slug
-                      ? "shrink-0 rounded-full border border-accent bg-accent-soft px-3 py-1 text-[12px] font-semibold text-accent no-underline"
-                      : "shrink-0 rounded-full border border-line/80 bg-canvas px-3 py-1 text-[12px] font-medium text-ink-muted no-underline hover:border-ink/25 hover:text-ink"
-                  }
-                >
-                  {brand().name}
-                </a>
-              )}
-            </For>
-          </div>
-        </Show>
-
-        <props.results />
-
-        <div data-initial-catalog="true">
-          <Show
-            when={filteredProducts.length > 0}
-            fallback={
-              <div class="mt-8 rounded-2xl border border-line bg-surface px-6 py-12 text-center">
-                <p class="text-[15px] font-semibold text-ink">Илэрц олдсонгүй</p>
-                <p class="mt-1 text-[13px] text-ink-muted">
-                  Өөр түлхүүр үг эсвэл ангилал сонгож үзнэ үү.
-                </p>
-              </div>
-            }
-          >
-            <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-              <For each={filteredProducts} keyed={(product) => product.id}>
-                {(product, index) => (
-                  <StaticProductCard
-                    product={product()}
-                    priority={index() === 0}
-                    eager={index() < 4}
-                  />
-                )}
+          <details>
+            <summary>Брэндээр үзэх</summary>
+            <nav class="brands">
+              <For each={catalog.brands} keyed={(brand) => brand.id}>
+                {(brand) => <a href={`/b/${brand().slug}`}>{brand().name}</a>}
               </For>
-            </div>
+            </nav>
+          </details>
+          <props.results />
+
+          <div data-initial-catalog="true">
+            <Show
+              when={filteredProducts.length > 0}
+              fallback={
+                <div class="mt-8 rounded-2xl border border-line bg-surface px-6 py-12 text-center">
+                  <p class="text-[15px] font-semibold text-ink">Илэрц олдсонгүй</p>
+                  <p class="mt-1 text-[13px] text-ink-muted">
+                    {input.activeCategorySlug?.endsWith("-budget")
+                      ? "Энэ ангилалд 100,000₮ хүртэл үнэтэй бараа алга."
+                      : "Өөр түлхүүр үг эсвэл ангилал сонгож үзнэ үү."}
+                  </p>
+                </div>
+              }
+            >
+              <div
+                class={
+                  home
+                    ? "mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"
+                    : "mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4"
+                }
+              >
+                <For each={filteredProducts} keyed={(product) => product.id}>
+                  {(product, index) => (
+                    <StaticProductCard
+                      save={<props.save $key={product().id} slug={product().slug} />}
+                      product={product()}
+                      priority={!home && index() === 0}
+                      eager={!home && index() < 4}
+                    />
+                  )}
+                </For>
+              </div>
+            </Show>
+            <Show when={home}>
+              <a class="all" href="/c/all">
+                Бүгдийг үзэх · {catalog.products.length} →
+              </a>
+            </Show>
+            <Show when={input.activeCategorySlug?.endsWith("-budget")}>
+              <a class="all" href={`/c/${slug}`}>
+                Бүх үнээр харах →
+              </a>
+            </Show>
+          </div>
+        </section>
+        <Show when={home}>
+          <Show when={issues.includes(1)}>
+            <section class="story ripped">
+              <div class="pair">
+                <img src="/print/glycinate.webp" alt="" loading="lazy" />
+                <img src="/print/complex.webp" alt="" loading="lazy" />
+              </div>
+              <div>
+                <b>01 — МАГНИ</b>
+                <h2>Магни гэсэн ч ялгаатай.</h2>
+                <p>
+                  Хоёр шошгон дээр хоёуланд нь 500 мг гэж бий. Нэг нь 240 капсултай магни глицинат,
+                  нөгөө нь 300 капсултай магнийн комплекс.
+                </p>
+                <a class="stamp" href="/c/magnesium">
+                  Магни сонгох　→
+                </a>
+              </div>
+            </section>
           </Show>
-        </div>
+          <Show when={packs.length === 2}>
+            <section class="story price">
+              <div>
+                <b>02 — НЭГЖ ҮНЭ</b>
+                <h2>60 ширхэг илүү. Хэдээр илүү вэ?</h2>
+                <For each={packs}>
+                  {(p) => (
+                    <p>
+                      {p.brandName} · {p.count} ширхэг нь {money(p.price)}. Нэг бүр нь{" "}
+                      {money(Math.round(p.price / p.count))}.
+                    </p>
+                  )}
+                </For>
+                <a href="/c/pack">Үнэ, хэмжээг зэрэгцүүлж харах →</a>
+              </div>
+              <div class="pair">
+                <img src="/print/d3.webp" alt="" loading="lazy" />
+                <img src="/print/pouch.webp" alt="" loading="lazy" />
+              </div>
+            </section>
+          </Show>
+          <section class="story blue">
+            <img src="/print/sun.svg" width="220" height="213" alt="" loading="lazy" />
+            <div>
+              <h2>Дараа авъя!</h2>
+              <p>
+                Таалагдсан барааныхаа зүрхэн дээр дараарай. Жагсаалтаа зургаар хадгалаад
+                гэрийнхэндээ явуулж болно.
+              </p>
+              <button type="button" class="stamp" data-list="">
+                Миний жагсаалт　→
+              </button>
+            </div>
+          </section>
+          <section class="story delivery">
+            <h2>Захиалга, хүргэлт</h2>
+            <div>
+              <details>
+                <summary>Хүргэлт хэзээ ирэх вэ?</summary>
+                {formatCutoffTime(catalog.storeConfig)} цагаас өмнө захиалбал өнөөдөр, түүнээс хойш
+                захиалбал маргааш хүргэнэ. Хүргэлт {money(catalog.storeConfig.deliveryFee)}.
+              </details>
+              <details>
+                <summary>Орон нутаг руу илгээх үү?</summary>Аймаг, сум руу замын унаагаар илгээнэ.
+                Унааны зардлыг хүлээн авагч төлнө.
+              </details>
+              <a href="/order-tracking">Захиалгаа хянах ↗</a>
+              <a href="/faq">Бусад асуулт ↗</a>
+            </div>
+          </section>
+        </Show>
       </main>
 
       <StaticFooter config={catalog.storeConfig} />

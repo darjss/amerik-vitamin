@@ -67,7 +67,7 @@ function ProductFacts(props: { product: StoreProductDetail }) {
     ].flatMap(([label, value]) => (value ? [{ label, value }] : []));
 
   return (
-    <section class="rounded-2xl border border-line bg-surface p-5">
+    <section class="label-sheet rounded-2xl border border-line bg-surface p-5">
       <h2 class="text-[15px] font-bold text-ink">Үндсэн мэдээлэл</h2>
       <dl class="mt-3 divide-y divide-line/80 text-[13.5px]">
         <For each={rows()} keyed={(row) => row.label}>
@@ -85,7 +85,7 @@ function ProductFacts(props: { product: StoreProductDetail }) {
 
 function LabelSection(props: { label: ProductLabel }) {
   return (
-    <section class="rounded-2xl border border-line bg-surface p-5">
+    <section class="label-sheet rounded-2xl border border-line bg-surface p-5">
       <h2 class="text-[15px] font-bold text-ink">Найрлага</h2>
       <p class="mt-1 text-[13px] text-ink-muted">Нэг удаагийн хэмжээ: {props.label.servingSize}</p>
 
@@ -226,13 +226,10 @@ export async function productDetailFrame(slug: string) {
 
                   <div class="flex flex-col gap-5">
                     <div>
-                      <a
-                        href={`/b/${product.brandSlug}`}
-                        class="text-[12px] font-bold uppercase tracking-wider text-ink-muted no-underline hover:text-ink"
-                      >
+                      <a href={`/b/${product.brandSlug}`} class="byline">
                         {product.brandName}
                       </a>
-                      <h1 class="mt-1 text-[24px] font-bold leading-tight tracking-tight text-ink sm:text-[28px]">
+                      <h1 class="mt-1 text-[27px] font-extrabold leading-tight tracking-tight text-ink sm:text-[34px]">
                         {product.nameMn}
                       </h1>
                       <p class="mt-1 text-[14px] text-ink-muted">{product.name}</p>

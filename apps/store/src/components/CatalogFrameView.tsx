@@ -5,8 +5,11 @@ import { createEffect, createSignal, Errored, lazy, Loading, Show } from "solid-
 import { catalogFrame, catalogResultsFrame } from "../frames/catalog-frame";
 import type { CartProductSeed } from "../lib/cart";
 import { parseCartProductSeedJson, useCart } from "../lib/cart";
+import { Cover } from "./Cover";
 import { Header } from "./Header";
 import { CatalogSkeleton, Problem } from "./Problem";
+
+const Finder = lazy(() => import("./Finder").then((mod) => ({ default: mod.Finder })));
 
 const DeferredCartDrawer = lazy(() =>
   import("./CartDrawer").then((mod) => ({ default: mod.CartDrawer })),
@@ -52,6 +55,23 @@ export function AddToCartButton(props: { product: CartProductSeed }) {
   );
 }
 
+export function SaveButton(props: { slug: string }) {
+  const cart = useCart();
+  const saved = () => cart.saved().includes(props.slug);
+
+  return (
+    <button
+      class="heart"
+      type="button"
+      aria-label="Хадгалах"
+      aria-pressed={saved() ? "true" : "false"}
+      onClick={() => cart.toggleSaved(props.slug)}
+    >
+      {saved() ? "♥" : "♡"}
+    </button>
+  );
+}
+
 function SearchResultsFrame(props: {
   activeCategorySlug?: string;
   activeBrandSlug?: string;
@@ -70,6 +90,7 @@ function SearchResultsFrame(props: {
     <Errored fallback={() => <Problem message="Хайлт ачаалж чадсангүй." />}>
       <Loading fallback={<CatalogSkeleton />}>
         <Results
+          save={(slot) => <SaveButton slug={slot.slug} />}
           clearSearch={() => (
             <button
               type="button"
@@ -85,19 +106,13 @@ function SearchResultsFrame(props: {
   );
 }
 
-export function CatalogFrameView(props: {
-  heading?: string;
-  subtitle?: string;
-  activeCategorySlug?: string;
-  activeBrandSlug?: string;
-}) {
+export function CatalogFrameView(props: { activeCategorySlug?: string; activeBrandSlug?: string }) {
   const cart = useCart();
+  const [help, setHelp] = createSignal(false);
   const [query, setQuery] = createSignal("");
 
   const Frame = dynamic(() =>
     catalogFrame({
-      heading: props.heading ?? null,
-      subtitle: props.subtitle ?? null,
       activeCategorySlug: props.activeCategorySlug ?? null,
       activeBrandSlug: props.activeBrandSlug ?? null,
     }),
@@ -110,6 +125,11 @@ export function CatalogFrameView(props: {
       event.target instanceof Element
         ? event.target.closest<HTMLButtonElement>("[data-cart-seed]")
         : null;
+
+    const _list =
+      event.target instanceof Element && event.target.closest("[data-list]")
+        ? cart.setListOpen(true)
+        : undefined;
 
     const seed = target ? parseSeedAttribute(target.getAttribute("data-cart-seed")) : undefined;
 
@@ -127,8 +147,22 @@ export function CatalogFrameView(props: {
             header={(slotProps) => (
               <Header config={slotProps.config} beforeCutoff={slotProps.beforeCutoff} />
             )}
+            save={(slot) => <SaveButton slug={slot.slug} />}
+            cover={(slot) => <Cover issues={slot.issues} />}
+            help={() => (
+              <>
+                <button type="button" class="help" onClick={() => setHelp(true)}>
+                  Тусламж хэрэгтэй юу?
+                </button>
+                <Show when={help()}>
+                  <Loading fallback={null}>
+                    <Finder close={() => setHelp(false)} />
+                  </Loading>
+                </Show>
+              </>
+            )}
             search={() => (
-              <div class="w-full sm:w-80">
+              <div class="w-full">
                 <label for="store-search" class="sr-only">
                   Бүтээгдэхүүн хайх
                 </label>
@@ -139,8 +173,8 @@ export function CatalogFrameView(props: {
                   onInput={(event) => {
                     setQuery(event.currentTarget.value);
                   }}
-                  placeholder="Хайх: магни, d3, омега, b12..."
-                  class="h-10 w-full rounded-full border border-line bg-surface px-4 text-[16px] text-ink placeholder:text-ink-muted/80 focus:border-ink/40 focus:outline-none sm:text-[14px]"
+                  placeholder="Нэр, брэнд, хэмжээгээр хайх…"
+                  class="h-12 w-full rounded-full border border-ink bg-surface/40 px-4 text-[16px] text-ink placeholder:text-ink-muted/80 focus:border-ink/40 focus:outline-none sm:text-[14px]"
                 />
               </div>
             )}

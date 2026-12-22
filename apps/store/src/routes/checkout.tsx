@@ -143,12 +143,15 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
       />
       <Header config={props.config} beforeCutoff={props.beforeCutoff} />
 
-      <main class="mx-auto w-full max-w-2xl flex-1 px-4 pb-12 pt-5 sm:px-6 sm:pt-7">
+      <main class="receipt mx-auto w-full max-w-2xl flex-1 px-4 pb-12 pt-5 sm:px-6 sm:pt-7">
         <div class="flex items-center justify-between gap-2">
-          <a href="/" class="text-[13px] font-medium text-ink-muted no-underline hover:text-ink">
-            ← Каталог руу буцах
+          <a
+            href="/#shelf"
+            class="text-[13px] font-medium text-ink-muted no-underline hover:text-ink"
+          >
+            ← Лангуу руу буцах
           </a>
-          <span class="text-[12px] text-ink-muted">Бүртгэл шаардлагагүй · 1 дэлгэц</span>
+          <span class="text-[12px] text-ink-muted">Бүртгэл шаардлагагүй</span>
         </div>
 
         <h1 class="mt-3 text-[24px] font-bold tracking-tight text-ink sm:text-[28px]">Захиалга</h1>
@@ -160,7 +163,6 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
               : "mt-3 flex items-center gap-2 rounded-2xl border border-line bg-surface px-4 py-2.5 text-[13px] font-medium text-ink-muted"
           }
         >
-          <span class="h-2 w-2 shrink-0 rounded-full bg-current" />
           <span>{deliveryEtaText()}</span>
         </div>
 
@@ -220,11 +222,11 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
                           <div class="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
                             {item().product.brandName}
                           </div>
-                          <div class="truncate text-[14px] font-semibold text-ink">
+                          <div class="text-[14px] font-semibold text-ink">
                             {item().product.nameMn}
                           </div>
 
-                          <div class="mt-2 flex items-center justify-between gap-2">
+                          <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
                             <div class="inline-flex items-center rounded-full border border-line bg-canvas">
                               <button
                                 type="button"

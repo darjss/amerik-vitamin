@@ -15,7 +15,7 @@ import {
 import { digits, money } from "@amerik/sdk/format";
 
 import { trackViewContent } from "../../components/Analytics";
-import { AddToCartButton, LazyCartDrawer } from "../../components/CatalogFrameView";
+import { AddToCartButton, LazyCartDrawer, SaveButton } from "../../components/CatalogFrameView";
 import { Header } from "../../components/Header";
 import { CatalogSkeleton, Problem } from "../../components/Problem";
 import { StoreImage } from "../../components/StoreImage";
@@ -56,7 +56,7 @@ function ProductGallery(props: { images: ReadonlyArray<string>; alt: string; nam
 
   return (
     <div class="flex flex-col gap-3">
-      <div class="aspect-square w-full overflow-hidden rounded-3xl border border-line bg-surface p-6 sm:p-10">
+      <div class="gallery aspect-square w-full overflow-hidden rounded-3xl border border-line bg-surface p-6 sm:p-10">
         <StoreImage
           src={activeImage()}
           alt={props.alt}
@@ -269,31 +269,36 @@ function ProductBuyBox(props: { product: StoreProductDetail; config: StoreConfig
   const quote = () => bundleQuote(props.product.price, selectedQty(), props.config);
 
   return (
-    <Show when={!outOfStock()} fallback={<RestockWaitlist productId={props.product.id} />}>
-      <div class="flex flex-col gap-4">
-        <BundleSelector
-          product={props.product}
-          config={props.config}
-          selectedQty={selectedQty()}
-          onSelect={setSelectedQty}
-        />
-
-        <button
-          type="button"
-          onClick={() => {
-            cart.addItem(toCartProductSeed(props.product), selectedQty());
-            cart.openCart();
-          }}
-          class="flex h-13 w-full items-center justify-center rounded-2xl bg-ink px-5 text-[15px] font-semibold text-surface transition hover:bg-ink/90 active:scale-[0.99]"
-        >
-          Сагсанд нэмэх · {money(quote().total)}
-        </button>
-
-        <p class="text-center text-[12.5px] text-ink-muted tabular-nums">
-          Хүргэлт {money(props.config.deliveryFee)} (УБ болон орон нутаг)
-        </p>
+    <>
+      <div class="save-detail">
+        <SaveButton slug={props.product.slug} /> Дараа авах
       </div>
-    </Show>
+      <Show when={!outOfStock()} fallback={<RestockWaitlist productId={props.product.id} />}>
+        <div class="flex flex-col gap-4">
+          <BundleSelector
+            product={props.product}
+            config={props.config}
+            selectedQty={selectedQty()}
+            onSelect={setSelectedQty}
+          />
+
+          <button
+            type="button"
+            onClick={() => {
+              cart.addItem(toCartProductSeed(props.product), selectedQty());
+              cart.openCart();
+            }}
+            class="buy flex h-13 w-full items-center justify-center rounded-2xl bg-ink px-5 text-[15px] font-semibold text-surface transition hover:bg-ink/90 active:scale-[0.99]"
+          >
+            Сагсанд нэмэх · {money(quote().total)}
+          </button>
+
+          <p class="text-center text-[12.5px] text-ink-muted tabular-nums">
+            Хүргэлт {money(props.config.deliveryFee)} (УБ болон орон нутаг)
+          </p>
+        </div>
+      </Show>
+    </>
   );
 }
 
