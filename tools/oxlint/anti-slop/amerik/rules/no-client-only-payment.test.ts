@@ -19,6 +19,10 @@ new RuleTester({ languageOptions: { parserOptions: { ecmaFeatures: { jsx: true }
         code: "export const Home = () => <Show when={isBrowser}><div>hi</div></Show>;",
         filename: "/repo/apps/web/src/routes/index.tsx",
       },
+      {
+        code: "export const PayPage = () => { createEffect(() => { setInterval(checkPayment, 2000); }); return <div />; };",
+        filename: "/repo/apps/store/src/routes/pay/[code].tsx",
+      },
     ],
     invalid: [
       {
@@ -40,6 +44,16 @@ new RuleTester({ languageOptions: { parserOptions: { ecmaFeatures: { jsx: true }
         code: "export const PayPage = () => <PayCard client:only />;",
         filename: "/repo/apps/web/src/routes/pay/[order].tsx",
         errors: [{ messageId: "clientOnlyPayment" }],
+      },
+      {
+        code: "export const PayPage = () => { createEffect(() => props.code, (code) => { const _s = code ? void loadQPay(code) : undefined; }); return <div />; };",
+        filename: "/repo/apps/store/src/routes/pay/[code].tsx",
+        errors: [{ messageId: "effectPaymentFetch" }],
+      },
+      {
+        code: "export const PayPage = () => { createEffect(() => { void createQPayForLinkAction(props.code); }); return <div />; };",
+        filename: "/repo/apps/store/src/routes/pay/[code].tsx",
+        errors: [{ messageId: "effectPaymentFetch" }],
       },
     ],
   },

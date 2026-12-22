@@ -7,6 +7,7 @@ import type {
   PlaceStoreOrderResult,
   ProductId,
   QPayInvoiceView,
+  ResolvedOrderTracking,
   ResolvedPaymentLink,
   StoreConfigView,
 } from "@amerik/contracts";
@@ -163,4 +164,70 @@ export async function createQPayForLinkAction(code: string): Promise<CreateQPayA
           "QPay түр ажиллахгүй байна. Доорх Хаан банкны дансаар шилжүүлнэ үү.",
         ),
       };
+}
+
+export type LoadPayPageActionResult =
+  | {
+      readonly ok: true;
+      readonly data: ResolvedPaymentLink;
+      readonly beforeCutoff: boolean;
+      readonly expired: boolean;
+      readonly qpayInvoice: QPayInvoiceView | undefined;
+      readonly qpayError: string | undefined;
+    }
+  | {
+      readonly ok: false;
+      readonly notFound: boolean;
+      readonly message: string;
+    };
+
+export async function loadPayPageAction(code: string): Promise<LoadPayPageActionResult> {
+  const resolved = await resolvePaymentLinkAction(code);
+
+  const payable =
+    resolved.ok &&
+    !resolved.expired &&
+    resolved.data.order.status === "new" &&
+    resolved.data.order.balance > 0;
+
+  const qpayResult = payable ? await createQPayForLinkAction(code) : undefined;
+
+  return resolved.ok
+    ? {
+        ok: true,
+        data: resolved.data,
+        beforeCutoff: resolved.beforeCutoff,
+        expired: resolved.expired,
+        qpayInvoice: qpayResult?.ok ? qpayResult.invoice : undefined,
+        qpayError: qpayResult && !qpayResult.ok ? qpayResult.message : undefined,
+      }
+    : resolved;
+}
+
+export type ResolveOrderTrackingActionResult =
+  | {
+      readonly ok: true;
+      readonly data: ResolvedOrderTracking;
+      readonly beforeCutoff: boolean;
+    }
+  | {
+      readonly ok: false;
+      readonly message: string;
+    };
+
+export async function resolveOrderTrackingAction(
+  token: string,
+): Promise<ResolveOrderTrackingActionResult> {
+  const exit = await runServerExit(
+    Effect.gen(function* loadTracking() {
+      const data = yield* ApiClient.use((api) => api.resolveOrderTracking({ token }));
+      const beforeCutoff = isBeforeCutoffNow(data.storeConfig);
+
+      return { data, beforeCutoff };
+    }),
+  );
+
+  return Exit.isSuccess(exit)
+    ? { ok: true, data: exit.value.data, beforeCutoff: exit.value.beforeCutoff }
+    : { ok: false, message: serverFailureText(exit.cause) };
 }
