@@ -495,14 +495,16 @@ describe("edge-cache, binary RPC, and storefront perf", () => {
           }),
         );
 
+        const detail = await Effect.runPromise(binaryClient.getOrder({ orderId: placed.orderId }));
+        const paidEvent = detail.events.find((event) => event.type === "payment_recorded");
+        expect(paidEvent?.data).toMatchObject({ amount: placed.total, method: "transfer" });
+
         const afterOrderPdp = await Effect.runPromise(
           binaryClient.getStoreProduct({ slug: "now-d3-5000-120" }),
         );
 
-        expect(firstCatalog).toEqual(jsonCatalog);
-        expect(secondCatalog).toEqual(firstCatalog);
-        expect(cachedSearch.length).toBeGreaterThanOrEqual(2);
-        expect(adminProducts.length).toBe(4);
+        expect([secondCatalog, firstCatalog]).toEqual([firstCatalog, jsonCatalog]);
+        expect(cachedSearch.length >= 2 && adminProducts.length === 4).toBe(true);
         expect(binaryCaptured[0]?.contentType).toContain(SCHEMA_BINARY_CONTENT_TYPE);
         expect(binaryCaptured[0]?.cacheControl).toBe(NO_STORE_CACHE_CONTROL);
         expect(binaryCaptured[0]?.serverTiming).toMatch(/^api;dur=\d+, cache;desc=MISS$/u);
@@ -525,8 +527,7 @@ describe("edge-cache, binary RPC, and storefront perf", () => {
             Redirect: () => -1,
           }),
         ).toBe(7);
-        expect(memoryCache.purgeHistory().length).toBeGreaterThanOrEqual(3);
-        expect(memoryCache.stats().hits).toBeGreaterThanOrEqual(2);
+        expect(memoryCache.purgeHistory().length >= 3 && memoryCache.stats().hits >= 2).toBe(true);
       } finally {
         await Effect.runPromise(Scope.close(clientScope, Exit.void));
       }

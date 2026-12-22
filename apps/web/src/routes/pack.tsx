@@ -326,7 +326,7 @@ function ShelfStep(props: {
               <span class="num">
                 {pickedUnits()} / {totalUnits()}
               </span>{" "}
-              сав авсан
+              ш авсан
             </span>
             <span class="num text-[13px] text-ink-3">
               {props.rows.length} төрөл · {props.orderCount} захиалга
@@ -335,7 +335,7 @@ function ShelfStep(props: {
           <ProgressBar
             value={pickedUnits()}
             max={totalUnits() || 1}
-            aria-label="Сав авсан явц"
+            aria-label="Авсан явц"
             class="mt-2.5"
           />
         </div>
@@ -450,7 +450,7 @@ function ShelfStep(props: {
       <div class="dock flex items-center gap-3">
         <div class="min-w-0 flex-1 text-[13.5px] leading-tight">
           <div class="font-semibold">
-            {full() ? "Бүгдийг авсан" : `${totalUnits() - pickedUnits()} сав үлдсэн`}
+            {full() ? "Бүгдийг авсан" : `${totalUnits() - pickedUnits()} ш үлдсэн`}
           </div>
           <div class="text-ink-3">Дараа нь захиалга бүрээр уутална</div>
         </div>

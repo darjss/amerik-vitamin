@@ -178,11 +178,14 @@ const OrderSnapshot = Schema.Struct({
 });
 
 export const OrderEventData = Schema.NullOr(
-  Schema.Union([
-    Schema.Struct({ paymentId: PaymentId, amount: Schema.Int, method: PaymentMethod }),
-    Schema.Struct({ before: OrderSnapshot, after: OrderSnapshot }),
-    Schema.Struct({ legacyStatus: Schema.String }),
-  ]),
+  Schema.Struct({
+    paymentId: Schema.optional(PaymentId),
+    amount: Schema.optional(Schema.Int),
+    method: Schema.optional(PaymentMethod),
+    before: Schema.optional(OrderSnapshot),
+    after: Schema.optional(OrderSnapshot),
+    legacyStatus: Schema.optional(Schema.String),
+  }),
 );
 
 export type OrderEventData = typeof OrderEventData.Type;
