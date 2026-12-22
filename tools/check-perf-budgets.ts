@@ -94,6 +94,34 @@ if (!hasStoreServer) {
   console.log(
     "SKIP store server.js (raw): apps/store/dist/server/server.js is only emitted when ALCHEMY_CLOUDFLARE_VITE_INJECTED=1",
   );
+  console.log(
+    "SKIP store inlineCss: apps/store/dist/server/server.js is only emitted when ALCHEMY_CLOUDFLARE_VITE_INJECTED=1",
+  );
+} else {
+  const serverCode = readFileSync(storeServer, "utf8");
+  const inlineCssMatch = /var inlineCss = (\{[\s\S]*?\n\});/u.exec(serverCode);
+
+  const inlineCss = inlineCssMatch
+    ? (JSON.parse(inlineCssMatch[1]) as { href?: string; css?: string })
+    : null;
+
+  const href = inlineCss?.href ?? "";
+  const css = inlineCss?.css ?? "";
+
+  const inlineOk =
+    href.startsWith("/assets/virtual_solid-ssr-entry-client-") &&
+    href.endsWith(".css") &&
+    css.length > 0;
+
+  console.log(
+    `${inlineOk ? "PASS" : "FAIL"} store inlineCss: href=${JSON.stringify(href)} css=${(css.length / 1024).toFixed(2)} KB`,
+  );
+
+  if (!inlineOk) {
+    failures.push(
+      `store server.js inlineCss is empty or invalid (href=${JSON.stringify(href)}, css=${css.length} bytes)`,
+    );
+  }
 }
 
 const verifyHeaders = (filePath: string, label: string, requiredLines: ReadonlyArray<string>) => {
