@@ -26,14 +26,3 @@ export function Patch(props: {
     </section>
   );
 }
-
-export function Notice(props: { alert?: boolean; children: JSX.Element }) {
-  return (
-    <div
-      role={props.alert ? "alert" : undefined}
-      class="space-y-2 rounded-cloth bg-butter-soft p-3 text-base"
-    >
-      {props.children}
-    </div>
-  );
-}

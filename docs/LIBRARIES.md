@@ -51,9 +51,11 @@ Read `apps/web/node_modules/solid-js/CHEATSHEET.md` first; its last section list
 - `onMount` is `onSettled`, `Suspense` is `Loading`, `ErrorBoundary` is `Errored`, `<Dynamic>` is `dynamic(() => Component)`. There is no `MetaProvider`.
 - `createEffect(compute, apply)` takes two functions.
 - `@solidjs/vite-plugin` next.48 calls middleware as `(event, next)`. filesystem-routing 0.4.0 still takes the bare request, so `apps/web/src/middleware.ts` adapts it. A typecheck and a build both passed with the old shape; only loading a page showed the break.
-- `HOT_SCOPE_TIME` is a wall-clock budget and flaked on tranzfer2's CI runners. When component tests land (`@solidjs/diagnostics` is not installed yet), set `captureArtifact(fn, { attribution: { hotTime: { budgetMs } } })` once instead of allow-listing it per test.
+- `HOT_SCOPE_TIME` is a wall-clock budget and flaked on tranzfer2's CI runners. When component tests land, set `captureArtifact(fn, { attribution: { hotTime: { budgetMs } } })` once instead of allow-listing it per test.
 
 ### Reactivity diagnostics
+
+`@solidjs/diagnostics` is a dev dependency of `apps/store` and `apps/web`. The dev server prints diagnostics to the browser console and serves them at `/__solid/diagnostics`.
 
 Treat every diagnostic as a defect and never allow-list one you haven't understood. The full repair guide is `apps/web/node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md` (about 6k tokens, search it by code). Most codes come down to:
 

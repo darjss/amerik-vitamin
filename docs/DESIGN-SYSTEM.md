@@ -1,0 +1,46 @@
+# Store design system
+
+The store looks like embroidered cloth: cream linen, stitched patches, felt photos, thread and buttons. `apps/store` builds that look from Tailwind tokens and the components in `apps/store/src/ui`. `@shadcn/lint` checks it on every `vp check`.
+
+## Where things live
+
+| Need                                                                   | Home                                                      |
+| ---------------------------------------------------------------------- | --------------------------------------------------------- |
+| Colours, type sizes, weights, radius, shadows, breakpoints, animations | `@theme` in `apps/store/src/app.css`                      |
+| Cloth effects a token cannot express                                   | `@utility` in `apps/store/src/styles/fabric.css`          |
+| Scroll-pinned home scenes                                              | `apps/store/src/styles/scenes.css`                        |
+| Buttons, text, patches, forms, dialogs, photos, loaders                | `apps/store/src/ui`                                       |
+| Artwork                                                                | `apps/store/public/sewn`, drawn with `components/Art.tsx` |
+
+The default Tailwind colour, type, radius, shadow and breakpoint scales are cleared. A class outside `@theme` produces nothing and fails lint.
+
+## Components
+
+- `Button.tsx`: `Button` and `ButtonLink` take `tone` (`cloth`, `ink`, `butter`, `sky`). `cloth` is the one main action on a screen. Also `IconButton`, `CloseButton`, `TextLink` and `TextButton`.
+- `Text.tsx`: `Heading` takes `as` for the level and `size` (`display`, `title`, `section`, `label`) for the look.
+- `Patch.tsx`: `Patch` is the stitched panel. `pad` sets the padding and `rows` adds dashed dividers.
+- `Form.tsx`: `Field` wraps `Input`, `TextArea` and `Select` with a label, hint and error. `Chip`, `ChipLink`, `Choice` and `ChoiceLink` are for picking.
+- `Dialog.tsx`: a native `<dialog>` from the `left`, `right` or `middle`.
+- `Photo.tsx`: `PhotoPatch` frames a product photo.
+- `Loader.tsx`: `ShelfLoader`, `ProductLoader` and `SewingLoader`. A loader has the size of what it replaces and shows something being sewn, never grey bars.
+
+## Rules lint checks
+
+- Feature code gives a `ui` component layout classes only: margin, width, grid position. A different look is a new variant in `apps/store/src/ui`.
+- No raw colours, inline styles or unknown classes. Arbitrary values are for layout only.
+- Class names are complete strings outside `apps/store/src/ui`, so Tailwind can find them.
+
+## Rules lint cannot check
+
+- Product photos sit on plain white. No blend mode, filter or texture goes over them.
+- Changed artwork gets a new filename, because `/sewn/*` is cached for 7 days.
+- Hero artwork has a phone source and a wide source. Never stretch the phone one across a desktop.
+- A pinned scene must read correctly without scroll-driven animation: one caption, no loose props.
+- Motion has a still version under `prefers-reduced-motion`.
+
+## Adding a variant
+
+1. Look for an existing prop that already says it.
+2. Add the value to the component's variant table, with tokens only.
+3. Add a token to `@theme` when a value has a meaning of its own. Add an `@utility` only for effects Tailwind cannot write.
+4. Look at it at 390 and 1440 px.

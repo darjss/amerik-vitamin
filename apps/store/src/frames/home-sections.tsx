@@ -16,7 +16,7 @@ import { PhotoPatch } from "../ui/Photo";
 import { Heading } from "../ui/Text";
 
 const SIDE_BOTTLE =
-  "h-[clamp(170px,46vw,230px)] w-auto drop-shadow-cut transition-transform duration-300 ease-spring hover:-translate-y-4 hover:rotate-3 md:h-[clamp(230px,20vw,330px)]";
+  "h-[clamp(170px,46vw,230px)] w-auto drop-shadow-cut transition-transform duration-300 ease-spring hover:-translate-y-4 hover:rotate-3 md:h-[clamp(200px,17.5vw,300px)]";
 
 export function HomeHero() {
   return (
@@ -39,7 +39,7 @@ export function HomeHero() {
           height={296}
           alt="Amerik Vitamin"
           eager
-          class="mx-auto h-auto w-[min(74vw,400px)] -rotate-2 drop-shadow-cut"
+          class="mx-auto h-auto w-[min(74vw,400px)] -rotate-2 md:w-[clamp(300px,25vw,400px)] drop-shadow-cut"
         />
       </h1>
       <button
@@ -58,7 +58,7 @@ export function HomeHero() {
           width={275}
           height={490}
           eager
-          class="-mx-2 h-[clamp(200px,56vw,280px)] w-auto drop-shadow-cut transition-transform duration-300 ease-spring hover:-translate-y-4 md:mx-2 md:h-[clamp(280px,24vw,400px)]"
+          class="-mx-2 h-[clamp(200px,56vw,280px)] w-auto drop-shadow-cut transition-transform duration-300 ease-spring hover:-translate-y-4 md:mx-2 md:h-[clamp(240px,21vw,360px)]"
         />
         <Art folder="print" name="fish" width={290} height={490} eager class={SIDE_BOTTLE} />
       </div>
@@ -135,7 +135,7 @@ function RackBottle(props: { product: StoreProductCard }) {
           {(props.product.potency ?? "").split(" ")[0]}
           <small class="text-lg tracking-normal">IU</small>
         </span>
-        <span class="mt-2 mb-7.5 block h-54">
+        <span class="mt-2 mb-7.5 block h-54 md:h-[clamp(216px,38cqh,340px)]">
           <PhotoPatch
             frame="polaroid"
             class="h-full group-odd:-rotate-1 group-even:rotate-1 group-hover:-translate-y-3"

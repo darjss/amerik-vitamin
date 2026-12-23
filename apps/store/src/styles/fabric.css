@@ -1,8 +1,5 @@
 @utility weave {
-  background-image: image-set(
-    url("/sewn/weave.avif") type("image/avif"),
-    url("/sewn/weave.webp") type("image/webp")
-  );
+  background-image: url("/sewn/linen.avif");
   background-size: 140px;
 }
 
@@ -57,11 +54,7 @@
 
 @utility blossom {
   display: block;
-  background: image-set(
-      url("/sewn/blossoms.avif") type("image/avif"),
-      url("/sewn/blossoms.webp") type("image/webp")
-    )
-    calc(var(--blossom) * 100% / 7) 0/800% 100%;
+  background: url("/sewn/blossoms.avif") calc(var(--blossom) * 100% / 7) 0/800% 100%;
   filter: drop-shadow(0 2px 1px #5a2d0055);
 }
 
@@ -71,11 +64,7 @@
 }
 
 @utility meadow {
-  background: image-set(
-      url("/sewn/meadow.avif") type("image/avif"),
-      url("/sewn/meadow.webp") type("image/webp")
-    )
-    50% 0 / auto 172px repeat-x;
+  background: url("/sewn/meadow.avif") 50% 0 / auto 172px repeat-x;
 }
 
 @utility hero-sun {
@@ -225,15 +214,13 @@
 .swatch-needle {
   position: absolute;
   z-index: 3;
-  width: 12%;
-  min-width: 26px;
-  height: 5px;
-  border-radius: 1px 5px 5px 1px;
-  background: linear-gradient(#f4f1ea, #9b938a);
-  box-shadow: 0 2px 2px #5a2d0055;
+  width: 74px;
+  aspect-ratio: 220 / 64;
+  background: url("/sewn/needle.avif") 0 0/100% 100%;
+  filter: drop-shadow(0 3px 2px #5a2d0055);
   offset-path: inset(9px round 6px);
-  offset-anchor: 0 50%;
-  offset-rotate: auto 190deg;
+  offset-anchor: 100% 12%;
+  offset-rotate: auto -14deg;
   animation: needle 2.6s linear var(--late, 0ms) infinite both;
 }
 

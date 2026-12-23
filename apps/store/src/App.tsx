@@ -11,8 +11,10 @@ import "./app.css";
 const Router = createRouter({ routes: fileRoutes(pageRoutes), preloadLinks: intentPreload() });
 
 export default function App() {
+  const cart = createCartState();
+
   return (
-    <CartContext value={createCartState()}>
+    <CartContext value={cart}>
       <Router>
         {(props) => (
           <>

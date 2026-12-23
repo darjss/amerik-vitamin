@@ -72,10 +72,41 @@ export function ProductLoader() {
   );
 }
 
+const HOOP_BLOSSOMS = [
+  { kind: 1, top: "26%", left: "22%" },
+  { kind: 3, top: "20%", left: "48%" },
+  { kind: 2, top: "46%", left: "14%" },
+  { kind: 0, top: "42%", left: "40%" },
+  { kind: 4, top: "66%", left: "28%" },
+] as const;
+
 export function SewingLoader() {
   return (
     <Loader class="flex flex-col items-center justify-center gap-6">
-      <Art name="s4" width={230} height={220} class="w-44 animate-nod" eager />
+      <div class="relative w-72">
+        <Art name="hoop" width={420} height={476} class="h-auto w-full" eager />
+        <For each={HOOP_BLOSSOMS} keyed={false}>
+          {(spot, index) => (
+            <span
+              class="absolute top-(--top) left-(--left) size-14"
+              style={{
+                "--top": spot().top,
+                "--left": spot().left,
+                "--late": `${index * 220}ms`,
+              }}
+            >
+              <Blossom kind={spot().kind} place="middle" motion="pop" />
+            </span>
+          )}
+        </For>
+        <Art
+          name="mender"
+          width={360}
+          height={430}
+          class="absolute -right-10 -bottom-6 h-auto w-36 origin-bottom animate-nod"
+          eager
+        />
+      </div>
       <Basting class="w-56" />
     </Loader>
   );

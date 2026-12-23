@@ -21,11 +21,7 @@
   bottom: 158px;
   width: calc(var(--n) * var(--w) + 1200px);
   height: 34px;
-  background: image-set(
-      url("/sewn/plank.avif") type("image/avif"),
-      url("/sewn/plank.webp") type("image/webp")
-    )
-    0 0/420px 100%;
+  background: url("/sewn/plank.avif") 0 0/420px 100%;
   filter: drop-shadow(0 8px 6px #5a2d0045);
 }
 

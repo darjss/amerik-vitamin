@@ -193,14 +193,14 @@ function ProductBuyBox(props: { product: StoreProductDetail; config: StoreConfig
   const [selectedQty, setSelectedQty] = createSignal(1);
 
   createEffect(
-    () => props.product.id,
-    () => {
-      trackViewContent({
-        id: props.product.id,
-        name: props.product.nameMn,
-        price: props.product.price,
-        slug: props.product.slug,
-      });
+    () => ({
+      id: props.product.id,
+      name: props.product.nameMn,
+      price: props.product.price,
+      slug: props.product.slug,
+    }),
+    (viewed) => {
+      trackViewContent(viewed);
     },
   );
 

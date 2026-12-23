@@ -10,7 +10,11 @@
       "ignoreDependencies": ["@effect/vitest"]
     },
     "apps/web": {
-      "entry": ["src/routes/**/*.{ts,tsx}", "scripts/*.ts", "postcss.config.mjs"]
+      "entry": ["src/routes/**/*.{ts,tsx}", "scripts/*.ts", "postcss.config.mjs"],
+      "ignoreDependencies": ["@solidjs/diagnostics"]
+    },
+    "apps/store": {
+      "ignoreDependencies": ["@solidjs/diagnostics"]
     },
     "infra": {
       "entry": ["alchemy.run.ts"]

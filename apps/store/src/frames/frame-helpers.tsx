@@ -82,7 +82,7 @@ export function StaticProductCard(props: {
     <article class="product-card group relative flex h-full flex-col" data-hop="">
       <div class="absolute top-0.5 right-0.5 z-2">{props.save}</div>
       <a
-        class={["snipped weave relative block p-3", scrap(props.product.slug.length)]}
+        class={["snipped weave relative block p-2.5 md:p-4", scrap(props.product.slug.length)]}
         href={`/p/${props.product.slug}`}
       >
         <Blossom kind={props.product.slug.length} />

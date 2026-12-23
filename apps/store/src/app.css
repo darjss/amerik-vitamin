@@ -176,11 +176,7 @@
   :root {
     --bar: 116px;
     background:
-      image-set(
-          url("/sewn/weave.avif") type("image/avif"),
-          url("/sewn/weave.webp") type("image/webp")
-        )
-        0 0/140px,
+      url("/sewn/linen.avif") 0 0/140px,
       var(--color-canvas);
     color: var(--color-ink);
     font-family: var(--font-sans);
@@ -222,6 +218,16 @@
       transition-duration: 0.01ms !important;
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
+    }
+
+    .animate-pop,
+    .basting,
+    .swatch-thread {
+      animation: none !important;
+    }
+
+    .swatch-needle {
+      display: none;
     }
   }
 }
