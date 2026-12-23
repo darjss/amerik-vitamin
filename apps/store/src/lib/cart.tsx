@@ -181,6 +181,8 @@ export const createCartState = () => {
   const [hydrated, setHydrated] = createSignal(false);
 
   const [listOpen, setListOpen] = createSignal(false);
+  const [helpOpen, setHelpOpen] = createSignal(false);
+  const count = () => state.items.reduce((sum, item) => sum + item.quantity, 0);
   const [saved, setSaved] = createSignal<string[]>([]);
 
   const toggleSaved = (slug: string) =>
@@ -331,6 +333,9 @@ export const createCartState = () => {
     toggleSaved,
     listOpen,
     setListOpen,
+    helpOpen,
+    setHelpOpen,
+    count,
     addItem,
     setQuantity,
     removeItem,

@@ -46,31 +46,21 @@ export default function OrderTrackingPage() {
               description="Amerik Vitamin - захиалгынхаа төлөвийг хянах. Messenger эсвэл SMS-ээр ирсэн холбоосоо оруулан шалгана уу."
               canonical="/order-tracking"
             />
-            <Header config={current().storeConfig} />
+            <Header />
 
-            <main class="mx-auto w-full max-w-xl flex-1 px-4 pb-12 pt-8 sm:px-6 sm:pt-12">
+            <main class="mx-auto w-full max-w-xl flex-1 px-4 pb-12 pt-5">
               <header class="mb-8 text-center">
-                <a
-                  href="/"
-                  class="text-[13px] font-medium text-ink-muted no-underline hover:text-ink"
-                >
+                <a href="/" class="text-[15px] font-medium text-ink-muted">
                   ← Дэлгүүр рүү буцах
                 </a>
-                <h1 class="mt-3 text-[26px] font-bold tracking-tight text-ink sm:text-[30px]">
-                  Захиалга хянах
-                </h1>
-                <p class="mt-1.5 text-[14px] text-ink-muted">
+                <h1 class="mt-3 mid">Захиалга хянах</h1>
+                <p class="mt-2 text-[15px] text-ink-muted">
                   Messenger эсвэл SMS-ээр ирсэн холбоос эсвэл захиалгын кодоо оруулна уу
                 </p>
               </header>
 
-              <form
-                onSubmit={handleSubmit}
-                class="rounded-2xl border border-line bg-surface p-5 sm:p-6"
-              >
-                <label for="order-tracking-input" class="block text-[13px] font-semibold text-ink">
-                  Захиалга хянах холбоос эсвэл код
-                </label>
+              <form onSubmit={handleSubmit} class="patch field p-5">
+                <label for="order-tracking-input">Захиалга хянах холбоос эсвэл код</label>
                 <input
                   id="order-tracking-input"
                   type="text"
@@ -80,26 +70,18 @@ export default function OrderTrackingPage() {
                     setErrorMsg(undefined);
                   }}
                   placeholder="https://amerikvitamin.mn/order/..."
-                  class="mt-2 h-11 w-full rounded-xl border border-line bg-canvas px-3.5 text-[15px] text-ink placeholder:text-ink-muted/70 focus:border-ink/40 focus:outline-none"
                 />
 
-                <Show when={errorMsg()}>
-                  {(message) => (
-                    <p class="mt-2 text-[12.5px] font-medium text-danger">{message()}</p>
-                  )}
-                </Show>
+                <Show when={errorMsg()}>{(message) => <p role="alert">{message()}</p>}</Show>
 
-                <button
-                  type="submit"
-                  class="mt-4 flex h-11 w-full items-center justify-center rounded-xl bg-ink px-4 text-[14px] font-semibold text-surface transition hover:bg-ink/90 active:scale-[0.99]"
-                >
+                <button type="submit" class="cloth mt-4 w-full">
                   Төлөв шалгах
                 </button>
               </form>
 
-              <section class="mt-5 rounded-2xl border border-line bg-surface p-5 text-[13.5px] leading-relaxed text-ink-muted sm:p-6">
-                <h2 class="text-[14.5px] font-bold text-ink">Холбоосоо хаанаас олох вэ?</h2>
-                <p class="mt-1.5">
+              <section class="mt-5 patch p-5 text-[15px] leading-relaxed text-ink-muted">
+                <h2 class="text-[17px] font-bold">Холбоосоо хаанаас олох вэ?</h2>
+                <p class="mt-2">
                   Захиалга баталгаажсаны дараа бид таны Facebook Messenger эсвэл утсанд SMS-ээр
                   захиалга хянах хувийн холбоос илгээдэг. Хэрэв холбоосоо алдсан бол{" "}
                   <a

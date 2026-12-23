@@ -1,5 +1,5 @@
 import type { QPayInvoiceView, ResolvedPaymentLink } from "@amerik/contracts";
-import { useParams } from "@solidjs/router";
+import { useLocation, useParams } from "@solidjs/router";
 import {
   action,
   createEffect,
@@ -12,10 +12,13 @@ import {
   Show,
 } from "solid-js";
 
-import { CartDrawer } from "../../components/CartDrawer";
+import { Art } from "../../components/Art";
+import { LazyCartDrawer } from "../../components/CatalogFrameView";
 import { Footer } from "../../components/Footer";
 import { Header } from "../../components/Header";
+import { PayMethods } from "../../components/PayMethods";
 import { type HandoffState, PayQPaySection } from "../../components/PayQPaySection";
+import { PayTransferSection } from "../../components/PayTransferSection";
 import { CatalogSkeleton, Problem } from "../../components/Problem";
 import { SeoHead } from "../../components/SeoHead";
 import { money } from "@amerik/sdk/format";
@@ -26,7 +29,7 @@ import {
   loadPayPageAction,
   resolvePaymentLinkAction,
 } from "../../frames/store-actions";
-import { copyTextWithFallback } from "../../lib/clipboard";
+import type { PayMethod } from "../../lib/checkout-form";
 import { rankQPayApps } from "../../lib/mongolia";
 
 const isOrderSettled = (order: ResolvedPaymentLink["order"]) =>
@@ -46,8 +49,6 @@ function PayView(props: {
 }) {
   const [polledData, setPolledData] = createSignal<ResolvedPaymentLink>();
   const [polledExpired, setPolledExpired] = createSignal<boolean>();
-  const [copiedField, setCopiedField] = createSignal<string>();
-  const [copyMessage, setCopyMessage] = createSignal("");
 
   const [qpayInvoice, setQpayInvoice] = createSignal<QPayInvoiceView | undefined>(
     props.initialQpayInvoice,
@@ -60,9 +61,7 @@ function PayView(props: {
   const [checkingNow, setCheckingNow] = createSignal(false);
   const [handoff, setHandoff] = createSignal<HandoffState>({ status: "idle" });
 
-  let copyResetTimer: ReturnType<typeof setTimeout> | undefined;
   let handoffTimer: ReturnType<typeof setTimeout> | undefined;
-  let khanSectionRef: HTMLElement | undefined;
   let qrSectionRef: HTMLElement | undefined;
 
   const data = () => polledData() ?? props.initialData;
@@ -75,10 +74,15 @@ function PayView(props: {
   const dueAmount = () => Math.max(0, order().balance);
   const trackingHref = () => `/order/${data().trackingToken}`;
 
-  const accountDisplay = () => config().khanAccountFull ?? config().khanAccount;
-  const accountCopyValue = () => accountDisplay().replaceAll(/\s+/gu, "");
-  const accountName = () => config().khanAccountName ?? "Amerik Vitamin";
+  const account = () => config().khanAccountFull ?? "";
+  const hasAccount = () => account().length > 0;
   const paymentRef = () => String(order().number);
+
+  const location = useLocation();
+
+  const [method, setMethod] = createSignal<PayMethod>(() =>
+    hasAccount() && location.query.method !== "qpay" ? "transfer" : "qpay",
+  );
 
   const paidPct = () =>
     order().total > 0 ? Math.min(100, Math.round((order().paid / order().total) * 100)) : 0;
@@ -184,7 +188,6 @@ function PayView(props: {
       return () => {
         active = false;
         stopTimer();
-        const _ct = copyResetTimer !== undefined ? clearTimeout(copyResetTimer) : undefined;
         const _ht = handoffTimer !== undefined ? clearTimeout(handoffTimer) : undefined;
 
         const _rv = shouldPoll
@@ -195,36 +198,6 @@ function PayView(props: {
       };
     },
   );
-
-  const handleCopy = async (field: string, value: string) => {
-    const method = await copyTextWithFallback(value);
-
-    const _clearPrev = copyResetTimer !== undefined ? clearTimeout(copyResetTimer) : undefined;
-    setCopiedField(method === "manual" ? undefined : field);
-
-    setCopyMessage(
-      method === "manual"
-        ? "Хуулж чадсангүй. Дээрх утгыг удаан дарж хуулна уу."
-        : "Хуулагдлаа. Банкны аппаа нээгээд буулгана уу.",
-    );
-
-    copyResetTimer = setTimeout(() => {
-      setCopiedField(undefined);
-    }, 1800);
-  };
-
-  const handleCopyAll = async () => {
-    const summaryText = [
-      "Хаан банк",
-      `Данс: ${accountCopyValue()}`,
-      `Хүлээн авагч: ${accountName()}`,
-      `Дүн: ${dueAmount()}`,
-      `Гүйлгээний утга: ${paymentRef()}`,
-    ].join("\n");
-
-    await handleCopy("all", summaryText);
-    khanSectionRef?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  };
 
   const handleBankTap = (bankLabel: string) => {
     const _clearPrev = handoffTimer !== undefined ? clearTimeout(handoffTimer) : undefined;
@@ -245,30 +218,26 @@ function PayView(props: {
         title={`Захиалга #${order().number} төлбөр — Amerik Vitamin`}
         description={`Захиалга #${order().number} төлбөрийн мэдээлэл.`}
       />
-      <Header config={config()} beforeCutoff={props.beforeCutoff} />
+      <Header bare />
 
-      <main class="mx-auto w-full max-w-lg flex-1 px-4 pb-12 pt-5 sm:px-6 sm:pt-7">
+      <main class="mx-auto w-full max-w-lg flex-1 px-4 pb-12 pt-5">
         <Show
           when={!settled()}
           fallback={
             <section class="space-y-4">
-              <div class="rounded-3xl border border-accent/30 bg-accent-soft p-5">
-                <div class="flex items-start gap-3.5">
-                  <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-[18px] font-bold text-surface">
-                    ✓
-                  </span>
+              <div class="patch p-5">
+                <Art name="s1" width={230} height={231} class="mx-auto mb-4 w-32" eager />
+                <div class="text-center">
                   <div class="min-w-0">
-                    <h1 class="text-[20px] font-bold tracking-tight text-ink">
-                      Төлбөр баталгаажлаа
-                    </h1>
-                    <p class="mt-1 text-[13.5px] text-ink-muted tabular-nums">
+                    <h1 class="mid">Төлбөр баталгаажлаа</h1>
+                    <p class="mt-1 text-[15px] text-ink-muted tabular-nums">
                       Захиалга #{order().number} ·{" "}
                       {money(order().paid > 0 ? order().paid : order().total)}
                     </p>
                   </div>
                 </div>
 
-                <p class="mt-4 rounded-2xl bg-surface/80 px-3.5 py-2.5 text-[13px] text-ink">
+                <p class="mt-4 text-center text-[17px]">
                   {order().fulfillment === "pickup"
                     ? "Таны захиалга савлагаанд орлоо. Ирж авах хаяг, цагийг бид утсаар эсвэл Facebook хуудсаар тохирно."
                     : props.beforeCutoff
@@ -276,22 +245,17 @@ function PayView(props: {
                       : `Таны захиалга савлагаанд орлоо. Маргааш хүргэлтэнд гарна.`}
                 </p>
 
-                <a
-                  href={trackingHref()}
-                  class="mt-4 flex h-12 w-full items-center justify-center rounded-xl bg-accent px-4 text-[14.5px] font-semibold text-surface no-underline transition hover:bg-accent-hover"
-                >
-                  Захиалгын явц харах →
+                <a href={trackingHref()} class="cloth mt-5 w-full">
+                  Захиалгаа хянах
                 </a>
               </div>
 
-              <div class="rounded-2xl border border-line bg-surface p-4">
-                <h2 class="text-[12.5px] font-bold uppercase tracking-wide text-ink-muted">
-                  Захиалгын бүтээгдэхүүн
-                </h2>
-                <ul class="mt-2.5 divide-y divide-line text-[13.5px]">
+              <div class="patch p-4">
+                <h2 class="text-[19px] font-extrabold tracking-tight">Захиалгын бүтээгдэхүүн</h2>
+                <ul class="mt-2 lines text-[15px]">
                   <For each={order().lines} keyed={(line) => line.productId}>
                     {(line) => (
-                      <li class="flex items-center justify-between gap-3 py-2.5">
+                      <li class="flex items-center justify-between gap-3 py-2">
                         <span class="min-w-0 flex-1 text-ink">
                           {line().quantity}× {line().nameMn}
                         </span>
@@ -302,7 +266,7 @@ function PayView(props: {
                     )}
                   </For>
                 </ul>
-                <div class="mt-2 space-y-1 border-t border-line pt-2.5 text-[13.5px] tabular-nums">
+                <div class="mt-2 space-y-1 border-t border-line pt-2 text-[15px] tabular-nums">
                   <div class="flex justify-between text-ink-muted">
                     <span>{order().fulfillment === "pickup" ? "Ирж авах" : "Хүргэлт"}</span>
                     <span>{money(order().deliveryFee)}</span>
@@ -319,57 +283,44 @@ function PayView(props: {
           <Show
             when={!cancelled() && !expired()}
             fallback={
-              <section class="rounded-3xl border border-warn/30 bg-warn-soft p-6 text-center">
-                <h1 class="text-[20px] font-bold tracking-tight text-ink">
+              <section class="patch p-6 text-center">
+                <h1 class="mid">
                   {cancelled()
                     ? `Захиалга #${order().number} цуцлагдсан`
                     : "Төлбөрийн хугацаа дууссан"}
                 </h1>
-                <p class="mt-2 text-[13.5px] text-ink-muted">
+                <p class="mt-2 text-[15px] text-ink-muted">
                   {cancelled()
                     ? order().paid > 0
                       ? `Энэ захиалгад ${money(order().paid)} төлбөр бүртгэгдсэн тул буцаан олголт хийгдэнэ.`
                       : "Энэ захиалга цуцлагдсан байна. Шинээр захиалах боломжтой."
-                    : "Энэ төлбөрийн холбоосын хугацаа дууссан байна. Каталогоос шинээр захиална уу."}
+                    : "Энэ төлбөрийн холбоосын хугацаа дууссан байна. Дахин захиална уу."}
                 </p>
-                <a
-                  href="/"
-                  class="mt-5 inline-flex h-11 items-center justify-center rounded-full bg-ink px-6 text-[13.5px] font-semibold text-surface no-underline"
-                >
-                  Каталог руу буцах
+                <a href="/" class="mt-5 inkbtn">
+                  Бараа харах
                 </a>
               </section>
             }
           >
             <div class="space-y-4">
               <div class="flex items-center justify-between gap-2">
-                <h1 class="text-[18px] font-bold tracking-tight text-ink">Төлбөр төлөх</h1>
-                <span
-                  class={
-                    order().paid > 0
-                      ? "inline-flex items-center gap-1.5 rounded-full border border-warn/30 bg-warn-soft px-2.5 py-1 text-[12px] font-semibold text-warn"
-                      : "inline-flex items-center gap-1.5 rounded-full border border-accent/25 bg-accent-soft px-2.5 py-1 text-[12px] font-semibold text-accent"
-                  }
-                >
-                  <span class="h-1.5 w-1.5 rounded-full bg-current" />
-                  {order().paid > 0 ? "Хэсэгчлэн төлсөн" : "Төлбөр хүлээж байна"}
-                </span>
+                <h1 class="mid">Төлбөр төлөх</h1>
               </div>
 
-              <section class="rounded-2xl border border-line bg-surface p-4">
+              <section class="patch p-4">
                 <div class="flex items-end justify-between gap-3">
                   <div>
-                    <div class="text-[12px] text-ink-muted">
+                    <div class="text-[15px] text-ink-muted">
                       Захиалга #{order().number} · төлөх дүн
                     </div>
                     <div
                       data-testid="pay-due-amount"
-                      class="mt-0.5 text-[28px] font-bold leading-none tracking-tight tabular-nums text-ink"
+                      class="mt-0.5 text-[36px] font-extrabold leading-none tracking-tight tabular-nums text-ink"
                     >
                       {money(dueAmount())}
                     </div>
                   </div>
-                  <div class="text-right text-[12px] tabular-nums text-ink-muted">
+                  <div class="text-right text-[15px] tabular-nums text-ink-muted">
                     <Show
                       when={order().paid > 0}
                       fallback={<span>Нийт {money(order().total)}</span>}
@@ -381,25 +332,25 @@ function PayView(props: {
                 </div>
 
                 <Show when={order().paid > 0}>
-                  <div class="mt-3 space-y-1.5">
+                  <div class="mt-3 space-y-2">
                     <div class="h-1.5 w-full overflow-hidden rounded-full bg-canvas">
                       <div
-                        class="h-full rounded-full bg-accent transition-all"
+                        class="h-full rounded-full bg-accent"
                         style={{ width: `${paidPct()}%` }}
                       />
                     </div>
-                    <p class="text-[12.5px] font-medium text-warn tabular-nums">
+                    <p class="text-[15px] font-medium text-warn tabular-nums">
                       Үлдэгдэл {money(dueAmount())} шилжүүлснээр захиалга баталгаажна.
                     </p>
                   </div>
                 </Show>
 
-                <details class="mt-3 border-t border-line pt-2.5 text-[13px]">
+                <details class="mt-3 border-t border-line pt-2 text-[15px]">
                   <summary class="flex cursor-pointer list-none items-center justify-between font-medium text-ink-muted">
                     <span>Захиалгын задаргаа ({order().lines.length} төрөл)</span>
                     <span>▾</span>
                   </summary>
-                  <ul class="mt-2 space-y-1.5">
+                  <ul class="mt-2 space-y-2">
                     <For each={order().lines} keyed={(line) => line.productId}>
                       {(line) => (
                         <li class="flex justify-between gap-2 text-ink">
@@ -412,7 +363,7 @@ function PayView(props: {
                         </li>
                       )}
                     </For>
-                    <li class="flex justify-between gap-2 border-t border-line/70 pt-1.5 text-ink-muted">
+                    <li class="flex justify-between gap-2 border-t border-line/70 pt-2 text-ink-muted">
                       <span>Хүргэлт</span>
                       <span class="tabular-nums">{money(order().deliveryFee)}</span>
                     </li>
@@ -420,146 +371,40 @@ function PayView(props: {
                 </details>
               </section>
 
-              <section
-                ref={(el) => {
-                  khanSectionRef = el;
-                }}
-                class="space-y-2.5 rounded-2xl border border-line bg-surface p-4"
-              >
-                <div class="flex items-center justify-between gap-2">
-                  <h2 class="text-[13px] font-bold uppercase tracking-wide text-ink">
-                    1 · Хаан банк руу шилжүүлэх
-                  </h2>
-                  <span
-                    class="inline-flex h-7 items-center rounded-lg px-2 text-[10.5px] font-bold text-surface"
-                    style={{ "background-color": "#0b8f4a" }}
-                  >
-                    ХААН
-                  </span>
-                </div>
+              <PayMethods method={method()} transfer={hasAccount()} onSelect={setMethod} />
 
-                <div class="flex items-center justify-between gap-2 rounded-xl border border-line bg-canvas px-3 py-2">
-                  <div class="min-w-0">
-                    <div class="text-[11px] text-ink-muted">Дансны дугаар</div>
-                    <div
-                      data-testid="khan-account"
-                      class="break-all font-mono text-[14.5px] font-bold text-ink"
-                    >
-                      {accountDisplay()}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    data-copy="account"
-                    onClick={() => void handleCopy("account", accountCopyValue())}
-                    class={
-                      copiedField() === "account"
-                        ? "h-10 min-w-24 shrink-0 rounded-lg bg-accent px-3 text-[12.5px] font-semibold text-surface"
-                        : "h-10 min-w-20 shrink-0 rounded-lg border border-line bg-surface px-3 text-[12.5px] font-semibold text-ink active:scale-[0.98]"
+              <Show
+                when={method() === "transfer"}
+                fallback={
+                  <PayQPaySection
+                    orderNumber={order().number}
+                    transfer={hasAccount()}
+                    qpayBusy={qpayBusy()}
+                    qpayError={qpayError()}
+                    qpayInvoice={qpayInvoice()}
+                    rankedApps={rankedApps()}
+                    handoff={handoff()}
+                    onRetry={() => void loadQPay(props.code)}
+                    onBankTap={handleBankTap}
+                    onUseTransfer={() => setMethod("transfer")}
+                    onScrollToQr={() =>
+                      qrSectionRef?.scrollIntoView({ behavior: "smooth", block: "nearest" })
                     }
-                  >
-                    {copiedField() === "account" ? "Хуулагдлаа" : "Хуулах"}
-                  </button>
-                </div>
-
-                <div class="flex items-center justify-between gap-2 rounded-xl border border-line bg-canvas px-3 py-2">
-                  <div class="min-w-0">
-                    <div class="text-[11px] text-ink-muted">Хүлээн авагч</div>
-                    <div class="text-[14px] font-semibold text-ink">{accountName()}</div>
-                  </div>
-                </div>
-
-                <div class="flex items-center justify-between gap-2 rounded-xl border border-line bg-canvas px-3 py-2">
-                  <div class="min-w-0">
-                    <div class="text-[11px] text-ink-muted">Яг төлөх дүн</div>
-                    <div
-                      data-testid="khan-amount"
-                      class="font-mono text-[16px] font-bold tabular-nums text-ink"
-                    >
-                      {money(dueAmount())}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    data-copy="amount"
-                    onClick={() => void handleCopy("amount", String(dueAmount()))}
-                    class={
-                      copiedField() === "amount"
-                        ? "h-10 min-w-24 shrink-0 rounded-lg bg-accent px-3 text-[12.5px] font-semibold text-surface"
-                        : "h-10 min-w-20 shrink-0 rounded-lg border border-line bg-surface px-3 text-[12.5px] font-semibold text-ink active:scale-[0.98]"
-                    }
-                  >
-                    {copiedField() === "amount" ? "Хуулагдлаа" : "Хуулах"}
-                  </button>
-                </div>
-
-                <div class="flex items-center justify-between gap-2 rounded-xl border border-ink/25 bg-canvas px-3 py-2">
-                  <div class="min-w-0">
-                    <div class="text-[11px] text-ink-muted">Гүйлгээний утга (яг энэ дугаар)</div>
-                    <div
-                      data-testid="khan-ref"
-                      class="font-mono text-[18px] font-bold tracking-wider text-ink"
-                    >
-                      {paymentRef()}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    data-copy="ref"
-                    onClick={() => void handleCopy("ref", paymentRef())}
-                    class={
-                      copiedField() === "ref"
-                        ? "h-10 min-w-24 shrink-0 rounded-lg bg-accent px-3 text-[12.5px] font-semibold text-surface"
-                        : "h-10 min-w-20 shrink-0 rounded-lg border border-line bg-surface px-3 text-[12.5px] font-semibold text-ink active:scale-[0.98]"
-                    }
-                  >
-                    {copiedField() === "ref" ? "Хуулагдлаа" : "Хуулах"}
-                  </button>
-                </div>
-
-                <button
-                  type="button"
-                  data-copy="all"
-                  onClick={() => void handleCopyAll()}
-                  class={
-                    copiedField() === "all"
-                      ? "flex h-11 w-full items-center justify-center rounded-xl bg-accent px-4 text-[13.5px] font-semibold text-surface"
-                      : "flex h-11 w-full items-center justify-center rounded-xl bg-ink px-4 text-[13.5px] font-semibold text-surface active:scale-[0.99]"
-                  }
-                >
-                  {copiedField() === "all" ? "Бүгдийг хууллаа ✓" : "Бүгдийг хуулах"}
-                </button>
-
-                <Show when={copyMessage().length > 0}>
-                  <p role="status" aria-live="polite" class="text-[12.5px] font-medium text-accent">
-                    {copyMessage()}
-                  </p>
-                </Show>
-
-                <p class="text-[12px] leading-relaxed text-ink-muted">
-                  Шилжүүлэг ормогц автоматаар баталгаажиж энэ хуудас өөрөө шинэчлэгдэнэ.
-                </p>
-              </section>
-
-              <PayQPaySection
-                orderNumber={order().number}
-                qpayBusy={qpayBusy()}
-                qpayError={qpayError()}
-                qpayInvoice={qpayInvoice()}
-                rankedApps={rankedApps()}
-                handoff={handoff()}
-                onRetry={() => void loadQPay(props.code)}
-                onBankTap={handleBankTap}
-                onCopyAll={() => void handleCopyAll()}
-                onScrollToQr={() =>
-                  qrSectionRef?.scrollIntoView({ behavior: "smooth", block: "nearest" })
+                    qrRef={(el) => {
+                      qrSectionRef = el;
+                    }}
+                  />
                 }
-                qrRef={(el) => {
-                  qrSectionRef = el;
-                }}
-              />
+              >
+                <PayTransferSection
+                  account={account()}
+                  accountName={config().khanAccountName}
+                  amount={dueAmount()}
+                  reference={paymentRef()}
+                />
+              </Show>
 
-              <div class="flex items-center justify-between gap-2 rounded-2xl border border-line bg-surface px-4 py-3 text-[12.5px] text-ink-muted">
+              <div class="flex items-center justify-between gap-2 patch px-4 py-3 text-[15px] text-ink-muted">
                 <Show
                   when={!pollStopped()}
                   fallback={
@@ -569,19 +414,16 @@ function PayView(props: {
                         type="button"
                         disabled={checkingNow()}
                         onClick={handleManualCheck}
-                        class="h-8 rounded-lg border border-line bg-canvas px-3 text-[12px] font-semibold text-ink disabled:opacity-50"
+                        class="h-8 rounded-lg border border-line bg-canvas px-3 text-[15px] font-semibold text-ink disabled:opacity-50"
                       >
                         {checkingNow() ? "Шалгаж байна..." : "Шалгах"}
                       </button>
                     </div>
                   }
                 >
-                  <span>Төлбөр шалгаж байна (2 сек тутам)</span>
+                  <span>Төлбөр орохыг шалгаж байна</span>
                 </Show>
-                <a
-                  href={trackingHref()}
-                  class="shrink-0 font-semibold text-ink no-underline hover:underline"
-                >
+                <a href={trackingHref()} class="shrink-0 font-semibold text-ink">
                   Захиалгын төлөв →
                 </a>
               </div>
@@ -591,7 +433,7 @@ function PayView(props: {
       </main>
 
       <Footer config={config()} />
-      <CartDrawer />
+      <LazyCartDrawer />
     </div>
   );
 }

@@ -49,13 +49,13 @@ export function Saved() {
       class="notebook"
       ref={dialog}
       onClose={() => cart.setListOpen(false)}
-      aria-label="Миний жагсаалт"
+      aria-label="Хадгалсан бараа"
     >
       <button class="close" type="button" aria-label="Хаах" onClick={() => dialog.close()}>
         ×
       </button>
-      <h2>Дараа авъя!</h2>
-      <For each={products()} fallback={<p>Барааны зүрхэн дээр дараад энд хадгалаарай.</p>}>
+      <h2>Хадгалсан бараа</h2>
+      <For each={products()} fallback={<p>Барааны зүрхэн дээр дарвал энд хадгалагдана.</p>}>
         {(item) => (
           <div class="saved-row">
             <a href={`/p/${item.slug}`} onClick={() => dialog.close()}>
@@ -73,8 +73,8 @@ export function Saved() {
         )}
       </For>
       <Show when={products().length}>
-        <button type="button" onClick={download}>
-          Зургаар хадгалах ↓
+        <button type="button" class="cloth mt-6 w-full" onClick={download}>
+          Жагсаалтаа зургаар татах
         </button>
       </Show>
     </dialog>

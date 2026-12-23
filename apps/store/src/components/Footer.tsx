@@ -1,61 +1,109 @@
 import { money } from "@amerik/sdk/format";
 import { For, Show } from "solid-js";
 
-import mark from "../assets/print/mark.svg";
-import { POLICY_LINKS } from "../lib/seo";
+import { HELP_LINKS, PAY_LOGOS, SHOP_LINKS } from "../lib/navigation";
+import { FACEBOOK_PAGE_URL, INSTAGRAM_URL, SUPPORT_EMAIL } from "../lib/seo";
 import type { CutoffConfig } from "../lib/store-format";
 import { formatCutoffTime } from "../lib/store-format";
+import { Art } from "./Art";
 
 type FooterConfig = CutoffConfig & {
   readonly deliveryFee: number;
 };
 
+function FooterLinks(props: {
+  title: string;
+  links: ReadonlyArray<{ readonly href: string; readonly label: string }>;
+}) {
+  return (
+    <nav aria-label={props.title}>
+      <h2>{props.title}</h2>
+      <ul class="mt-1">
+        <For each={props.links} keyed={false}>
+          {(link) => (
+            <li>
+              <a href={link().href}>{link().label}</a>
+            </li>
+          )}
+        </For>
+      </ul>
+    </nav>
+  );
+}
+
 export function Footer(props: { config?: FooterConfig }) {
   return (
     <footer class="imprint">
-      <div class="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-8 text-[13px] text-ink-muted sm:px-6">
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div class="flex items-center gap-2.5">
-            <img
-              src={mark}
-              alt="Amerik Vitamin"
-              width={24}
-              height={24}
-              class="h-6 w-6 rounded-full border border-line bg-surface object-cover"
-            />
-            <span class="font-semibold text-ink">Amerik Vitamin</span>
-            <span>· АНУ-аас импортлосон бүтээгдэхүүн</span>
-          </div>
-
-          <Show when={props.config}>
-            {(config) => (
-              <div class="flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums">
-                <span>Хүргэлт: {money(config().deliveryFee)}</span>
-                <span>Өдөр бүр {formatCutoffTime(config())} хүртэл захиалсан бол өнөөдөр</span>
-              </div>
-            )}
-          </Show>
-        </div>
-
-        <nav
-          aria-label="Мэдээлэл"
-          class="flex flex-wrap gap-x-4 gap-y-2 border-t border-line/70 pt-4"
-        >
-          <For each={POLICY_LINKS} keyed={(link) => link.href}>
-            {(link) => (
-              <a
-                href={link().href}
-                class="text-[12.5px] text-ink-muted no-underline transition hover:text-ink"
-              >
-                {link().label}
-              </a>
-            )}
-          </For>
-        </nav>
+      <div class="signoff">
+        <p class="hand">
+          Ирсэнд баярлалаа.
+          <br />
+          <span>Дахиад ирээрэй!</span>
+        </p>
+        <Art name="s6" width={300} height={214} class="peek grow" />
+        <div class="meadow" />
       </div>
-      <a href="/">
-        <img class="mast" width="1000" height="248" src="/print/mast.svg" alt="Amerik Vitamin" />
-      </a>
+      <div class="foot">
+        <div class="shell">
+          <div class="foot-cols">
+            <FooterLinks title="Бараа" links={SHOP_LINKS} />
+            <FooterLinks title="Тусламж" links={HELP_LINKS} />
+            <div>
+              <h2>Холбоо барих</h2>
+              <ul class="mt-1">
+                <li>
+                  <a href={FACEBOOK_PAGE_URL} target="_blank" rel="noopener noreferrer">
+                    Facebook, Messenger
+                  </a>
+                </li>
+                <li>
+                  <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer">
+                    Instagram
+                  </a>
+                </li>
+                <li>
+                  <a href={`mailto:${SUPPORT_EMAIL}`} class="break-all">
+                    {SUPPORT_EMAIL}
+                  </a>
+                </li>
+              </ul>
+            </div>
+            <div>
+              <h2>Хүргэлт, төлбөр</h2>
+              <Show when={props.config}>
+                {(config) => (
+                  <p class="mt-2 text-[15px] leading-relaxed">
+                    Хүргэлт {money(config().deliveryFee)}.<br />
+                    {formatCutoffTime(config())}-аас өмнө төлбөл өнөөдөр хүргэлтэд гарна.
+                  </p>
+                )}
+              </Show>
+              <div class="foot-pay">
+                <For each={PAY_LOGOS} keyed={false}>
+                  {(logo) => (
+                    <img
+                      src={logo().src}
+                      alt={logo().name}
+                      width={36}
+                      height={36}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  )}
+                </For>
+              </div>
+            </div>
+          </div>
+          <div class="mt-8 border-t-2 border-dashed border-line pt-4 text-[14px] text-ink-muted">
+            <p>АНУ-аас импортолсон хүнсний нэмэлт бүтээгдэхүүн. Эм биш.</p>
+            <p class="mt-2 flex flex-wrap gap-x-4">
+              <span>Amerik Vitamin</span>
+              <a href="/privacy-policy">Нууцлал</a>
+              <a href="/terms-of-service">Үйлчилгээний нөхцөл</a>
+            </p>
+          </div>
+        </div>
+      </div>
     </footer>
   );
 }

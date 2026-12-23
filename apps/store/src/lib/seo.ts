@@ -12,7 +12,7 @@ export const SUPPORT_EMAIL = "info@amerikvitamin.mn";
 
 export const REDIRECT_CACHE_CONTROL = "public, max-age=3600, s-maxage=604800";
 
-export const POLICY_LINKS = [
+const POLICY_LINKS = [
   { href: "/faq", label: "Түгээмэл асуулт" },
   { href: "/shipping", label: "Хүргэлт" },
   { href: "/returns-refunds", label: "Буцаалт" },

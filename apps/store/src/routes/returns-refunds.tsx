@@ -29,30 +29,27 @@ export default function ReturnsRefundsPage() {
               canonical="/returns-refunds"
               noindex
             />
-            <Header config={current().storeConfig} />
+            <Header />
 
-            <main class="mx-auto w-full max-w-2xl flex-1 px-4 pb-12 pt-8 sm:px-6 sm:pt-12">
+            <main class="mx-auto w-full max-w-2xl flex-1 px-4 pb-12 pt-5">
               <header class="mb-8">
-                <a
-                  href="/"
-                  class="text-[13px] font-medium text-ink-muted no-underline hover:text-ink"
-                >
+                <a href="/" class="text-[15px] font-medium text-ink-muted">
                   ← Дэлгүүр рүү буцах
                 </a>
-                <h1 class="mt-3 text-[26px] font-bold tracking-tight text-ink sm:text-[30px]">
-                  Буцаалт ба Буцаан олголт
-                </h1>
-                <p class="mt-1.5 text-[14px] text-ink-muted">Бид бараа буцаалт хүлээн авдаггүй</p>
+                <h1 class="mt-3 mid">Буцаалт ба Буцаан олголт</h1>
+                <p class="mt-2 text-[15px] text-ink-muted">Бид бараа буцаалт хүлээн авдаггүй</p>
               </header>
 
               <div class="space-y-5">
-                <section class="rounded-2xl border border-line bg-surface p-5 sm:p-6">
-                  <h2 class="text-[16px] font-bold text-ink">Яагаад буцаалт хүлээн авдаггүй вэ?</h2>
-                  <ul class="mt-3 space-y-2.5 text-[14px] leading-relaxed text-ink-muted">
+                <section class="patch p-5">
+                  <h2 class="text-[19px] font-extrabold tracking-tight">
+                    Яагаад буцаалт хүлээн авдаггүй вэ?
+                  </h2>
+                  <ul class="mt-3 space-y-2 text-[15px] leading-relaxed text-ink-muted">
                     <For each={REASONS} keyed={false}>
                       {(reason) => (
-                        <li class="flex items-start gap-2.5">
-                          <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
+                        <li class="flex items-start gap-2">
+                          <span class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
                           <span>{reason()}</span>
                         </li>
                       )}
@@ -60,9 +57,9 @@ export default function ReturnsRefundsPage() {
                   </ul>
                 </section>
 
-                <section class="rounded-2xl border border-warn/30 bg-warn-soft/70 p-5 sm:p-6">
-                  <h2 class="text-[14.5px] font-bold text-ink">Бүтээгдэхүүнээ сайтар сонгоно уу</h2>
-                  <p class="mt-1.5 text-[13.5px] leading-relaxed text-ink">
+                <section class="patch p-5">
+                  <h2 class="text-[17px] font-bold">Бүтээгдэхүүнээ сайтар сонгоно уу</h2>
+                  <p class="mt-2 text-[15px] leading-relaxed text-ink">
                     Захиалга өгөхөөс өмнө бүтээгдэхүүний тайлбар, найрлага, хэмжээг сайтар уншиж,
                     өөртөө тохирох эсэхийг нягтлан шалгана уу. Асуулт байвал{" "}
                     <a href="/contact" class="font-semibold text-ink underline underline-offset-4">
@@ -72,9 +69,9 @@ export default function ReturnsRefundsPage() {
                   </p>
                 </section>
 
-                <section class="rounded-2xl border border-line bg-surface p-5 sm:p-6">
-                  <h2 class="text-[16px] font-bold text-ink">Буцаан олголт</h2>
-                  <p class="mt-2 text-[14px] leading-relaxed text-ink-muted">
+                <section class="patch p-5">
+                  <h2 class="text-[19px] font-extrabold tracking-tight">Буцаан олголт</h2>
+                  <p class="mt-2 text-[15px] leading-relaxed text-ink-muted">
                     Бид <strong class="text-ink">буцаан олголт хийдэггүй</strong>. Төлбөр төлсний
                     дараа захиалгыг цуцлах боломжгүй. Хэрэв бүтээгдэхүүний чанартай холбоотой
                     асуудал гарвал{" "}
