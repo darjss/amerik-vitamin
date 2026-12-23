@@ -1,25 +1,102 @@
-import { createSignal, For, Show, onSettled } from "solid-js";
+import { money } from "@amerik/sdk/format";
+import { createMemo, createSignal, For, Loading, onSettled, Show } from "solid-js";
+
+import { finderPicks } from "../frames/catalog-frame";
+import { useCart } from "../lib/cart";
+import type { FinderPriority } from "../lib/finder";
+import { FINDER_PRIORITIES, FINDER_TOPICS } from "../lib/finder";
+import { Art } from "./Art";
+import { StoreImage } from "./StoreImage";
+
+type FinderTopic = (typeof FINDER_TOPICS)[number];
+
+function FinderResults(props: {
+  topic: FinderTopic;
+  option: number;
+  priority: FinderPriority;
+  close: () => void;
+}) {
+  const cart = useCart();
+
+  const picks = createMemo(() =>
+    finderPicks({ topic: props.topic.slug, option: props.option, priority: props.priority }),
+  );
+
+  return (
+    <>
+      <For each={picks()} keyed={(pick) => pick.seed.id} fallback={<p>Тохирох бараа алга.</p>}>
+        {(pick) => (
+          <div class="pick">
+            <a href={`/p/${pick().seed.slug}`} class="row-span-2" onClick={() => props.close()}>
+              <StoreImage
+                src={pick().seed.image ?? undefined}
+                alt=""
+                width={120}
+                eager
+                class="mul"
+              />
+            </a>
+            <a
+              href={`/p/${pick().seed.slug}`}
+              class="text-[15px] font-semibold leading-snug"
+              onClick={() => props.close()}
+            >
+              {pick().seed.nameMn}
+            </a>
+            <div class="flex items-end justify-between gap-3">
+              <div class="text-[14px] tabular-nums text-ink-muted">
+                <b class="block text-[19px] text-ink">{money(pick().seed.price)}</b>
+                <Show when={pick().days}>
+                  {(days) => (
+                    <>
+                      {days()} хоног хүрнэ
+                      <br />
+                      Өдөрт {money(pick().perDay ?? 0)}
+                    </>
+                  )}
+                </Show>
+              </div>
+              <button
+                type="button"
+                class="inkbtn"
+                onClick={() => {
+                  cart.addItem(pick().seed, 1);
+                  props.close();
+                  cart.openCart();
+                }}
+              >
+                Сагслах
+              </button>
+            </div>
+          </div>
+        )}
+      </For>
+      <a class="stitch mt-5 inline-block" href={`/c/${props.topic.slug}`}>
+        Бүгдийг харах
+      </a>
+    </>
+  );
+}
 
 export function Finder(props: { close: () => void }) {
   let dialog!: HTMLDialogElement;
-  const [age, setAge] = createSignal("");
-  const [goal, setGoal] = createSignal("");
-  const child = () => age() === "kids";
+  const [topic, setTopic] = createSignal<FinderTopic>();
+  const [option, setOption] = createSignal<number>();
+  const [priority, setPriority] = createSignal<FinderPriority>();
 
-  const choices = () =>
-    child()
-      ? [
-          ["Дархлаа · D3", "kids-immunity"],
-          ["Омега-3", "kids-omega"],
-          ["Бүгдийг харъя", "kids"],
-        ]
-      : [
-          ["Дархлаа · C, D, цайр", "immunity"],
-          ["Дасгал, спорт", "sports"],
-          ["Арьс, үс · коллаген", "collagen"],
-          ["Өдөр тутмын витамин", "daily"],
-          ["Одоохондоо мэдэхгүй", "adult"],
-        ];
+  const title = () =>
+    priority()
+      ? "Эдгээрээс сонгоорой"
+      : option() !== undefined
+        ? "Юу нь чухал вэ?"
+        : (topic()?.question ?? "Юу хайж байна?");
+
+  const back = () =>
+    priority()
+      ? setPriority(undefined)
+      : option() !== undefined
+        ? setOption(undefined)
+        : setTopic(undefined);
 
   onSettled(() => {
     dialog.showModal();
@@ -30,47 +107,82 @@ export function Finder(props: { close: () => void }) {
       class="notebook"
       ref={dialog}
       onClose={() => props.close()}
+      onClick={(event) => (event.target === dialog ? dialog.close() : undefined)}
       aria-labelledby="finder-title"
     >
       <button class="close" type="button" aria-label="Хаах" onClick={() => dialog.close()}>
         ×
       </button>
-      <span class="sun-art" aria-hidden="true" />
-      <b>0{goal() ? 3 : age() ? 2 : 1} / 03</b>
       <h2 id="finder-title" aria-live="polite">
-        {goal()
-          ? "Хэдэн төгрөгт багтаах вэ?"
-          : age()
-            ? "Таны зорилго юу вэ?"
-            : "Хэдэн настай хүнд авах вэ?"}
+        {title()}
       </h2>
-      <Show when={!age()}>
-        <button type="button" onClick={() => setAge("adult")}>
-          18 ба түүнээс дээш
-        </button>
-        <button type="button" onClick={() => setAge("kids")}>
-          18-аас доош
-        </button>
+      <Show when={!topic()}>
+        <For each={FINDER_TOPICS} keyed={false}>
+          {(entry) => (
+            <button type="button" class="choice" onClick={() => setTopic(entry())}>
+              <Show when={entry().art}>
+                {(art) => (
+                  <Art
+                    folder="print"
+                    name={art()}
+                    width={entry().width}
+                    height={entry().height}
+                    eager
+                  />
+                )}
+              </Show>
+              {entry().label}
+            </button>
+          )}
+        </For>
+        <a class="choice" href="/c/kids">
+          Хүүхдийн витамин
+        </a>
       </Show>
-      <Show when={age() && !goal()}>
-        <For each={choices()} keyed={false}>
-          {(option) => (
-            <button type="button" onClick={() => setGoal(option()[1] ?? "")}>
-              {option()[0]}
+      <Show when={option() === undefined && topic()}>
+        {(current) => (
+          <For each={current().options} keyed={false}>
+            {(entry, index) => (
+              <button type="button" class="choice" onClick={() => setOption(index)}>
+                {entry().label}
+              </button>
+            )}
+          </For>
+        )}
+      </Show>
+      <Show when={option() !== undefined && !priority()}>
+        <For each={FINDER_PRIORITIES} keyed={false}>
+          {(entry) => (
+            <button type="button" class="choice" onClick={() => setPriority(entry().key)}>
+              {entry().label}
             </button>
           )}
         </For>
       </Show>
-      <Show when={goal()}>
-        <a href={`/c/${goal()}-budget`}>100,000₮ хүртэл</a>
-        <a href={`/c/${goal()}`}>Бүх үнийг харъя →</a>
+      <Show when={priority()}>
+        {(key) => (
+          <Show when={topic()}>
+            {(current) => (
+              <Loading fallback={<p>Хайж байна…</p>}>
+                <FinderResults
+                  topic={current()}
+                  option={option() ?? 0}
+                  priority={key()}
+                  close={() => dialog.close()}
+                />
+              </Loading>
+            )}
+          </Show>
+        )}
       </Show>
-      <Show when={age()}>
-        <button type="button" onClick={() => (goal() ? setGoal("") : setAge(""))}>
-          ← Буцах
+      <Show when={topic()}>
+        <button type="button" class="stitch mt-5 block" onClick={back}>
+          Буцах
         </button>
       </Show>
-      <p>Энэ бол бараа хайх шүүлтүүр. Насны заалт, хэрэглэх зааврыг шошгоноос шалгаарай.</p>
+      <p class="mt-5 text-[14px] text-ink-muted">
+        Хэдэн IU, хэдэн мг уухаа эмчээсээ асуугаарай. Энд зөвхөн шошго, үнээр шүүнэ.
+      </p>
     </dialog>
   );
 }

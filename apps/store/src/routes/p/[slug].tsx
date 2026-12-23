@@ -15,7 +15,7 @@ import {
 import { digits, money } from "@amerik/sdk/format";
 
 import { trackViewContent } from "../../components/Analytics";
-import { AddToCartButton, LazyCartDrawer, SaveButton } from "../../components/CatalogFrameView";
+import { LazyCartDrawer, SaveButton, useQuickAdd } from "../../components/CatalogFrameView";
 import { Header } from "../../components/Header";
 import { CatalogSkeleton, Problem } from "../../components/Problem";
 import { StoreImage } from "../../components/StoreImage";
@@ -38,57 +38,54 @@ function RedirectToSlug(props: { targetSlug: string }) {
 
   return (
     <div class="mx-auto max-w-md px-4 py-16 text-center">
-      <p class="text-[14px] text-ink-muted">Шинэ хаяг руу шилжүүлж байна...</p>
-      <a
-        href={`/p/${props.targetSlug}`}
-        class="mt-4 inline-flex h-10 items-center justify-center rounded-full bg-ink px-5 text-[13px] font-semibold text-surface no-underline"
-      >
+      <p class="text-ink-muted">Шинэ хаяг руу шилжүүлж байна…</p>
+      <a href={`/p/${props.targetSlug}`} class="inkbtn mt-4">
         Үргэлжлүүлэх
       </a>
     </div>
   );
 }
 
-function ProductGallery(props: { images: ReadonlyArray<string>; alt: string; nameMn: string }) {
+function ProductGallery(props: { images: ReadonlyArray<string>; alt: string }) {
   const [selectedIndex, setSelectedIndex] = createSignal(0);
 
   const activeImage = () => props.images[selectedIndex()] ?? props.images[0];
 
   return (
-    <div class="flex flex-col gap-3">
-      <div class="gallery aspect-square w-full overflow-hidden rounded-3xl border border-line bg-surface p-6 sm:p-10">
+    <div class="min-w-0 lg:sticky lg:top-32 lg:self-start">
+      <div class="gallery aspect-[5/4] w-full overflow-hidden rounded-[14px_18px_12px_19px] sm:aspect-[4/3] lg:aspect-square">
         <StoreImage
           src={activeImage()}
           alt={props.alt}
           width={640}
           breakpoints={[360, 480, 640, 960]}
-          sizes="(max-width: 768px) 92vw, 520px"
+          sizes="(max-width: 768px) 92vw, 620px"
           priority
+          class="h-full w-full object-contain"
         />
       </div>
 
       <Show when={props.images.length > 1}>
-        <div class="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+        <div class="no-scrollbar mt-3 flex gap-2 overflow-x-auto p-1">
           <For each={props.images} keyed={false}>
             {(src, index) => (
               <button
                 type="button"
+                role="radio"
+                class="chip h-18 w-18 shrink-0"
                 aria-label={`Зураг ${index + 1}`}
+                aria-checked={selectedIndex() === index ? "true" : "false"}
                 onClick={() => {
                   setSelectedIndex(index);
                 }}
-                class={
-                  selectedIndex() === index
-                    ? "h-16 w-16 shrink-0 overflow-hidden rounded-xl border-2 border-ink bg-surface p-1.5"
-                    : "h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-line bg-surface p-1.5 hover:border-ink/30"
-                }
               >
                 <StoreImage
                   src={src()}
-                  alt={`${props.nameMn} ${index + 1}`}
+                  alt=""
                   width={120}
-                  breakpoints={[120, 240]}
-                  sizes="80px"
+                  breakpoints={[88, 144]}
+                  sizes="44px"
+                  class="mul h-full w-full object-contain"
                 />
               </button>
             )}
@@ -108,68 +105,31 @@ function BundleSelector(props: {
   const maxStock = () => (props.product.stock === null ? 99 : Math.max(0, props.product.stock));
 
   return (
-    <div class="space-y-2">
-      <div class="text-[12px] font-semibold uppercase tracking-wide text-ink-muted">
-        Багц сонгох
-      </div>
-      <div class="grid gap-2" role="radiogroup" aria-label="Багц сонгох">
-        <For each={BUNDLE_COUNTS} keyed={false}>
-          {(qty) => {
-            const quote = () => bundleQuote(props.product.price, qty(), props.config);
-            const allowed = () => qty() <= maxStock();
-            const checked = () => props.selectedQty === qty();
+    <div class="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Хэдэн ширхэг авах вэ">
+      <For each={BUNDLE_COUNTS} keyed={false}>
+        {(qty) => {
+          const quote = () => bundleQuote(props.product.price, qty(), props.config);
 
-            const title = () =>
-              qty() === 1 ? "1 ширхэг" : `${qty()} ширхэг · -${quote().discountPct}%`;
-
-            return (
-              <button
-                type="button"
-                role="radio"
-                aria-checked={checked() ? "true" : "false"}
-                disabled={!allowed()}
-                onClick={() => {
-                  props.onSelect(qty());
-                }}
-                class={
-                  checked()
-                    ? "relative flex w-full items-center justify-between gap-3 rounded-2xl border-2 border-ink bg-surface px-4 py-3 text-left transition disabled:cursor-not-allowed disabled:opacity-45"
-                    : "relative flex w-full items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-4 py-3 text-left transition hover:border-ink/30 disabled:cursor-not-allowed disabled:opacity-45"
-                }
-              >
-                <div class="flex items-center gap-3">
-                  <span
-                    class={
-                      checked()
-                        ? "h-4.5 w-4.5 shrink-0 rounded-full border-[5px] border-ink bg-surface"
-                        : "h-4.5 w-4.5 shrink-0 rounded-full border-2 border-line bg-surface"
-                    }
-                  />
-                  <div>
-                    <div class="text-[14px] font-semibold text-ink">{title()}</div>
-                    <div class="text-[12px] text-ink-muted tabular-nums">
-                      {!allowed()
-                        ? `Үлдэгдэл ${maxStock()} ш · хүрэлцэхгүй`
-                        : quote().saved > 0
-                          ? `${money(quote().saved)} хэмнэнэ`
-                          : "Стандарт үнэ"}
-                    </div>
-                  </div>
-                </div>
-
-                <div class="text-right tabular-nums">
-                  <div class="text-[15px] font-bold text-ink">{money(quote().total)}</div>
-                  <Show when={quote().saved > 0}>
-                    <div class="text-[11.5px] text-ink-muted line-through">
-                      {money(quote().full)}
-                    </div>
-                  </Show>
-                </div>
-              </button>
-            );
-          }}
-        </For>
-      </div>
+          return (
+            <button
+              type="button"
+              role="radio"
+              class="chip leading-tight disabled:opacity-40"
+              aria-checked={props.selectedQty === qty() ? "true" : "false"}
+              disabled={qty() > maxStock()}
+              onClick={() => {
+                props.onSelect(qty());
+              }}
+            >
+              <b class="block text-[17px]">{qty()} ш</b>
+              <span class="block text-[14px] tabular-nums">{money(quote().total)}</span>
+              <Show when={quote().discountPct > 0}>
+                <span class="block text-[13px] text-accent">−{quote().discountPct}%</span>
+              </Show>
+            </button>
+          );
+        }}
+      </For>
     </div>
   );
 }
@@ -197,19 +157,17 @@ function RestockWaitlist(props: { productId: StoreProductDetail["id"] }) {
 
     return isValidPhone(clean)
       ? void submitAction(productId, clean)
-      : setErrorMsg("8 оронтой утасны дугаар оруулна уу (6, 7, 8, 9-өөр эхэлнэ).");
+      : setErrorMsg("8 оронтой утасны дугаараа бичнэ үү.");
   };
 
   return (
-    <div class="rounded-2xl border border-warn/30 bg-warn-soft/70 p-4">
-      <h2 class="text-[15px] font-bold text-ink">Бараа ирэхэд SMS авах</h2>
+    <div class="patch field p-5">
+      <h2 class="text-[19px] font-extrabold tracking-tight">Ирэхээр нь мэдэгдэх үү?</h2>
       <Show
         when={submittedPhone()}
         fallback={
           <>
-            <p class="mt-1 text-[13px] text-ink-muted">
-              Утасны дугаараа үлдээнэ үү. Нөөцөд орсон даруйд мэдэгдэл илгээнэ.
-            </p>
+            <p>Утсаа үлдээвэл бараа ирэхэд SMS явуулна.</p>
             <div class="mt-3 flex gap-2">
               <input
                 type="tel"
@@ -222,28 +180,22 @@ function RestockWaitlist(props: { productId: StoreProductDetail["id"] }) {
                 }}
                 placeholder="99112233"
                 aria-label="Утасны дугаар"
-                class="h-11 min-w-0 flex-1 rounded-xl border border-line bg-surface px-3.5 text-[16px] tabular-nums text-ink focus:border-ink/40 focus:outline-none"
+                class="min-w-0 flex-1"
               />
               <button
                 type="button"
                 disabled={busy()}
                 onClick={() => submit(props.productId)}
-                class="h-11 shrink-0 rounded-xl bg-ink px-4 text-[13.5px] font-semibold text-surface transition disabled:opacity-50"
+                class="cloth shrink-0"
               >
-                {busy() ? "..." : "SMS авах"}
+                {busy() ? "…" : "Илгээх"}
               </button>
             </div>
-            <Show when={errorMsg()}>
-              {(message) => <p class="mt-2 text-[12px] font-medium text-danger">{message()}</p>}
-            </Show>
+            <Show when={errorMsg()}>{(message) => <p role="alert">{message()}</p>}</Show>
           </>
         }
       >
-        {(saved) => (
-          <p class="mt-1.5 text-[13.5px] font-medium text-accent">
-            Бүртгэгдлээ ({saved()}). Бараа ирсэн өдөр SMS илгээнэ.
-          </p>
-        )}
+        {(saved) => <p>Бүртгэлээ. Бараа ирэхэд {saved()} дугаар руу SMS явуулна.</p>}
       </Show>
     </div>
   );
@@ -268,68 +220,70 @@ function ProductBuyBox(props: { product: StoreProductDetail; config: StoreConfig
   const outOfStock = () => productStockState(props.product.stock) === "out";
   const quote = () => bundleQuote(props.product.price, selectedQty(), props.config);
 
+  const add = () => {
+    cart.addItem(toCartProductSeed(props.product), selectedQty());
+    cart.openCart();
+  };
+
   return (
-    <>
-      <div class="save-detail">
-        <SaveButton slug={props.product.slug} /> Дараа авах
-      </div>
-      <Show when={!outOfStock()} fallback={<RestockWaitlist productId={props.product.id} />}>
-        <div class="flex flex-col gap-4">
-          <BundleSelector
-            product={props.product}
-            config={props.config}
-            selectedQty={selectedQty()}
-            onSelect={setSelectedQty}
-          />
-
-          <button
-            type="button"
-            onClick={() => {
-              cart.addItem(toCartProductSeed(props.product), selectedQty());
-              cart.openCart();
-            }}
-            class="buy flex h-13 w-full items-center justify-center rounded-2xl bg-ink px-5 text-[15px] font-semibold text-surface transition hover:bg-ink/90 active:scale-[0.99]"
-          >
-            Сагсанд нэмэх · {money(quote().total)}
+    <Show when={!outOfStock()} fallback={<RestockWaitlist productId={props.product.id} />}>
+      <div class="space-y-3">
+        <BundleSelector
+          product={props.product}
+          config={props.config}
+          selectedQty={selectedQty()}
+          onSelect={setSelectedQty}
+        />
+        <div class="flex items-center gap-2">
+          <button type="button" class="cloth flex-1 max-[759px]:hidden" onClick={add}>
+            Сагсанд нэмэх, {money(quote().total)}
           </button>
-
-          <p class="text-center text-[12.5px] text-ink-muted tabular-nums">
-            Хүргэлт {money(props.config.deliveryFee)} (УБ болон орон нутаг)
+          <p class="flex items-center gap-1 text-[15px] font-semibold">
+            <SaveButton slug={props.product.slug} />
+            Хадгалах
           </p>
         </div>
-      </Show>
-    </>
+        <div class="buybar">
+          <b class="text-[19px] font-extrabold leading-tight tracking-tight tabular-nums">
+            {money(quote().total)}
+            <span class="block text-[13px] font-medium tracking-normal text-ink-muted">
+              {selectedQty()} ш
+            </span>
+          </b>
+          <button type="button" class="cloth" onClick={add}>
+            Сагсанд нэмэх
+          </button>
+        </div>
+      </div>
+    </Show>
   );
 }
 
 export default function ProductDetailPage() {
   const params = useParams();
+  const quickAdd = useQuickAdd();
 
   const Frame = dynamic(() => productDetailFrame(params.slug ?? ""));
 
   return (
-    <Errored fallback={() => <Problem message="Бүтээгдэхүүн олдсонгүй." />}>
-      <Loading fallback={<CatalogSkeleton />}>
-        <Frame
-          header={(slotProps) => (
-            <Header config={slotProps.config} beforeCutoff={slotProps.beforeCutoff} />
-          )}
-          gallery={(slotProps) => (
-            <ProductGallery
-              images={slotProps.images}
-              alt={slotProps.alt}
-              nameMn={slotProps.nameMn}
-            />
-          )}
-          buyBox={(slotProps) => (
-            <ProductBuyBox product={slotProps.product} config={slotProps.config} />
-          )}
-          cardAction={(slotProps) => <AddToCartButton product={slotProps.product} />}
-          cartDrawer={(slotProps) => <LazyCartDrawer config={slotProps.config} />}
-          redirect={(slotProps) => <RedirectToSlug targetSlug={slotProps.targetSlug} />}
-          notFound={() => <Problem message="Бүтээгдэхүүн олдсонгүй." />}
-        />
-      </Loading>
-    </Errored>
+    <div onClick={quickAdd}>
+      <Errored fallback={() => <Problem message="Бараа олдсонгүй." />}>
+        <Loading fallback={<CatalogSkeleton />}>
+          <Frame
+            header={() => <Header />}
+            gallery={(slotProps) => (
+              <ProductGallery images={slotProps.images} alt={slotProps.alt} />
+            )}
+            buyBox={(slotProps) => (
+              <ProductBuyBox product={slotProps.product} config={slotProps.config} />
+            )}
+            save={(slotProps) => <SaveButton slug={slotProps.slug} />}
+            cartDrawer={(slotProps) => <LazyCartDrawer config={slotProps.config} />}
+            redirect={(slotProps) => <RedirectToSlug targetSlug={slotProps.targetSlug} />}
+            notFound={() => <Problem message="Бараа олдсонгүй." />}
+          />
+        </Loading>
+      </Errored>
+    </div>
   );
 }

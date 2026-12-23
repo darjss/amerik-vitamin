@@ -19,10 +19,10 @@ const PRIVATE_PREFIXES = [
 
 const EARLY_HINTS_LINKS = [
   `<https://${IMAGE_HOST}>; rel=preconnect; crossorigin`,
-  `</fonts/onest-mn-var.woff2>; rel=preload; as=font; type="font/woff2"; crossorigin`,
+  `</fonts/onest-mn-tugrik.woff2>; rel=preload; as=font; type="font/woff2"; crossorigin`,
 ] as const;
 
-const HOME_HERO_LINK = `</print/d3.avif>; rel=preload; as=image; type="image/avif"; fetchpriority=high`;
+const HOME_HERO_LINK = `</sewn/quilt.avif>; rel=preload; as=image; type="image/avif"; fetchpriority=high`;
 
 const PAGE_SEARCH_RE = /^\?page=[1-9]\d{0,2}$/u;
 

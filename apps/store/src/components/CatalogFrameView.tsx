@@ -4,13 +4,11 @@ import { dynamic } from "@solidjs/web";
 import { createEffect, createSignal, Errored, lazy, Loading, Show } from "solid-js";
 
 import { catalogFrame, catalogResultsFrame } from "../frames/catalog-frame";
-import type { CartProductSeed } from "../lib/cart";
 import { parseCartProductSeedJson, useCart } from "../lib/cart";
-import { Cover } from "./Cover";
+import { sewAndHop } from "../lib/quick-add";
+import { CartBar } from "./CartBar";
 import { Header } from "./Header";
 import { CatalogSkeleton, Problem } from "./Problem";
-
-const Finder = lazy(() => import("./Finder").then((mod) => ({ default: mod.Finder })));
 
 const DeferredCartDrawer = lazy(() =>
   import("./CartDrawer").then((mod) => ({ default: mod.CartDrawer })),
@@ -39,22 +37,26 @@ export function LazyCartDrawer(props: { config?: StoreConfigView }) {
 const parseSeedAttribute = (raw: string | null) =>
   raw ? parseCartProductSeedJson(raw) : undefined;
 
-export function AddToCartButton(props: { product: CartProductSeed }) {
+export const useQuickAdd = () => {
   const cart = useCart();
 
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        cart.addItem(props.product, 1);
-        cart.openCart();
-      }}
-      class="inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-full bg-ink px-2.5 text-[12px] font-semibold text-surface transition hover:bg-ink/85 active:scale-[0.97] sm:px-3"
-    >
-      + Сагс
-    </button>
-  );
-}
+  return (event: MouseEvent) => {
+    const origin = event.target instanceof Element ? event.target : undefined;
+    const adder = origin?.closest<HTMLButtonElement>("[data-cart-seed]");
+    const seed = adder ? parseSeedAttribute(adder.getAttribute("data-cart-seed")) : undefined;
+
+    return adder && seed ? (cart.addItem(seed, 1), sewAndHop(adder)) : undefined;
+  };
+};
+
+const jumpSun = (event: MouseEvent) => {
+  const sun =
+    event.target instanceof Element ? event.target.closest<HTMLElement>("[data-jump]") : undefined;
+
+  return sun
+    ? (sun.classList.add("jump"), void setTimeout(() => sun.classList.remove("jump"), 800))
+    : undefined;
+};
 
 export function SaveButton(props: { slug: string }) {
   const cart = useCart();
@@ -68,7 +70,9 @@ export function SaveButton(props: { slug: string }) {
       aria-pressed={saved() ? "true" : "false"}
       onClick={() => cart.toggleSaved(props.slug)}
     >
-      {saved() ? "♥" : "♡"}
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 21C9 18 2 14 2 8a5.2 5.2 0 0 1 10-2 5.2 5.2 0 0 1 10 2c0 6-7 10-10 13Z" />
+      </svg>
     </button>
   );
 }
@@ -93,11 +97,7 @@ function SearchResultsFrame(props: {
         <Results
           save={(slot) => <SaveButton slug={slot.slug} />}
           clearSearch={() => (
-            <button
-              type="button"
-              onClick={props.onClear}
-              class="mt-4 inline-flex h-9 items-center justify-center rounded-full border border-line bg-canvas px-4 text-[13px] font-semibold text-ink"
-            >
+            <button type="button" onClick={() => props.onClear()} class="inkbtn mt-4">
               Хайлт цэвэрлэх
             </button>
           )}
@@ -109,9 +109,9 @@ function SearchResultsFrame(props: {
 
 export function CatalogFrameView(props: { activeCategorySlug?: string; activeBrandSlug?: string }) {
   const cart = useCart();
+  const quickAdd = useQuickAdd();
   const location = useLocation();
-  const [help, setHelp] = createSignal(false);
-  const [query, setQuery] = createSignal("");
+  const [query, setQuery] = createSignal(() => String(location.query.q ?? ""));
 
   const Frame = dynamic(() =>
     catalogFrame({
@@ -121,53 +121,30 @@ export function CatalogFrameView(props: { activeCategorySlug?: string; activeBra
     }),
   );
 
-  const debouncedQuery = () => (query().trim().length >= 2 ? query().trim() : "");
-
-  const handleCatalogClick = (event: MouseEvent) => {
-    const target =
-      event.target instanceof Element
-        ? event.target.closest<HTMLButtonElement>("[data-cart-seed]")
-        : null;
-
-    const _list =
-      event.target instanceof Element && event.target.closest("[data-list]")
-        ? cart.setListOpen(true)
-        : undefined;
-
-    const seed = target ? parseSeedAttribute(target.getAttribute("data-cart-seed")) : undefined;
-
-    const _added = seed ? (cart.addItem(seed, 1), cart.openCart()) : undefined;
-  };
+  const activeQuery = () => (query().trim().length >= 2 ? query().trim() : "");
 
   return (
     <div
-      data-searching={debouncedQuery().length >= 2 ? "true" : undefined}
-      onClick={handleCatalogClick}
+      data-searching={activeQuery() ? "true" : undefined}
+      onClick={(event) => {
+        quickAdd(event);
+        jumpSun(event);
+      }}
     >
       <Errored fallback={() => <Problem />}>
         <Loading fallback={<CatalogSkeleton />}>
           <Frame
-            header={(slotProps) => (
-              <Header config={slotProps.config} beforeCutoff={slotProps.beforeCutoff} />
-            )}
+            header={() => <Header />}
             save={(slot) => <SaveButton slug={slot.slug} />}
-            cover={(slot) => <Cover issues={slot.issues} />}
             help={() => (
-              <>
-                <button type="button" class="help" onClick={() => setHelp(true)}>
-                  Тусламж хэрэгтэй юу?
-                </button>
-                <Show when={help()}>
-                  <Loading fallback={null}>
-                    <Finder close={() => setHelp(false)} />
-                  </Loading>
-                </Show>
-              </>
+              <button type="button" class="cloth w-full" onClick={() => cart.setHelpOpen(true)}>
+                Сонгоход тусална уу
+              </button>
             )}
             search={() => (
-              <div class="w-full">
+              <div class="search max-w-xl">
                 <label for="store-search" class="sr-only">
-                  Бүтээгдэхүүн хайх
+                  Бараа хайх
                 </label>
                 <input
                   id="store-search"
@@ -176,24 +153,28 @@ export function CatalogFrameView(props: { activeCategorySlug?: string; activeBra
                   onInput={(event) => {
                     setQuery(event.currentTarget.value);
                   }}
-                  placeholder="Нэр, брэнд, хэмжээгээр хайх…"
-                  class="h-12 w-full rounded-full border border-ink bg-surface/40 px-4 text-[16px] text-ink placeholder:text-ink-muted/80 focus:border-ink/40 focus:outline-none sm:text-[14px]"
+                  placeholder="Нэр, брэнд, хэмжээ"
                 />
               </div>
             )}
             results={() => (
-              <Show when={debouncedQuery().length >= 2}>
-                <SearchResultsFrame
-                  activeCategorySlug={props.activeCategorySlug}
-                  activeBrandSlug={props.activeBrandSlug}
-                  searchQuery={debouncedQuery()}
-                  onClear={() => {
-                    setQuery("");
-                  }}
-                />
+              <Show when={activeQuery()}>
+                {(searchQuery) => (
+                  <SearchResultsFrame
+                    activeCategorySlug={props.activeCategorySlug}
+                    activeBrandSlug={props.activeBrandSlug}
+                    searchQuery={searchQuery()}
+                    onClear={() => setQuery("")}
+                  />
+                )}
               </Show>
             )}
-            cartDrawer={(slotProps) => <LazyCartDrawer config={slotProps.config} />}
+            cartDrawer={(slotProps) => (
+              <>
+                <CartBar config={slotProps.config} />
+                <LazyCartDrawer config={slotProps.config} />
+              </>
+            )}
           />
         </Loading>
       </Errored>

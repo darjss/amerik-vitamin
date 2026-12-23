@@ -54,7 +54,6 @@ const workerSsr =
     : [cloudflare({ viteEnvironment: { name: "ssr" } })];
 
 export default defineConfig({
-  optimizeDeps: { exclude: ["@ui-sdk/core"] },
   environments: {
     client: {
       build: {

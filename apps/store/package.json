@@ -13,11 +13,9 @@
   "dependencies": {
     "@amerik/contracts": "workspace:*",
     "@amerik/sdk": "workspace:*",
-    "@amerik/ui": "workspace:*",
     "@solidjs/router": "catalog:",
     "@solidjs/web": "catalog:",
     "@tailwindcss/vite": "catalog:",
-    "@ui-sdk/core": "catalog:",
     "effect": "catalog:",
     "filesystem-routing": "catalog:",
     "solid-js": "catalog:",

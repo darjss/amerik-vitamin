@@ -59,20 +59,15 @@ export default function TermsOfServicePage() {
               canonical="/terms-of-service"
               noindex
             />
-            <Header config={current().storeConfig} />
+            <Header />
 
-            <main class="mx-auto w-full max-w-2xl flex-1 px-4 pb-12 pt-8 sm:px-6 sm:pt-12">
+            <main class="mx-auto w-full max-w-2xl flex-1 px-4 pb-12 pt-5">
               <header class="mb-8">
-                <a
-                  href="/"
-                  class="text-[13px] font-medium text-ink-muted no-underline hover:text-ink"
-                >
+                <a href="/" class="text-[15px] font-medium text-ink-muted">
                   ← Дэлгүүр рүү буцах
                 </a>
-                <h1 class="mt-3 text-[26px] font-bold tracking-tight text-ink sm:text-[30px]">
-                  Үйлчилгээний нөхцөл
-                </h1>
-                <p class="mt-1.5 text-[14px] text-ink-muted">
+                <h1 class="mt-3 mid">Үйлчилгээний нөхцөл</h1>
+                <p class="mt-2 text-[15px] text-ink-muted">
                   Энэхүү нөхцөлийг зөвшөөрсний дараа захиалга хийх боломжтой
                 </p>
               </header>
@@ -83,32 +78,29 @@ export default function TermsOfServicePage() {
                   keyed={(section) => section.heading}
                 >
                   {(section) => (
-                    <section class="rounded-2xl border border-line bg-surface p-5 sm:p-6">
-                      <h2 class="text-[15.5px] font-bold text-ink">{section().heading}</h2>
-                      <p class="mt-2 text-[14px] leading-relaxed text-ink-muted">
+                    <section class="patch p-5">
+                      <h2 class="text-[17px] font-bold">{section().heading}</h2>
+                      <p class="mt-2 text-[15px] leading-relaxed text-ink-muted">
                         {section().body}
                       </p>
                     </section>
                   )}
                 </For>
 
-                <section class="rounded-2xl border border-line bg-surface p-5 sm:p-6">
-                  <h2 class="text-[15.5px] font-bold text-ink">8. Холбоо барих</h2>
-                  <p class="mt-2 text-[14px] leading-relaxed text-ink-muted">
+                <section class="patch p-5">
+                  <h2 class="text-[17px] font-bold">8. Холбоо барих</h2>
+                  <p class="mt-2 text-[15px] leading-relaxed text-ink-muted">
                     Үйлчилгээний нөхцөлтэй холбоотой асуулт байвал бидэнтэй холбогдоно уу.
                   </p>
                   <div class="mt-4 flex flex-wrap gap-2">
-                    <a
-                      href={`mailto:${SUPPORT_EMAIL}`}
-                      class="inline-flex h-10 items-center justify-center rounded-full border border-line bg-canvas px-4 text-[13px] font-semibold text-ink no-underline transition hover:border-ink/30"
-                    >
+                    <a href={`mailto:${SUPPORT_EMAIL}`} class="inkbtn">
                       {SUPPORT_EMAIL}
                     </a>
                     <a
                       href={FACEBOOK_PAGE_URL}
                       target="_blank"
                       rel="noopener noreferrer"
-                      class="inline-flex h-10 items-center justify-center rounded-full bg-ink px-4 text-[13px] font-semibold text-surface no-underline transition hover:bg-ink/90"
+                      class="inkbtn"
                     >
                       Facebook хуудас
                     </a>

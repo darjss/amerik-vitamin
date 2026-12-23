@@ -4,7 +4,7 @@ import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 
-import { clock } from "./format";
+import { clock } from "./clock";
 
 const zone = "Asia/Ulaanbaatar";
 

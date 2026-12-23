@@ -144,7 +144,7 @@ const resolveLocalBankLogo = (name: string, description: string): string | undef
     BANK_LOGO_ALIASES.get(name.trim().toLowerCase()) ??
     BANK_LOGO_ALIASES.get(description.trim().toLowerCase());
 
-  return bank === undefined ? undefined : bank === "nib" ? "/banks/nib.jpeg" : `/banks/${bank}.png`;
+  return bank === undefined ? undefined : `/banks/${bank}.webp`;
 };
 
 type BankBrandMeta = {

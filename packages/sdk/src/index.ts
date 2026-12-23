@@ -2,8 +2,9 @@ export { ApiClient, createServiceLayer, createWebLayer, serverLayer, WebLayer } 
 
 export type { ServiceLayerOptions, WebLayerOptions } from "./client";
 
+export { clock } from "./clock";
+
 export {
-  clock,
   dayRange,
   devImageFallback,
   digits,

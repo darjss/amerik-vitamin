@@ -78,65 +78,57 @@ export default function FaqPage() {
               canonical="/faq"
               jsonLd={jsonLd()}
             />
-            <Header config={current().storeConfig} />
+            <Header />
 
-            <main class="mx-auto w-full max-w-2xl flex-1 px-4 pb-12 pt-8 sm:px-6 sm:pt-12">
+            <main class="mx-auto w-full max-w-2xl flex-1 px-4 pb-12 pt-5">
               <header class="mb-8">
-                <a
-                  href="/"
-                  class="text-[13px] font-medium text-ink-muted no-underline hover:text-ink"
-                >
+                <a href="/" class="text-[15px] font-medium text-ink-muted">
                   ← Дэлгүүр рүү буцах
                 </a>
-                <h1 class="mt-3 text-[26px] font-bold tracking-tight text-ink sm:text-[30px]">
-                  Түгээмэл асуулт хариулт
-                </h1>
-                <p class="mt-1.5 text-[14px] text-ink-muted">Таны мэдэхийг хүссэн бүх зүйл</p>
+                <h1 class="mt-3 mid">Түгээмэл асуулт хариулт</h1>
+                <p class="mt-2 text-[15px] text-ink-muted">Таны мэдэхийг хүссэн бүх зүйл</p>
               </header>
 
-              <div class="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
+              <div class="lines overflow-hidden patch">
                 <For each={faqs()} keyed={(item) => item.q}>
                   {(item) => (
                     <details class="group">
-                      <summary class="flex min-h-12 cursor-pointer select-none list-none items-center justify-between gap-4 px-5 py-4 text-left transition hover:bg-canvas/70 [&::-webkit-details-marker]:hidden">
-                        <span class="text-[14.5px] font-semibold leading-snug text-ink">
+                      <summary class="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-left [&::-webkit-details-marker]:hidden">
+                        <span class="text-[15px] font-semibold leading-snug text-ink">
                           {item().q}
                         </span>
                         <span
                           aria-hidden="true"
-                          class="shrink-0 text-[18px] leading-none text-ink-muted transition-transform duration-200 group-open:rotate-45"
+                          class="shrink-0 text-[18px] leading-none text-ink-muted"
                         >
                           +
                         </span>
                       </summary>
                       <div class="px-5 pb-5">
-                        <p class="text-[14px] leading-relaxed text-ink-muted">{item().a}</p>
+                        <p class="text-[15px] leading-relaxed text-ink-muted">{item().a}</p>
                       </div>
                     </details>
                   )}
                 </For>
               </div>
 
-              <section class="mt-6 rounded-2xl border border-line bg-surface p-5 sm:p-6">
+              <section class="mt-6 patch p-5">
                 <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                   <div>
-                    <h2 class="text-[16px] font-bold text-ink">Асуулт байна уу?</h2>
-                    <p class="mt-1 text-[13.5px] text-ink-muted">
+                    <h2 class="text-[19px] font-extrabold tracking-tight">Асуулт байна уу?</h2>
+                    <p class="mt-1 text-[15px] text-ink-muted">
                       Манай Facebook хуудас эсвэл холбоо барих хуудсаар мессеж бичээрэй.
                     </p>
                   </div>
                   <div class="flex shrink-0 flex-wrap gap-2">
-                    <a
-                      href="/order-tracking"
-                      class="inline-flex h-10 items-center justify-center rounded-full border border-line bg-canvas px-4 text-[13px] font-semibold text-ink no-underline transition hover:border-ink/30"
-                    >
+                    <a href="/order-tracking" class="inkbtn">
                       Захиалга хянах
                     </a>
                     <a
                       href={FACEBOOK_PAGE_URL}
                       target="_blank"
                       rel="noopener noreferrer"
-                      class="inline-flex h-10 items-center justify-center rounded-full bg-ink px-4 text-[13px] font-semibold text-surface no-underline transition hover:bg-ink/90"
+                      class="inkbtn"
                     >
                       Facebook мессеж
                     </a>

@@ -72,6 +72,19 @@ const formatJs = findAsset("format-", ".js");
 
 const logoMark = join(storeClient, "logo-mark.webp");
 
+const heroArt = join(storeClient, "sewn/quilt.avif");
+
+const folderFiles = (folder: string, suffix: string) =>
+  readdirSync(join(storeClient, folder))
+    .filter((name) => name.endsWith(suffix))
+    .map((name) => join(storeClient, folder, name));
+
+const largest = (files: ReadonlyArray<string>) => Math.max(...files.map(rawBytes));
+
+const bankLogos = folderFiles("banks", "");
+
+const artwork = folderFiles("sewn", ".avif");
+
 const hasStoreServer = existsSync(storeServer);
 
 const checks: ReadonlyArray<BudgetCheck> = [
@@ -84,6 +97,9 @@ const checks: ReadonlyArray<BudgetCheck> = [
   },
   { name: "store format chunk (gz)", actual: gzipBytes(formatJs), limit: 5 * 1024 },
   { name: "store logo-mark.webp (raw)", actual: rawBytes(logoMark), limit: 5 * 1024 },
+  { name: "store hero artwork (raw)", actual: rawBytes(heroArt), limit: 28 * 1024 },
+  { name: "store largest artwork (raw)", actual: largest(artwork), limit: 48 * 1024 },
+  { name: "store largest bank logo (raw)", actual: largest(bankLogos), limit: 6 * 1024 },
   ...(hasStoreServer
     ? [{ name: "store server.js (raw)", actual: rawBytes(storeServer), limit: 320 * 1024 }]
     : []),

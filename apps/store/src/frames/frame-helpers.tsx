@@ -7,16 +7,19 @@ import { Show } from "solid-js";
 
 import { toCartProductSeed } from "../lib/cart";
 import { Footer } from "../components/Footer";
-import { formText, productStockState, stockLabel } from "../lib/store-format";
+import { countText, productStockState, stockLabel, supply } from "../lib/store-format";
 
 const CARD_IMAGE_BREAKPOINTS = [180, 240, 360, 480] as const;
 
+const THUMB_BREAKPOINTS = [88, 144] as const;
+
 const CARD_IMAGE_SIZES = "(max-width: 640px) 45vw, (max-width: 1024px) 30vw, 260px";
 
-function StaticBottleImage(props: {
+export function StaticBottleImage(props: {
   src: string | undefined;
   alt: string;
   width: number;
+  thumb?: boolean;
   priority?: boolean;
   eager?: boolean;
   class?: string;
@@ -25,7 +28,7 @@ function StaticBottleImage(props: {
     <Show
       when={props.src}
       fallback={
-        <div class="flex h-full w-full items-center justify-center bg-surface text-xs font-medium tracking-wide text-ink-muted">
+        <div class="flex h-full w-full items-center justify-center bg-surface text-[14px] text-ink-muted">
           Зураггүй
         </div>
       }
@@ -34,8 +37,8 @@ function StaticBottleImage(props: {
         const attrs = responsiveImageProps({
           src: src(),
           width: props.width,
-          breakpoints: CARD_IMAGE_BREAKPOINTS,
-          sizes: CARD_IMAGE_SIZES,
+          breakpoints: props.thumb ? THUMB_BREAKPOINTS : CARD_IMAGE_BREAKPOINTS,
+          sizes: props.thumb ? "44px" : CARD_IMAGE_SIZES,
           priority: props.priority,
           eager: props.eager,
         });
@@ -69,13 +72,10 @@ export function StaticProductCard(props: {
   const stockState = () => productStockState(props.product.stock);
   const outOfStock = () => stockState() === "out";
 
-  const subline = () =>
-    [props.product.potency, `${props.product.count} ш`, formText[props.product.form]]
-      .filter((part): part is string => Boolean(part))
-      .join(" · ");
+  const amounts = () => supply(props.product);
 
   return (
-    <article class="product-card group relative flex h-full flex-col">
+    <article class="product-card group relative flex h-full flex-col" data-hop="">
       {props.save}
       <a class="mat" href={`/p/${props.product.slug}`}>
         <Show when={stockState() !== "in"}>
@@ -88,7 +88,7 @@ export function StaticProductCard(props: {
             width={360}
             priority={props.priority}
             eager={props.eager}
-            class="h-full w-full object-contain transition duration-300 group-hover:scale-[1.03]"
+            class="h-full w-full object-contain"
           />
         </div>
       </a>
@@ -100,25 +100,32 @@ export function StaticProductCard(props: {
 
         <a
           href={`/p/${props.product.slug}`}
-          class="text-[14px] font-semibold leading-snug tracking-tight text-ink no-underline sm:text-[17px]"
+          class="line-clamp-2 text-[15px] font-semibold leading-snug tracking-tight sm:text-[17px]"
         >
           {props.product.nameMn}
         </a>
 
-        <p class="text-[11.5px] text-ink-muted sm:text-[12px]">{subline()}</p>
+        <p class="text-[14px] text-ink-muted">
+          {countText(props.product)}
+          <Show when={amounts().days}>{(days) => <>, {days()} хоног</>}</Show>
+        </p>
 
-        <div class="mt-auto flex border-t border-dashed border-line items-center justify-between gap-1.5 pt-2">
-          <span class="min-w-0 truncate text-[15px] font-bold tabular-nums tracking-tight text-ink sm:text-[16px]">
+        <div class="mt-auto flex items-end justify-between gap-2 pt-1">
+          <span class="min-w-0 pb-1 text-[19px] font-extrabold leading-tight tabular-nums tracking-tight">
             {money(props.product.price)}
+            <Show when={amounts().perDay}>
+              {(perDay) => (
+                <span class="block text-[13px] font-medium tracking-normal text-ink-muted">
+                  өдөрт {money(perDay())}
+                </span>
+              )}
+            </Show>
           </span>
 
           <Show
             when={!outOfStock()}
             fallback={
-              <a
-                href={`/p/${props.product.slug}`}
-                class="inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-line bg-canvas px-2.5 text-[12px] font-semibold text-ink no-underline transition hover:border-ink/30 sm:px-3"
-              >
+              <a href={`/p/${props.product.slug}`} class="inkbtn shrink-0">
                 Үзэх
               </a>
             }

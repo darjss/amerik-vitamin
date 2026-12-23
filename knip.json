@@ -20,7 +20,7 @@
     }
   },
   "ignore": [".claude/**", "tools/oxlint/anti-slop/shared/**"],
-  "ignoreBinaries": ["psql"],
+  "ignoreBinaries": ["openssl", "psql"],
   "rules": {
     "exports": "warn",
     "types": "warn"
