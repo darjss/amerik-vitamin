@@ -197,6 +197,14 @@ body:after {
   width: 100%;
   height: auto;
 }
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 24px;
+  font-weight: 700;
+}
 .rule {
   padding: 0 3.5% 2%;
   font-weight: 750;
@@ -229,7 +237,7 @@ body:after {
   position: absolute;
   inset: -1px 0 auto;
   height: 20px;
-  mask: url(/print/rip.png) repeat-x center/640px 20px luminance;
+  mask: url("./assets/print/rip.png") repeat-x center/640px 20px luminance;
   background: var(--paper);
   rotate: 180deg;
   z-index: 2;
@@ -247,6 +255,7 @@ body:after {
   touch-action: pan-y pinch-zoom;
 }
 .spread {
+  position: relative;
   height: 100%;
   animation: arrive 0.32s ease-out;
 }
@@ -277,6 +286,9 @@ body:after {
 .fish .pair {
   background: var(--sky);
 }
+.pair picture {
+  display: contents;
+}
 .pair img {
   position: absolute;
   width: 53%;
@@ -287,7 +299,7 @@ body:after {
   rotate: -15deg;
   filter: drop-shadow(4px 5px var(--paper)) drop-shadow(4px 6px 5px #50230045);
 }
-.pair img + img {
+.pair picture + picture img {
   left: 47%;
   rotate: 11deg;
   top: 10%;
@@ -299,13 +311,13 @@ body:after {
   inset: -5% -3% auto auto;
   width: 15%;
   aspect-ratio: 1;
-  background: url(/print/star.svg) center/contain no-repeat;
+  background: url("./assets/print/star.svg") center/contain no-repeat;
   z-index: 1;
 }
 .cover .pair:after {
   inset: 0 auto auto -29%;
   width: 37%;
-  background-image: url(/print/curve.svg);
+  background-image: url("./assets/print/curve.svg");
 }
 .mascot {
   position: absolute;
@@ -552,7 +564,8 @@ summary {
 .imprint {
   background: var(--sky);
 }
-.blue img {
+.blue .sun-art {
+  width: 220px;
   max-width: 36%;
   rotate: -8deg;
 }
@@ -605,7 +618,7 @@ summary {
   font-size: 14px;
   margin-top: 18px;
 }
-.notebook > img {
+.notebook > .sun-art {
   float: right;
   margin: 4px 12px;
 }
@@ -727,7 +740,7 @@ summary {
     padding-block: 60px;
   }
   .story .pair,
-  .blue img {
+  .blue .sun-art {
     flex: none;
     width: 80%;
     margin: auto;
@@ -748,12 +761,20 @@ summary {
   align-items: center;
   gap: 12px;
 }
+.sun-art,
+.cart-heading h2:after,
+.receipt h1:after {
+  background: url("./assets/print/sun.svg") center/contain no-repeat;
+}
+.sun-art {
+  display: block;
+  aspect-ratio: 220 / 213;
+}
 .cart-heading h2:after,
 .receipt h1:after {
   content: "";
   width: 54px;
   height: 54px;
-  background: url(/print/sun.svg) center/contain no-repeat;
   rotate: -9deg;
 }
 .receipt h1 {
@@ -804,8 +825,8 @@ summary {
 .notebook > button:not(.close) {
   clear: both;
 }
-.notebook > img {
-  width: 68px;
+.empty-art {
+  width: 150px;
 }
 @media (min-width: 701px) and (max-width: 970px) {
   .caption {

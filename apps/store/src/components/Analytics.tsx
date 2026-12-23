@@ -53,6 +53,8 @@ type PosthogInitConfig = {
 type PosthogClient = {
   init: (key: string, config: PosthogInitConfig) => void;
   capture: (event: string, properties?: PosthogEventProperties) => void;
+  startSessionRecording: () => void;
+  stopSessionRecording: () => void;
 };
 
 declare global {
@@ -338,6 +340,7 @@ const installMetaPixel = (code: string) => {
     script.src = "https://connect.facebook.net/en_US/fbevents.js";
     document.head.appendChild(script);
 
+    fbq("set", "autoConfig", false, code);
     fbq("init", code);
     flushPixelQueue(fbq);
 
@@ -350,7 +353,7 @@ const installMetaPixel = (code: string) => {
 const sanitizePosthogEvent = (event: PosthogCaptureEvent | null): PosthogCaptureEvent | null => {
   const pathname = event?.properties?.$pathname ?? parsePathname(event?.properties?.$current_url);
 
-  return event === null
+  return event === null || (event.event === "$snapshot" && isCurrentRoutePrivate())
     ? null
     : pathname !== undefined && isPrivateAnalyticsPath(pathname)
       ? null
@@ -366,6 +369,9 @@ const sanitizePosthogEvent = (event: PosthogCaptureEvent | null): PosthogCapture
           },
         };
 };
+
+const syncSessionRecording = (client: PosthogClient) =>
+  isCurrentRoutePrivate() ? client.stopSessionRecording() : client.startSessionRecording();
 
 const installPosthog = (key: string, host: string) => {
   const existingScript = document.querySelector<HTMLScriptElement>("script[data-amerik-posthog]");
@@ -387,6 +393,7 @@ const installPosthog = (key: string, host: string) => {
       before_send: sanitizePosthogEvent,
       loaded: (client) => {
         posthogReady = true;
+        syncSessionRecording(client);
         flushPosthogQueue(client);
       },
     });
@@ -472,6 +479,9 @@ export function Analytics() {
     (pathname) => {
       const isPublic = !isServer && !isPrivateAnalyticsPath(pathname);
       const hasAny = Boolean(metaPixelCode() || posthogKey());
+
+      const _recording =
+        posthogReady && window.posthog ? syncSessionRecording(window.posthog) : undefined;
 
       const _run =
         isPublic && hasAny

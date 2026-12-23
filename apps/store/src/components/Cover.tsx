@@ -1,5 +1,7 @@
 import { For, createSignal, createEffect, onSettled, Show } from "solid-js";
 
+import note from "../assets/print/note.svg";
+
 export function Cover(props: { issues: readonly number[] }) {
   const slides = [
     {
@@ -91,17 +93,23 @@ export function Cover(props: { issues: readonly number[] }) {
         {(slide) => (
           <div class={`spread ${slide.a}`}>
             <div class="pair">
-              <img
-                src={`/print/${slide.a}.webp`}
-                width="290"
-                height="490"
-                fetchpriority="high"
-                alt=""
-              />
-              <img src={`/print/${slide.b}.webp`} width="290" height="490" alt="" />
+              <picture>
+                <source type="image/avif" srcset={`/print/${slide.a}.avif`} />
+                <img
+                  src={`/print/${slide.a}.webp`}
+                  width="290"
+                  height="490"
+                  fetchpriority={index() === 0 ? "high" : undefined}
+                  alt=""
+                />
+              </picture>
+              <picture>
+                <source type="image/avif" srcset={`/print/${slide.b}.avif`} />
+                <img src={`/print/${slide.b}.webp`} width="290" height="490" alt="" />
+              </picture>
             </div>
             <div class="caption">
-              <img src="/print/note.svg" width="243" height="79" alt="Энэ үү?" />
+              <img src={note} width="243" height="79" alt="Энэ үү?" />
               <h2>{slide.title}</h2>
               <p>{slide.text}</p>
               <a class="stamp" href={`/c/${slide.link}`}>
@@ -111,7 +119,7 @@ export function Cover(props: { issues: readonly number[] }) {
           </div>
         )}
       </For>
-      <img class="mascot" src="/print/sun.svg" width="220" height="213" alt="" />
+      <span class="mascot sun-art" aria-hidden="true" />
       <Show when={props.issues.length > 1}>
         <button
           class="prev"

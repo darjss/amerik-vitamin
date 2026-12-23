@@ -35,7 +35,7 @@ export function Finder(props: { close: () => void }) {
       <button class="close" type="button" aria-label="Хаах" onClick={() => dialog.close()}>
         ×
       </button>
-      <img src="/print/sun.svg" alt="" width="90" height="86" />
+      <span class="sun-art" aria-hidden="true" />
       <b>0{goal() ? 3 : age() ? 2 : 1} / 03</b>
       <h2 id="finder-title" aria-live="polite">
         {goal()

@@ -60,6 +60,9 @@ jobs:
       WESEND_API_KEY: ${{ secrets.WESEND_API_KEY }}
       META_PIXEL_ID: ${{ secrets.META_PIXEL_ID }}
       META_CAPI_TOKEN: ${{ secrets.META_CAPI_TOKEN }}
+      VITE_POSTHOG_KEY: ${{ secrets.VITE_POSTHOG_KEY }}
+      VITE_POSTHOG_HOST: ${{ secrets.VITE_POSTHOG_HOST }}
+      VITE_META_PIXEL_ID: ${{ secrets.META_PIXEL_ID }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: voidzero-dev/setup-vp@d5616419e3a9637febec6da1475cee9d07a317fd # v1.20.0

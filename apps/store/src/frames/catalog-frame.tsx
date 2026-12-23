@@ -19,6 +19,7 @@ import { isBeforeCutoffNow } from "./server-time";
 export type CatalogFrameInput = {
   readonly activeCategorySlug?: string | null;
   readonly activeBrandSlug?: string | null;
+  readonly page?: number;
 };
 
 export type CatalogResultsFrameInput = {
@@ -70,6 +71,10 @@ const collections = new Map([
   ["pack", "D3 + K2 · Савлагаа"],
   ["omega-pair", "Омега-3 · Хоёр сонголт"],
 ]);
+
+const PAGE_SIZE = 48;
+
+const pageHref = (path: string, page: number) => (page > 1 ? `${path}?page=${page}` : path);
 
 const filterProducts = (
   products: ReadonlyArray<StoreProductCard>,
@@ -211,6 +216,10 @@ export async function catalogFrame(input: CatalogFrameInput) {
     ? [...new Set([...featured, ...catalog.products])].slice(0, 4)
     : filterProducts(catalog.products, input.activeCategorySlug, input.activeBrandSlug);
 
+  const pageCount = Math.max(1, Math.ceil(filteredProducts.length / PAGE_SIZE));
+  const page = Math.min(Math.max(1, Math.trunc(input.page ?? 1) || 1), pageCount);
+  const pageProducts = filteredProducts.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
   const packs = [d3, pouch].flatMap((id) => map.get(id) ?? []);
 
   const matchedCategory = input.activeCategorySlug
@@ -229,10 +238,12 @@ export async function catalogFrame(input: CatalogFrameInput) {
     input.activeBrandSlug ??
     "Бүх бүтээгдэхүүн";
 
-  const seoTitle =
+  const baseTitle =
     collection || matchedCategory || matchedBrand
       ? `${heading} — Amerik Vitamin`
       : "Amerik Vitamin — АНУ-аас импортлосон витамин, эрдэс бодис";
+
+  const seoTitle = page > 1 ? `${baseTitle} · ${page}-р хуудас` : baseTitle;
 
   const seoDescription = matchedCategory
     ? `${heading} ангиллын бүтээгдэхүүнүүд. АНУ-аас импортлосон витамин, эрдэс бодис.`
@@ -254,7 +265,7 @@ export async function catalogFrame(input: CatalogFrameInput) {
 
   const jsonLd = buildItemListJsonLd(
     collection || matchedCategory || matchedBrand ? heading : undefined,
-    filteredProducts,
+    pageProducts,
   );
 
   return (props: CatalogFrameSlots) => (
@@ -262,7 +273,8 @@ export async function catalogFrame(input: CatalogFrameInput) {
       <SeoHead
         title={seoTitle}
         description={seoDescription}
-        canonical={canonicalPath}
+        canonical={pageHref(canonicalPath, page)}
+        preloadImage={home && issues[0] === 0 ? "/print/d3.avif" : undefined}
         jsonLd={jsonLd}
       />
       <props.header config={catalog.storeConfig} beforeCutoff={beforeCutoff} />
@@ -349,7 +361,7 @@ export async function catalogFrame(input: CatalogFrameInput) {
                     : "mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4"
                 }
               >
-                <For each={filteredProducts} keyed={(product) => product.id}>
+                <For each={pageProducts} keyed={(product) => product.id}>
                   {(product, index) => (
                     <StaticProductCard
                       save={<props.save $key={product().id} slug={product().slug} />}
@@ -360,6 +372,23 @@ export async function catalogFrame(input: CatalogFrameInput) {
                   )}
                 </For>
               </div>
+            </Show>
+            <Show when={pageCount > 1}>
+              <nav class="pager" aria-label="Хуудаслалт">
+                <Show when={page > 1}>
+                  <a class="all" rel="prev" href={`${pageHref(canonicalPath, page - 1)}#shelf`}>
+                    ← Өмнөх
+                  </a>
+                </Show>
+                <span aria-current="page">
+                  {page} / {pageCount}
+                </span>
+                <Show when={page < pageCount}>
+                  <a class="all" rel="next" href={`${pageHref(canonicalPath, page + 1)}#shelf`}>
+                    Дараах →
+                  </a>
+                </Show>
+              </nav>
             </Show>
             <Show when={home}>
               <a class="all" href="/c/all">
@@ -377,8 +406,28 @@ export async function catalogFrame(input: CatalogFrameInput) {
           <Show when={issues.includes(1)}>
             <section class="story ripped">
               <div class="pair">
-                <img src="/print/glycinate.webp" alt="" loading="lazy" />
-                <img src="/print/complex.webp" alt="" loading="lazy" />
+                <picture>
+                  <source type="image/avif" srcset="/print/glycinate.avif" />
+                  <img
+                    src="/print/glycinate.webp"
+                    width="251"
+                    height="470"
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </picture>
+                <picture>
+                  <source type="image/avif" srcset="/print/complex.avif" />
+                  <img
+                    src="/print/complex.webp"
+                    width="254"
+                    height="470"
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </picture>
               </div>
               <div>
                 <b>01 — МАГНИ</b>
@@ -409,13 +458,33 @@ export async function catalogFrame(input: CatalogFrameInput) {
                 <a href="/c/pack">Үнэ, хэмжээг зэрэгцүүлж харах →</a>
               </div>
               <div class="pair">
-                <img src="/print/d3.webp" alt="" loading="lazy" />
-                <img src="/print/pouch.webp" alt="" loading="lazy" />
+                <picture>
+                  <source type="image/avif" srcset="/print/d3.avif" />
+                  <img
+                    src="/print/d3.webp"
+                    width="275"
+                    height="490"
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </picture>
+                <picture>
+                  <source type="image/avif" srcset="/print/pouch.avif" />
+                  <img
+                    src="/print/pouch.webp"
+                    width="340"
+                    height="474"
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </picture>
               </div>
             </section>
           </Show>
           <section class="story blue">
-            <img src="/print/sun.svg" width="220" height="213" alt="" loading="lazy" />
+            <span class="sun-art" aria-hidden="true" />
             <div>
               <h2>Дараа авъя!</h2>
               <p>

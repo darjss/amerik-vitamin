@@ -1,6 +1,7 @@
 import { money } from "@amerik/sdk/format";
 import { For, Show } from "solid-js";
 
+import mark from "../assets/print/mark.svg";
 import { POLICY_LINKS } from "../lib/seo";
 import type { CutoffConfig } from "../lib/store-format";
 import { formatCutoffTime } from "../lib/store-format";
@@ -16,7 +17,7 @@ export function Footer(props: { config?: FooterConfig }) {
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div class="flex items-center gap-2.5">
             <img
-              src="/print/mark.svg"
+              src={mark}
               alt="Amerik Vitamin"
               width={24}
               height={24}

@@ -19,7 +19,8 @@ import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
 import { ApiClient } from "@amerik/sdk";
-import { runServerEffect, runServerExit } from "../api/server-rpc";
+import { runServerExit } from "../api/server-rpc";
+import { fetchStoreCatalog } from "../api/store-read";
 import { isBeforeCutoffNow, isIsoExpiredNow, serverFailureText } from "./server-time";
 
 export type StoreConfigPayload = {
@@ -28,14 +29,9 @@ export type StoreConfigPayload = {
 };
 
 export async function getStoreConfigAction(): Promise<StoreConfigPayload> {
-  return await runServerEffect(
-    Effect.gen(function* loadConfig() {
-      const config = yield* ApiClient.use((api) => api.storeConfig());
-      const beforeCutoff = isBeforeCutoffNow(config);
+  const { storeConfig: config } = await fetchStoreCatalog();
 
-      return { config, beforeCutoff };
-    }),
-  );
+  return { config, beforeCutoff: isBeforeCutoffNow(config) };
 }
 
 export type WaitlistActionInput = {
