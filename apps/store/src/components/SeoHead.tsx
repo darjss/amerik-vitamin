@@ -1,7 +1,7 @@
 import { IMAGE_HOST } from "@amerik/sdk/format";
-import { Show } from "solid-js";
+import { For, Show } from "solid-js";
 
-import { absoluteUrl, DEFAULT_OG_IMAGE, SITE_NAME } from "../lib/seo";
+import { absoluteUrl, DEFAULT_OG_IMAGE, HERO_ART, SITE_NAME } from "../lib/seo";
 
 export function SeoHead(props: {
   title: string;
@@ -12,7 +12,7 @@ export function SeoHead(props: {
   image?: string;
   imageAlt?: string;
   noindex?: boolean;
-  preloadImage?: string;
+  preloadHero?: boolean;
 }) {
   const canonicalUrl = () => (props.canonical ? absoluteUrl(props.canonical) : undefined);
 
@@ -30,10 +30,19 @@ export function SeoHead(props: {
         href="/fonts/onest-mn-tugrik.woff2"
         crossorigin=""
       />
-      <Show when={props.preloadImage}>
-        {(href) => (
-          <link rel="preload" as="image" type="image/avif" href={href()} fetchpriority="high" />
-        )}
+      <Show when={props.preloadHero}>
+        <For each={HERO_ART} keyed={false}>
+          {(art) => (
+            <link
+              rel="preload"
+              as="image"
+              type="image/avif"
+              href={art().href}
+              media={art().media}
+              fetchpriority="high"
+            />
+          )}
+        </For>
       </Show>
       <meta name="description" content={props.description} />
       <Show when={canonicalUrl()}>{(url) => <link rel="canonical" href={url()} />}</Show>

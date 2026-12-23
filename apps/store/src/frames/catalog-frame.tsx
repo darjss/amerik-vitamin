@@ -16,6 +16,11 @@ import type { FinderPriority } from "../lib/finder";
 import { FINDER_TOPICS } from "../lib/finder";
 import { supply } from "../lib/store-format";
 import { StaticFooter, StaticProductCard } from "./frame-helpers";
+import { ButtonLink } from "../ui/Button";
+import { Crumbs } from "../ui/Crumbs";
+import { ChipLink } from "../ui/Form";
+import { Patch } from "../ui/Patch";
+import { Heading } from "../ui/Text";
 
 export type CatalogFrameInput = {
   readonly activeCategorySlug?: string | null;
@@ -142,16 +147,16 @@ export async function catalogResultsFrame(input: CatalogResultsFrameInput) {
     <Show
       when={filteredProducts.length > 0}
       fallback={
-        <div class="patch mt-8 px-6 py-12 text-center">
-          <p class="text-[19px] font-bold">Олдсонгүй</p>
+        <Patch pad="roomy" class="mt-8">
+          <p class="text-lg font-bold">Олдсонгүй</p>
           <p class="mt-1 text-ink-muted">Өөр үгээр хайж үзээрэй.</p>
           <Show when={trimmed.length > 0}>
             <props.clearSearch />
           </Show>
-        </div>
+        </Patch>
       }
     >
-      <div class="grid-shelf mt-6">
+      <div class="mt-6 grid grid-cols-2 gap-x-3.5 gap-y-6.5 md:grid-cols-4 md:gap-x-6 md:gap-y-8.5">
         <For each={filteredProducts} keyed={(product) => product.id}>
           {(product, index) => (
             <StaticProductCard
@@ -235,12 +240,12 @@ export async function catalogFrame(input: CatalogFrameInput) {
   );
 
   return (props: CatalogFrameSlots) => (
-    <div class="flex min-h-dvh flex-col bg-canvas">
+    <div class="flex min-h-dvh flex-col">
       <SeoHead
         title={seoTitle}
         description={seoDescription}
         canonical={pageHref(canonicalPath, page)}
-        preloadImage={home ? "/sewn/quilt.avif" : undefined}
+        preloadHero={home}
         jsonLd={jsonLd}
       />
       <props.header />
@@ -249,9 +254,9 @@ export async function catalogFrame(input: CatalogFrameInput) {
         <Show when={home}>
           <HomeHero />
           <HomeKinds help={<props.help />} />
-          <section class="shell mt-14">
-            <h2 class="big">Онцлох бараа</h2>
-            <div class="grid-shelf mt-6">
+          <section class="mx-auto mt-14 max-w-shell px-4">
+            <Heading size="display">Онцлох бараа</Heading>
+            <div class="mt-6 grid grid-cols-2 gap-x-3.5 gap-y-6.5 md:grid-cols-4 md:gap-x-6 md:gap-y-8.5">
               <For each={pageProducts} keyed={(product) => product.id}>
                 {(product) => (
                   <StaticProductCard
@@ -261,9 +266,9 @@ export async function catalogFrame(input: CatalogFrameInput) {
                 )}
               </For>
             </div>
-            <a class="cloth all" href="/c/all">
+            <ButtonLink fit href="/c/all">
               Бүх {catalog.products.length} барааг харах
-            </a>
+            </ButtonLink>
           </section>
           <HomeBand total={catalog.products.length} />
           <HomeLineup products={catalog.products} />
@@ -272,12 +277,11 @@ export async function catalogFrame(input: CatalogFrameInput) {
           <HomeQuestions config={catalog.storeConfig} />
         </Show>
         <Show when={!home}>
-          <section id="shelf" class="shell pt-5">
-            <nav class="crumbs" aria-label="Байршил">
-              <a href="/">Нүүр</a>
-              <span aria-current="page">{heading}</span>
-            </nav>
-            <h1 class="big mt-2">{heading}</h1>
+          <section id="shelf" class="mx-auto max-w-shell px-4 pt-5">
+            <Crumbs links={[{ href: "/", label: "Нүүр" }]} current={heading} />
+            <Heading as="h1" size="display" class="mt-2">
+              {heading}
+            </Heading>
             <p class="mt-1 text-ink-muted" data-initial-catalog="true">
               {filteredProducts.length} бараа
               {input.activeCategorySlug?.endsWith("-budget") ? ", 100,000₮ хүртэл" : ""}
@@ -285,32 +289,32 @@ export async function catalogFrame(input: CatalogFrameInput) {
             <div class="mt-4">
               <props.search />
             </div>
-            <nav class="tabs no-scrollbar mt-3" aria-label="Ангилал">
-              <a href="/c/all" aria-current={slug === "all" ? "page" : undefined}>
+            <nav
+              class="no-scrollbar mt-3 flex gap-2 overflow-x-auto px-0.5 py-2.5"
+              aria-label="Ангилал"
+            >
+              <ChipLink href="/c/all" current={slug === "all"}>
                 Бүгд
-              </a>
+              </ChipLink>
               <For each={catalog.categories} keyed={(cat) => cat.id}>
                 {(cat) => (
-                  <a
-                    href={`/c/${cat().slug}`}
-                    aria-current={slug === cat().slug ? "page" : undefined}
-                  >
+                  <ChipLink href={`/c/${cat().slug}`} current={slug === cat().slug}>
                     {cat().name}
-                  </a>
+                  </ChipLink>
                 )}
               </For>
             </nav>
             <details class="mt-1" open={matchedBrand !== undefined}>
-              <summary>Брэндээр харах</summary>
-              <nav class="brands" aria-label="Брэнд">
+              <summary class="font-semibold">Брэндээр харах</summary>
+              <nav class="flex flex-wrap gap-2 px-0.5 py-2.5" aria-label="Брэнд">
                 <For each={catalog.brands} keyed={(brand) => brand.id}>
                   {(brand) => (
-                    <a
+                    <ChipLink
                       href={`/b/${brand().slug}`}
-                      aria-current={brand().slug === matchedBrand?.slug ? "page" : undefined}
+                      current={brand().slug === matchedBrand?.slug}
                     >
                       {brand().name}
-                    </a>
+                    </ChipLink>
                   )}
                 </For>
               </nav>
@@ -320,15 +324,15 @@ export async function catalogFrame(input: CatalogFrameInput) {
               <Show
                 when={filteredProducts.length > 0}
                 fallback={
-                  <div class="patch mt-8 px-6 py-12 text-center">
-                    <p class="text-[19px] font-bold">Одоогоор бараа алга</p>
-                    <a class="cloth all" href="/c/all">
+                  <Patch pad="roomy" class="mt-8">
+                    <p class="text-lg font-bold">Одоогоор бараа алга</p>
+                    <ButtonLink fit href="/c/all">
                       Бүх бараа
-                    </a>
-                  </div>
+                    </ButtonLink>
+                  </Patch>
                 }
               >
-                <div class="grid-shelf mt-6">
+                <div class="mt-6 grid grid-cols-2 gap-x-3.5 gap-y-6.5 md:grid-cols-4 md:gap-x-6 md:gap-y-8.5">
                   <For each={pageProducts} keyed={(product) => product.id}>
                     {(product, index) => (
                       <StaticProductCard
@@ -342,26 +346,29 @@ export async function catalogFrame(input: CatalogFrameInput) {
                 </div>
               </Show>
               <Show when={pageCount > 1}>
-                <nav class="pager" aria-label="Хуудаслалт">
+                <nav
+                  class="mt-7 flex items-center justify-center gap-4 font-bold"
+                  aria-label="Хуудаслалт"
+                >
                   <Show when={page > 1}>
-                    <a class="cloth" rel="prev" href={`${pageHref(canonicalPath, page - 1)}#shelf`}>
+                    <ButtonLink rel="prev" href={`${pageHref(canonicalPath, page - 1)}#shelf`}>
                       Өмнөх
-                    </a>
+                    </ButtonLink>
                   </Show>
                   <span aria-current="page">
                     {page} / {pageCount}
                   </span>
                   <Show when={page < pageCount}>
-                    <a class="cloth" rel="next" href={`${pageHref(canonicalPath, page + 1)}#shelf`}>
+                    <ButtonLink rel="next" href={`${pageHref(canonicalPath, page + 1)}#shelf`}>
                       Дараах
-                    </a>
+                    </ButtonLink>
                   </Show>
                 </nav>
               </Show>
               <Show when={input.activeCategorySlug?.endsWith("-budget")}>
-                <a class="cloth all" href={`/c/${slug}`}>
+                <ButtonLink fit href={`/c/${slug}`}>
                   Бүх үнээр харах
-                </a>
+                </ButtonLink>
               </Show>
             </div>
           </section>

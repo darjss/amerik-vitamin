@@ -11,6 +11,11 @@ import { For, Show } from "solid-js";
 import { potencyNumber, siblingCollection, inCollection } from "../lib/collections";
 import { countText, formatCutoffTime, formText, supply } from "../lib/store-format";
 import { StaticBottleImage } from "./frame-helpers";
+import { TextLink } from "../ui/Button";
+import { scrap } from "../ui/Form";
+import { PhotoPatch } from "../ui/Photo";
+import { Patch } from "../ui/Patch";
+import { Heading } from "../ui/Text";
 
 const LABEL_WORDS = new Map([
   ["none", "Байхгүй"],
@@ -63,12 +68,12 @@ export function KeyFacts(props: { product: StoreProductDetail }) {
     ].flatMap((row) => (row.value ? [{ label: row.label, value: row.value }] : []));
 
   return (
-    <dl class="facts">
+    <dl class="grid grid-cols-2 gap-2.5">
       <For each={rows()} keyed={false}>
-        {(row) => (
-          <div>
-            <dt>{row().label}</dt>
-            <dd>{row().value}</dd>
+        {(row, index) => (
+          <div class={["weave rounded-cloth px-4 py-3", scrap(index)]}>
+            <dt class="text-sm text-ink-muted">{row().label}</dt>
+            <dd class="text-lg leading-tight font-black tracking-tight">{row().value}</dd>
           </div>
         )}
       </For>
@@ -78,26 +83,26 @@ export function KeyFacts(props: { product: StoreProductDetail }) {
 
 export function DeliveryBox(props: { config: StoreConfigView }) {
   return (
-    <div class="patch space-y-2 px-5 py-4 text-[15px] leading-snug">
-      <p>
-        <b>Хүргэлт {money(props.config.deliveryFee)}.</b> {formatCutoffTime(props.config)}-аас өмнө
-        төлбөл өнөөдөр, дараа нь төлбөл маргааш гарна.
-      </p>
-      <p>
-        <b>Орон нутаг руу</b> замын унаагаар явуулна.
-      </p>
-      <p>
-        <b>Төлбөр:</b> дансаар шилжүүлэх эсвэл QPay.
-      </p>
-      <p>
-        <a class="stitch" href="/shipping">
-          Хүргэлт
-        </a>{" "}
-        <a class="stitch ml-3" href="/returns-refunds">
-          Буцаалт
-        </a>
-      </p>
-    </div>
+    <Patch>
+      <div class="space-y-2 text-base leading-snug">
+        <p>
+          <b>Хүргэлт {money(props.config.deliveryFee)}.</b> {formatCutoffTime(props.config)}-аас
+          өмнө төлбөл өнөөдөр, дараа нь төлбөл маргааш гарна.
+        </p>
+        <p>
+          <b>Орон нутаг руу</b> замын унаагаар явуулна.
+        </p>
+        <p>
+          <b>Төлбөр:</b> дансаар шилжүүлэх эсвэл QPay.
+        </p>
+        <p>
+          <TextLink href="/shipping">Хүргэлт</TextLink>{" "}
+          <TextLink class="ml-3" href="/returns-refunds">
+            Буцаалт
+          </TextLink>
+        </p>
+      </div>
+    </Patch>
   );
 }
 
@@ -141,11 +146,11 @@ export function SiblingTable(props: {
   return (
     <Show when={props.rows.length > 1}>
       <section class="mt-14">
-        <h2 class="mid">Төстэй бараатай харьцуулах</h2>
-        <div class="patch mt-4 overflow-x-auto px-5 py-3">
-          <table class="compare">
+        <Heading>Төстэй бараатай харьцуулах</Heading>
+        <Patch pad="none" class="mt-4 overflow-x-auto">
+          <table class="w-full min-w-140 text-base tabular-nums [&_:is(td,th)]:border-b-2 [&_:is(td,th)]:border-dashed [&_:is(td,th)]:border-line [&_:is(td,th)]:px-3 [&_:is(td,th)]:py-2.5 [&_:is(td,th)]:text-left">
             <thead>
-              <tr class="text-[14px] text-ink-muted">
+              <tr class="text-sm text-ink-muted">
                 <th>Бараа</th>
                 <th>Хэмжээ</th>
                 <th>Үнэ</th>
@@ -161,21 +166,15 @@ export function SiblingTable(props: {
                   const here = () => row().id === props.product.id;
 
                   return (
-                    <tr data-here={here() ? "" : undefined}>
+                    <tr class={{ "bg-butter-soft": here() }}>
                       <td>
                         <a href={`/p/${row().slug}`} class="flex items-center gap-3">
-                          <span class="h-14 w-11 flex-none">
-                            <StaticBottleImage
-                              src={row().images[0]}
-                              alt=""
-                              width={80}
-                              thumb
-                              class="mul h-full w-full object-contain"
-                            />
-                          </span>
+                          <PhotoPatch frame="thumb" class="h-14 w-12 flex-none">
+                            <StaticBottleImage src={row().images[0]} alt="" width={80} thumb />
+                          </PhotoPatch>
                           <span class="leading-tight">
                             <b>{row().brandName}</b>
-                            <span class="block text-[14px] text-ink-muted">
+                            <span class="block text-sm text-ink-muted">
                               {here() ? "Энэ бараа" : formText[row().form]}
                             </span>
                           </span>
@@ -194,12 +193,12 @@ export function SiblingTable(props: {
               </For>
             </tbody>
           </table>
-        </div>
+        </Patch>
         <Show when={props.collection}>
           {(slug) => (
-            <a class="stitch mt-4 inline-block" href={`/c/${slug()}`}>
+            <TextLink class="mt-4 inline-block" href={`/c/${slug()}`}>
               Бүгдийг харах
-            </a>
+            </TextLink>
           )}
         </Show>
       </section>
@@ -209,10 +208,12 @@ export function SiblingTable(props: {
 
 function InfoCard(props: { title: string; children: JSX.Element }) {
   return (
-    <section class="patch p-5 text-[16px] leading-relaxed">
-      <h2 class="mb-3 text-[19px] font-extrabold tracking-tight">{props.title}</h2>
-      {props.children}
-    </section>
+    <Patch>
+      <Heading size="section" class="mb-3">
+        {props.title}
+      </Heading>
+      <div class="text-md leading-relaxed">{props.children}</div>
+    </Patch>
   );
 }
 
@@ -222,7 +223,7 @@ export function LabelFacts(props: { label: ProductLabel }) {
       <p class="text-ink-muted">Нэг удаагийн хэмжээ: {props.label.servingSize}</p>
       <Show when={props.label.facts.length > 0}>
         <table class="mt-2 w-full tabular-nums">
-          <thead class="text-[14px] text-ink-muted">
+          <thead class="text-sm text-ink-muted">
             <tr>
               <th class="py-1 text-left font-medium">Шошгон дээрх нэр</th>
               <th class="py-1 text-right font-medium">Хэмжээ</th>
@@ -243,7 +244,7 @@ export function LabelFacts(props: { label: ProductLabel }) {
         </table>
       </Show>
       <Show when={props.label.otherIngredients.length > 0}>
-        <p class="mt-3 text-[15px]">
+        <p class="mt-3 text-base">
           <b>Бусад орц:</b> {props.label.otherIngredients.join(", ")}
         </p>
       </Show>
@@ -272,7 +273,7 @@ export function LabelNotes(props: { label: ProductLabel }) {
         <Show when={props.label.suggestedUse ?? props.label.warnings}>
           <details>
             <summary>Шошгон дээрх англи бичвэр</summary>
-            <div class="mt-2 space-y-2 text-[15px] text-ink-muted" lang="en">
+            <div class="mt-2 space-y-2 text-base text-ink-muted" lang="en">
               <p>{props.label.suggestedUse}</p>
               <p>{props.label.warnings}</p>
             </div>

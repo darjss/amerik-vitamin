@@ -5,12 +5,16 @@ import { createMemo, Errored, For, Loading, Show } from "solid-js";
 import { LazyCartDrawer } from "../../components/CatalogFrameView";
 import { Footer } from "../../components/Footer";
 import { Header } from "../../components/Header";
-import { CatalogSkeleton, Problem } from "../../components/Problem";
+import { Problem } from "../../components/Problem";
 import { SeoHead } from "../../components/SeoHead";
 import { money } from "@amerik/sdk/format";
 
 import { formatCutoffTime } from "../../lib/store-format";
 import { resolveOrderTrackingAction } from "../../frames/store-actions";
+import { ButtonLink } from "../../ui/Button";
+import { Patch } from "../../ui/Patch";
+import { SewingLoader } from "../../ui/Loader";
+import { Heading } from "../../ui/Text";
 
 const TIMELINE_STEPS = [
   { key: "new", title: "Шинэ", note: "Захиалга бүртгэгдсэн" },
@@ -45,7 +49,7 @@ function OrderStatusView(props: { data: ResolvedOrderTracking; beforeCutoff: boo
   const isUnpaid = () => order().status === "new" && order().balance > 0;
 
   return (
-    <div class="flex min-h-dvh flex-col bg-canvas">
+    <div class="flex min-h-dvh flex-col">
       <SeoHead
         title={`Захиалга #${order().number} — Amerik Vitamin`}
         description={`Захиалга #${order().number} төлөв болон хүргэлтийн явц.`}
@@ -54,37 +58,39 @@ function OrderStatusView(props: { data: ResolvedOrderTracking; beforeCutoff: boo
 
       <main class="mx-auto w-full max-w-lg flex-1 px-4 pb-12 pt-5">
         <div class="flex items-center justify-between gap-2">
-          <a href="/" class="text-[15px] font-medium text-ink-muted">
+          <a href="/" class="text-base font-medium text-ink-muted">
             ← Дэлгүүр рүү буцах
           </a>
           <span class="font-bold text-accent">{STATUS_LABEL[order().status]}</span>
         </div>
 
-        <h1 class="mt-3 mid">Захиалга #{order().number}</h1>
+        <Heading as="h1" class="mt-3">
+          Захиалга #{order().number}
+        </Heading>
 
         <Show when={isUnpaid()}>
-          <div class="patch mt-4 p-5">
-            <p class="text-[15px] font-semibold text-ink">Төлбөр хараахан баталгаажаагүй байна</p>
-            <p class="mt-1 text-[15px] text-ink-muted tabular-nums">
+          <Patch class="mt-4">
+            <p class="text-base font-semibold text-ink">Төлбөр хараахан баталгаажаагүй байна</p>
+            <p class="mt-1 text-base text-ink-muted tabular-nums">
               Үлдэгдэл төлбөр: <b>{money(order().balance)}</b>
             </p>
             <Show when={props.data.paymentCode}>
               {(code) => (
-                <a href={`/pay/${code()}`} class="cloth mt-3 w-full">
+                <ButtonLink href={`/pay/${code()}`} class="mt-3 w-full">
                   Төлбөр төлөх · {money(order().balance)} →
-                </a>
+                </ButtonLink>
               )}
             </Show>
-          </div>
+          </Patch>
         </Show>
 
-        <section class="mt-5 patch p-5">
-          <h2 class="text-[19px] font-extrabold tracking-tight">Захиалгын явц</h2>
+        <Patch class="mt-5">
+          <Heading size="section">Захиалгын явц</Heading>
 
           <Show
             when={order().status !== "cancelled"}
             fallback={
-              <div class="mt-3 rounded-xl border border-danger/25 bg-danger-soft p-3.5 text-[15px] text-danger">
+              <div class="mt-3 rounded-cloth border border-danger/25 bg-danger-soft p-3.5 text-base text-danger">
                 Энэ захиалга цуцлагдсан байна.
                 <Show when={order().paid > 0}>
                   <span class="mt-1 block text-ink-muted">
@@ -115,8 +121,8 @@ function OrderStatusView(props: { data: ResolvedOrderTracking; beforeCutoff: boo
                       <span
                         class={
                           done()
-                            ? "relative z-10 flex h-6 w-6 items-center justify-center rounded-full bg-accent text-[15px] font-bold text-surface"
-                            : "relative z-10 flex h-6 w-6 items-center justify-center rounded-full border-2 border-line bg-surface text-[15px] text-ink-muted"
+                            ? "relative z-10 flex h-6 w-6 items-center justify-center rounded-full bg-accent text-base font-bold text-surface"
+                            : "relative z-10 flex h-6 w-6 items-center justify-center rounded-full border-2 border-line bg-surface text-base text-ink-muted"
                         }
                       >
                         {done() ? "✓" : index() + 1}
@@ -125,15 +131,15 @@ function OrderStatusView(props: { data: ResolvedOrderTracking; beforeCutoff: boo
                         <div
                           class={
                             current()
-                              ? "text-[17px] font-bold"
+                              ? "text-md font-bold"
                               : done()
-                                ? "text-[15px] font-semibold text-ink"
-                                : "text-[15px] font-medium text-ink-muted"
+                                ? "text-base font-semibold text-ink"
+                                : "text-base font-medium text-ink-muted"
                           }
                         >
                           {step().title}
                         </div>
-                        <div class="text-[15px] text-ink-muted">{step().note}</div>
+                        <div class="text-base text-ink-muted">{step().note}</div>
                       </div>
                     </li>
                   );
@@ -141,18 +147,18 @@ function OrderStatusView(props: { data: ResolvedOrderTracking; beforeCutoff: boo
               </For>
             </ol>
           </Show>
-        </section>
+        </Patch>
 
-        <section class="mt-4 patch p-5">
-          <h2 class="text-[19px] font-extrabold tracking-tight">Захиалсан бүтээгдэхүүн</h2>
+        <Patch class="mt-4">
+          <Heading size="section">Захиалсан бүтээгдэхүүн</Heading>
 
-          <ul class="mt-3 lines text-[15px]">
+          <ul class="mt-3 divide-y-2 divide-dashed divide-line text-base">
             <For each={order().lines} keyed={(line) => line.productId}>
               {(line) => (
                 <li class="flex items-center justify-between gap-3 py-2">
                   <div class="min-w-0 flex-1">
                     <div class="font-medium text-ink">{line().nameMn}</div>
-                    <div class="text-[15px] text-ink-muted tabular-nums">
+                    <div class="text-base text-ink-muted tabular-nums">
                       {line().quantity} × {money(line().unitPrice)}
                     </div>
                   </div>
@@ -164,12 +170,12 @@ function OrderStatusView(props: { data: ResolvedOrderTracking; beforeCutoff: boo
             </For>
           </ul>
 
-          <div class="mt-3 space-y-2 border-t border-line pt-3 text-[15px] tabular-nums">
+          <div class="mt-3 space-y-2 border-t border-line pt-3 text-base tabular-nums">
             <div class="flex justify-between text-ink-muted">
               <span>Хүргэлт</span>
               <span>{money(order().deliveryFee)}</span>
             </div>
-            <div class="flex justify-between text-[17px] font-bold">
+            <div class="flex justify-between text-md font-bold">
               <span>Нийт дүн</span>
               <span>{money(order().total)}</span>
             </div>
@@ -178,18 +184,18 @@ function OrderStatusView(props: { data: ResolvedOrderTracking; beforeCutoff: boo
               <span class="font-semibold">{money(order().paid)}</span>
             </div>
             <Show when={order().balance > 0}>
-              <div class="flex justify-between text-warn">
+              <div class="flex justify-between text-accent">
                 <span>Үлдэгдэл</span>
                 <span class="font-semibold">{money(order().balance)}</span>
               </div>
             </Show>
           </div>
-        </section>
+        </Patch>
 
-        <div class="mt-4 patch px-4 py-3 text-[15px] text-ink-muted">
+        <Patch pad="snug" class="mt-4">
           Өдөр бүр {formatCutoffTime(config())} хүртэл баталгаажсан захиалгууд тухайн өдөртөө
           хүргэлтэнд гарна.
-        </div>
+        </Patch>
       </main>
 
       <Footer config={config()} />
@@ -205,7 +211,7 @@ export default function OrderTrackingPage() {
 
   return (
     <Errored fallback={() => <Problem message="Захиалгын мэдээлэл олдсонгүй." />}>
-      <Loading fallback={<CatalogSkeleton />}>
+      <Loading fallback={<SewingLoader />}>
         <Show
           when={resolved().ok}
           fallback={

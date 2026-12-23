@@ -1,13 +1,13 @@
+import { InfoPage } from "../components/InfoPage";
+import type { StoreConfigView } from "@amerik/contracts";
 import { money } from "@amerik/sdk/format";
-import { createMemo, For, Loading } from "solid-js";
+import { For } from "solid-js";
 
-import { LazyCartDrawer } from "../components/CatalogFrameView";
-import { Footer } from "../components/Footer";
-import { Header } from "../components/Header";
-import { SeoHead } from "../components/SeoHead";
-import { fetchPublicStoreInfo } from "../frames/info-config";
 import { FACEBOOK_PAGE_URL } from "../lib/seo";
 import { formatCutoffTime } from "../lib/store-format";
+import { ButtonLink } from "../ui/Button";
+import { Patch } from "../ui/Patch";
+import { Heading } from "../ui/Text";
 
 const buildFaqs = (deliveryFeeText: string, cutoffText: string) =>
   [
@@ -45,103 +45,77 @@ const buildFaqs = (deliveryFeeText: string, cutoffText: string) =>
     },
   ] as const;
 
+const faqJsonLd = (config: StoreConfigView) =>
+  JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: buildFaqs(money(config.deliveryFee), formatCutoffTime(config)).map((item) => ({
+      "@type": "Question",
+      name: item.q,
+      acceptedAnswer: { "@type": "Answer", text: item.a },
+    })),
+  });
+
 export default function FaqPage() {
-  const info = createMemo(() => fetchPublicStoreInfo());
-
   return (
-    <Loading fallback={<main class="min-h-dvh bg-canvas" />}>
-      {(() => {
-        const current = () => info();
-        const feeText = () => money(current().storeConfig.deliveryFee);
-        const cutoffText = () => formatCutoffTime(current().storeConfig);
-        const faqs = () => buildFaqs(feeText(), cutoffText());
+    <InfoPage
+      title="Түгээмэл асуулт хариулт"
+      lead="Таны мэдэхийг хүссэн бүх зүйл"
+      seoTitle="Түгээмэл асуулт хариулт | Amerik Vitamin"
+      seoDescription={(config) =>
+        `Amerik Vitamin-ийн тухай түгээмэл асуулт, хариулт. Хүргэлт ${money(config.deliveryFee)}, төлбөр, буцаалт, захиалга хянах.`
+      }
+      canonical="/faq"
+      jsonLd={faqJsonLd}
+    >
+      {(config) => (
+        <>
+          <Patch pad="none" rows class="overflow-hidden">
+            <For
+              each={buildFaqs(money(config.deliveryFee), formatCutoffTime(config))}
+              keyed={(item) => item.q}
+            >
+              {(item) => (
+                <details class="group">
+                  <summary class="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-left [&::-webkit-details-marker]:hidden">
+                    <span class="text-base font-semibold leading-snug text-ink">{item().q}</span>
+                    <span aria-hidden="true" class="shrink-0 text-lg leading-none text-ink-muted">
+                      +
+                    </span>
+                  </summary>
+                  <div class="px-5 pb-5">
+                    <p class="text-base leading-relaxed text-ink-muted">{item().a}</p>
+                  </div>
+                </details>
+              )}
+            </For>
+          </Patch>
 
-        const jsonLd = () =>
-          JSON.stringify({
-            "@context": "https://schema.org",
-            "@type": "FAQPage",
-            mainEntity: faqs().map((item) => ({
-              "@type": "Question",
-              name: item.q,
-              acceptedAnswer: {
-                "@type": "Answer",
-                text: item.a,
-              },
-            })),
-          });
-
-        return (
-          <div class="flex min-h-dvh flex-col bg-canvas">
-            <SeoHead
-              title="Түгээмэл асуулт хариулт | Amerik Vitamin"
-              description={`Amerik Vitamin-ийн тухай түгээмэл асуулт, хариулт. Хүргэлт ${feeText()}, төлбөр, буцаалт, захиалга хянах.`}
-              canonical="/faq"
-              jsonLd={jsonLd()}
-            />
-            <Header />
-
-            <main class="mx-auto w-full max-w-2xl flex-1 px-4 pb-12 pt-5">
-              <header class="mb-8">
-                <a href="/" class="text-[15px] font-medium text-ink-muted">
-                  ← Дэлгүүр рүү буцах
-                </a>
-                <h1 class="mt-3 mid">Түгээмэл асуулт хариулт</h1>
-                <p class="mt-2 text-[15px] text-ink-muted">Таны мэдэхийг хүссэн бүх зүйл</p>
-              </header>
-
-              <div class="lines overflow-hidden patch">
-                <For each={faqs()} keyed={(item) => item.q}>
-                  {(item) => (
-                    <details class="group">
-                      <summary class="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-left [&::-webkit-details-marker]:hidden">
-                        <span class="text-[15px] font-semibold leading-snug text-ink">
-                          {item().q}
-                        </span>
-                        <span
-                          aria-hidden="true"
-                          class="shrink-0 text-[18px] leading-none text-ink-muted"
-                        >
-                          +
-                        </span>
-                      </summary>
-                      <div class="px-5 pb-5">
-                        <p class="text-[15px] leading-relaxed text-ink-muted">{item().a}</p>
-                      </div>
-                    </details>
-                  )}
-                </For>
+          <Patch class="mt-6">
+            <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <Heading size="section">Асуулт байна уу?</Heading>
+                <p class="mt-1 text-base text-ink-muted">
+                  Манай Facebook хуудас эсвэл холбоо барих хуудсаар мессеж бичээрэй.
+                </p>
               </div>
-
-              <section class="mt-6 patch p-5">
-                <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <h2 class="text-[19px] font-extrabold tracking-tight">Асуулт байна уу?</h2>
-                    <p class="mt-1 text-[15px] text-ink-muted">
-                      Манай Facebook хуудас эсвэл холбоо барих хуудсаар мессеж бичээрэй.
-                    </p>
-                  </div>
-                  <div class="flex shrink-0 flex-wrap gap-2">
-                    <a href="/order-tracking" class="inkbtn">
-                      Захиалга хянах
-                    </a>
-                    <a
-                      href={FACEBOOK_PAGE_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="inkbtn"
-                    >
-                      Facebook мессеж
-                    </a>
-                  </div>
-                </div>
-              </section>
-            </main>
-
-            <Footer config={current().storeConfig} />
-            <LazyCartDrawer config={current().storeConfig} />
-          </div>
-        );
-      })()}
-    </Loading>
+              <div class="flex shrink-0 flex-wrap gap-2">
+                <ButtonLink tone="ink" href="/order-tracking">
+                  Захиалга хянах
+                </ButtonLink>
+                <ButtonLink
+                  tone="ink"
+                  href={FACEBOOK_PAGE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Facebook мессеж
+                </ButtonLink>
+              </div>
+            </div>
+          </Patch>
+        </>
+      )}
+    </InfoPage>
   );
 }

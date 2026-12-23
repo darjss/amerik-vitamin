@@ -19,7 +19,7 @@ import { Header } from "../../components/Header";
 import { PayMethods } from "../../components/PayMethods";
 import { type HandoffState, PayQPaySection } from "../../components/PayQPaySection";
 import { PayTransferSection } from "../../components/PayTransferSection";
-import { CatalogSkeleton, Problem } from "../../components/Problem";
+import { Problem } from "../../components/Problem";
 import { SeoHead } from "../../components/SeoHead";
 import { money } from "@amerik/sdk/format";
 
@@ -31,6 +31,10 @@ import {
 } from "../../frames/store-actions";
 import type { PayMethod } from "../../lib/checkout-form";
 import { rankQPayApps } from "../../lib/mongolia";
+import { ButtonLink } from "../../ui/Button";
+import { Patch } from "../../ui/Patch";
+import { SewingLoader } from "../../ui/Loader";
+import { Heading } from "../../ui/Text";
 
 const isOrderSettled = (order: ResolvedPaymentLink["order"]) =>
   order.status !== "cancelled" && (order.status !== "new" || order.balance <= 0);
@@ -213,7 +217,7 @@ function PayView(props: {
   };
 
   return (
-    <div class="flex min-h-dvh flex-col bg-canvas">
+    <div class="flex min-h-dvh flex-col">
       <SeoHead
         title={`Захиалга #${order().number} төлбөр — Amerik Vitamin`}
         description={`Захиалга #${order().number} төлбөрийн мэдээлэл.`}
@@ -225,19 +229,25 @@ function PayView(props: {
           when={!settled()}
           fallback={
             <section class="space-y-4">
-              <div class="patch p-5">
-                <Art name="s1" width={230} height={231} class="mx-auto mb-4 w-32" eager />
+              <Patch>
+                <Art
+                  name="cheer"
+                  width={240}
+                  height={228}
+                  class="mx-auto mb-4 w-36 animate-nod"
+                  eager
+                />
                 <div class="text-center">
                   <div class="min-w-0">
-                    <h1 class="mid">Төлбөр баталгаажлаа</h1>
-                    <p class="mt-1 text-[15px] text-ink-muted tabular-nums">
+                    <Heading as="h1">Төлбөр баталгаажлаа</Heading>
+                    <p class="mt-1 text-base text-ink-muted tabular-nums">
                       Захиалга #{order().number} ·{" "}
                       {money(order().paid > 0 ? order().paid : order().total)}
                     </p>
                   </div>
                 </div>
 
-                <p class="mt-4 text-center text-[17px]">
+                <p class="mt-4 text-center text-md">
                   {order().fulfillment === "pickup"
                     ? "Таны захиалга савлагаанд орлоо. Ирж авах хаяг, цагийг бид утсаар эсвэл Facebook хуудсаар тохирно."
                     : props.beforeCutoff
@@ -245,14 +255,14 @@ function PayView(props: {
                       : `Таны захиалга савлагаанд орлоо. Маргааш хүргэлтэнд гарна.`}
                 </p>
 
-                <a href={trackingHref()} class="cloth mt-5 w-full">
+                <ButtonLink href={trackingHref()} class="mt-5 w-full">
                   Захиалгаа хянах
-                </a>
-              </div>
+                </ButtonLink>
+              </Patch>
 
-              <div class="patch p-4">
-                <h2 class="text-[19px] font-extrabold tracking-tight">Захиалгын бүтээгдэхүүн</h2>
-                <ul class="mt-2 lines text-[15px]">
+              <Patch>
+                <Heading size="section">Захиалгын бүтээгдэхүүн</Heading>
+                <ul class="mt-2 divide-y-2 divide-dashed divide-line text-base">
                   <For each={order().lines} keyed={(line) => line.productId}>
                     {(line) => (
                       <li class="flex items-center justify-between gap-3 py-2">
@@ -266,7 +276,7 @@ function PayView(props: {
                     )}
                   </For>
                 </ul>
-                <div class="mt-2 space-y-1 border-t border-line pt-2 text-[15px] tabular-nums">
+                <div class="mt-2 space-y-1 border-t border-line pt-2 text-base tabular-nums">
                   <div class="flex justify-between text-ink-muted">
                     <span>{order().fulfillment === "pickup" ? "Ирж авах" : "Хүргэлт"}</span>
                     <span>{money(order().deliveryFee)}</span>
@@ -276,51 +286,51 @@ function PayView(props: {
                     <span>{money(order().paid > 0 ? order().paid : order().total)}</span>
                   </div>
                 </div>
-              </div>
+              </Patch>
             </section>
           }
         >
           <Show
             when={!cancelled() && !expired()}
             fallback={
-              <section class="patch p-6 text-center">
-                <h1 class="mid">
+              <Patch pad="roomy">
+                <Heading as="h1">
                   {cancelled()
                     ? `Захиалга #${order().number} цуцлагдсан`
                     : "Төлбөрийн хугацаа дууссан"}
-                </h1>
-                <p class="mt-2 text-[15px] text-ink-muted">
+                </Heading>
+                <p class="mt-2 text-base text-ink-muted">
                   {cancelled()
                     ? order().paid > 0
                       ? `Энэ захиалгад ${money(order().paid)} төлбөр бүртгэгдсэн тул буцаан олголт хийгдэнэ.`
                       : "Энэ захиалга цуцлагдсан байна. Шинээр захиалах боломжтой."
                     : "Энэ төлбөрийн холбоосын хугацаа дууссан байна. Дахин захиална уу."}
                 </p>
-                <a href="/" class="mt-5 inkbtn">
+                <ButtonLink tone="ink" href="/" class="mt-5">
                   Бараа харах
-                </a>
-              </section>
+                </ButtonLink>
+              </Patch>
             }
           >
             <div class="space-y-4">
               <div class="flex items-center justify-between gap-2">
-                <h1 class="mid">Төлбөр төлөх</h1>
+                <Heading as="h1">Төлбөр төлөх</Heading>
               </div>
 
-              <section class="patch p-4">
+              <Patch>
                 <div class="flex items-end justify-between gap-3">
                   <div>
-                    <div class="text-[15px] text-ink-muted">
+                    <div class="text-base text-ink-muted">
                       Захиалга #{order().number} · төлөх дүн
                     </div>
                     <div
                       data-testid="pay-due-amount"
-                      class="mt-0.5 text-[36px] font-extrabold leading-none tracking-tight tabular-nums text-ink"
+                      class="mt-0.5 text-3xl font-black leading-none tracking-tight tabular-nums text-ink"
                     >
                       {money(dueAmount())}
                     </div>
                   </div>
-                  <div class="text-right text-[15px] tabular-nums text-ink-muted">
+                  <div class="text-right text-base tabular-nums text-ink-muted">
                     <Show
                       when={order().paid > 0}
                       fallback={<span>Нийт {money(order().total)}</span>}
@@ -335,17 +345,17 @@ function PayView(props: {
                   <div class="mt-3 space-y-2">
                     <div class="h-1.5 w-full overflow-hidden rounded-full bg-canvas">
                       <div
-                        class="h-full rounded-full bg-accent"
-                        style={{ width: `${paidPct()}%` }}
+                        class="h-full w-(--paid) rounded-full bg-accent"
+                        style={{ "--paid": `${paidPct()}%` }}
                       />
                     </div>
-                    <p class="text-[15px] font-medium text-warn tabular-nums">
+                    <p class="text-base font-medium text-accent tabular-nums">
                       Үлдэгдэл {money(dueAmount())} шилжүүлснээр захиалга баталгаажна.
                     </p>
                   </div>
                 </Show>
 
-                <details class="mt-3 border-t border-line pt-2 text-[15px]">
+                <details class="mt-3 border-t border-line pt-2 text-base">
                   <summary class="flex cursor-pointer list-none items-center justify-between font-medium text-ink-muted">
                     <span>Захиалгын задаргаа ({order().lines.length} төрөл)</span>
                     <span>▾</span>
@@ -363,13 +373,13 @@ function PayView(props: {
                         </li>
                       )}
                     </For>
-                    <li class="flex justify-between gap-2 border-t border-line/70 pt-2 text-ink-muted">
+                    <li class="flex justify-between gap-2 border-t border-line pt-2 text-ink-muted">
                       <span>Хүргэлт</span>
                       <span class="tabular-nums">{money(order().deliveryFee)}</span>
                     </li>
                   </ul>
                 </details>
-              </section>
+              </Patch>
 
               <PayMethods method={method()} transfer={hasAccount()} onSelect={setMethod} />
 
@@ -404,7 +414,7 @@ function PayView(props: {
                 />
               </Show>
 
-              <div class="flex items-center justify-between gap-2 patch px-4 py-3 text-[15px] text-ink-muted">
+              <Patch pad="snug">
                 <Show
                   when={!pollStopped()}
                   fallback={
@@ -414,7 +424,7 @@ function PayView(props: {
                         type="button"
                         disabled={checkingNow()}
                         onClick={handleManualCheck}
-                        class="h-8 rounded-lg border border-line bg-canvas px-3 text-[15px] font-semibold text-ink disabled:opacity-50"
+                        class="h-8 rounded-cloth border border-line bg-canvas px-3 text-base font-semibold text-ink disabled:opacity-50"
                       >
                         {checkingNow() ? "Шалгаж байна..." : "Шалгах"}
                       </button>
@@ -426,7 +436,7 @@ function PayView(props: {
                 <a href={trackingHref()} class="shrink-0 font-semibold text-ink">
                   Захиалгын төлөв →
                 </a>
-              </div>
+              </Patch>
             </div>
           </Show>
         </Show>
@@ -457,7 +467,7 @@ export default function PaymentPage() {
 
   return (
     <Errored fallback={() => <Problem message="Төлбөрийн хуудас ачаалж чадсангүй." />}>
-      <Loading fallback={<CatalogSkeleton />}>
+      <Loading fallback={<SewingLoader />}>
         <Show when={okResult()} fallback={<Problem message={errorMessage()} />}>
           {(ok) => (
             <PayView

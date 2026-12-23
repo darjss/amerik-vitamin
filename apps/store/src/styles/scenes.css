@@ -1,0 +1,569 @@
+.pin {
+  position: relative;
+}
+
+.stage {
+  position: relative;
+  height: 640px;
+  overflow: clip;
+  isolation: isolate;
+  container-type: size;
+}
+
+.rack {
+  --w: 206px;
+}
+
+.rack:before {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 158px;
+  width: calc(var(--n) * var(--w) + 1200px);
+  height: 34px;
+  background: url("/sewn/plank.avif") 0 0/420px 100%;
+  filter: drop-shadow(0 8px 6px #5a2d0045);
+}
+
+.journey .stage > * {
+  position: absolute;
+}
+
+.usa,
+.hopper,
+.crate,
+.lifted,
+.cloud,
+.say + .say {
+  visibility: hidden;
+}
+
+.dusk {
+  inset: 0 0 auto;
+  height: 170%;
+  background: linear-gradient(#fdf1d600, #fdf1d6 24%, #ffdcae 46%, #ffc48f 70%, #ffd98a);
+  transform: translateY(-20%);
+}
+
+.journey .town,
+.journey .usa {
+  inset: auto 0 0;
+}
+
+.town img {
+  width: max(150%, 900px);
+  max-width: none;
+  height: auto;
+  margin-left: 50%;
+  transform: translateX(-50%);
+}
+
+.usa img {
+  width: 100%;
+  height: 100cqh;
+  object-fit: cover;
+  object-position: 50% 100%;
+  mask: linear-gradient(#0000, #000 34%);
+}
+
+.plane {
+  z-index: 4;
+  left: calc(50% - min(44cqw, 210px));
+  top: 38%;
+  width: min(88cqw, 420px);
+}
+
+.plane img,
+.lifted img,
+.lowered img,
+.crate img {
+  width: 100%;
+  height: auto;
+}
+
+.hopper {
+  z-index: 6;
+  left: 50%;
+  bottom: 96px;
+  transform-origin: 50% 100%;
+}
+
+.hopper img {
+  height: 280px;
+  width: auto;
+}
+
+.crate {
+  z-index: 5;
+  left: 50%;
+  bottom: 44px;
+  width: 250px;
+}
+
+.crate .front {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  clip-path: inset(74.15% 0 0);
+}
+
+.crate .inside {
+  position: absolute;
+  left: 50%;
+  bottom: 20%;
+  height: 130px;
+  width: auto;
+  translate: -50%;
+}
+
+.lifted,
+.lowered {
+  z-index: 6;
+  width: 190px;
+  left: 50%;
+  bottom: 52px;
+}
+
+.lowered {
+  left: 72%;
+  width: 124px;
+  bottom: 64px;
+  transform: translateX(-50%);
+  transform-origin: 50% -300px;
+}
+
+.lowered:before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 96%;
+  height: 900px;
+  border-left: 4px dashed var(--color-thread);
+}
+
+.cloud {
+  z-index: 3;
+  top: 30%;
+  width: 190px;
+}
+
+.cloud + .cloud {
+  z-index: 5;
+  top: 70%;
+  width: 280px;
+}
+
+.route {
+  z-index: 11;
+  inset: 14px 16px auto;
+  max-width: 1040px;
+  margin: auto;
+}
+
+.route path {
+  fill: none;
+  stroke: #271e1438;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 2 8;
+  vector-effect: non-scaling-stroke;
+}
+
+.route path + path {
+  stroke: var(--color-thread);
+  stroke-width: 5;
+  stroke-dasharray: none;
+}
+
+.journey .say {
+  z-index: 9;
+  inset: 62px 0 auto;
+  width: min(100% - 40px, 1040px);
+  margin: auto;
+}
+
+@media (min-width: 760px) {
+  .rack {
+    --w: 250px;
+  }
+
+  .town img {
+    width: 100%;
+    height: 62cqh;
+    object-fit: cover;
+    object-position: 50% 0;
+  }
+
+  .usa img {
+    object-position: 50% 74%;
+  }
+
+  .journey .say {
+    width: fit-content;
+    margin-left: max(20px, calc(50cqw - 520px));
+    padding: 16px 26px 20px;
+    background: var(--color-surface);
+    border-radius: var(--radius-cloth);
+    outline: 2px dashed #9c3c0a4d;
+    outline-offset: -7px;
+    box-shadow: var(--shadow-lift);
+  }
+}
+
+@supports (animation-timeline: view()) and (animation-range: contain 0% contain 100%) {
+  @media (prefers-reduced-motion: no-preference) {
+    .pin {
+      view-timeline: --pin block;
+    }
+
+    .pin .stage {
+      position: sticky;
+      top: var(--bar);
+      height: calc(100svh - var(--bar));
+      min-height: 520px;
+    }
+
+    .pin .moves {
+      animation: 1ms linear both;
+      animation-name: var(--move), shown;
+      animation-timeline: --pin;
+      animation-range: contain 0% contain 100%;
+    }
+
+    .lineup {
+      height: calc(100svh + var(--n) * 190px);
+    }
+
+    .lineup .rack {
+      --move: rack;
+      max-width: none;
+      overflow: visible;
+      padding-inline: max(20px, calc(50cqw - 520px));
+    }
+
+    .journey {
+      height: calc(100svh + 2300px);
+    }
+
+    .usa {
+      --move: usa;
+    }
+
+    .hopper {
+      --move: hopper;
+    }
+
+    .crate {
+      --move: crate;
+    }
+
+    .pin .inside {
+      --move: inside;
+    }
+
+    .lifted {
+      --move: lifted;
+    }
+
+    .lowered {
+      --move: lowered;
+    }
+
+    .plane {
+      --move: plane;
+    }
+
+    .dusk {
+      --move: dusk;
+    }
+
+    .town {
+      --move: town;
+      transform-origin: 50% 100%;
+    }
+
+    .say1 {
+      --move: say1;
+    }
+
+    .say2 {
+      --move: say2;
+    }
+
+    .say3 {
+      --move: say3;
+    }
+
+    .route path + path {
+      --move: route;
+    }
+
+    .cloud {
+      --move: cloud1;
+    }
+
+    .cloud + .cloud {
+      --move: cloud2;
+    }
+
+    .band p {
+      animation: band 1ms linear both;
+      animation-timeline: view();
+    }
+
+    .grow {
+      animation: grow 1ms linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 45%;
+    }
+  }
+}
+
+@keyframes shown {
+  from,
+  to {
+    visibility: visible;
+  }
+}
+
+@keyframes band {
+  to {
+    transform: translateX(-34%);
+  }
+}
+
+@keyframes grow {
+  from {
+    transform: translateY(70%);
+  }
+}
+
+@keyframes rack {
+  0%,
+  6% {
+    transform: none;
+  }
+  94%,
+  100% {
+    transform: translateX(calc(min(0px, 100cqw - var(--n) * var(--w) - 40px)));
+  }
+}
+
+@keyframes usa {
+  0% {
+    transform: scale(1.08);
+  }
+  20% {
+    transform: none;
+  }
+  42%,
+  100% {
+    transform: translateY(106%);
+  }
+}
+
+@keyframes hopper {
+  0%,
+  10% {
+    transform: translate(-50%);
+  }
+  15% {
+    transform: translate(-50%, -60px) scale(0.76) rotate(-9deg);
+  }
+  20.8% {
+    transform: translate(-50%, 40px) scale(0.46);
+    opacity: 1;
+  }
+  20.9%,
+  100% {
+    transform: translate(-50%, 40px) scale(0.46);
+    opacity: 0;
+  }
+}
+
+@keyframes crate {
+  0%,
+  6% {
+    transform: translate(-50%, 50cqh);
+  }
+  14%,
+  25.5% {
+    transform: translate(-50%);
+    opacity: 1;
+  }
+  25.6%,
+  100% {
+    transform: translate(-50%);
+    opacity: 0;
+  }
+}
+
+@keyframes inside {
+  0%,
+  20.6% {
+    opacity: 0;
+  }
+  20.8%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes lifted {
+  0%,
+  25.5% {
+    transform: translate(-50%) scale(1.12);
+    opacity: 0;
+  }
+  25.6% {
+    opacity: 1;
+  }
+  30% {
+    transform: translate(-50%, 26px);
+  }
+  37% {
+    transform: translate(-50%, -62cqh) scale(0.4);
+    opacity: 1;
+  }
+  37.2%,
+  100% {
+    transform: translate(-50%, -62cqh) scale(0.4);
+    opacity: 0;
+  }
+}
+
+@keyframes plane {
+  0%,
+  33% {
+    transform: translate(-110cqw, 90px) rotate(-9deg);
+  }
+  45% {
+    transform: none;
+  }
+  56% {
+    transform: translate(4cqw, -14px) rotate(-2deg);
+  }
+  69%,
+  100% {
+    transform: translate(125cqw, -150px) rotate(-13deg);
+  }
+}
+
+@keyframes cloud1 {
+  0%,
+  31% {
+    transform: translateX(110cqw);
+  }
+  50%,
+  100% {
+    transform: translateX(-110cqw);
+  }
+}
+
+@keyframes cloud2 {
+  0%,
+  40% {
+    transform: translateX(110cqw);
+  }
+  60%,
+  100% {
+    transform: translateX(-130cqw);
+  }
+}
+
+@keyframes dusk {
+  0%,
+  48% {
+    transform: translateY(62%);
+  }
+  88%,
+  100% {
+    transform: translateY(-34%);
+  }
+}
+
+@keyframes town {
+  0%,
+  60% {
+    transform: translateY(100%) scale(1.25);
+  }
+  82% {
+    transform: scale(1.1);
+  }
+  95%,
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes lowered {
+  0%,
+  66% {
+    transform: translate(-50%, -100cqh) rotate(9deg);
+  }
+  73% {
+    transform: translate(-50%, -62cqh) rotate(-6deg);
+  }
+  80% {
+    transform: translate(-50%, -30cqh) rotate(5deg);
+  }
+  86% {
+    transform: translate(-50%, -9cqh) rotate(-3deg);
+  }
+  92%,
+  100% {
+    transform: translate(-50%);
+  }
+}
+
+@keyframes say1 {
+  0%,
+  20% {
+    opacity: 1;
+  }
+  27%,
+  100% {
+    opacity: 0;
+    transform: translateY(-34px);
+  }
+}
+
+@keyframes say2 {
+  0%,
+  36% {
+    opacity: 0;
+    transform: translateY(34px);
+  }
+  42%,
+  57% {
+    opacity: 1;
+    transform: none;
+  }
+  63%,
+  100% {
+    opacity: 0;
+    transform: translateY(-34px);
+  }
+}
+
+@keyframes say3 {
+  0%,
+  74% {
+    opacity: 0;
+    transform: translateY(34px);
+  }
+  81%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes route {
+  from {
+    clip-path: inset(-9px 100% -9px 0);
+  }
+  to {
+    clip-path: inset(-9px 0 -9px 0);
+  }
+}

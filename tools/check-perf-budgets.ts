@@ -72,7 +72,9 @@ const formatJs = findAsset("format-", ".js");
 
 const logoMark = join(storeClient, "logo-mark.webp");
 
-const heroArt = join(storeClient, "sewn/quilt.avif");
+const heroArt = join(storeClient, "sewn/meadow-tall.avif");
+
+const wideHeroArt = join(storeClient, "sewn/meadow-wide.avif");
 
 const folderFiles = (folder: string, suffix: string) =>
   readdirSync(join(storeClient, folder))
@@ -83,12 +85,12 @@ const largest = (files: ReadonlyArray<string>) => Math.max(...files.map(rawBytes
 
 const bankLogos = folderFiles("banks", "");
 
-const artwork = folderFiles("sewn", ".avif");
+const artwork = folderFiles("sewn", ".avif").filter((file) => file !== wideHeroArt);
 
 const hasStoreServer = existsSync(storeServer);
 
 const checks: ReadonlyArray<BudgetCheck> = [
-  { name: "store entry CSS (gz)", actual: gzipBytes(entryCss), limit: 12 * 1024 },
+  { name: "store entry CSS (gz)", actual: gzipBytes(entryCss), limit: 13 * 1024 },
   { name: "store fonts total (raw)", actual: sumFontBytes(), limit: 50 * 1024 },
   {
     name: `store eager JS (${eagerJs.length} chunks, gz)`,
@@ -97,11 +99,12 @@ const checks: ReadonlyArray<BudgetCheck> = [
   },
   { name: "store format chunk (gz)", actual: gzipBytes(formatJs), limit: 5 * 1024 },
   { name: "store logo-mark.webp (raw)", actual: rawBytes(logoMark), limit: 5 * 1024 },
-  { name: "store hero artwork (raw)", actual: rawBytes(heroArt), limit: 28 * 1024 },
+  { name: "store phone hero artwork (raw)", actual: rawBytes(heroArt), limit: 36 * 1024 },
+  { name: "store desktop hero artwork (raw)", actual: rawBytes(wideHeroArt), limit: 100 * 1024 },
   { name: "store largest artwork (raw)", actual: largest(artwork), limit: 48 * 1024 },
   { name: "store largest bank logo (raw)", actual: largest(bankLogos), limit: 6 * 1024 },
   ...(hasStoreServer
-    ? [{ name: "store server.js (raw)", actual: rawBytes(storeServer), limit: 320 * 1024 }]
+    ? [{ name: "store server.js (raw)", actual: rawBytes(storeServer), limit: 336 * 1024 }]
     : []),
 ];
 

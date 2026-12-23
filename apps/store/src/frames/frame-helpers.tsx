@@ -7,6 +7,10 @@ import { Show } from "solid-js";
 
 import { toCartProductSeed } from "../lib/cart";
 import { Footer } from "../components/Footer";
+import { Blossom } from "../ui/Blossom";
+import { ButtonLink } from "../ui/Button";
+import { scrap } from "../ui/Form";
+import { PhotoPatch } from "../ui/Photo";
 import { countText, productStockState, stockLabel, supply } from "../lib/store-format";
 
 const CARD_IMAGE_BREAKPOINTS = [180, 240, 360, 480] as const;
@@ -28,7 +32,7 @@ export function StaticBottleImage(props: {
     <Show
       when={props.src}
       fallback={
-        <div class="flex h-full w-full items-center justify-center bg-surface text-[14px] text-ink-muted">
+        <div class="flex h-full w-full items-center justify-center bg-surface text-sm text-ink-muted">
           Зураггүй
         </div>
       }
@@ -76,46 +80,54 @@ export function StaticProductCard(props: {
 
   return (
     <article class="product-card group relative flex h-full flex-col" data-hop="">
-      {props.save}
-      <a class="mat" href={`/p/${props.product.slug}`}>
+      <div class="absolute top-0.5 right-0.5 z-2">{props.save}</div>
+      <a
+        class={["snipped weave relative block p-2.5 md:p-4", scrap(props.product.slug.length)]}
+        href={`/p/${props.product.slug}`}
+      >
+        <Blossom kind={props.product.slug.length} />
         <Show when={stockState() !== "in"}>
-          <span>{stockLabel(props.product.stock)}</span>
+          <span class="absolute bottom-2 left-2 z-2 -rotate-2 bg-surface px-2 py-0.5 text-xs font-semibold shadow-lift">
+            {stockLabel(props.product.stock)}
+          </span>
         </Show>
-        <div class="aspect-square">
+        <PhotoPatch frame="card" class="group-hover:scale-103 group-hover:-rotate-2">
           <StaticBottleImage
             src={props.product.images[0]}
             alt={`${props.product.brandName} ${props.product.name}`}
             width={360}
             priority={props.priority}
             eager={props.eager}
-            class="h-full w-full object-contain"
           />
-        </div>
+        </PhotoPatch>
       </a>
 
       <div class="flex flex-1 flex-col gap-1 pt-3">
-        <a href={`/b/${props.product.brandSlug}`} class="w-fit byline">
+        <a
+          href={`/b/${props.product.brandSlug}`}
+          class="w-fit text-sm font-semibold text-ink-muted"
+        >
           {props.product.brandName}
         </a>
 
         <a
           href={`/p/${props.product.slug}`}
-          class="line-clamp-2 text-[15px] font-semibold leading-snug tracking-tight sm:text-[17px]"
+          class="line-clamp-2 text-base font-semibold leading-snug tracking-tight sm:text-md"
         >
           {props.product.nameMn}
         </a>
 
-        <p class="text-[14px] text-ink-muted">
+        <p class="text-sm text-ink-muted">
           {countText(props.product)}
           <Show when={amounts().days}>{(days) => <>, {days()} хоног</>}</Show>
         </p>
 
         <div class="mt-auto flex items-end justify-between gap-2 pt-1">
-          <span class="min-w-0 pb-1 text-[19px] font-extrabold leading-tight tabular-nums tracking-tight">
+          <span class="min-w-0 pb-1 text-lg font-black leading-tight tabular-nums tracking-tight">
             {money(props.product.price)}
             <Show when={amounts().perDay}>
               {(perDay) => (
-                <span class="block text-[13px] font-medium tracking-normal text-ink-muted">
+                <span class="block text-xs font-medium tracking-normal text-ink-muted">
                   өдөрт {money(perDay())}
                 </span>
               )}
@@ -125,16 +137,16 @@ export function StaticProductCard(props: {
           <Show
             when={!outOfStock()}
             fallback={
-              <a href={`/p/${props.product.slug}`} class="inkbtn shrink-0">
+              <ButtonLink tone="ink" href={`/p/${props.product.slug}`} class="shrink-0">
                 Үзэх
-              </a>
+              </ButtonLink>
             }
           >
             {props.children ?? (
               <button
                 type="button"
                 data-cart-seed={JSON.stringify(toCartProductSeed(props.product))}
-                class="plus"
+                class="sew-button"
                 aria-label={`Сагсанд нэмэх · ${props.product.nameMn}`}
               >
                 +

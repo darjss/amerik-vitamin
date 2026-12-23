@@ -5,6 +5,7 @@ export function Art(props: {
   alt?: string;
   class?: string;
   folder?: "sewn" | "print";
+  wide?: string;
   priority?: boolean;
   eager?: boolean;
 }) {
@@ -12,6 +13,12 @@ export function Art(props: {
 
   return (
     <picture>
+      {props.wide ? (
+        <source media="(min-width: 760px)" type="image/avif" srcset={`/sewn/${props.wide}.avif`} />
+      ) : undefined}
+      {props.wide ? (
+        <source media="(min-width: 760px)" srcset={`/sewn/${props.wide}.webp`} />
+      ) : undefined}
       <source type="image/avif" srcset={`${path()}.avif`} />
       <img
         src={`${path()}.webp`}

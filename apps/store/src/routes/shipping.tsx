@@ -1,12 +1,10 @@
+import { InfoPage } from "../components/InfoPage";
 import { money } from "@amerik/sdk/format";
-import { createMemo, For, Loading } from "solid-js";
+import { For } from "solid-js";
 
-import { LazyCartDrawer } from "../components/CatalogFrameView";
-import { Footer } from "../components/Footer";
-import { Header } from "../components/Header";
-import { SeoHead } from "../components/SeoHead";
-import { fetchPublicStoreInfo } from "../frames/info-config";
 import { formatCutoffTime } from "../lib/store-format";
+import { Patch } from "../ui/Patch";
+import { Heading } from "../ui/Text";
 
 const buildDeliveryItems = (deliveryFeeText: string, cutoffText: string) =>
   [
@@ -25,87 +23,61 @@ const buildDeliveryItems = (deliveryFeeText: string, cutoffText: string) =>
   ] as const;
 
 export default function ShippingPage() {
-  const info = createMemo(() => fetchPublicStoreInfo());
-
   return (
-    <Loading fallback={<main class="min-h-dvh bg-canvas" />}>
-      {(() => {
-        const current = () => info();
-        const feeText = () => money(current().storeConfig.deliveryFee);
-        const cutoffText = () => formatCutoffTime(current().storeConfig);
+    <InfoPage
+      title="Хүргэлтийн мэдээлэл"
+      lead="Зөвхөн Монгол улсын дотоодод хүргэлт хийнэ"
+      seoTitle="Хүргэлтийн мэдээлэл | Amerik Vitamin"
+      seoDescription={(config) =>
+        `Amerik Vitamin - хүргэлтийн бүс, ${money(config.deliveryFee)} хүргэлтийн хураамж, хөдөө рүү хүргэлт. Зөвхөн Монгол улсын дотоодод.`
+      }
+      canonical="/shipping"
+    >
+      {(config) => (
+        <div class="space-y-5">
+          <Patch>
+            <div class="text-lg font-black tracking-tight">Стандарт хүргэлтийн хураамж</div>
+            <div class="mt-1 text-lg font-bold tabular-nums tracking-tight text-ink">
+              {money(config.deliveryFee)}
+            </div>
+            <p class="mt-1 text-base text-ink-muted">
+              Улаанбаатар хот болон орон нутгийн бүх захиалгад ижил хураамж захиалгын дүн дээр
+              нэмэгдэнэ.
+            </p>
+          </Patch>
 
-        return (
-          <div class="flex min-h-dvh flex-col bg-canvas">
-            <SeoHead
-              title="Хүргэлтийн мэдээлэл | Amerik Vitamin"
-              description={`Amerik Vitamin - хүргэлтийн бүс, ${feeText()} хүргэлтийн хураамж, хөдөө рүү хүргэлт. Зөвхөн Монгол улсын дотоодод.`}
-              canonical="/shipping"
-            />
-            <Header />
+          <Patch pad="none" rows class="overflow-hidden">
+            <For
+              each={buildDeliveryItems(money(config.deliveryFee), formatCutoffTime(config))}
+              keyed={(item) => item.title}
+            >
+              {(item) => (
+                <div class="p-5">
+                  <Heading size="label">{item().title}</Heading>
+                  <p class="mt-2 text-base leading-relaxed text-ink-muted">{item().desc}</p>
+                </div>
+              )}
+            </For>
+          </Patch>
 
-            <main class="mx-auto w-full max-w-2xl flex-1 px-4 pb-12 pt-5">
-              <header class="mb-8">
-                <a href="/" class="text-[15px] font-medium text-ink-muted">
-                  ← Дэлгүүр рүү буцах
-                </a>
-                <h1 class="mt-3 mid">Хүргэлтийн мэдээлэл</h1>
-                <p class="mt-2 text-[15px] text-ink-muted">
-                  Зөвхөн Монгол улсын дотоодод хүргэлт хийнэ
-                </p>
-              </header>
-
-              <div class="space-y-5">
-                <section class="patch p-5">
-                  <div class="text-[19px] font-extrabold tracking-tight">
-                    Стандарт хүргэлтийн хураамж
-                  </div>
-                  <div class="mt-1 text-[19px] font-bold tabular-nums tracking-tight text-ink">
-                    {feeText()}
-                  </div>
-                  <p class="mt-1 text-[15px] text-ink-muted">
-                    Улаанбаатар хот болон орон нутгийн бүх захиалгад ижил хураамж захиалгын дүн дээр
-                    нэмэгдэнэ.
-                  </p>
-                </section>
-
-                <section class="lines overflow-hidden patch">
-                  <For
-                    each={buildDeliveryItems(feeText(), cutoffText())}
-                    keyed={(item) => item.title}
-                  >
-                    {(item) => (
-                      <div class="p-5">
-                        <h2 class="text-[17px] font-bold">{item().title}</h2>
-                        <p class="mt-2 text-[15px] leading-relaxed text-ink-muted">{item().desc}</p>
-                      </div>
-                    )}
-                  </For>
-                </section>
-
-                <section class="patch p-5">
-                  <h2 class="text-[17px] font-bold">Чухал анхааруулга</h2>
-                  <ul class="mt-2 list-disc space-y-2 pl-5 text-[15px] leading-relaxed text-ink">
-                    <li>
-                      Хүргэлт <strong>зөвхөн Монгол улсын дотоодод</strong> хийгдэнэ.
-                    </li>
-                    <li>Олон улсын хүргэлт хийдэггүй.</li>
-                    <li>
-                      Хөдөө рүү хүргэхдээ Замын Унаа-аар илгээдэг бөгөөд тээврийн зардлыг хүлээн
-                      авагч хариуцна.
-                    </li>
-                    <li class="tabular-nums">
-                      Хүргэлтийн хураамж ({feeText()}) захиалгын дүн дээр нэмэгдэнэ.
-                    </li>
-                  </ul>
-                </section>
-              </div>
-            </main>
-
-            <Footer config={current().storeConfig} />
-            <LazyCartDrawer config={current().storeConfig} />
-          </div>
-        );
-      })()}
-    </Loading>
+          <Patch>
+            <Heading size="label">Чухал анхааруулга</Heading>
+            <ul class="mt-2 list-disc space-y-2 pl-5 text-base leading-relaxed text-ink">
+              <li>
+                Хүргэлт <strong>зөвхөн Монгол улсын дотоодод</strong> хийгдэнэ.
+              </li>
+              <li>Олон улсын хүргэлт хийдэггүй.</li>
+              <li>
+                Хөдөө рүү хүргэхдээ Замын Унаа-аар илгээдэг бөгөөд тээврийн зардлыг хүлээн авагч
+                хариуцна.
+              </li>
+              <li class="tabular-nums">
+                Хүргэлтийн хураамж ({money(config.deliveryFee)}) захиалгын дүн дээр нэмэгдэнэ.
+              </li>
+            </ul>
+          </Patch>
+        </div>
+      )}
+    </InfoPage>
   );
 }

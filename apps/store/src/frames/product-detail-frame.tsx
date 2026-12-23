@@ -13,6 +13,8 @@ import { SeoHead } from "../components/SeoHead";
 import { REDIRECT_CACHE_CONTROL } from "../lib/seo";
 import { formText, productStockState, stockLabel } from "../lib/store-format";
 import { StaticFooter, StaticProductCard } from "./frame-helpers";
+import { Crumbs } from "../ui/Crumbs";
+import { Heading } from "../ui/Text";
 
 type ProductDetailFrameSlots = {
   header: Slot;
@@ -109,7 +111,7 @@ export async function productDetailFrame(slug: string) {
           const jsonLd = buildProductJsonLd(product);
 
           return (props: ProductDetailFrameSlots) => (
-            <div class="flex min-h-dvh flex-col bg-canvas">
+            <div class="flex min-h-dvh flex-col">
               <SeoHead
                 title={`${product.nameMn} — ${product.brandName} | Amerik Vitamin`}
                 description={`${product.brandName} ${product.name}. ${product.count} ш ${formText[product.form]}. ${money(product.price)}.`}
@@ -121,12 +123,14 @@ export async function productDetailFrame(slug: string) {
               />
               <props.header />
 
-              <main class="shell flex-1 pb-6 pt-4">
-                <nav class="crumbs" aria-label="Байршил">
-                  <a href="/">Нүүр</a>
-                  <a href={`/c/${product.categorySlug}`}>{product.categoryName}</a>
-                  <a href={`/b/${product.brandSlug}`}>{product.brandName}</a>
-                </nav>
+              <main class="mx-auto w-full max-w-shell flex-1 px-4 pt-4 pb-6">
+                <Crumbs
+                  links={[
+                    { href: "/", label: "Нүүр" },
+                    { href: `/c/${product.categorySlug}`, label: product.categoryName },
+                    { href: `/b/${product.brandSlug}`, label: product.brandName },
+                  ]}
+                />
 
                 <div class="mt-4 grid gap-7 lg:grid-cols-[minmax(0,1fr)_460px] lg:gap-12">
                   <props.gallery
@@ -136,12 +140,17 @@ export async function productDetailFrame(slug: string) {
 
                   <div class="space-y-5">
                     <div>
-                      <a href={`/b/${product.brandSlug}`} class="byline">
+                      <a
+                        href={`/b/${product.brandSlug}`}
+                        class="text-sm font-semibold text-ink-muted"
+                      >
                         {product.brandName}
                       </a>
-                      <h1 class="mid mt-1">{product.nameMn}</h1>
+                      <Heading as="h1" class="mt-1">
+                        {product.nameMn}
+                      </Heading>
                       <p class="mt-3 flex items-baseline justify-between gap-3">
-                        <b class="text-[36px] font-extrabold leading-none tracking-tight tabular-nums">
+                        <b class="text-3xl font-black leading-none tracking-tight tabular-nums">
                           {money(product.price)}
                         </b>
                         <Show when={stockState !== "in"}>
@@ -172,8 +181,8 @@ export async function productDetailFrame(slug: string) {
 
                 <Show when={more.length > 0}>
                   <section class="mt-14">
-                    <h2 class="mid">Бусад бараа</h2>
-                    <div class="grid-shelf mt-5">
+                    <Heading>Бусад бараа</Heading>
+                    <div class="mt-5 grid grid-cols-2 gap-x-3.5 gap-y-6.5 md:grid-cols-4 md:gap-x-6 md:gap-y-8.5">
                       <For each={more} keyed={(other) => other.id}>
                         {(other) => (
                           <StaticProductCard
