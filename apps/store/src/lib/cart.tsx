@@ -1,5 +1,5 @@
 import type { Fulfillment, ProductId, StoreConfigView } from "@amerik/contracts";
-import { isServer } from "@solidjs/web";
+import { getRequestEvent, isServer } from "@solidjs/web";
 import {
   createContext,
   createEffect,
@@ -13,6 +13,8 @@ import { trackAddToCart } from "../components/Analytics";
 import { bundleDiscountPct, bundleLineUnitPrice } from "./store-format";
 
 const CART_STORAGE_KEY = "amerik.store.cart.v1";
+
+const FILLED_CART_COOKIE = "amerik_cart=filled";
 
 export type CartProductSeed = {
   readonly id: ProductId;
@@ -164,6 +166,15 @@ const readStoredCart = (): Array<CartItem> => {
   }
 };
 
+const cookieHeader = () =>
+  isServer ? (getRequestEvent()?.request.headers.get("cookie") ?? "") : document.cookie;
+
+const expectsFilledCart = () => cookieHeader().split("; ").includes(FILLED_CART_COOKIE);
+
+const rememberFilledCart = (filled: boolean) => {
+  document.cookie = `${FILLED_CART_COOKIE}; path=/; samesite=lax; max-age=${filled ? 31_536_000 : 0}`;
+};
+
 const writeStoredCart = (serialized: string) => {
   try {
     const _saved = isServer ? undefined : window.localStorage.setItem(CART_STORAGE_KEY, serialized);
@@ -173,6 +184,7 @@ const writeStoredCart = (serialized: string) => {
 };
 
 export const createCartState = () => {
+  const expectedFilled = expectsFilledCart();
   const [hydrated, setHydrated] = createSignal(false);
   const [listOpen, setListOpen] = createSignal(false);
   const [helpOpen, setHelpOpen] = createSignal(false);
@@ -224,10 +236,13 @@ export const createCartState = () => {
   createEffect(
     () => ({
       ready: hydrated(),
+      filled: state.items.length > 0,
       serialized: JSON.stringify(state.items),
     }),
     (next) => {
-      const _saved = next.ready ? writeStoredCart(next.serialized) : undefined;
+      const _saved = next.ready
+        ? (writeStoredCart(next.serialized), rememberFilledCart(next.filled))
+        : undefined;
     },
   );
 
@@ -330,6 +345,7 @@ export const createCartState = () => {
   return {
     state,
     ready: hydrated,
+    expectedFilled,
     saved,
     toggleSaved,
     listOpen,

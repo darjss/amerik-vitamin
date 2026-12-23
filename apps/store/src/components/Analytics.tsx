@@ -38,6 +38,7 @@ type PosthogInitConfig = {
   readonly autocapture: boolean;
   readonly capture_pageview: boolean;
   readonly capture_pageleave: boolean;
+  readonly capture_dead_clicks: boolean;
   readonly disable_surveys: boolean;
   readonly session_recording: {
     readonly maskAllInputs: boolean;
@@ -382,6 +383,7 @@ const installPosthog = (key: string, host: string) => {
       autocapture: false,
       capture_pageview: false,
       capture_pageleave: false,
+      capture_dead_clicks: false,
       disable_surveys: true,
       session_recording: {
         maskAllInputs: true,
@@ -411,22 +413,17 @@ const installPosthog = (key: string, host: string) => {
       })();
 };
 
-const ANALYTICS_IDLE_TIMEOUT_MS = 2500;
+const ANALYTICS_DELAY_MS = 5000;
 
 const scheduleDeferred = (callback: () => void) => {
   let done = false;
-  let idleHandle: number | undefined;
   let timerHandle: number | undefined;
 
   const cleanup = () => {
     window.removeEventListener("pointerdown", trigger, { capture: true });
     window.removeEventListener("keydown", trigger, { capture: true });
+    window.removeEventListener("scroll", trigger, { capture: true });
     window.removeEventListener("load", onLoad);
-
-    const _cancelIdle =
-      idleHandle !== undefined && window.cancelIdleCallback
-        ? window.cancelIdleCallback(idleHandle)
-        : undefined;
 
     const _cancelTimer = timerHandle !== undefined ? window.clearTimeout(timerHandle) : undefined;
   };
@@ -435,22 +432,18 @@ const scheduleDeferred = (callback: () => void) => {
     const _run = done ? undefined : ((done = true), cleanup(), callback());
   };
 
-  const scheduleIdle = () => {
-    const _idle = window.requestIdleCallback
-      ? (idleHandle = window.requestIdleCallback(trigger, { timeout: ANALYTICS_IDLE_TIMEOUT_MS }))
-      : (timerHandle = window.setTimeout(trigger, ANALYTICS_IDLE_TIMEOUT_MS));
-  };
-
   const onLoad = () => {
-    scheduleIdle();
+    timerHandle = window.setTimeout(trigger, ANALYTICS_DELAY_MS);
   };
 
   window.addEventListener("pointerdown", trigger, { capture: true, once: true, passive: true });
   window.addEventListener("keydown", trigger, { capture: true, once: true, passive: true });
 
+  window.addEventListener("scroll", trigger, { capture: true, once: true, passive: true });
+
   const _ready =
     document.readyState === "complete"
-      ? scheduleIdle()
+      ? onLoad()
       : window.addEventListener("load", onLoad, { once: true });
 };
 
