@@ -40,7 +40,7 @@ export function StoreImage(props: {
     <Show
       when={image()}
       fallback={
-        <div class="flex h-full w-full items-center justify-center bg-surface text-[14px] text-ink-muted">
+        <div class="flex h-full w-full items-center justify-center bg-surface text-sm text-ink-muted">
           Зураггүй
         </div>
       }

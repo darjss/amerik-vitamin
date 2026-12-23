@@ -54,6 +54,7 @@ export const lint = defineConfig({
     { name: "anti-slop", specifier: "./tools/oxlint/anti-slop/index.ts" },
     { name: "anti-slop-effect", specifier: "./tools/oxlint/anti-slop/effect/index.ts" },
     { name: "amerik", specifier: "./tools/oxlint/anti-slop/amerik/index.ts" },
+    "@shadcn/lint",
   ],
   options: {
     denyWarnings: true,
@@ -163,6 +164,24 @@ export const lint = defineConfig({
       jsPlugins: ["eslint-plugin-solid"],
       rules: { ...solidRules, "solid/reactivity": "error" },
     },
+    {
+      files: ["apps/store/src/**/*.tsx"],
+      rules: {
+        "shadcn/no-restyle": ["error", { allow: ["layout"] }],
+        "shadcn/no-raw-colors": "error",
+        "shadcn/no-arbitrary-values": ["error", { allow: ["layout"] }],
+        "shadcn/no-unknown-classes": "error",
+        "shadcn/no-inline-styles": "error",
+        "shadcn/require-static-classes": "error",
+      },
+    },
+    {
+      files: ["apps/store/src/ui/**"],
+      rules: {
+        "shadcn/no-restyle": "off",
+        "shadcn/require-static-classes": "off",
+      },
+    },
   ],
   plugins: ["typescript", "unicorn", "oxc", "vitest", "effecttsgo"],
   rules: {
@@ -204,5 +223,11 @@ export const lint = defineConfig({
     "amerik/prefer-catch-tags": "error",
     "amerik/prefer-effect-fn": "error",
   },
-  settings: solidV2Strict.settings,
+  settings: {
+    ...solidV2Strict.settings,
+    shadcn: {
+      componentImports: ["^(\\./|(\\.\\./)+)ui/"],
+      note: "The store design system lives in apps/store/src/ui and the @theme block of apps/store/src/app.css. See docs/DESIGN-SYSTEM.md.",
+    },
+  },
 });

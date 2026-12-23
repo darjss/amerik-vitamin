@@ -16,11 +16,11 @@ import {
 import { Art } from "../components/Art";
 import { LazyCartDrawer } from "../components/CatalogFrameView";
 import { CheckoutBag } from "../components/CheckoutBag";
-import { CheckoutDelivery, FieldError } from "../components/CheckoutDelivery";
+import { CheckoutDelivery } from "../components/CheckoutDelivery";
 import { Footer } from "../components/Footer";
 import { Header } from "../components/Header";
 import { PayMethods } from "../components/PayMethods";
-import { CatalogSkeleton, Problem } from "../components/Problem";
+import { Problem } from "../components/Problem";
 import { SeoHead } from "../components/SeoHead";
 import { getStoreConfigAction, placeStoreOrderAction } from "../frames/store-actions";
 import { useCart } from "../lib/cart";
@@ -33,6 +33,11 @@ import {
   formattedAddress,
 } from "../lib/checkout-form";
 import { resolveDeliveryZone } from "../lib/mongolia";
+import { Button, ButtonLink } from "../ui/Button";
+import { Patch } from "../ui/Patch";
+import { Field, Input, TextArea } from "../ui/Form";
+import { SewingLoader } from "../ui/Loader";
+import { Heading } from "../ui/Text";
 
 const NO_ERRORS: Partial<CheckoutErrors> = {};
 
@@ -90,7 +95,7 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
   };
 
   return (
-    <div class="flex min-h-dvh flex-col bg-canvas">
+    <div class="flex min-h-dvh flex-col">
       <SeoHead
         title="Захиалга — Amerik Vitamin"
         description="Захиалгын мэдээллээ бөглөөд дансаар эсвэл QPay-ээр төлнө."
@@ -101,16 +106,18 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
         <Show
           when={!cart.ready() || cart.state.items.length > 0}
           fallback={
-            <div class="patch mx-auto mt-6 max-w-lg p-8 text-center">
-              <Art name="s4" width={230} height={220} class="mx-auto w-40" />
-              <h1 class="mid mt-4">Сагс хоосон байна</h1>
-              <a href="/c/all" class="cloth mt-6">
+            <Patch pad="roomy" class="mx-auto mt-6 max-w-lg">
+              <Art name="walker" width={220} height={273} class="mx-auto w-40 animate-nod" />
+              <Heading as="h1" class="mt-4">
+                Сагс хоосон байна
+              </Heading>
+              <ButtonLink href="/c/all" class="mt-6">
                 Бараа харах
-              </a>
-            </div>
+              </ButtonLink>
+            </Patch>
           }
         >
-          <h1 class="mid">Захиалга</h1>
+          <Heading as="h1">Захиалга</Heading>
           <fieldset disabled={!cart.ready()} class="contents">
             <form
               onSubmit={handleSubmit}
@@ -125,11 +132,15 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
                 />
               </div>
               <div class="space-y-5">
-                <div class="field">
-                  <label for="checkout-phone">Утасны дугаар</label>
-                  <input
+                <Field
+                  label="Утасны дугаар"
+                  control="checkout-phone"
+                  error={shownErrors().phone}
+                  hint="Хүргэлтийн жолооч энэ дугаар руу залгана."
+                >
+                  <Input
                     id="checkout-phone"
-                    class="phone-input"
+                    big
                     type="tel"
                     inputmode="numeric"
                     autocomplete="tel-national"
@@ -145,9 +156,7 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
                       });
                     }}
                   />
-                  <FieldError anchor="checkout-phone-error" message={shownErrors().phone} />
-                  <p>Хүргэлтийн жолооч энэ дугаар руу залгана.</p>
-                </div>
+                </Field>
 
                 <CheckoutDelivery
                   form={form}
@@ -157,11 +166,8 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
                   update={setForm}
                 />
 
-                <div class="field">
-                  <label for="checkout-notes">
-                    Тэмдэглэл <small>(заавал биш)</small>
-                  </label>
-                  <textarea
+                <Field label="Тэмдэглэл" control="checkout-notes" optional>
+                  <TextArea
                     id="checkout-notes"
                     rows={3}
                     value={form.notes}
@@ -173,13 +179,10 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
                       });
                     }}
                   />
-                </div>
+                </Field>
 
-                <div class="field">
-                  <label for="checkout-name">
-                    Нэр <small>(заавал биш)</small>
-                  </label>
-                  <input
+                <Field label="Нэр" control="checkout-name" optional>
+                  <Input
                     id="checkout-name"
                     type="text"
                     autocomplete="name"
@@ -191,10 +194,9 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
                       });
                     }}
                   />
-                </div>
+                </Field>
 
-                <div class="field">
-                  <span class="label">Төлбөр</span>
+                <Field label="Төлбөр">
                   <PayMethods
                     method={form.method}
                     transfer={props.config.khanAccountFull !== null}
@@ -204,9 +206,9 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
                       })
                     }
                   />
-                </div>
+                </Field>
 
-                <div class="paybar">
+                <div class="sticky bottom-0 z-12 -mx-4 bg-canvas px-4 pt-3 pb-safe shadow-bar">
                   <Show when={submitError()}>
                     {(message) => (
                       <p role="alert" class="mb-2 font-semibold text-danger">
@@ -214,13 +216,13 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
                       </p>
                     )}
                   </Show>
-                  <button type="submit" class="cloth" disabled={busy()}>
+                  <Button class="w-full" type="submit" disabled={busy()}>
                     {busy()
                       ? "Илгээж байна…"
                       : cart.ready()
                         ? `Төлбөр төлөх, ${money(summary().grandTotal)}`
                         : "Төлбөр төлөх"}
-                  </button>
+                  </Button>
                 </div>
               </div>
             </form>
@@ -238,7 +240,7 @@ export default function CheckoutPage() {
 
   return (
     <Errored fallback={() => <Problem />}>
-      <Loading fallback={<CatalogSkeleton />}>
+      <Loading fallback={<SewingLoader />}>
         <CheckoutContent config={payload().config} beforeCutoff={payload().beforeCutoff} />
       </Loading>
     </Errored>

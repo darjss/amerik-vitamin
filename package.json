@@ -25,6 +25,7 @@
   "devDependencies": {
     "@effect/tsgo": "catalog:",
     "@oxlint/plugins": "catalog:",
+    "@shadcn/lint": "catalog:",
     "eslint-plugin-solid": "catalog:",
     "fast-check": "catalog:",
     "knip": "catalog:",

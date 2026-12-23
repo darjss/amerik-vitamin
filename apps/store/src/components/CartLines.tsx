@@ -5,13 +5,14 @@ import { For, Show } from "solid-js";
 import { useCart } from "../lib/cart";
 import { bundleQuote } from "../lib/store-format";
 import { QuantityStepper } from "./QuantityStepper";
+import { PhotoPatch } from "../ui/Photo";
 import { StoreImage } from "./StoreImage";
 
 export function CartLines(props: { config?: StoreConfigView; onNavigate?: () => void }) {
   const cart = useCart();
 
   return (
-    <ul class="lines">
+    <ul class="divide-y-2 divide-dashed divide-line">
       <For each={cart.state.items} keyed={(item) => item.product.id}>
         {(item) => {
           const quote = () =>
@@ -26,21 +27,17 @@ export function CartLines(props: { config?: StoreConfigView; onNavigate?: () => 
               <a
                 href={`/p/${item().product.slug}`}
                 onClick={() => props.onNavigate?.()}
-                class="h-22 w-18 shrink-0"
+                class="shrink-0"
               >
-                <StoreImage
-                  src={item().product.image ?? undefined}
-                  alt=""
-                  width={120}
-                  eager
-                  class="mul h-full w-full object-contain"
-                />
+                <PhotoPatch frame="thumb" class="h-22 w-18">
+                  <StoreImage src={item().product.image ?? undefined} alt="" width={120} eager />
+                </PhotoPatch>
               </a>
               <div class="min-w-0 flex-1">
                 <a
                   href={`/p/${item().product.slug}`}
                   onClick={() => props.onNavigate?.()}
-                  class="line-clamp-2 text-[15px] font-semibold leading-snug"
+                  class="line-clamp-2 text-base font-semibold leading-snug"
                 >
                   {item().product.nameMn}
                 </a>
@@ -51,9 +48,9 @@ export function CartLines(props: { config?: StoreConfigView; onNavigate?: () => 
                     onChange={(quantity) => cart.setQuantity(item().product.id, quantity)}
                   />
                   <div class="text-right tabular-nums">
-                    <b class="text-[17px]">{money(quote()?.total ?? full())}</b>
+                    <b class="text-md">{money(quote()?.total ?? full())}</b>
                     <Show when={(quote()?.saved ?? 0) > 0}>
-                      <div class="text-[13px] text-ink-muted">
+                      <div class="text-xs text-ink-muted">
                         <s>{money(full())}</s> −{quote()?.discountPct}%
                       </div>
                     </Show>
@@ -78,7 +75,7 @@ export function CartTotals(props: {
   deliveryLabel?: string;
 }) {
   return (
-    <dl class="space-y-2 text-[15px] tabular-nums">
+    <dl class="space-y-2 text-base tabular-nums">
       <div class="flex justify-between">
         <dt>Бараа</dt>
         <dd>{money(props.totals.subtotal)}</dd>
@@ -93,7 +90,7 @@ export function CartTotals(props: {
         <dt>{props.deliveryLabel ?? "Хүргэлт"}</dt>
         <dd>{money(props.totals.deliveryFee)}</dd>
       </div>
-      <div class="flex justify-between border-t-2 border-dashed border-line pt-2 text-[19px] font-extrabold tracking-tight">
+      <div class="flex justify-between border-t-2 border-dashed border-line pt-2 text-lg font-black tracking-tight">
         <dt>Нийт</dt>
         <dd>{money(props.totals.grandTotal)}</dd>
       </div>

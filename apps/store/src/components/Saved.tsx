@@ -1,16 +1,16 @@
 import { money } from "@amerik/sdk/format";
-import { createMemo, For, onSettled, Show } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
+
 import { savedProducts } from "../frames/catalog-frame";
 import { useCart } from "../lib/cart";
+import { Button } from "../ui/Button";
+import { Dialog } from "../ui/Dialog";
+import { PhotoPatch } from "../ui/Photo";
 import { StoreImage } from "./StoreImage";
 
 export function Saved() {
   const cart = useCart();
-  let dialog!: HTMLDialogElement;
   const products = createMemo(() => savedProducts(cart.saved()));
-  onSettled(() => {
-    dialog.showModal();
-  });
 
   const download = () => {
     const canvas = document.createElement("canvas");
@@ -45,38 +45,44 @@ export function Saved() {
   };
 
   return (
-    <dialog
-      class="notebook"
-      ref={dialog}
-      onClose={() => cart.setListOpen(false)}
-      aria-label="Хадгалсан бараа"
-    >
-      <button class="close" type="button" aria-label="Хаах" onClick={() => dialog.close()}>
-        ×
-      </button>
-      <h2>Хадгалсан бараа</h2>
-      <For each={products()} fallback={<p>Барааны зүрхэн дээр дарвал энд хадгалагдана.</p>}>
-        {(item) => (
-          <div class="saved-row">
-            <a href={`/p/${item.slug}`} onClick={() => dialog.close()}>
-              <StoreImage src={item.image ?? undefined} width={90} alt="" class="w-14" />
-              <span>
-                {item.nameMn}
-                <br />
-                <b>{money(item.price)}</b>
-              </span>
-            </a>
-            <button type="button" aria-label="Хасах" onClick={() => cart.toggleSaved(item.slug)}>
-              ×
-            </button>
-          </div>
-        )}
-      </For>
-      <Show when={products().length}>
-        <button type="button" class="cloth mt-6 w-full" onClick={download}>
-          Жагсаалтаа зургаар татах
-        </button>
-      </Show>
-    </dialog>
+    <Dialog side="middle" title="Хадгалсан бараа" onClose={() => cart.setListOpen(false)}>
+      {(close) => (
+        <>
+          <For each={products()} fallback={<p>Барааны зүрхэн дээр дарвал энд хадгалагдана.</p>}>
+            {(item) => (
+              <div class="flex items-center border-b-2 border-dashed border-line">
+                <a
+                  href={`/p/${item.slug}`}
+                  class="flex flex-1 items-center gap-3 py-2.5 text-base"
+                  onClick={close}
+                >
+                  <PhotoPatch frame="thumb" class="size-16 shrink-0">
+                    <StoreImage src={item.image ?? undefined} width={90} alt="" />
+                  </PhotoPatch>
+                  <span>
+                    {item.nameMn}
+                    <br />
+                    <b>{money(item.price)}</b>
+                  </span>
+                </a>
+                <button
+                  type="button"
+                  aria-label="Хасах"
+                  class="size-11 flex-none text-2xl"
+                  onClick={() => cart.toggleSaved(item.slug)}
+                >
+                  ×
+                </button>
+              </div>
+            )}
+          </For>
+          <Show when={products().length}>
+            <Button class="mt-6 w-full" onClick={download}>
+              Жагсаалтаа зургаар татах
+            </Button>
+          </Show>
+        </>
+      )}
+    </Dialog>
   );
 }

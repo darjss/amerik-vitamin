@@ -8,7 +8,10 @@ import { parseCartProductSeedJson, useCart } from "../lib/cart";
 import { sewAndHop } from "../lib/quick-add";
 import { CartBar } from "./CartBar";
 import { Header } from "./Header";
-import { CatalogSkeleton, Problem } from "./Problem";
+import { Button } from "../ui/Button";
+import { ShelfLoader } from "../ui/Loader";
+import { Problem } from "./Problem";
+import { SEARCH_INPUT, SearchBox } from "./SearchForm";
 
 const DeferredCartDrawer = lazy(() =>
   import("./CartDrawer").then((mod) => ({ default: mod.CartDrawer })),
@@ -64,13 +67,18 @@ export function SaveButton(props: { slug: string }) {
 
   return (
     <button
-      class="heart"
+      class="grid size-11 flex-none place-items-center transition-transform duration-300 ease-spring hover:scale-110 aria-pressed:-rotate-12 aria-pressed:scale-115 aria-pressed:text-thread"
       type="button"
       aria-label="Хадгалах"
       aria-pressed={saved() ? "true" : "false"}
       onClick={() => cart.toggleSaved(props.slug)}
     >
-      <svg viewBox="0 0 24 24" aria-hidden="true">
+      <svg
+        viewBox="0 0 24 24"
+        aria-hidden="true"
+        class="w-6 stroke-current stroke-2"
+        fill={saved() ? "currentColor" : "none"}
+      >
         <path d="M12 21C9 18 2 14 2 8a5.2 5.2 0 0 1 10-2 5.2 5.2 0 0 1 10 2c0 6-7 10-10 13Z" />
       </svg>
     </button>
@@ -93,13 +101,13 @@ function SearchResultsFrame(props: {
 
   return (
     <Errored fallback={() => <Problem message="Хайлт ачаалж чадсангүй." />}>
-      <Loading fallback={<CatalogSkeleton />}>
+      <Loading fallback={<ShelfLoader />}>
         <Results
           save={(slot) => <SaveButton slug={slot.slug} />}
           clearSearch={() => (
-            <button type="button" onClick={() => props.onClear()} class="inkbtn mt-4">
+            <Button tone="ink" class="mt-4" onClick={() => props.onClear()}>
               Хайлт цэвэрлэх
-            </button>
+            </Button>
           )}
         />
       </Loading>
@@ -132,29 +140,32 @@ export function CatalogFrameView(props: { activeCategorySlug?: string; activeBra
       }}
     >
       <Errored fallback={() => <Problem />}>
-        <Loading fallback={<CatalogSkeleton />}>
+        <Loading fallback={<ShelfLoader />}>
           <Frame
             header={() => <Header />}
             save={(slot) => <SaveButton slug={slot.slug} />}
             help={() => (
-              <button type="button" class="cloth w-full" onClick={() => cart.setHelpOpen(true)}>
+              <Button class="w-full" onClick={() => cart.setHelpOpen(true)}>
                 Сонгоход тусална уу
-              </button>
+              </Button>
             )}
             search={() => (
-              <div class="search max-w-xl">
-                <label for="store-search" class="sr-only">
-                  Бараа хайх
-                </label>
-                <input
-                  id="store-search"
-                  type="search"
-                  value={query()}
-                  onInput={(event) => {
-                    setQuery(event.currentTarget.value);
-                  }}
-                  placeholder="Нэр, брэнд, хэмжээ"
-                />
+              <div class="max-w-xl">
+                <SearchBox>
+                  <label for="store-search" class="sr-only">
+                    Бараа хайх
+                  </label>
+                  <input
+                    id="store-search"
+                    type="search"
+                    class={SEARCH_INPUT}
+                    value={query()}
+                    onInput={(event) => {
+                      setQuery(event.currentTarget.value);
+                    }}
+                    placeholder="Нэр, брэнд, хэмжээ"
+                  />
+                </SearchBox>
               </div>
             )}
             results={() => (

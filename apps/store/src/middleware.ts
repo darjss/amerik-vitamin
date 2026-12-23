@@ -4,7 +4,7 @@ import { IMAGE_HOST } from "@amerik/sdk/format";
 import type { RequestEvent } from "@solidjs/web";
 import { createAPIHandler } from "filesystem-routing/api";
 
-import { PUBLIC_INFO_PATHS, REDIRECT_CACHE_CONTROL } from "./lib/seo";
+import { HERO_ART, PUBLIC_INFO_PATHS, REDIRECT_CACHE_CONTROL } from "./lib/seo";
 
 const api = createAPIHandler(routes);
 
@@ -22,7 +22,10 @@ const EARLY_HINTS_LINKS = [
   `</fonts/onest-mn-tugrik.woff2>; rel=preload; as=font; type="font/woff2"; crossorigin`,
 ] as const;
 
-const HOME_HERO_LINK = `</sewn/quilt.avif>; rel=preload; as=image; type="image/avif"; fetchpriority=high`;
+const HOME_HERO_LINKS = HERO_ART.map(
+  (art) =>
+    `<${art.href}>; rel=preload; as=image; type="image/avif"; media="${art.media}"; fetchpriority=high`,
+);
 
 const PAGE_SEARCH_RE = /^\?page=[1-9]\d{0,2}$/u;
 
@@ -112,7 +115,9 @@ const applyHeaders = async (request: Request, response: Response, durationMs: nu
     : undefined;
 
   const _heroHinted =
-    isCatalogHtml && url.pathname === "/" ? headers.append("Link", HOME_HERO_LINK) : undefined;
+    isCatalogHtml && url.pathname === "/"
+      ? HOME_HERO_LINKS.forEach((link) => headers.append("Link", link))
+      : undefined;
 
   const _cacheApplied = shouldNoStore
     ? headers.set("Cache-Control", "private, no-store")

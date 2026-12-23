@@ -2,6 +2,9 @@ import { money } from "@amerik/sdk/format";
 import { createSignal, For, onSettled, Show } from "solid-js";
 
 import { copyTextWithFallback } from "../lib/clipboard";
+import { Button } from "../ui/Button";
+import { Patch } from "../ui/Patch";
+import { Heading } from "../ui/Text";
 
 export function PayTransferSection(props: {
   account: string;
@@ -61,45 +64,45 @@ export function PayTransferSection(props: {
     );
 
   return (
-    <section class="patch p-5">
-      <h2 class="flex items-center gap-3 text-[19px] font-extrabold tracking-tight">
-        <img src="/banks/khaan.webp" alt="" width={36} height={36} class="rounded-lg" />
-        Энэ данс руу шилжүүлнэ үү
-      </h2>
+    <Patch>
+      <div class="flex items-center gap-3">
+        <img src="/banks/khaan.webp" alt="" width={36} height={36} class="rounded-cloth" />
+        <Heading size="section">Энэ данс руу шилжүүлнэ үү</Heading>
+      </div>
       <For each={rows()} keyed={(row) => row.field}>
         {(row) => (
-          <div class="copyrow">
+          <div class="flex items-center justify-between gap-3 border-b-2 border-dashed border-line py-3">
             <div class="min-w-0">
-              <small>{row().label}</small>
-              <b data-testid={row().testId}>{row().shown}</b>
+              <small class="block text-sm text-ink-muted">{row().label}</small>
+              <b
+                data-testid={row().testId}
+                class="text-xl leading-tight font-black tracking-tight wrap-anywhere tabular-nums"
+              >
+                {row().shown}
+              </b>
               <Show when={row().field === "account" && props.accountName}>
-                {(name) => <small class="mt-0.5">{name()}</small>}
+                {(name) => <small class="mt-0.5 block text-sm text-ink-muted">{name()}</small>}
               </Show>
             </div>
-            <button
-              type="button"
+            <Button
+              tone={copied() === row().field ? "sky" : "butter"}
               data-copy={row().field}
               data-done={copied() === row().field ? "" : undefined}
               onClick={() => void copy(row().field, row().value)}
             >
               {copied() === row().field ? "Хууллаа" : "Хуулах"}
-            </button>
+            </Button>
           </div>
         )}
       </For>
-      <button
-        type="button"
-        class="cloth mt-5 w-full"
-        data-copy="all"
-        onClick={() => void copyAll()}
-      >
+      <Button class="mt-5 w-full" data-copy="all" onClick={() => void copyAll()}>
         {copied() === "all" ? "Бүгдийг хууллаа" : "Бүгдийг хуулах"}
-      </button>
-      <p role="status" class="mt-3 text-[15px]">
+      </Button>
+      <p role="status" class="mt-3 text-base">
         {failed()
           ? "Хуулж чадсангүй. Дугаар дээр удаан дарж хуулна уу."
           : "Гүйлгээний утгыг заавал бичээрэй. Мөнгө орсны дараа энэ хуудас өөрөө шинэчлэгдэнэ."}
       </p>
-    </section>
+    </Patch>
   );
 }

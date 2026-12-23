@@ -1,0 +1,264 @@
+@utility weave {
+  background-image: image-set(
+    url("/sewn/weave.avif") type("image/avif"),
+    url("/sewn/weave.webp") type("image/webp")
+  );
+  background-size: 140px;
+}
+
+@utility pb-safe {
+  padding-bottom: calc(14px + env(safe-area-inset-bottom));
+}
+
+@utility gingham {
+  background:
+    linear-gradient(#5fa8dc66 50%, #0000 0) 0 0/40px 40px,
+    linear-gradient(90deg, #5fa8dc66 50%, #0000 0) 0 0/40px 40px,
+    #fff6df;
+}
+
+@utility stitched {
+  outline-width: 2px;
+  outline-style: dashed;
+  outline-offset: -6px;
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility icon-line {
+  & svg {
+    width: 26px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+@utility torn {
+  position: relative;
+  &:before {
+    content: "";
+    position: absolute;
+    inset: -18px 0 auto;
+    height: 20px;
+    mask: url("../assets/print/rip.png") repeat-x center/640px 20px luminance;
+    background: var(--color-canvas);
+    z-index: 4;
+    pointer-events: none;
+  }
+}
+
+@utility blossom {
+  display: block;
+  background: image-set(
+      url("/sewn/blossoms.avif") type("image/avif"),
+      url("/sewn/blossoms.webp") type("image/webp")
+    )
+    calc(var(--blossom) * 100% / 7) 0/800% 100%;
+  filter: drop-shadow(0 2px 1px #5a2d0055);
+}
+
+@utility signoff {
+  content-visibility: auto;
+  background: linear-gradient(#fdf1d600, #ffe6bd 90px, #ffc48f 250px);
+}
+
+@utility meadow {
+  background: image-set(
+      url("/sewn/meadow.avif") type("image/avif"),
+      url("/sewn/meadow.webp") type("image/webp")
+    )
+    50% 0 / auto 172px repeat-x;
+}
+
+@utility hero-sun {
+  &:active img {
+    transform: scale(1.1, 0.8);
+  }
+  &.jump img {
+    animation: jump 0.8s var(--ease-out);
+  }
+}
+
+@keyframes jump {
+  0% {
+    transform: scale(1.1, 0.8);
+  }
+  40% {
+    transform: scale(0.94, 1.08) translateY(-46px) rotate(10deg);
+  }
+  75% {
+    transform: scale(1.08, 0.9) translateY(4px);
+  }
+}
+
+@utility snipped {
+  clip-path: polygon(
+    2% 3%,
+    34% 0,
+    68% 3%,
+    98% 0,
+    100% 38%,
+    98% 70%,
+    99% 98%,
+    62% 100%,
+    30% 98%,
+    1% 99%,
+    2% 60%,
+    0 30%
+  );
+}
+
+@utility sew-button {
+  position: relative;
+  width: 50px;
+  height: 50px;
+  flex: none;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1;
+  background: url("/sewn/plain1.webp") center/100% 100% no-repeat;
+  filter: drop-shadow(0 3px 2px #5a2d0066);
+  transition: transform 0.2s var(--ease-spring);
+  &:hover {
+    transform: rotate(-14deg) scale(1.08);
+  }
+  &:active {
+    transform: translateY(3px) scale(0.94);
+  }
+  &:before,
+  &:after {
+    content: "";
+    position: absolute;
+    left: 27%;
+    top: 46%;
+    width: 46%;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--color-thread);
+    rotate: 45deg;
+    scale: 0 1;
+    transform-origin: 0 50%;
+  }
+  &:after {
+    rotate: -45deg;
+  }
+  &.sewn {
+    color: #0000;
+    background-image: url("/sewn/btn1.webp");
+  }
+  &.sewn:before,
+  &.sewn:after {
+    scale: 1;
+    transform-origin: 50%;
+    transition: scale 0.16s linear;
+  }
+  &.sewn:after {
+    transition-delay: 0.17s;
+  }
+}
+
+.hop {
+  position: fixed;
+  z-index: 70;
+  pointer-events: none;
+  object-fit: contain;
+  border-radius: 12px;
+}
+
+@utility basting {
+  background: linear-gradient(90deg, var(--color-thread) 62%, #0000 0) 0 50%/18px 4px repeat-x;
+  animation: basting 2.2s var(--ease-out) infinite;
+}
+
+@keyframes basting {
+  0% {
+    clip-path: inset(0 100% 0 0);
+  }
+  60%,
+  85% {
+    clip-path: inset(0);
+  }
+  100% {
+    clip-path: inset(0 0 0 100%);
+  }
+}
+
+@utility swatch {
+  & rect {
+    x: 9px;
+    y: 9px;
+    width: calc(100% - 18px);
+    height: calc(100% - 18px);
+    rx: 6px;
+    fill: none;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-dasharray: 1.6 1.7;
+  }
+  & .swatch-hole {
+    stroke: #271e1424;
+  }
+  & .swatch-thread {
+    stroke: var(--color-thread);
+    animation: sew 2.6s linear var(--late, 0ms) infinite both;
+  }
+}
+
+@property --sewn {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 0%;
+}
+
+.swatch-thread {
+  mask: conic-gradient(from -45deg, #000 var(--sewn), #0000 0);
+}
+
+.swatch-needle {
+  position: absolute;
+  z-index: 3;
+  width: 12%;
+  min-width: 26px;
+  height: 5px;
+  border-radius: 1px 5px 5px 1px;
+  background: linear-gradient(#f4f1ea, #9b938a);
+  box-shadow: 0 2px 2px #5a2d0055;
+  offset-path: inset(9px round 6px);
+  offset-anchor: 0 50%;
+  offset-rotate: auto 190deg;
+  animation: needle 2.6s linear var(--late, 0ms) infinite both;
+}
+
+@keyframes sew {
+  0% {
+    --sewn: 0%;
+  }
+  60%,
+  100% {
+    --sewn: 100%;
+  }
+}
+
+@keyframes needle {
+  0% {
+    offset-distance: 0%;
+    opacity: 1;
+  }
+  60% {
+    offset-distance: 100%;
+    opacity: 1;
+  }
+  66%,
+  100% {
+    offset-distance: 100%;
+    opacity: 0;
+  }
+}

@@ -10,21 +10,57 @@ import { inCollection, potencyNumber } from "../lib/collections";
 import { KIND_LINKS } from "../lib/navigation";
 import { countText, formatCutoffTime, supply } from "../lib/store-format";
 import { StaticBottleImage } from "./frame-helpers";
+import { TextLink } from "../ui/Button";
+import { scrap } from "../ui/Form";
+import { PhotoPatch } from "../ui/Photo";
+import { Heading } from "../ui/Text";
+
+const SIDE_BOTTLE =
+  "h-[clamp(170px,46vw,230px)] w-auto drop-shadow-cut transition-transform duration-300 ease-spring hover:-translate-y-4 hover:rotate-3 md:h-[clamp(230px,20vw,330px)]";
 
 export function HomeHero() {
   return (
-    <section class="hero" aria-label="Amerik Vitamin">
-      <Art name="quilt" width={780} height={1170} class="quilt" priority />
-      <h1>
-        <Art name="patch" width={520} height={296} alt="Amerik Vitamin" eager />
+    <section
+      class="relative h-[clamp(480px,128vw,600px)] overflow-clip bg-sky md:h-[clamp(520px,42vw,720px)]"
+      aria-label="Amerik Vitamin"
+    >
+      <Art
+        name="meadow-tall"
+        wide="meadow-wide"
+        width={900}
+        height={1350}
+        class="absolute inset-0 size-full object-cover object-bottom"
+        priority
+      />
+      <h1 class="absolute inset-x-0 top-4.5 z-3 md:top-8">
+        <Art
+          name="patch"
+          width={520}
+          height={296}
+          alt="Amerik Vitamin"
+          eager
+          class="mx-auto h-auto w-[min(74vw,400px)] -rotate-2 drop-shadow-cut"
+        />
       </h1>
-      <button type="button" class="hero-sun" data-jump="" aria-label="Нар">
+      <button
+        type="button"
+        class="hero-sun absolute top-[32%] right-[max(3%,calc(50%-360px))] z-2 w-28 animate-bob md:top-[16%] md:w-40"
+        data-jump=""
+        aria-label="Нар"
+      >
         <Art name="s1" width={230} height={231} eager />
       </button>
-      <div class="stand">
-        <Art folder="print" name="glycinate" width={251} height={470} eager />
-        <Art folder="print" name="d3" width={275} height={490} eager />
-        <Art folder="print" name="fish" width={290} height={490} eager />
+      <div class="absolute inset-x-0 bottom-8.5 z-2 flex items-end justify-center">
+        <Art folder="print" name="glycinate" width={251} height={470} eager class={SIDE_BOTTLE} />
+        <Art
+          folder="print"
+          name="d3"
+          width={275}
+          height={490}
+          eager
+          class="-mx-2 h-[clamp(200px,56vw,280px)] w-auto drop-shadow-cut transition-transform duration-300 ease-spring hover:-translate-y-4 md:mx-2 md:h-[clamp(280px,24vw,400px)]"
+        />
+        <Art folder="print" name="fish" width={290} height={490} eager class={SIDE_BOTTLE} />
       </div>
     </section>
   );
@@ -32,25 +68,37 @@ export function HomeHero() {
 
 export function HomeKinds(props: { help: JSX.Element }) {
   return (
-    <section class="torn shell pt-6">
-      <h2 class="big">Юу авах вэ?</h2>
-      <div class="mt-5 grid gap-5 lg:grid-cols-[1fr_620px] lg:items-center lg:gap-10">
-        <div class="space-y-4">
-          <SearchForm field="home-search" />
-          {props.help}
+    <div class="torn">
+      <div class="mx-auto max-w-shell px-4 pt-6">
+        <Heading size="display">Юу авах вэ?</Heading>
+        <div class="mt-5 grid gap-5 lg:grid-cols-[1fr_620px] lg:items-center lg:gap-10">
+          <div class="space-y-4">
+            <div class="md:hidden">
+              <SearchForm field="home-search" />
+            </div>
+            {props.help}
+          </div>
+          <nav class="grid grid-cols-5 gap-1" aria-label="Түгээмэл ангилал">
+            <For each={KIND_LINKS} keyed={false}>
+              {(kind) => (
+                <a
+                  href={kind().href}
+                  class="group flex flex-col items-center gap-1.5 py-1.5 text-center text-xs leading-tight font-bold md:text-base"
+                >
+                  <Art
+                    name={kind().art}
+                    width={kind().width}
+                    height={kind().height}
+                    class="h-14 w-full object-contain drop-shadow-cut transition-transform duration-300 ease-spring group-hover:scale-115 group-hover:-rotate-12 md:h-20"
+                  />
+                  {kind().label}
+                </a>
+              )}
+            </For>
+          </nav>
         </div>
-        <nav class="kinds" aria-label="Түгээмэл ангилал">
-          <For each={KIND_LINKS} keyed={false}>
-            {(kind) => (
-              <a href={kind().href}>
-                <Art name={kind().art} width={kind().width} height={kind().height} />
-                {kind().label}
-              </a>
-            )}
-          </For>
-        </nav>
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -67,8 +115,8 @@ function BandText(props: { total: number; hidden?: boolean }) {
 
 export function HomeBand(props: { total: number }) {
   return (
-    <div class="band">
-      <p>
+    <div class="band weave relative z-6 -mx-2 mt-13 -rotate-1 overflow-clip border-y-2 border-dashed border-accent bg-orange py-3 shadow-lift">
+      <p class="flex w-max gap-9 text-xl font-black tracking-tighter">
         <BandText total={props.total} />
         <BandText total={props.total} hidden />
         <BandText total={props.total} hidden />
@@ -81,35 +129,39 @@ function RackBottle(props: { product: StoreProductCard }) {
   const amounts = () => supply(props.product);
 
   return (
-    <li data-hop="">
+    <li data-hop="" class="group relative w-(--w) flex-none snap-center px-2.5 pb-4.5">
       <a href={`/p/${props.product.slug}`}>
-        <span class="iu">
+        <span class="flex items-baseline gap-1 text-4xl leading-none font-black tracking-tighter text-accent">
           {(props.product.potency ?? "").split(" ")[0]}
-          <small>IU</small>
+          <small class="text-lg tracking-normal">IU</small>
         </span>
-        <span class="shot">
-          <StaticBottleImage
-            src={props.product.images[0]}
-            alt={props.product.nameMn}
-            width={240}
-            class="mul"
-          />
+        <span class="mt-2 mb-7.5 block h-54">
+          <PhotoPatch
+            frame="polaroid"
+            class="h-full group-odd:-rotate-1 group-even:rotate-1 group-hover:-translate-y-3"
+          >
+            <StaticBottleImage
+              src={props.product.images[0]}
+              alt={props.product.nameMn}
+              width={240}
+            />
+          </PhotoPatch>
         </span>
-        <dl>
+        <dl class="min-h-28 text-sm leading-snug">
           <dt class="font-bold">{props.product.brandName}</dt>
           <dd>
             {countText(props.product)}
             <Show when={amounts().days}>{(days) => <>, {days()} хоног</>}</Show>
           </dd>
           <dd>
-            <b>{money(props.product.price)}</b>
+            <b class="text-lg font-black tracking-tight">{money(props.product.price)}</b>
           </dd>
           <Show when={amounts().perDay}>{(perDay) => <dd>Өдөрт {money(perDay())}</dd>}</Show>
         </dl>
       </a>
       <button
         type="button"
-        class="plus"
+        class="sew-button absolute! right-3.5 bottom-5.5"
         data-cart-seed={JSON.stringify(toCartProductSeed(props.product))}
         aria-label={`Сагсанд нэмэх: ${props.product.nameMn}`}
       >
@@ -134,15 +186,17 @@ export function HomeLineup(props: { products: ReadonlyArray<StoreProductCard> })
   return (
     <Show when={bottles().length > 2}>
       <section class="pin lineup mt-14" style={{ "--n": String(bottles().length) }}>
-        <div class="stage">
-          <div class="stage-copy">
-            <h2 class="big">Аль Д3-ыг авах вэ?</h2>
-            <p>Нэг удаагийн хэмжээнд орсон IU, ширхэг, үнээр нь эгнүүлэв.</p>
-            <a class="stitch mt-2 inline-block" href="/c/vitamin-d">
+        <div class="stage weave bg-peach">
+          <div class="relative z-9 mx-auto max-w-270 px-5 pt-6.5">
+            <Heading size="display">Аль Д3-ыг авах вэ?</Heading>
+            <p class="mt-2 max-w-[34ch] text-md font-medium">
+              Нэг удаагийн хэмжээнд орсон IU, ширхэг, үнээр нь эгнүүлэв.
+            </p>
+            <TextLink class="mt-2 inline-block" href="/c/vitamin-d">
               Бүх Д3-ыг харах
-            </a>
+            </TextLink>
           </div>
-          <ul class="rack moves no-scrollbar">
+          <ul class="rack moves no-scrollbar absolute bottom-0 left-0 flex max-w-full snap-x snap-proximity overflow-x-auto px-5">
             <For each={bottles()} keyed={(product) => product.id}>
               {(product) => <RackBottle product={product()} />}
             </For>
@@ -153,10 +207,12 @@ export function HomeLineup(props: { products: ReadonlyArray<StoreProductCard> })
   );
 }
 
+const SAY = "mt-2 max-w-[26ch] text-md font-medium";
+
 export function HomeJourney() {
   return (
     <section class="pin journey" aria-label="Бараа яаж ирдэг вэ">
-      <div class="stage">
+      <div class="stage weave bg-sky">
         <div class="dusk moves" />
         <div class="town moves">
           <Art name="ub" width={1000} height={400} />
@@ -189,25 +245,29 @@ export function HomeJourney() {
         <div class="lowered moves">
           <Art name="bagshut" width={320} height={257} />
         </div>
-        <div class="route" aria-hidden="true">
+        <div class="route flex items-center gap-2.5 font-black" aria-hidden="true">
           <span>АНУ</span>
-          <svg viewBox="0 0 100 20" preserveAspectRatio="none">
+          <svg
+            class="h-6.5 flex-1 overflow-visible"
+            viewBox="0 0 100 20"
+            preserveAspectRatio="none"
+          >
             <path d="M0 16Q50-8 100 16" />
             <path class="moves" d="M0 16Q50-8 100 16" />
           </svg>
           <span>УБ</span>
         </div>
         <div class="say say1 moves">
-          <h2 class="big">Америкаас авна.</h2>
-          <p>Брэндийн савлагаагаар нь авдаг.</p>
+          <Heading size="display">Америкаас авна.</Heading>
+          <p class={SAY}>Брэндийн савлагаагаар нь авдаг.</p>
         </div>
         <div class="say say2 moves">
-          <h2 class="big">Монгол руу ирнэ.</h2>
-          <p>Манай агуулахад буусны дараа сайтад гарна.</p>
+          <Heading size="display">Монгол руу ирнэ.</Heading>
+          <p class={SAY}>Манай агуулахад буусны дараа сайтад гарна.</p>
         </div>
         <div class="say say3 moves">
-          <h2 class="big">Таны гарт очно.</h2>
-          <p>Улаанбаатарт хүргэнэ. Орон нутаг руу унаанд өгнө.</p>
+          <Heading size="display">Таны гарт очно.</Heading>
+          <p class={SAY}>Улаанбаатарт хүргэнэ. Орон нутаг руу унаанд өгнө.</p>
         </div>
       </div>
     </section>
@@ -240,21 +300,43 @@ const PAIRS = [
 
 export function HomePairs() {
   return (
-    <section class="pairs">
-      <div class="shell">
-        <h2 class="big">Хоёрын нэг</h2>
+    <section class="gingham pt-11 pb-14">
+      <div class="mx-auto max-w-shell px-4">
+        <Heading size="display">Хоёрын нэг</Heading>
       </div>
-      <div class="pairs-row no-scrollbar">
+      <div class="no-scrollbar flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 py-4.5 md:justify-center">
         <For each={PAIRS} keyed={false}>
-          {(pair) => (
-            <a class="pair-card" href={pair().href}>
-              <div>
-                <Art folder="print" name={pair().a} width={290} height={490} />
-                <Art folder="print" name={pair().b} width={290} height={490} />
+          {(pair, index) => (
+            <a
+              class={[
+                "group weave w-[min(84vw,390px)] flex-none snap-start px-5.5 pt-5 pb-6 shadow-lift transition-transform duration-300 ease-spring hover:-rotate-1",
+                scrap(index + 1),
+              ]}
+              href={pair().href}
+            >
+              <div class="flex h-55 items-end justify-center">
+                <Art
+                  folder="print"
+                  name={pair().a}
+                  width={290}
+                  height={490}
+                  class="h-51 w-auto max-w-37 -rotate-5 object-contain drop-shadow-cut transition-transform duration-300 ease-spring group-hover:-translate-x-2 group-hover:-rotate-12"
+                />
+                <Art
+                  folder="print"
+                  name={pair().b}
+                  width={290}
+                  height={490}
+                  class="h-51 w-auto max-w-37 rotate-6 object-contain drop-shadow-cut transition-transform duration-300 ease-spring group-hover:translate-x-2 group-hover:rotate-12"
+                />
               </div>
-              <h3 class="mid mt-4">{pair().title}</h3>
-              <p class="mt-2 text-[16px]">{pair().text}</p>
-              <span class="stitch mt-3 inline-block">Харьцуулах</span>
+              <Heading as="h3" class="mt-4">
+                {pair().title}
+              </Heading>
+              <p class="mt-2 text-md">{pair().text}</p>
+              <span class="mt-3 inline-block font-bold text-accent underline decoration-dashed decoration-2 underline-offset-4">
+                Харьцуулах
+              </span>
             </a>
           )}
         </For>
@@ -263,39 +345,53 @@ export function HomePairs() {
   );
 }
 
+function Question(props: { index: number; title: string; children: JSX.Element }) {
+  return (
+    <details
+      class={[
+        "group weave stitched mt-3 rounded-cloth shadow-lift outline-ink/25",
+        scrap(props.index),
+      ]}
+    >
+      <summary class="flex min-h-15 list-none items-center justify-between gap-3 px-4.5 py-2 text-md font-bold tracking-tight">
+        {props.title}
+        <span
+          aria-hidden="true"
+          class="text-3xl leading-none text-accent transition-transform duration-300 ease-spring group-open:rotate-45"
+        >
+          +
+        </span>
+      </summary>
+      <p class="px-4.5 pb-4.5 text-md leading-normal">{props.children}</p>
+    </details>
+  );
+}
+
 export function HomeQuestions(props: { config: StoreCatalog["storeConfig"] }) {
   const cutoff = () => formatCutoffTime(props.config);
 
   return (
-    <section class="shell mt-14 max-w-3xl">
-      <h2 class="big mb-5">Хүргэлт, төлбөр</h2>
-      <details class="ask">
-        <summary>Хэзээ хүргэх вэ?</summary>
-        <p>
-          {cutoff()}-аас өмнө төлбөл өнөөдөр, дараа нь төлбөл маргааш хүргэлтэд гарна. Хүргэлт{" "}
-          {money(props.config.deliveryFee)}.
-        </p>
-      </details>
-      <details class="ask">
-        <summary>Орон нутаг руу явуулах уу?</summary>
-        <p>
-          Явуулна. Замын унаанд өгч, жолоочийн дугаарыг SMS-ээр илгээнэ. Унааны зардлыг та төлнө.
-        </p>
-      </details>
-      <details class="ask">
-        <summary>Яаж төлөх вэ?</summary>
-        <p>Хаан банкны данс руу шилжүүлэх эсвэл QPay-ээр төлнө. Төлбөр орсны дараа хүргэнэ.</p>
-      </details>
-      <details class="ask">
-        <summary>Олныг авбал хямдрах уу?</summary>
-        <p>
-          Нэг барааг 2 ширхэг авбал {props.config.bundle2DiscountPct}%, 3-аас дээш авбал{" "}
-          {props.config.bundle3DiscountPct}% хямдарна.
-        </p>
-      </details>
-      <a class="stitch mt-5 inline-block" href="/faq">
+    <section class="mx-auto mt-14 max-w-3xl px-4">
+      <Heading size="display" class="mb-5">
+        Хүргэлт, төлбөр
+      </Heading>
+      <Question index={0} title="Хэзээ хүргэх вэ?">
+        {cutoff()}-аас өмнө төлбөл өнөөдөр, дараа нь төлбөл маргааш хүргэлтэд гарна. Хүргэлт{" "}
+        {money(props.config.deliveryFee)}.
+      </Question>
+      <Question index={1} title="Орон нутаг руу явуулах уу?">
+        Явуулна. Замын унаанд өгч, жолоочийн дугаарыг SMS-ээр илгээнэ. Унааны зардлыг та төлнө.
+      </Question>
+      <Question index={2} title="Яаж төлөх вэ?">
+        Хаан банкны данс руу шилжүүлэх эсвэл QPay-ээр төлнө. Төлбөр орсны дараа хүргэнэ.
+      </Question>
+      <Question index={3} title="Олныг авбал хямдрах уу?">
+        Нэг барааг 2 ширхэг авбал {props.config.bundle2DiscountPct}%, 3-аас дээш авбал{" "}
+        {props.config.bundle3DiscountPct}% хямдарна.
+      </Question>
+      <TextLink class="mt-5 inline-block" href="/faq">
         Бусад асуулт
-      </a>
+      </TextLink>
     </section>
   );
 }

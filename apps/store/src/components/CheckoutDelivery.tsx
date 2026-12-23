@@ -1,41 +1,9 @@
 import { money } from "@amerik/sdk/format";
-import type { JSX } from "@solidjs/web";
 import { For, Show } from "solid-js";
 
 import type { CheckoutErrors, CheckoutForm } from "../lib/checkout-form";
 import { AIMAGS, UB_DISTRICTS } from "../lib/mongolia";
-
-function Chip(props: {
-  anchor?: string;
-  checked: boolean;
-  onSelect: () => void;
-  children: JSX.Element;
-}) {
-  return (
-    <button
-      id={props.anchor}
-      type="button"
-      role="radio"
-      class="chip"
-      aria-checked={props.checked ? "true" : "false"}
-      onClick={() => props.onSelect()}
-    >
-      {props.children}
-    </button>
-  );
-}
-
-export function FieldError(props: { anchor: string; message: string | undefined }) {
-  return (
-    <Show when={props.message}>
-      {(message) => (
-        <p id={props.anchor} role="alert">
-          {message()}
-        </p>
-      )}
-    </Show>
-  );
-}
+import { Chip, Field, Select, TextArea } from "../ui/Form";
 
 export function CheckoutDelivery(props: {
   form: CheckoutForm;
@@ -51,12 +19,10 @@ export function CheckoutDelivery(props: {
 
   return (
     <>
-      <div class="field">
-        <span class="label" id="fulfillment-label">
-          Яаж авах вэ?
-        </span>
-        <div class="halves" role="radiogroup" aria-labelledby="fulfillment-label">
+      <Field label="Яаж авах вэ?" labelAnchor="fulfillment-label" hint={props.eta}>
+        <div class="grid grid-cols-2 gap-2.5" role="radiogroup" aria-labelledby="fulfillment-label">
           <Chip
+            kind="half"
             checked={props.form.fulfillment === "courier"}
             onSelect={() =>
               props.update((draft) => {
@@ -65,9 +31,10 @@ export function CheckoutDelivery(props: {
             }
           >
             Хүргүүлэх
-            <small>{money(props.deliveryFee)}</small>
+            <small class="block font-medium">{money(props.deliveryFee)}</small>
           </Chip>
           <Chip
+            kind="half"
             checked={props.form.fulfillment === "pickup"}
             onSelect={() =>
               props.update((draft) => {
@@ -76,19 +43,16 @@ export function CheckoutDelivery(props: {
             }
           >
             Очиж авах
-            <small>Үнэгүй</small>
+            <small class="block font-medium">Үнэгүй</small>
           </Chip>
         </div>
-        <p>{props.eta}</p>
-      </div>
+      </Field>
 
       <Show when={props.form.fulfillment === "courier"}>
-        <div class="field">
-          <span class="label" id="region-label">
-            Хаана хүргэх вэ?
-          </span>
-          <div class="halves" role="radiogroup" aria-labelledby="region-label">
+        <Field label="Хаана хүргэх вэ?" labelAnchor="region-label">
+          <div class="grid grid-cols-2 gap-2.5" role="radiogroup" aria-labelledby="region-label">
             <Chip
+              kind="half"
               checked={props.form.region === "ub"}
               onSelect={() =>
                 props.update((draft) => {
@@ -99,6 +63,7 @@ export function CheckoutDelivery(props: {
               Улаанбаатар
             </Chip>
             <Chip
+              kind="half"
               checked={props.form.region === "aimag"}
               onSelect={() =>
                 props.update((draft) => {
@@ -109,15 +74,14 @@ export function CheckoutDelivery(props: {
               Орон нутаг
             </Chip>
           </div>
-        </div>
+        </Field>
 
         <Show
           when={props.form.region === "ub"}
           fallback={
             <>
-              <div class="field">
-                <label for="checkout-aimag">Аймаг</label>
-                <select
+              <Field label="Аймаг" control="checkout-aimag" error={props.errors.aimag}>
+                <Select
                   id="checkout-aimag"
                   value={props.form.aimag}
                   aria-invalid={props.errors.aimag ? "true" : undefined}
@@ -133,12 +97,14 @@ export function CheckoutDelivery(props: {
                   <For each={AIMAGS} keyed={false}>
                     {(name) => <option value={name()}>{name()}</option>}
                   </For>
-                </select>
-                <FieldError anchor="checkout-aimag-error" message={props.errors.aimag} />
-              </div>
-              <div class="field">
-                <label for="checkout-aimag-note">Сум, хүлээн авагч, унаа</label>
-                <textarea
+                </Select>
+              </Field>
+              <Field
+                label="Сум, хүлээн авагч, унаа"
+                control="checkout-aimag-note"
+                hint="Унаанд өгсний дараа жолоочийн дугаарыг SMS-ээр явуулна."
+              >
+                <TextArea
                   id="checkout-aimag-note"
                   rows={4}
                   value={props.form.aimagNote}
@@ -150,16 +116,12 @@ export function CheckoutDelivery(props: {
                     });
                   }}
                 />
-                <p>Унаанд өгсний дараа жолоочийн дугаарыг SMS-ээр явуулна.</p>
-              </div>
+              </Field>
             </>
           }
         >
-          <div class="field">
-            <span class="label" id="district-label">
-              Дүүрэг
-            </span>
-            <div class="chips" role="radiogroup" aria-labelledby="district-label">
+          <Field label="Дүүрэг" labelAnchor="district-label" error={props.errors.district}>
+            <div class="flex flex-wrap gap-2" role="radiogroup" aria-labelledby="district-label">
               <For each={UB_DISTRICTS} keyed={false}>
                 {(name, index) => (
                   <Chip
@@ -172,11 +134,9 @@ export function CheckoutDelivery(props: {
                 )}
               </For>
             </div>
-            <FieldError anchor="checkout-district-error" message={props.errors.district} />
-          </div>
-          <div class="field">
-            <label for="checkout-address">Хаяг</label>
-            <textarea
+          </Field>
+          <Field label="Хаяг" control="checkout-address" error={props.errors.address}>
+            <TextArea
               id="checkout-address"
               rows={5}
               autocomplete="street-address"
@@ -191,8 +151,7 @@ export function CheckoutDelivery(props: {
                 });
               }}
             />
-            <FieldError anchor="checkout-address-error" message={props.errors.address} />
-          </div>
+          </Field>
         </Show>
       </Show>
     </>

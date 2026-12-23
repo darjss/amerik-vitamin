@@ -40,3 +40,8 @@ export const redirect301 = (location: string) =>
       "Cache-Control": REDIRECT_CACHE_CONTROL,
     },
   });
+
+export const HERO_ART = [
+  { href: "/sewn/meadow-tall.avif", media: "(max-width: 759.98px)" },
+  { href: "/sewn/meadow-wide.avif", media: "(min-width: 760px)" },
+] as const;

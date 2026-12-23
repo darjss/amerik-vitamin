@@ -1,72 +1,70 @@
-import { For, onSettled } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { For } from "solid-js";
 
 import { useCart } from "../lib/cart";
 import { HELP_LINKS, SHOP_LINKS } from "../lib/navigation";
 import { FACEBOOK_PAGE_URL } from "../lib/seo";
+import { Button } from "../ui/Button";
+import { Dialog } from "../ui/Dialog";
 import { SearchForm } from "./SearchForm";
+
+const ROW =
+  "flex min-h-12 w-full items-center justify-between border-b-2 border-dashed border-line text-left text-md font-semibold transition-all duration-200 ease-spring hover:pl-2";
+
+function MenuGroup(props: { title: string; children: JSX.Element }) {
+  return (
+    <nav aria-label={props.title}>
+      <h3 class="mt-6 mb-1 text-sm font-bold text-ink-muted">{props.title}</h3>
+      <ul>{props.children}</ul>
+    </nav>
+  );
+}
+
+function MenuLink(props: { href: string; label: string }) {
+  return (
+    <li>
+      <a href={props.href} class={ROW}>
+        {props.label}
+        <span aria-hidden="true">›</span>
+      </a>
+    </li>
+  );
+}
 
 export function Menu(props: { search: boolean; close: () => void }) {
   const cart = useCart();
-  let dialog!: HTMLDialogElement;
-
-  onSettled(() => {
-    dialog.showModal();
-  });
 
   return (
-    <dialog
-      ref={dialog}
-      class="sheet"
-      aria-label="Цэс"
-      onClose={() => props.close()}
-      onClick={(event) => {
-        const outside = event.target === dialog;
-        const link = event.target instanceof Element && event.target.closest("a") !== null;
-
-        return outside || link ? dialog.close() : undefined;
-      }}
-    >
-      <div class="sheet-head">
-        <h2>Цэс</h2>
-        <button type="button" class="close" aria-label="Хаах" onClick={() => dialog.close()}>
-          ×
-        </button>
-      </div>
-      <div class="menu-body">
-        <SearchForm field="menu-search" autofocus={props.search} />
-        <button
-          type="button"
-          class="cloth mt-5 w-full"
-          onClick={() => {
-            dialog.close();
-            cart.setHelpOpen(true);
-          }}
+    <Dialog side="left" title="Цэс" onClose={() => props.close()}>
+      {(close) => (
+        <div
+          class="overflow-y-auto px-5 pt-4.5 pb-10"
+          onClick={(event) =>
+            event.target instanceof Element && event.target.closest("a") ? close() : undefined
+          }
         >
-          Сонгоход тусална уу
-        </button>
-        <nav aria-label="Бараа">
-          <h3>Бараа</h3>
-          <ul>
+          <SearchForm field="menu-search" autofocus={props.search} />
+          <Button
+            class="mt-5 w-full"
+            onClick={() => {
+              close();
+              cart.setHelpOpen(true);
+            }}
+          >
+            Сонгоход тусална уу
+          </Button>
+          <MenuGroup title="Бараа">
             <For each={SHOP_LINKS} keyed={false}>
-              {(link) => (
-                <li>
-                  <a href={link().href}>
-                    {link().label}
-                    <span aria-hidden="true">›</span>
-                  </a>
-                </li>
-              )}
+              {(link) => <MenuLink href={link().href} label={link().label} />}
             </For>
-          </ul>
-        </nav>
-        <nav aria-label="Тусламж">
-          <h3>Тусламж</h3>
-          <ul>
+          </MenuGroup>
+          <MenuGroup title="Тусламж">
             <li>
               <button
                 type="button"
+                class={ROW}
                 onClick={() => {
-                  dialog.close();
+                  close();
                   cart.setListOpen(true);
                 }}
               >
@@ -75,24 +73,17 @@ export function Menu(props: { search: boolean; close: () => void }) {
               </button>
             </li>
             <For each={HELP_LINKS} keyed={false}>
-              {(link) => (
-                <li>
-                  <a href={link().href}>
-                    {link().label}
-                    <span aria-hidden="true">›</span>
-                  </a>
-                </li>
-              )}
+              {(link) => <MenuLink href={link().href} label={link().label} />}
             </For>
             <li>
-              <a href={FACEBOOK_PAGE_URL} target="_blank" rel="noopener noreferrer">
+              <a href={FACEBOOK_PAGE_URL} target="_blank" rel="noopener noreferrer" class={ROW}>
                 Facebook-ээр бичих
                 <span aria-hidden="true">↗</span>
               </a>
             </li>
-          </ul>
-        </nav>
-      </div>
-    </dialog>
+          </MenuGroup>
+        </div>
+      )}
+    </Dialog>
   );
 }
