@@ -205,6 +205,9 @@ body:after {
   margin-top: 24px;
   font-weight: 700;
 }
+.pager .all {
+  margin: 0;
+}
 .rule {
   padding: 0 3.5% 2%;
   font-weight: 750;
@@ -620,6 +623,7 @@ summary {
 }
 .notebook > .sun-art {
   float: right;
+  width: 68px;
   margin: 4px 12px;
 }
 .notebook button:hover,
