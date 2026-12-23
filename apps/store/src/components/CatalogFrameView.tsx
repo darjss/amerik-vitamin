@@ -70,7 +70,9 @@ export function SaveButton(props: { slug: string }) {
       aria-pressed={saved() ? "true" : "false"}
       onClick={() => cart.toggleSaved(props.slug)}
     >
-      {saved() ? "♥" : "♡"}
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 21C9 18 2 14 2 8a5.2 5.2 0 0 1 10-2 5.2 5.2 0 0 1 10 2c0 6-7 10-10 13Z" />
+      </svg>
     </button>
   );
 }

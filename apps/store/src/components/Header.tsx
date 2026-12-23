@@ -27,7 +27,7 @@ export function Header(props: { bare?: boolean }) {
             </svg>
           </button>
           <a href="/" class="mr-auto">
-            <Art name="patch" width={520} height={296} alt="Amerik Vitamin" eager />
+            <Art name="patch-small" width={312} height={177} alt="Amerik Vitamin" eager />
           </a>
           <SearchForm field="header-search" />
           <button

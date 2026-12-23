@@ -19,7 +19,7 @@ export function PayMethods(props: {
           aria-checked={props.method === "transfer" ? "true" : "false"}
           onClick={() => props.onSelect("transfer")}
         >
-          <img src="/banks/khaan.png" alt="" width={44} height={44} />
+          <img src="/banks/khaan.webp" alt="" width={44} height={44} />
           <span>
             <b>Дансаар шилжүүлэх</b>
             Хаан банкны данс. Аль ч банкнаас шилжүүлж болно.
@@ -34,7 +34,7 @@ export function PayMethods(props: {
         aria-checked={props.method === "qpay" ? "true" : "false"}
         onClick={() => props.onSelect("qpay")}
       >
-        <img src="/banks/qpay.png" alt="" width={44} height={44} />
+        <img src="/banks/qpay.webp" alt="" width={44} height={44} />
         <span>
           <b>QPay</b>
           Банкны апп шууд нээгдэнэ. QR код бас бий.

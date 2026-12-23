@@ -2,15 +2,8 @@ import { transform } from "unpic/providers/cloudflare";
 
 export const IMAGE_HOST = "img.amerikvitamin.mn";
 
-const zone = "Asia/Ulaanbaatar";
-
-export const clock = new Intl.DateTimeFormat("en-GB", {
-  timeZone: zone,
-  hour: "2-digit",
-  minute: "2-digit",
-});
-
-export const thousands = (amount: number) => Math.round(amount).toLocaleString("en-US");
+export const thousands = (amount: number) =>
+  String(Math.round(amount)).replaceAll(/\B(?=(?:\d{3})+$)/gu, ",");
 
 export const money = (amount: number) => `${thousands(amount)}₮`;
 

@@ -31,18 +31,20 @@ function FooterLinks(props: {
   );
 }
 
-export function Footer(props: { config?: FooterConfig }) {
+export function Footer(props: { config?: FooterConfig; bare?: boolean }) {
   return (
     <footer class="imprint">
-      <div class="signoff">
-        <p class="hand">
-          Ирсэнд баярлалаа.
-          <br />
-          <span>Дахиад ирээрэй!</span>
-        </p>
-        <Art name="s6" width={300} height={214} class="peek grow" />
-        <div class="meadow" />
-      </div>
+      <Show when={!props.bare}>
+        <div class="signoff">
+          <p class="hand">
+            Ирсэнд баярлалаа.
+            <br />
+            <span>Дахиад ирээрэй!</span>
+          </p>
+          <Art name="s6" width={300} height={214} class="peek grow" />
+          <div class="meadow" />
+        </div>
+      </Show>
       <div class="foot">
         <div class="shell">
           <div class="foot-cols">
@@ -78,20 +80,22 @@ export function Footer(props: { config?: FooterConfig }) {
                   </p>
                 )}
               </Show>
-              <div class="foot-pay">
-                <For each={PAY_LOGOS} keyed={false}>
-                  {(logo) => (
-                    <img
-                      src={logo().src}
-                      alt={logo().name}
-                      width={36}
-                      height={36}
-                      loading="lazy"
-                      decoding="async"
-                    />
-                  )}
-                </For>
-              </div>
+              <Show when={!props.bare}>
+                <div class="foot-pay">
+                  <For each={PAY_LOGOS} keyed={false}>
+                    {(logo) => (
+                      <img
+                        src={logo().src}
+                        alt={logo().name}
+                        width={36}
+                        height={36}
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    )}
+                  </For>
+                </div>
+              </Show>
             </div>
           </div>
           <div class="mt-8 border-t-2 border-dashed border-line pt-4 text-[14px] text-ink-muted">

@@ -83,8 +83,8 @@ function ProductGallery(props: { images: ReadonlyArray<string>; alt: string }) {
                   src={src()}
                   alt=""
                   width={120}
-                  breakpoints={[120, 240]}
-                  sizes="80px"
+                  breakpoints={[88, 144]}
+                  sizes="44px"
                   class="mul h-full w-full object-contain"
                 />
               </button>

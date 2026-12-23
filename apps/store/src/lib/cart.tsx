@@ -329,6 +329,7 @@ export const createCartState = () => {
 
   return {
     state,
+    ready: hydrated,
     saved,
     toggleSaved,
     listOpen,

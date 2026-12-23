@@ -169,6 +169,7 @@ export function SiblingTable(props: {
                               src={row().images[0]}
                               alt=""
                               width={80}
+                              thumb
                               class="mul h-full w-full object-contain"
                             />
                           </span>

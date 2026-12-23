@@ -20,7 +20,7 @@ export function CheckoutBag(props: {
   });
 
   return (
-    <details ref={bag} class="bag patch">
+    <details ref={bag} class={["bag patch", { invisible: !cart.ready() }]}>
       <summary>
         <span class="thumbs">
           <For each={cart.state.items.slice(0, 3)} keyed={(item) => item.product.id}>

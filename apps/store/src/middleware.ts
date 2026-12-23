@@ -19,7 +19,7 @@ const PRIVATE_PREFIXES = [
 
 const EARLY_HINTS_LINKS = [
   `<https://${IMAGE_HOST}>; rel=preconnect; crossorigin`,
-  `</fonts/onest-mn-var.woff2>; rel=preload; as=font; type="font/woff2"; crossorigin`,
+  `</fonts/onest-mn-tugrik.woff2>; rel=preload; as=font; type="font/woff2"; crossorigin`,
 ] as const;
 
 const HOME_HERO_LINK = `</sewn/quilt.avif>; rel=preload; as=image; type="image/avif"; fetchpriority=high`;

@@ -5,11 +5,11 @@
   font-style: normal;
   font-display: swap;
   font-weight: 100 900;
-  src: url("/fonts/onest-mn-var.woff2") format("woff2");
+  src: url("/fonts/onest-mn-tugrik.woff2") format("woff2");
   unicode-range:
     U+0020-007E, U+00A0, U+00AB, U+00AD, U+00AE, U+00B0, U+00B7, U+00BB, U+00D7, U+00F7, U+0401,
     U+0410-044F, U+0451, U+04AE-04AF, U+04E8-04E9, U+2010-2027, U+203A, U+2116, U+2190, U+2192,
-    U+2212;
+    U+20AE, U+2212;
 }
 
 @font-face {
@@ -127,7 +127,11 @@
     --lift: 0 5px 12px #5a2d002e;
     --spring: cubic-bezier(0.3, 1.5, 0.5, 1);
     --out: cubic-bezier(0.2, 0.8, 0.2, 1);
-    --weave: url("/sewn/weave.webp") 0 0/140px;
+    --weave: image-set(
+        url("/sewn/weave.avif") type("image/avif"),
+        url("/sewn/weave.webp") type("image/webp")
+      )
+      0 0/140px;
     --gingham:
       linear-gradient(#5fa8dc66 50%, #0000 0) 0 0/40px 40px,
       linear-gradient(90deg, #5fa8dc66 50%, #0000 0) 0 0/40px 40px, #fff6df;
@@ -624,6 +628,19 @@
     font-size: 26px;
     flex-shrink: 0;
   }
+  .heart {
+    display: grid;
+    place-items: center;
+  }
+  .heart svg {
+    width: 23px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+  }
+  .heart[aria-pressed="true"] svg {
+    fill: currentColor;
+  }
   .product-card .heart {
     position: absolute;
     right: 0;
@@ -846,7 +863,11 @@
     bottom: 158px;
     width: calc(var(--n) * var(--w) + 1200px);
     height: 34px;
-    background: url("/sewn/plank.webp") 0 0/420px 100%;
+    background: image-set(
+        url("/sewn/plank.avif") type("image/avif"),
+        url("/sewn/plank.webp") type("image/webp")
+      )
+      0 0/420px 100%;
     filter: drop-shadow(0 8px 6px #5a2d0045);
   }
   .rack li {
@@ -1467,6 +1488,7 @@
     position: relative;
     height: 330px;
     overflow: clip;
+    content-visibility: auto;
     text-align: center;
   }
   .signoff p {
@@ -1488,7 +1510,11 @@
     position: absolute;
     inset: auto 0 -30px;
     height: 172px;
-    background: url("/sewn/meadow.webp") 50% 0 / auto 172px repeat-x;
+    background: image-set(
+        url("/sewn/meadow.avif") type("image/avif"),
+        url("/sewn/meadow.webp") type("image/webp")
+      )
+      50% 0 / auto 172px repeat-x;
   }
   .foot {
     position: relative;

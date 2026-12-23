@@ -11,12 +11,15 @@ import { countText, productStockState, stockLabel, supply } from "../lib/store-f
 
 const CARD_IMAGE_BREAKPOINTS = [180, 240, 360, 480] as const;
 
+const THUMB_BREAKPOINTS = [88, 144] as const;
+
 const CARD_IMAGE_SIZES = "(max-width: 640px) 45vw, (max-width: 1024px) 30vw, 260px";
 
 export function StaticBottleImage(props: {
   src: string | undefined;
   alt: string;
   width: number;
+  thumb?: boolean;
   priority?: boolean;
   eager?: boolean;
   class?: string;
@@ -34,8 +37,8 @@ export function StaticBottleImage(props: {
         const attrs = responsiveImageProps({
           src: src(),
           width: props.width,
-          breakpoints: CARD_IMAGE_BREAKPOINTS,
-          sizes: CARD_IMAGE_SIZES,
+          breakpoints: props.thumb ? THUMB_BREAKPOINTS : CARD_IMAGE_BREAKPOINTS,
+          sizes: props.thumb ? "44px" : CARD_IMAGE_SIZES,
           priority: props.priority,
           eager: props.eager,
         });

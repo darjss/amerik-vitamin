@@ -27,7 +27,7 @@ export function SeoHead(props: {
         rel="preload"
         as="font"
         type="font/woff2"
-        href="/fonts/onest-mn-var.woff2"
+        href="/fonts/onest-mn-tugrik.woff2"
         crossorigin=""
       />
       <Show when={props.preloadImage}>

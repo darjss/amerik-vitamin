@@ -63,7 +63,7 @@ export function PayTransferSection(props: {
   return (
     <section class="patch p-5">
       <h2 class="flex items-center gap-3 text-[19px] font-extrabold tracking-tight">
-        <img src="/banks/khaan.png" alt="" width={36} height={36} class="rounded-lg" />
+        <img src="/banks/khaan.webp" alt="" width={36} height={36} class="rounded-lg" />
         Энэ данс руу шилжүүлнэ үү
       </h2>
       <For each={rows()} keyed={(row) => row.field}>

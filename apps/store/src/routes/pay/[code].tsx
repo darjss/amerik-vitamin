@@ -432,7 +432,7 @@ function PayView(props: {
         </Show>
       </main>
 
-      <Footer config={config()} />
+      <Footer config={config()} bare />
       <LazyCartDrawer />
     </div>
   );

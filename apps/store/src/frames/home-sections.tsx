@@ -43,7 +43,7 @@ export function HomeKinds(props: { help: JSX.Element }) {
           <For each={KIND_LINKS} keyed={false}>
             {(kind) => (
               <a href={kind().href}>
-                <Art name={kind().art} width={kind().width} height={kind().height} eager />
+                <Art name={kind().art} width={kind().width} height={kind().height} />
                 {kind().label}
               </a>
             )}

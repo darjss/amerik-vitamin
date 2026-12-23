@@ -28,11 +28,11 @@ export const KIND_LINKS = [
 ] as const;
 
 export const PAY_LOGOS = [
-  { src: "/banks/khaan.png", name: "Хаан банк" },
-  { src: "/banks/tdb.png", name: "TDB" },
-  { src: "/banks/toki.png", name: "Toki" },
-  { src: "/banks/socialpay.png", name: "SocialPay" },
-  { src: "/banks/xac.png", name: "Хас банк" },
-  { src: "/banks/mbank.png", name: "M bank" },
-  { src: "/banks/monpay.png", name: "MonPay" },
+  { src: "/banks/khaan.webp", name: "Хаан банк" },
+  { src: "/banks/tdb.webp", name: "TDB" },
+  { src: "/banks/toki.webp", name: "Toki" },
+  { src: "/banks/socialpay.webp", name: "SocialPay" },
+  { src: "/banks/xac.webp", name: "Хас банк" },
+  { src: "/banks/mbank.webp", name: "M bank" },
+  { src: "/banks/monpay.webp", name: "MonPay" },
 ] as const;

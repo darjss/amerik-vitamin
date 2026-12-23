@@ -13,6 +13,7 @@
     "check:changed": "vp check && vp run check:versions && vp run check:knip && vp run test",
     "sync-dev-db": "node tools/sync-dev-db.ts",
     "bench": "node scripts/bench-store.mjs",
+    "profile": "node scripts/profile-store.mjs",
     "plan": "vp run --filter @amerik/infra plan",
     "deploy": "vp run --filter @amerik/infra deploy",
     "destroy": "vp run --filter @amerik/infra destroy",
