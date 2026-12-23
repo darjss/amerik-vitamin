@@ -1,4 +1,5 @@
 import type { StoreConfigView } from "@amerik/contracts";
+import { useLocation } from "@solidjs/router";
 import { dynamic } from "@solidjs/web";
 import { createEffect, createSignal, Errored, lazy, Loading, Show } from "solid-js";
 
@@ -108,6 +109,7 @@ function SearchResultsFrame(props: {
 
 export function CatalogFrameView(props: { activeCategorySlug?: string; activeBrandSlug?: string }) {
   const cart = useCart();
+  const location = useLocation();
   const [help, setHelp] = createSignal(false);
   const [query, setQuery] = createSignal("");
 
@@ -115,6 +117,7 @@ export function CatalogFrameView(props: { activeCategorySlug?: string; activeBra
     catalogFrame({
       activeCategorySlug: props.activeCategorySlug ?? null,
       activeBrandSlug: props.activeBrandSlug ?? null,
+      page: Number(location.query.page ?? 1),
     }),
   );
 

@@ -42,7 +42,7 @@ export function CartDrawer(props: { config?: StoreConfigView }) {
         when={cart.state.items.length > 0}
         fallback={
           <div class="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-16 text-center">
-            <img width="150" height="145" src="/print/sun.svg" alt="" />
+            <span class="sun-art empty-art" aria-hidden="true" />
             <p class="text-[15px] font-semibold text-ink">Сагс хоосон байна</p>
             <p class="max-w-xs text-[13px] text-ink-muted">
               Каталогоос хэрэгтэй бүтээгдэхүүнээ сонгоод нэмнэ үү.

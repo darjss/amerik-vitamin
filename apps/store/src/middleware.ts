@@ -22,6 +22,10 @@ const EARLY_HINTS_LINKS = [
   `</fonts/onest-mn-var.woff2>; rel=preload; as=font; type="font/woff2"; crossorigin`,
 ] as const;
 
+const HOME_HERO_LINK = `</print/d3.avif>; rel=preload; as=image; type="image/avif"; fetchpriority=high`;
+
+const PAGE_SEARCH_RE = /^\?page=[1-9]\d{0,2}$/u;
+
 const escapeRegExp = (value: string) => value.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 
 const INLINE_STYLESHEET_RE =
@@ -47,6 +51,11 @@ const isCatalogPath = (pathname: string) =>
   pathname.startsWith("/b/") ||
   pathname.startsWith("/p/") ||
   isPublicInfoPath(pathname);
+
+const isCacheableSearch = (url: URL) =>
+  url.search.length === 0 ||
+  ((url.pathname.startsWith("/c/") || url.pathname.startsWith("/b/")) &&
+    PAGE_SEARCH_RE.test(url.search));
 
 const cacheTagFor = (pathname: string) => {
   const productMatch = /^\/p\/([^/]+)$/u.exec(pathname);
@@ -96,11 +105,14 @@ const applyHeaders = async (request: Request, response: Response, durationMs: nu
     isCatalogPath(url.pathname) &&
     isHtmlResponse(response);
 
-  const shouldEdgeCache = isCatalogHtml && url.search.length === 0;
+  const shouldEdgeCache = isCatalogHtml && isCacheableSearch(url);
 
   const _hintsApplied = isCatalogHtml
     ? EARLY_HINTS_LINKS.forEach((link) => headers.append("Link", link))
     : undefined;
+
+  const _heroHinted =
+    isCatalogHtml && url.pathname === "/" ? headers.append("Link", HOME_HERO_LINK) : undefined;
 
   const _cacheApplied = shouldNoStore
     ? headers.set("Cache-Control", "private, no-store")

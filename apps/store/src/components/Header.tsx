@@ -1,4 +1,5 @@
 import { lazy, Loading, Show } from "solid-js";
+import mark from "../assets/print/mark.svg";
 import { useCart } from "../lib/cart";
 import type { CutoffConfig } from "../lib/store-format";
 import { formatCutoffTime } from "../lib/store-format";
@@ -11,7 +12,7 @@ export function Header(props: { config?: CutoffConfig; beforeCutoff?: boolean })
   return (
     <header class="topline">
       <a href="/">
-        <img src="/print/mark.svg" alt="" width="48" height="48" />
+        <img src={mark} alt="" width="48" height="48" />
         Америк витамин
       </a>
       <a href="/c/all">Бүтээгдэхүүн</a>

@@ -12,6 +12,7 @@ export function SeoHead(props: {
   image?: string;
   imageAlt?: string;
   noindex?: boolean;
+  preloadImage?: string;
 }) {
   const canonicalUrl = () => (props.canonical ? absoluteUrl(props.canonical) : undefined);
 
@@ -29,6 +30,11 @@ export function SeoHead(props: {
         href="/fonts/onest-mn-var.woff2"
         crossorigin=""
       />
+      <Show when={props.preloadImage}>
+        {(href) => (
+          <link rel="preload" as="image" type="image/avif" href={href()} fetchpriority="high" />
+        )}
+      </Show>
       <meta name="description" content={props.description} />
       <Show when={canonicalUrl()}>{(url) => <link rel="canonical" href={url()} />}</Show>
       <Show when={props.noindex}>

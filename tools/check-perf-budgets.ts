@@ -18,6 +18,20 @@ const gzipBytes = (filePath: string) => gzipSync(readFileSync(filePath)).byteLen
 
 const rawBytes = (filePath: string) => statSync(filePath).size;
 
+const STATIC_IMPORT_RE = /(?:\bfrom|\bimport)\s*["']\.\/([^"']+\.js)["']/gu;
+
+const eagerJsFiles = (entry: string) => {
+  const files = new Set([entry]);
+
+  for (const file of files) {
+    for (const match of readFileSync(file, "utf8").matchAll(STATIC_IMPORT_RE)) {
+      files.add(join(storeAssets, match[1]));
+    }
+  }
+
+  return [...files];
+};
+
 const findAsset = (prefix: string, suffix: string) => {
   const match = readdirSync(storeAssets).find(
     (name) => name.startsWith(prefix) && name.endsWith(suffix),
@@ -52,9 +66,7 @@ type BudgetCheck = {
 
 const entryCss = findAsset("virtual_solid-ssr-entry-client-", ".css");
 
-const entryJs = findAsset("virtual_solid-ssr-entry-client-", ".js");
-
-const cartJs = findAsset("cart-", ".js");
+const eagerJs = eagerJsFiles(findAsset("virtual_solid-ssr-entry-client-", ".js"));
 
 const formatJs = findAsset("format-", ".js");
 
@@ -66,8 +78,8 @@ const checks: ReadonlyArray<BudgetCheck> = [
   { name: "store entry CSS (gz)", actual: gzipBytes(entryCss), limit: 12 * 1024 },
   { name: "store fonts total (raw)", actual: sumFontBytes(), limit: 50 * 1024 },
   {
-    name: "store eager JS (entry + cart, gz)",
-    actual: gzipBytes(entryJs) + gzipBytes(cartJs),
+    name: `store eager JS (${eagerJs.length} chunks, gz)`,
+    actual: eagerJs.reduce((sum, file) => sum + gzipBytes(file), 0),
     limit: 80 * 1024,
   },
   { name: "store format chunk (gz)", actual: gzipBytes(formatJs), limit: 5 * 1024 },

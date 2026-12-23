@@ -9,7 +9,7 @@ const DEFAULT_TARGETS = [
   "old-home|old|home|https://amerikvitamin.mn/",
   "beta-pdp|beta|pdp|https://beta.amerikvitamin.mn/p/micro-ingredients-triple-magnesium-complex-400-mg-300-capsules",
   "old-pdp|old|pdp|https://amerikvitamin.mn/products/micro-ingredients-triple-magnesium-complex-400-mg-300-capsules-7055",
-  "beta-cat|beta|cat|https://beta.amerikvitamin.mn/c/magni-ba-erdes",
+  "beta-cat|beta|cat|https://beta.amerikvitamin.mn/c/minerals",
   "old-cat|old|cat|https://amerikvitamin.mn/products/category/magni-ba-erdes/",
 ].map((row) => {
   const [id, site, route, url] = row.split("|");
