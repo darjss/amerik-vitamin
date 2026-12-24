@@ -258,7 +258,7 @@ export function LabelFacts(props: { label: ProductLabel }) {
                   <td class="py-2 text-right font-bold">{writtenAmount(fact().amount)}</td>
                   <Show when={hasDaily()}>
                     <td class="py-2 pl-3 text-right text-ink-muted">
-                      {writtenAmount(fact().dailyValue)}
+                      {writtenAmount(fact().dailyValue) ?? "–"}
                     </td>
                   </Show>
                 </tr>
