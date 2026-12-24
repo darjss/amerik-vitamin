@@ -1,11 +1,19 @@
 import { BrandId, DuplicateProduct, newId, ProductId, ProductUnavailable } from "@amerik/contracts";
 import type { ArchiveProduct, NewProduct, SetPrice, UpdateProduct } from "@amerik/contracts";
-import { Database, dieOnDatabaseError, moveStock, schema, transaction } from "@amerik/db";
+import {
+  Database,
+  dieOnDatabaseError,
+  moveStock,
+  productRowColumns,
+  schema,
+  soldSince,
+  transaction,
+} from "@amerik/db";
 import { and, asc, desc, eq, gte, inArray, isNull, or, sum } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
-import { sold30ByProduct, sold30Since } from "./sold30";
+import { sold30Since, soldUnits } from "./sold30";
 
 const { brands, categories, orders, products, productTwins, stockMoves, supplierOrderLines } =
   schema;
@@ -13,31 +21,20 @@ const { brands, categories, orders, products, productTwins, stockMoves, supplier
 export const listProducts = Effect.fn("listProducts")(function* listProducts() {
   const db = yield* Database;
 
-  const [rows, soldByProduct] = yield* Effect.all([
-    db
-      .select({
-        id: products.id,
-        name: products.name,
-        nameMn: products.nameMn,
-        brand: brands.name,
-        count: products.count,
-        form: products.form,
-        images: products.images,
-        price: products.price,
-        cost: products.cost,
-        stock: products.stock,
-        archivedAt: products.archivedAt,
-      })
-      .from(products)
-      .innerJoin(brands, eq(brands.id, products.brandId))
-      .orderBy(asc(brands.name), asc(products.name)),
-    sold30ByProduct(),
-  ]).pipe(dieOnDatabaseError);
+  const sold = soldSince(db, yield* sold30Since());
 
-  return rows.map(({ images, ...product }) => ({
+  const rows = yield* db
+    .select({ ...productRowColumns, soldChange: sold.change })
+    .from(products)
+    .innerJoin(brands, eq(brands.id, products.brandId))
+    .leftJoin(sold, eq(sold.productId, products.id))
+    .orderBy(asc(brands.name), asc(products.name))
+    .pipe(dieOnDatabaseError);
+
+  return rows.map(({ images, soldChange, ...product }) => ({
     ...product,
     image: images[0] ?? null,
-    sold30: soldByProduct.get(product.id) ?? 0,
+    sold30: soldUnits(soldChange),
   }));
 });
 
