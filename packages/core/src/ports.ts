@@ -15,14 +15,7 @@ import type {
   TuZoneNotConfigured,
   TuExternalId,
   TuDispatchRequest,
-  Fulfillment,
   OrderId,
-  OrderNumber,
-  OrderSource,
-  PaymentId,
-  PaymentMethod,
-  PaymentTerms,
-  ProductId,
   QPayInvoiceId,
   UserId,
 } from "@amerik/contracts";
@@ -40,8 +33,6 @@ export type Actor = Data.TaggedEnum<{
 export const Actor = Data.taggedEnum<Actor>();
 
 export type StoreConfig = Omit<StoreConfigView, "khanAccountFull" | "khanAccountName">;
-
-export type DeliveryProvider = "tu_delivery" | "local_courier" | "pickup" | "in_store";
 
 export interface ReducerOk<S, E> {
   readonly ok: true;
@@ -67,54 +58,9 @@ export const reducerErr = <Err>(error: Err): ReducerErr<Err> => ({
   error,
 });
 
-export interface OrderDraftLine {
-  readonly productId: ProductId;
-  readonly quantity: number;
-  readonly unitPrice?: number;
-}
-
-export interface PlaceOrderInput {
-  readonly actor: Actor;
-  readonly source: OrderSource;
-  readonly terms: PaymentTerms;
-  readonly fulfillment: Fulfillment;
-  readonly lines: ReadonlyArray<OrderDraftLine>;
-  readonly phone?: string;
-  readonly address?: string;
-  readonly notes?: string;
-}
-
-export interface OrderSnapshot {
-  readonly id: OrderId;
-  readonly number: OrderNumber;
-  readonly status: "new" | "paid" | "ready_to_pack" | "shipped" | "delivered" | "cancelled";
-  readonly terms: PaymentTerms;
-  readonly source: OrderSource;
-  readonly fulfillment: Fulfillment;
-  readonly total: number;
-  readonly paid: number;
-  readonly balance: number;
-}
-
 export class OrderService extends Context.Service<OrderService, OrderServicePort>()(
   "amerik/OrderService",
 ) {}
-
-export interface PaymentRecordInput {
-  readonly orderId: OrderId;
-  readonly amount: number;
-  readonly method: PaymentMethod;
-  readonly providerRef?: string;
-  readonly actor: Actor;
-}
-
-export interface PaymentSnapshot {
-  readonly id: PaymentId;
-  readonly orderId: OrderId;
-  readonly amount: number;
-  readonly method: PaymentMethod;
-  readonly balance: number;
-}
 
 export class PaymentService extends Context.Service<PaymentService, PaymentServicePort>()(
   "amerik/PaymentService",
@@ -124,37 +70,13 @@ export class StockService extends Context.Service<StockService, StockServicePort
   "amerik/StockService",
 ) {}
 
-export interface CatalogProductSummary {
-  readonly id: ProductId;
-  readonly name: string;
-  readonly price: number;
-  readonly stock: number | null;
-  readonly weightGrams: number | null;
-  readonly active: boolean;
-}
-
 export class CatalogService extends Context.Service<CatalogService, CatalogServicePort>()(
   "amerik/CatalogService",
 ) {}
 
-export interface DispatchRequest {
-  readonly orderId: OrderId;
-  readonly provider: DeliveryProvider;
-  readonly getMoney: number;
-  readonly fingerprint: string;
-  readonly actor: Actor;
-}
-
 export class DeliveryService extends Context.Service<DeliveryService, DeliveryServicePort>()(
   "amerik/DeliveryService",
 ) {}
-
-export interface SupplierReceiptLine {
-  readonly productId: ProductId;
-  readonly quantity: number;
-  readonly unitCostCents: number;
-  readonly weightGrams: number | null;
-}
 
 export class SupplyService extends Context.Service<SupplyService, SupplyServicePort>()(
   "amerik/SupplyService",

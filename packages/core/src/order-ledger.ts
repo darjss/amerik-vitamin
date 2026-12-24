@@ -13,7 +13,9 @@ import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 
 import { reducerErr, reducerOk } from "./ports.ts";
-import type { DeliveryProvider, ReducerResult, StoreConfig } from "./ports.ts";
+import type { ReducerResult, StoreConfig } from "./ports.ts";
+
+export type DeliveryProvider = "tu_delivery" | "local_courier" | "pickup" | "in_store";
 
 export type LedgerOrderStatus =
   | "new"
@@ -655,20 +657,3 @@ export const reduceOrderLedger = (
       return reducerOk({ ...state, orders }, events);
     },
   });
-
-export const bundleTotalTugrik = (unitPrice: number, quantity: number, config: StoreConfig) => {
-  const pct =
-    quantity >= 3 ? config.bundle3DiscountPct : quantity === 2 ? config.bundle2DiscountPct : 0;
-
-  return Math.round((unitPrice * quantity * (100 - pct)) / 100);
-};
-
-export const landedUnitCostTugrik = (
-  itemUsdCents: number,
-  weightGrams: number | null,
-  sharedShippingUsdCents: number,
-  fxRate: number,
-) =>
-  weightGrams === null || weightGrams <= 0
-    ? null
-    : Math.round(((itemUsdCents + sharedShippingUsdCents) * fxRate) / 100);

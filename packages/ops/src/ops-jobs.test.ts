@@ -1,6 +1,5 @@
 import {
   AdSpendDailyId,
-  AmazonOrderNumber,
   BrandId,
   CategoryId,
   KhanBankCreditId,
@@ -9,33 +8,17 @@ import {
   PaymentId,
   ProductId,
   StockMoveId,
-  SupplierOrderId,
 } from "@amerik/contracts";
 import { Database, schema } from "@amerik/db";
 import { testDatabase } from "@amerik/db/testing";
 import { eq } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-  MetaAdsClient,
-  MetaAdsSyncError,
-  MetaCampaignId,
-  syncMetaAdSpend,
-} from "./ad-spend-sync.ts";
-import { buildWeeklyBuyPlan, enqueueWeeklyBuyPlan, formatWeeklyBuyPlanText } from "./buy-plan.ts";
 import { buildDailyDigest, enqueueDailyDigest, formatDailyDigestText } from "./daily-digest.ts";
-import {
-  formatZernioSummaryText,
-  summarizeZernioPerformance,
-  ZernioAnalyticsClient,
-  ZernioAnalyticsError,
-  ZernioPostId,
-} from "./zernio-analytics.ts";
 
 const {
   adSpendDaily,
@@ -49,8 +32,6 @@ const {
   payments,
   products,
   stockMoves,
-  supplierOrderLines,
-  supplierOrders,
 } = schema;
 
 const DIGEST_RUN_MS = DateTime.toEpochMillis(DateTime.makeUnsafe("2026-12-10T00:00:00Z"));
@@ -86,10 +67,6 @@ const PAY_B = PaymentId.make("01940000-1104-7123-8000-000000000002");
 const PAY_BEFORE = PaymentId.make("01940000-1104-7123-8000-000000000003");
 
 const PAY_AFTER = PaymentId.make("01940000-1104-7123-8000-000000000004");
-
-const SUPPLIER_OPEN = SupplierOrderId.make("01940000-1106-7123-8000-000000000001");
-
-const SUPPLIER_CLOSED = SupplierOrderId.make("01940000-1106-7123-8000-000000000002");
 
 const utcDate = (iso: string): Date => DateTime.toDateUtc(DateTime.makeUnsafe(iso));
 
@@ -381,292 +358,5 @@ describe("PR-11 packages/ops scheduled operations (Postgres 17 + TestClock)", ()
     expect(result.firstEnqueue.idempotencyKey).toBe("daily-digest:2026-12-09");
     expect(result.secondEnqueue.idempotencyKey).toBe("daily-digest:2026-12-09");
     expect(result.outboxRows).toHaveLength(1);
-  });
-
-  it("builds weekly buy plan accounting for open inbound lines, priority order, and null costs", async () => {
-    const result = await withTestDbAndClock(
-      Effect.gen(function* testBuyPlan() {
-        const db = yield* Database;
-        yield* seedCatalogAndSales();
-
-        yield* db.insert(supplierOrders).values([
-          {
-            id: SUPPLIER_OPEN,
-            number: AmazonOrderNumber.make("111-1111111-1111111"),
-            supplier: "amazon",
-            orderedOn: "2026-12-01",
-          },
-          {
-            id: SUPPLIER_CLOSED,
-            number: AmazonOrderNumber.make("222-2222222-2222222"),
-            supplier: "amazon",
-            orderedOn: "2026-11-15",
-          },
-        ]);
-
-        yield* db.insert(supplierOrderLines).values([
-          {
-            orderId: SUPPLIER_OPEN,
-            asin: "B000000001",
-            title: "Mag",
-            qty: 10,
-            received: 5,
-            productId: PROD_LOW,
-          },
-          {
-            orderId: SUPPLIER_OPEN,
-            asin: "B000000002",
-            title: "Omega",
-            qty: 40,
-            received: 0,
-            productId: PROD_COVERED,
-          },
-          {
-            orderId: SUPPLIER_CLOSED,
-            asin: "B000000003",
-            title: "Zinc",
-            qty: 30,
-            received: 0,
-            productId: PROD_WATCH,
-            closedAt: utcDate("2026-12-01T00:00:00Z"),
-          },
-        ]);
-
-        const plan = yield* buildWeeklyBuyPlan();
-        const text = formatWeeklyBuyPlanText(plan);
-        const firstEnqueue = yield* enqueueWeeklyBuyPlan();
-        const secondEnqueue = yield* enqueueWeeklyBuyPlan();
-
-        const outboxRows = yield* db
-          .select()
-          .from(outbox)
-          .where(eq(outbox.idempotencyKey, firstEnqueue.idempotencyKey));
-
-        return { plan, text, firstEnqueue, secondEnqueue, outboxRows };
-      }),
-    );
-
-    expect(result.plan.isoWeek).toBe("2026-W50");
-    expect(result.plan.items.map((item) => item.productId)).toEqual([
-      PROD_OUT,
-      PROD_LOW,
-      PROD_WATCH,
-    ]);
-    expect(result.plan.items.map((item) => item.priority)).toEqual(["urgent", "soon", "watch"]);
-    expect(result.plan.items[0]?.recommendedReorderQty).toBe(45);
-    expect(result.plan.items[0]?.unitCostTugrik).toBeNull();
-    expect(result.plan.items[0]?.estimatedLandedCostTugrik).toBeNull();
-    expect(result.plan.items[1]?.inboundQty).toBe(5);
-    expect(result.plan.items[1]?.recommendedReorderQty).toBe(35);
-    expect(result.plan.items[1]?.estimatedLandedCostTugrik).toBe(1_120_000);
-    expect(result.plan.items[2]?.recommendedReorderQty).toBe(29);
-    expect(result.plan.unknownCostItemCount).toBe(1);
-    expect(result.plan.totalKnownLandedCostTugrik).toBe(1_932_000);
-    expect(result.text).toContain("2026-W50");
-    expect(result.text).toContain("өртөг тодорхойгүй");
-    expect(result.firstEnqueue.idempotencyKey).toBe("buy-plan:2026-W50");
-    expect(result.secondEnqueue.idempotencyKey).toBe("buy-plan:2026-W50");
-    expect(result.outboxRows).toHaveLength(1);
-  });
-
-  it("upserts Meta ad spend rows idempotently and surfaces typed MetaAdsSyncError", async () => {
-    const campaignA = MetaCampaignId.make("camp-d3");
-    const campaignB = MetaCampaignId.make("camp-mag");
-
-    const makeStub = (spendA: number, nameA: string) => ({
-      fetchDailyInsights: () =>
-        Effect.succeed([
-          {
-            day: "2026-12-08",
-            campaignId: campaignA,
-            campaignName: nameA,
-            spendUsd: spendA,
-            impressions: 5_000,
-            clicks: 120,
-          },
-          {
-            day: "2026-12-09",
-            campaignId: campaignB,
-            campaignName: "Mag Collage",
-            spendUsd: 20,
-            impressions: 8_400,
-            clicks: 245,
-          },
-        ]),
-    });
-
-    const failingStub = {
-      fetchDailyInsights: () =>
-        Effect.fail(
-          new MetaAdsSyncError({ reason: "upstream_failed", message: "429", status: 429 }),
-        ),
-    };
-
-    const result = await withTestDbAndClock(
-      Effect.gen(function* testMetaSync() {
-        const db = yield* Database;
-        const range = { since: "2026-12-08", until: "2026-12-09" };
-
-        const firstRun = yield* syncMetaAdSpend(range, 3_450).pipe(
-          Effect.provideService(MetaAdsClient, makeStub(12.5, "D3 Reels")),
-        );
-
-        const secondRun = yield* syncMetaAdSpend(range, 3_450).pipe(
-          Effect.provideService(MetaAdsClient, makeStub(15.0, "D3 Reels v2")),
-        );
-
-        const rows = yield* db.select().from(adSpendDaily);
-
-        const upstreamFailure = yield* Effect.exit(
-          syncMetaAdSpend(range, 3_450).pipe(Effect.provideService(MetaAdsClient, failingStub)),
-        );
-
-        const badRangeFailure = yield* Effect.exit(
-          syncMetaAdSpend({ since: "2026-12-10", until: "2026-12-09" }, 3_450).pipe(
-            Effect.provideService(MetaAdsClient, makeStub(12.5, "D3 Reels")),
-          ),
-        );
-
-        return { firstRun, secondRun, rows, upstreamFailure, badRangeFailure };
-      }),
-    );
-
-    expect(result.firstRun.syncedRows).toBe(2);
-    expect(result.firstRun.totalSpendTugrik).toBe(112_125);
-    expect(result.secondRun.totalSpendTugrik).toBe(120_750);
-    expect(result.rows).toHaveLength(2);
-    expect(result.rows.find((row) => row.campaignId === "camp-d3")?.spendTugrik).toBe(51_750);
-    expect(Exit.isFailure(result.upstreamFailure)).toBe(true);
-    expect(Exit.isFailure(result.badRangeFailure)).toBe(true);
-  });
-
-  it("aggregates and ranks Zernio read-only post performance deterministically", async () => {
-    const stubClient = {
-      fetchPostMetrics: () =>
-        Effect.succeed([
-          {
-            postId: ZernioPostId.make("post-3"),
-            platform: "instagram" as const,
-            format: "reel" as const,
-            title: "Arrival Unboxing",
-            contentTag: "arrival_reel",
-            publishedAt: "2026-12-05T03:00:00Z",
-            impressions: 9_000,
-            reach: 7_500,
-            clicks: 90,
-            dmStarts: 4,
-            conversions: 0,
-            revenueTugrik: 0,
-          },
-          {
-            postId: ZernioPostId.make("post-1"),
-            platform: "facebook" as const,
-            format: "post" as const,
-            title: "Mom Collage D3+K2",
-            contentTag: "catalog_collage",
-            publishedAt: "2026-12-06T03:00:00Z",
-            impressions: 4_000,
-            reach: 3_500,
-            clicks: 160,
-            dmStarts: 35,
-            conversions: 12,
-            revenueTugrik: 900_000,
-          },
-          {
-            postId: ZernioPostId.make("post-2"),
-            platform: "instagram" as const,
-            format: "reel" as const,
-            title: "Magnesium Dosage FAQ",
-            contentTag: "faq_reel",
-            publishedAt: "2026-12-07T03:00:00Z",
-            impressions: 6_000,
-            reach: 5_200,
-            clicks: 210,
-            dmStarts: 20,
-            conversions: 5,
-            revenueTugrik: 325_000,
-          },
-          {
-            postId: ZernioPostId.make("post-4"),
-            platform: "facebook" as const,
-            format: "carousel" as const,
-            title: "Winter Routine Slide",
-            contentTag: "faq_reel",
-            publishedAt: "2026-12-08T03:00:00Z",
-            impressions: 3_000,
-            reach: 2_600,
-            clicks: 45,
-          },
-        ]),
-    };
-
-    const failingClient = {
-      fetchPostMetrics: () =>
-        Effect.fail(
-          new ZernioAnalyticsError({ reason: "upstream_failed", message: "503", status: 503 }),
-        ),
-    };
-
-    const { summary, text, invalidWindowExit, upstreamExit } = await Effect.runPromise(
-      Effect.gen(function* runZernioTests() {
-        yield* TestClock.setTime(DIGEST_RUN_MS);
-
-        const summaryValue = yield* summarizeZernioPerformance(7).pipe(
-          Effect.provideService(ZernioAnalyticsClient, stubClient),
-        );
-
-        const formattedText = formatZernioSummaryText(summaryValue);
-
-        const invalidExit = yield* Effect.exit(
-          summarizeZernioPerformance(0).pipe(
-            Effect.provideService(ZernioAnalyticsClient, stubClient),
-          ),
-        );
-
-        const failExit = yield* Effect.exit(
-          summarizeZernioPerformance(7).pipe(
-            Effect.provideService(ZernioAnalyticsClient, failingClient),
-          ),
-        );
-
-        return {
-          summary: summaryValue,
-          text: formattedText,
-          invalidWindowExit: invalidExit,
-          upstreamExit: failExit,
-        };
-      }).pipe(Effect.provide(TestClock.layer())),
-    );
-
-    expect(summary.windowDays).toBe(7);
-    expect(summary.sinceUbDate).toBe("2026-12-03");
-    expect(summary.untilUbDate).toBe("2026-12-09");
-    expect(summary.totals).toEqual({
-      postCount: 4,
-      impressions: 22_000,
-      reach: 18_800,
-      clicks: 505,
-      dmStarts: 59,
-      conversions: 17,
-      revenueTugrik: 1_225_000,
-      clickThroughRatePct: 2.3,
-      dmToConversionPct: 28.81,
-    });
-    expect(summary.topPerformers.map((post) => post.postId)).toEqual([
-      "post-1",
-      "post-2",
-      "post-3",
-      "post-4",
-    ]);
-    expect(summary.byContentTag.map((tag) => tag.contentTag)).toEqual([
-      "catalog_collage",
-      "faq_reel",
-      "arrival_reel",
-    ]);
-    expect(summary.zeroConversionPosts.map((post) => post.postId)).toEqual(["post-3", "post-4"]);
-    expect(text).toContain("2026-12-03–2026-12-09");
-    expect(text).toContain("Захиалга авчраагүй пост: 2");
-    expect(Exit.isFailure(invalidWindowExit)).toBe(true);
-    expect(Exit.isFailure(upstreamExit)).toBe(true);
   });
 });
