@@ -16,7 +16,7 @@ Where these bugs came from, what the owner kept asking agents to do, and the rep
 | Behavior                                                                                                          | Where in vit-store                                                                    |
 | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | QPay invoice and callback, re-checked before it counts                                                            | `packages/api/src/lib/payments/qpay.ts`, `apps/server/src/routes/payments.ts`         |
-| Khaan matching: exact amount, payment number or phone in the description, fingerprint unique per bank transaction | `apps/server/src/lib/khaan/match-transfer.ts`, `khaan_consumed_transaction`           |
+| Khaan matching: exact amount, payment number or phone in the description, fingerprint unique per bank transaction | `apps/server/src/lib/khaan/match-transfer.ts`, `ecom_vit_khan_bank_credit`            |
 | Khaan polling after a customer claims they paid                                                                   | `apps/server/src/durable-objects/transfer-reconciliation-object.ts`                   |
 | tu-delivery dispatch with a duplicate guard                                                                       | `packages/api/src/lib/integrations/delivery/index.ts`, `delivery_dispatch`            |
 | Telegram admin: order alerts, morning brief, callback buttons                                                     | `apps/messenger/src/admin/`, `packages/api/src/lib/integrations/admin-notifications/` |
@@ -74,7 +74,14 @@ It's a reconciliation, rehearsed on a local dump first:
 
 Since vit-store #115 (2026-06-30) `created` means unpaid and `pending` means paid and waiting to ship. `legacy-mirror.ts` never blindly flips pre-2026-10-15 `pending` orders to `delivered`; it maps strictly by real payment and fulfillment state. It reads `ecom_vit_order.source` (`web` | `messenger` | `admin`, migration `0026_order_source`) explicitly, falling back to the priced-line heuristic only when `source` is `NULL`, and uses a `LEFT JOIN` on `ecom_vit_customer` so orphan orders are never dropped. All v2 deliveries use the flat `7,000₮` fee from `shop.store_config`.
 
-`vp run import-legacy` in `packages/db` copies customers, orders, payments and order events in one transaction, matched on `legacy_id`, then prints the reconciliation and rolls back on any mismatch. Order lines wait for the new catalog. Done means counts per table, order totals by status and payment sums match vit-store's own SQL.
+`vp run import-legacy` in `packages/ops` copies customers, orders, payments, order events and order lines in one transaction, matched on `legacy_id`. It prints the counts and sums from both sides and rolls back on any mismatch.
+
+- Without flags it is a rehearsal and saves nothing. `--apply` saves. A second run adds only what is new.
+- `pending` orders are left out, because every one of them would land in the packing list. `--with-open` includes them. After a `--with-open` run, always use that flag.
+- It changes no stock and queues no messages.
+- Lines whose old slug matches no product keep the slug in `legacy_order_lines`. A run after the product exists, or after its old slug is in `slug_history`, links them.
+
+The finished orders were imported into production on 2026-12-24: 696 orders, 312 payments, 1,161 lines.
 
 **vit-store gets no new work.** The one exception is a fix that stops live data corruption while it still runs.
 

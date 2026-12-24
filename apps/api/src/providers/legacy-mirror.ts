@@ -184,7 +184,7 @@ const SELECT_PAYMENTS_SQL = `
     greatest(p.created_at, p.updated_at) AT TIME ZONE 'UTC' AS "createdAt"
   FROM public.ecom_vit_payment p
   JOIN public.ecom_vit_order o ON o.id = p.order_id
-  LEFT JOIN public.ecom_vit_khaan_consumed_transaction k
+  LEFT JOIN public.ecom_vit_khan_bank_credit k
     ON p.provider = 'transfer' AND k.payment_number = p.payment_number
   WHERE p.status = 'success'
     AND p.deleted_at IS NULL
