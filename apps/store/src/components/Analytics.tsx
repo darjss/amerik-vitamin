@@ -445,6 +445,11 @@ const scheduleDeferred = (callback: () => void) => {
     document.readyState === "complete"
       ? onLoad()
       : window.addEventListener("load", onLoad, { once: true });
+
+  const activeBeforeHydration =
+    window.scrollY > 0 || ("userActivation" in navigator && navigator.userActivation.hasBeenActive);
+
+  const _catchUp = activeBeforeHydration ? trigger() : undefined;
 };
 
 export function Analytics() {
