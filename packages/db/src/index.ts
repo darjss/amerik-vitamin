@@ -15,6 +15,8 @@ export { claimOutbox, markFailed, markSent, notify, withdrawUnsent } from "./out
 
 export * as schema from "./schema.ts";
 
+export { askedButNotSold, wordsNobodyUnderstood } from "./search-demand.ts";
+
 export { findProducts, liveSearchTerms } from "./search.ts";
 
 export type { SearchGroup } from "./search.ts";
