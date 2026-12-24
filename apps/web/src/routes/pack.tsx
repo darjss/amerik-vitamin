@@ -309,7 +309,7 @@ function ShelfStep(props: {
                     </button>
                   </div>
 
-                  <Failed text={progress().failure} />
+                  <Failed failure={progress().failure} start />
 
                   <Show when={short() && !progress().shortageFlagged}>
                     <div class="mt-2.5 flex items-center gap-2">
@@ -503,7 +503,7 @@ function BagStep(props: {
                   </For>
                 </div>
 
-                <Failed text={states().find((line) => line.failure !== undefined)?.failure} />
+                <Failed failure={states().find((line) => line.failure !== undefined)?.failure} />
 
                 <footer class="hair-t px-pad flex items-center gap-2 py-2.5">
                   <span class="num text-[13.5px] font-semibold text-ink-2">

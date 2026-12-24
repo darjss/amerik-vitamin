@@ -1,5 +1,6 @@
 import type { SetPackingTick } from "@amerik/contracts";
-import { ApiClient, failureText, offline, RuntimeContext } from "@amerik/sdk";
+import { ApiClient, failureOfCause, outOfReach, RuntimeContext } from "@amerik/sdk";
+import type { Failure } from "@amerik/sdk";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import {
@@ -30,7 +31,7 @@ export const createPackTicks = () => {
   const runtime = useContext(RuntimeContext);
   const [saving, setSaving] = createOptimisticStore<Record<string, SetPackingTick>>({});
   const [saved, setSaved] = createStore<Record<string, SavedTick>>({});
-  const [failures, setFailures] = createStore<Record<string, string | undefined>>({});
+  const [failures, setFailures] = createStore<Record<string, Failure | undefined>>({});
   const [landed, setLanded] = createSignal(0);
 
   const save = action(async function* save(ticks: ReadonlyArray<SetPackingTick>) {
@@ -57,11 +58,12 @@ export const createPackTicks = () => {
     });
     setFailures((draft) => {
       for (const { key, exit } of results)
-        draft[key] = Exit.isFailure(exit) ? failureText(exit.cause) : undefined;
+        draft[key] = Exit.isFailure(exit) ? failureOfCause(exit.cause) : undefined;
     });
     setLanded(
       (count) =>
-        count + results.filter(({ exit }) => Exit.isSuccess(exit) || !offline(exit.cause)).length,
+        count +
+        results.filter(({ exit }) => Exit.isSuccess(exit) || !outOfReach(exit.cause)).length,
     );
   });
 
