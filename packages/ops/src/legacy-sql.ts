@@ -1,3 +1,62 @@
+import {
+  Fulfillment,
+  OrderSource,
+  OrderStatus,
+  PaymentMethod,
+  PaymentTerms,
+} from "@amerik/contracts";
+import * as Schema from "effect/Schema";
+
+export const LegacyCustomer = Schema.Struct({
+  legacyId: Schema.Int,
+  phone: Schema.NullOr(Schema.String),
+  address: Schema.NullOr(Schema.String),
+  createdAt: Schema.Date,
+});
+
+export const LegacyOrder = Schema.Struct({
+  legacyId: Schema.Int,
+  legacyNumber: Schema.String,
+  customerLegacyId: Schema.NullOr(Schema.Int),
+  customerPhone: Schema.NullOr(Schema.String),
+  legacyStatus: Schema.String,
+  status: OrderStatus,
+  terms: PaymentTerms,
+  source: OrderSource,
+  fulfillment: Fulfillment,
+  address: Schema.NullOr(Schema.String),
+  notes: Schema.NullOr(Schema.String),
+  deliveryFee: Schema.Int,
+  total: Schema.Int,
+  createdAt: Schema.Date,
+  changedAt: Schema.Date,
+});
+
+export const LegacyPayment = Schema.Struct({
+  legacyId: Schema.Int,
+  legacyNumber: Schema.String,
+  orderLegacyId: Schema.Int,
+  amount: Schema.Int,
+  method: PaymentMethod,
+  providerRef: Schema.NullOr(Schema.String),
+  createdAt: Schema.Date,
+});
+
+export const LegacyOrderLine = Schema.Struct({
+  orderLegacyId: Schema.Int,
+  legacyOrderNumber: Schema.String,
+  legacySlug: Schema.String,
+  quantity: Schema.Int,
+  unitPrice: Schema.Int,
+});
+
+export type LegacyScope = "finished" | "all";
+
+const IN_SCOPE = {
+  finished: "o.deleted_at IS NULL AND o.status <> 'pending'",
+  all: "o.deleted_at IS NULL",
+} satisfies Record<LegacyScope, string>;
+
 export const SELECT_CUSTOMERS_SQL = `
   SELECT
     id AS "legacyId",
@@ -10,7 +69,7 @@ export const SELECT_CUSTOMERS_SQL = `
   ORDER BY id
 `;
 
-export const SELECT_ORDERS_SQL = `
+export const selectOrdersSql = (scope: LegacyScope) => `
   WITH paid AS (
     SELECT order_id, sum(amount) AS paid_amount
     FROM public.ecom_vit_payment
@@ -40,7 +99,7 @@ export const SELECT_ORDERS_SQL = `
     LEFT JOIN public.ecom_vit_customer c ON c.phone = o.customer_phone
     LEFT JOIN paid ON paid.order_id = o.id
     LEFT JOIN line_totals l ON l.order_id = o.id
-    WHERE o.deleted_at IS NULL
+    WHERE ${IN_SCOPE[scope]}
   )
   SELECT
     id AS "legacyId",
@@ -85,7 +144,7 @@ export const SELECT_ORDERS_SQL = `
   ORDER BY created_at, id
 `;
 
-export const SELECT_PAYMENTS_SQL = `
+export const selectPaymentsSql = (scope: LegacyScope) => `
   SELECT
     p.id AS "legacyId",
     coalesce(nullif(btrim(p.payment_number::text), ''), p.id::text) AS "legacyNumber",
@@ -96,15 +155,15 @@ export const SELECT_PAYMENTS_SQL = `
     greatest(p.created_at, p.updated_at) AT TIME ZONE 'UTC' AS "createdAt"
   FROM public.ecom_vit_payment p
   JOIN public.ecom_vit_order o ON o.id = p.order_id
-  LEFT JOIN public.ecom_vit_khaan_consumed_transaction k
+  LEFT JOIN public.ecom_vit_khan_bank_credit k
     ON p.provider = 'transfer' AND k.payment_number = p.payment_number
   WHERE p.status = 'success'
     AND p.deleted_at IS NULL
-    AND o.deleted_at IS NULL
+    AND ${IN_SCOPE[scope]}
   ORDER BY p.id
 `;
 
-export const SELECT_LINES_SQL = `
+export const selectLinesSql = (scope: LegacyScope) => `
   SELECT
     d.order_id AS "orderLegacyId",
     coalesce(nullif(btrim(o.order_number), ''), o.id::text) AS "legacyOrderNumber",
@@ -115,28 +174,28 @@ export const SELECT_LINES_SQL = `
   JOIN public.ecom_vit_order o ON o.id = d.order_id
   JOIN public.ecom_vit_product pr ON pr.id = d.product_id
   WHERE d.deleted_at IS NULL
-    AND o.deleted_at IS NULL
+    AND ${IN_SCOPE[scope]}
     AND nullif(btrim(pr.slug), '') IS NOT NULL
   GROUP BY d.order_id, coalesce(nullif(btrim(o.order_number), ''), o.id::text), btrim(pr.slug)
   ORDER BY d.order_id, btrim(pr.slug)
 `;
 
-export const LEGACY_ORDER_AGG_SQL = `
+export const legacyOrderAggSql = (scope: LegacyScope) => `
   SELECT count(*)::int AS rows, coalesce(sum(o.total), 0)::int AS amount
   FROM public.ecom_vit_order o
-  WHERE o.deleted_at IS NULL
+  WHERE ${IN_SCOPE[scope]}
 `;
 
-export const LEGACY_PAYMENT_AGG_SQL = `
+export const legacyPaymentAggSql = (scope: LegacyScope) => `
   SELECT count(*)::int AS rows, coalesce(sum(p.amount), 0)::int AS amount
   FROM public.ecom_vit_payment p
   JOIN public.ecom_vit_order o ON o.id = p.order_id
   WHERE p.status = 'success'
     AND p.deleted_at IS NULL
-    AND o.deleted_at IS NULL
+    AND ${IN_SCOPE[scope]}
 `;
 
-export const LEGACY_LINE_AGG_SQL = `
+export const legacyLineAggSql = (scope: LegacyScope) => `
   SELECT
     count(*)::int AS rows,
     coalesce(sum(quantity), 0)::int AS qty,
@@ -149,7 +208,7 @@ export const LEGACY_LINE_AGG_SQL = `
     JOIN public.ecom_vit_order o ON o.id = d.order_id
     JOIN public.ecom_vit_product pr ON pr.id = d.product_id
     WHERE d.deleted_at IS NULL
-      AND o.deleted_at IS NULL
+      AND ${IN_SCOPE[scope]}
       AND nullif(btrim(pr.slug), '') IS NOT NULL
     GROUP BY d.order_id, coalesce(nullif(btrim(o.order_number), ''), o.id::text), btrim(pr.slug)
   ) grouped
