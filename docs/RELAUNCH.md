@@ -8,6 +8,7 @@ The site was pulled from Search Console and the Facebook page went quiet while r
 - [ ] Stock counted, and the opening inventory date is set.
 - [ ] Wording follows [COMMERCE-RULES.md](COMMERCE-RULES.md#hard-lines), with registration or permit numbers on product pages once they exist.
 - [x] Delivery fee locked at flat 7,000₮ on all UB and aimag (_замын унаа_) deliveries; no free delivery threshold. Stored in `shop.store_config`.
+- [ ] The iPhone Shortcut posts bank SMS and its heartbeat to v2's API. Then set the `TELEGRAM_ALERTS_ENABLED` GitHub secret to `true` and redeploy. Until then v2 sends nothing to Telegram.
 - [ ] The server components gate passed on a deployed Worker (see STACK.md).
 
 ## SEO
