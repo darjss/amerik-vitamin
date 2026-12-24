@@ -198,12 +198,14 @@ function RestockWaitlist(props: { productId: StoreProductDetail["id"] }) {
 
   return (
     <Patch>
-      <Heading size="section">Ирэхээр нь мэдэгдэх үү?</Heading>
+      <Heading size="section" class="mb-2">
+        Энэ барааг хүлээх үү?
+      </Heading>
       <Show
         when={submittedPhone()}
         fallback={
           <>
-            <Field label="Утсаа үлдээвэл бараа ирэхэд SMS явуулна." error={errorMsg()}>
+            <Field label="Утсаа үлдээгээрэй. Дахин ирвэл танд мэдэгдье." error={errorMsg()}>
               <div class="flex gap-2">
                 <Input
                   type="tel"
@@ -226,7 +228,7 @@ function RestockWaitlist(props: { productId: StoreProductDetail["id"] }) {
           </>
         }
       >
-        {(saved) => <p>Бүртгэлээ. Бараа ирэхэд {saved()} дугаар руу SMS явуулна.</p>}
+        {(saved) => <p>Бүртгэлээ. Дахин ирвэл {saved()} дугаарт мэдэгдье.</p>}
       </Show>
     </Patch>
   );
