@@ -192,6 +192,7 @@ export type StockServicePort = DomainMethods<"countStock" | "receiveStock">;
 
 export type CatalogServicePort = DomainMethods<
   | "listProducts"
+  | "browseProducts"
   | "getProduct"
   | "setPrice"
   | "createProduct"

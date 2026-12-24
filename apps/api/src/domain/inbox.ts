@@ -19,7 +19,8 @@ import {
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
-const { brands, customers, orderEvents, orderLines, orders, payments, products } = schema;
+const { brands, customers, legacyOrderLines, orderEvents, orderLines, orders, payments, products } =
+  schema;
 
 const summary = {
   id: orders.id,
@@ -88,9 +89,37 @@ const lineViews = Effect.fn("lineViews")(function* lineViews(orderIds: ReadonlyA
   );
 });
 
+const unlinkedLines = Effect.fn("unlinkedLines")(function* unlinkedLines(
+  orderIds: ReadonlyArray<OrderId>,
+) {
+  const db = yield* Database;
+
+  const rows =
+    orderIds.length === 0
+      ? []
+      : yield* db
+          .select({
+            orderId: legacyOrderLines.orderId,
+            slug: legacyOrderLines.legacySlug,
+            quantity: legacyOrderLines.quantity,
+            unitPrice: legacyOrderLines.unitPrice,
+          })
+          .from(legacyOrderLines)
+          .where(
+            and(inArray(legacyOrderLines.orderId, orderIds), isNull(legacyOrderLines.productId)),
+          )
+          .orderBy(asc(legacyOrderLines.legacySlug))
+          .pipe(dieOnDatabaseError);
+
+  return Map.groupBy(
+    rows.map(({ slug, ...line }) => ({ ...line, name: slug.replaceAll("-", " ") })),
+    (line) => line.orderId,
+  );
+});
+
 export const listOrders = Effect.fn("listOrders")(function* listOrders(input: ListOrders) {
   const db = yield* Database;
-  const pageLimit = Math.min(Math.max(input.limit ?? 100, 1), 500);
+  const pageLimit = Math.min(Math.max(input.limit ?? 100, 1), 5000);
   const pageOffset = Math.max(input.offset ?? 0, 0);
 
   const rows = yield* db
@@ -113,15 +142,21 @@ export const listOrders = Effect.fn("listOrders")(function* listOrders(input: Li
     .offset(pageOffset)
     .pipe(dieOnDatabaseError);
 
-  const lines = yield* lineViews(rows.map((row) => row.id));
+  const orderIds = rows.map((row) => row.id);
 
-  return rows.map((row) => ({ ...withBalance(row), lines: lines.get(row.id) ?? [] }));
+  const [lines, unlinked] = yield* Effect.all([lineViews(orderIds), unlinkedLines(orderIds)]);
+
+  return rows.map((row) => ({
+    ...withBalance(row),
+    lines: lines.get(row.id) ?? [],
+    unlinkedLines: unlinked.get(row.id) ?? [],
+  }));
 });
 
 export const getOrder = Effect.fn("getOrder")(function* getOrder(orderId: OrderId) {
   const db = yield* Database;
 
-  const [[found], lines, paid, events] = yield* Effect.all([
+  const [[found], lines, unlinked, paid, events] = yield* Effect.all([
     db
       .select({
         ...summary,
@@ -134,6 +169,7 @@ export const getOrder = Effect.fn("getOrder")(function* getOrder(orderId: OrderI
       .where(eq(orders.id, orderId))
       .groupBy(orders.id, customers.id),
     lineViews([orderId]),
+    unlinkedLines([orderId]),
     db
       .select({
         id: payments.id,
@@ -174,6 +210,7 @@ export const getOrder = Effect.fn("getOrder")(function* getOrder(orderId: OrderI
   return {
     ...withBalance(order),
     lines: lines.get(orderId) ?? [],
+    unlinkedLines: unlinked.get(orderId) ?? [],
     payments: paid,
     customerOrders: history?.orders ?? 0,
 

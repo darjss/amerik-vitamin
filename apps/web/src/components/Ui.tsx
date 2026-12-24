@@ -30,6 +30,16 @@ export function Pill(props: { tone: Tone; children: JSX.Element }) {
   return <Badge tone={props.tone}>{props.children}</Badge>;
 }
 
+export function Tag(props: { icon: Icon; label?: string; children: JSX.Element }) {
+  return (
+    <span class="pill num flex-none" title={props.label}>
+      {props.icon({ class: "size-3.5 flex-none text-ink-3", "aria-hidden": "true" })}
+      <Show when={props.label}>{(label) => <span class="sr-only">{label()}</span>}</Show>
+      {props.children}
+    </span>
+  );
+}
+
 export function Segmented<T extends string>(props: {
   options: ReadonlyArray<readonly [T, string, Icon?]>;
   value: T;

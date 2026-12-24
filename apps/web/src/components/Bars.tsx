@@ -13,7 +13,7 @@ export function NavBar(props: {
   onMore?: () => void;
 }) {
   return (
-    <header class="appbar sticky top-0 z-30 -mx-3 mb-2 grid grid-cols-[1fr_auto_1fr] items-center px-2 pt-[calc(env(safe-area-inset-top)+8px)] pb-2 lg:mx-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-none">
+    <header class="appbar sticky top-0 z-30 -mx-3 mb-2 grid grid-cols-[1fr_auto_1fr] items-center px-2 pt-[calc(env(safe-area-inset-top)+8px)] pb-2 lg:mx-0 lg:bg-bg lg:px-0 lg:backdrop-blur-none">
       <a
         href={props.back}
         class="inline-flex h-11 items-center gap-1 justify-self-start px-2 text-[15px] font-semibold text-ink hover:opacity-80"

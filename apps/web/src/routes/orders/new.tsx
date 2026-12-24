@@ -17,16 +17,15 @@ import {
   untrack,
 } from "solid-js";
 import BankIcon from "~icons/ph/bank";
-import ChatIcon from "~icons/ph/chat-circle";
+import MessengerIcon from "~icons/ph/messenger-logo";
 import CoinsIcon from "~icons/ph/hand-coins";
-import SearchIcon from "~icons/ph/magnifying-glass";
 import MapPinIcon from "~icons/ph/map-pin";
 import NoteIcon from "~icons/ph/note-pencil";
 import PhoneIcon from "~icons/ph/phone";
 import PlusIcon from "~icons/ph/plus-bold";
 import StoreIcon from "~icons/ph/storefront";
 
-import { ApiClient, createWrite, digits, matches, money, runEffect } from "@amerik/sdk";
+import { ApiClient, createWrite, digits, money, runEffect } from "@amerik/sdk";
 
 import { NavBar } from "../../components/Bars";
 import { Cart } from "../../components/Cart";
@@ -34,19 +33,24 @@ import { Tile } from "../../components/Photos";
 import { GridSkeleton } from "../../components/Skeletons";
 import { Dock, Pill, Problem, SaveButton, Segmented } from "../../components/Ui";
 import type { Icon } from "../../components/Ui";
-import { cx } from "../../lib/styles";
+import { ProductPicker } from "../../features/orders/ProductPicker";
+import { button, cx } from "../../lib/styles";
 import { sourceText } from "../../lib/words";
 
 const sources = [
-  ["messenger_human", sourceText.messenger_human, ChatIcon],
+  ["messenger_human", sourceText.messenger_human, MessengerIcon],
   ["phone", sourceText.phone, PhoneIcon],
   ["walk_in", sourceText.walk_in, StoreIcon],
 ] satisfies ReadonlyArray<readonly [OrderSource, string, Icon]>;
 
-type Quantities = Record<ProductId, number>;
+type Lines = Record<ProductId, { readonly product: ProductRow; readonly quantity: number }>;
+
+const liveProducts = (ids: ReadonlyArray<ProductId>) =>
+  ApiClient.use((api) => api.browseProducts({ view: "to_order", ids, limit: ids.length })).pipe(
+    Effect.map((list) => list.products),
+  );
 
 export default function NewOrder() {
-  const products = createMemo(() => runEffect(ApiClient.use((api) => api.listProducts())));
   const config = createMemo(() => runEffect(ApiClient.use((api) => api.storeConfig())));
   const navigate = useNavigate();
 
@@ -54,15 +58,19 @@ export default function NewOrder() {
   const [typedAddress, setAddress] = createSignal<string>();
   const [notes, setNotes] = createSignal("");
   const [source, setSource] = createSignal<OrderSource>("messenger_human");
-  const [terms, setTerms] = createSignal<PaymentTerms>("prepay");
-  const [query, setQuery] = createSignal("");
+  const [chosenTerms, setTerms] = createSignal<PaymentTerms>();
+  const [choosing, setChoosing] = createSignal(false);
   const [params] = useSearchParams<{ add?: string }>();
 
   const added = untrack(() =>
     Option.getOrUndefined(Schema.decodeUnknownOption(ProductId)(params.add)),
   );
 
-  const [cart, setCart] = createStore<Quantities>(added === undefined ? {} : { [added]: 1 });
+  const [lines, setLines] = createStore<Lines>({});
+
+  const linked = createMemo(() =>
+    runEffect(added === undefined ? Effect.succeed([]) : liveProducts([added])),
+  );
 
   const { write, busy, failed } = createWrite();
 
@@ -91,35 +99,34 @@ export default function NewOrder() {
   });
 
   const address = () => typedAddress() ?? customer()?.address ?? "";
+  const terms = () => chosenTerms() ?? (source() === "messenger_human" ? "cod" : "prepay");
   const walkIn = () => source() === "walk_in";
   const fee = () => (walkIn() ? 0 : config().deliveryFee);
-  const live = () => products().filter((product) => product.archivedAt === null);
+  const quantityOf = (id: ProductId) => lines[id]?.quantity ?? (id === added ? 1 : 0);
 
   const picked = () =>
-    live().flatMap((product) => {
-      const quantity = cart[product.id] ?? 0;
+    [
+      ...linked().map((product) => ({ product, quantity: quantityOf(product.id) })),
+      ...Object.values(lines).filter((line) => line.product.id !== added),
+    ].filter((line) => line.quantity > 0);
 
-      return quantity > 0 ? [{ product, quantity }] : [];
-    });
+  const before = createMemo(() => {
+    const ids = [
+      ...new Set(pastOrders().flatMap((order) => order.lines.map((line) => line.productId))),
+    ];
 
-  const shown = createMemo(() =>
-    live()
-      .filter((product) => matches(product, query()))
-      .toSorted((a, b) => Number(a.stock === 0) - Number(b.stock === 0)),
-  );
-
-  const before = () => {
-    const ids = new Set(pastOrders().flatMap((order) => order.lines.map((line) => line.productId)));
-
-    return live().filter((product) => ids.has(product.id));
-  };
+    return runEffect(ids.length === 0 ? Effect.succeed([]) : liveProducts(ids));
+  });
 
   const subtotal = () =>
     picked().reduce((sum, line) => sum + line.product.price * line.quantity, 0);
 
   const add = (product: ProductRow, change: number) =>
-    setCart((draft) => {
-      draft[product.id] = Math.max(0, (draft[product.id] ?? 0) + change);
+    setLines((draft) => {
+      draft[product.id] = {
+        product,
+        quantity: Math.max(0, quantityOf(product.id) + change),
+      };
     });
 
   const missing = () =>
@@ -130,9 +137,9 @@ export default function NewOrder() {
         : "Утасны дугаар оруулна уу";
 
   const place = () => {
-    const lines = picked().map(({ product, quantity }) => ({ productId: product.id, quantity }));
+    const ordered = picked().map(({ product, quantity }) => ({ productId: product.id, quantity }));
 
-    const input: PlaceOrder | undefined = Arr.isArrayNonEmpty(lines)
+    const input: PlaceOrder | undefined = Arr.isArrayNonEmpty(ordered)
       ? {
           phone: phone().length === 8 ? phone() : undefined,
           address: latest(address).trim() || undefined,
@@ -141,7 +148,7 @@ export default function NewOrder() {
           terms: terms(),
           fulfillment: walkIn() ? "in_store" : "courier",
           deliveryFee: fee(),
-          lines,
+          lines: ordered,
         }
       : undefined;
 
@@ -175,16 +182,12 @@ export default function NewOrder() {
         <Loading fallback={<GridSkeleton />}>
           <div class="enter">
             <Loading on={phone()} fallback={null}>
-              <PastBuys products={before()} cart={cart} onAdd={(product) => add(product, 1)} />
+              <PastBuys
+                products={before()}
+                quantityOf={quantityOf}
+                onAdd={(product) => add(product, 1)}
+              />
             </Loading>
-
-            <ProductGrid
-              products={shown()}
-              cart={cart}
-              query={query()}
-              onQuery={setQuery}
-              onAdd={(product) => add(product, 1)}
-            />
 
             <Cart
               lines={picked()}
@@ -192,6 +195,22 @@ export default function NewOrder() {
               fee={fee()}
               walkIn={walkIn()}
               onAdd={add}
+            />
+
+            <button
+              type="button"
+              class={cx(button({ wide: true }), "mt-3")}
+              onClick={() => setChoosing(true)}
+            >
+              <PlusIcon class="size-4" />
+              Бараа нэмэх
+            </button>
+
+            <ProductPicker
+              open={choosing()}
+              lines={picked()}
+              onAdd={(product) => add(product, 1)}
+              onClose={() => setChoosing(false)}
             />
 
             <section class="mt-6">
@@ -285,7 +304,7 @@ function ContactFields(props: {
 
 function PastBuys(props: {
   products: ReadonlyArray<ProductRow>;
-  cart: Quantities;
+  quantityOf: (id: ProductId) => number;
   onAdd: (product: ProductRow) => void;
 }) {
   return (
@@ -303,7 +322,7 @@ function PastBuys(props: {
                 <Tile
                   product={product()}
                   size={44}
-                  quantity={props.cart[product().id] || undefined}
+                  quantity={props.quantityOf(product().id) || undefined}
                   ring="card"
                   still
                 />
@@ -320,68 +339,5 @@ function PastBuys(props: {
         </div>
       </section>
     </Show>
-  );
-}
-
-function ProductGrid(props: {
-  products: ReadonlyArray<ProductRow>;
-  cart: Quantities;
-  query: string;
-  onQuery: (query: string) => void;
-  onAdd: (product: ProductRow) => void;
-}) {
-  return (
-    <section class="mt-6">
-      <h2 class="h-sec mb-2.5">Бараа</h2>
-      <label class="field mb-3">
-        <SearchIcon class="size-4 flex-none text-ink-3" />
-        <input
-          type="search"
-          placeholder="Бараа хайх"
-          value={props.query}
-          onInput={(event) => props.onQuery(event.currentTarget.value)}
-        />
-      </label>
-      <div class="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4">
-        <For each={props.products} keyed={(product) => product.id}>
-          {(product) => (
-            <button
-              type="button"
-              onClick={() => props.onAdd(product())}
-              class={cx(
-                "block min-w-0 text-left transition-transform active:scale-[0.96]",
-                product().stock === 0 && "opacity-45",
-              )}
-            >
-              <span
-                class={cx(
-                  "block rounded-[var(--radius)]",
-                  (props.cart[product().id] ?? 0) > 0 && "ring-2 ring-ink",
-                )}
-              >
-                <Tile
-                  product={product()}
-                  quantity={props.cart[product().id] || undefined}
-                  still
-                  framed
-                />
-              </span>
-              <span class="clamp-2 mt-2 block text-[13.5px] leading-snug font-semibold">
-                {product().name}
-              </span>
-              <span class="block truncate text-[12px] text-ink-3">
-                {product().count} ш · {product().brand}
-              </span>
-              <span class="num mt-0.5 block text-[13.5px] font-bold">
-                {product().stock === 0 ? "Дууссан" : money(product().price)}
-              </span>
-            </button>
-          )}
-        </For>
-      </div>
-      <Show when={props.products.length === 0}>
-        <p class="py-6 text-center text-[13.5px] text-ink-2">Ийм бараа алга</p>
-      </Show>
-    </section>
   );
 }

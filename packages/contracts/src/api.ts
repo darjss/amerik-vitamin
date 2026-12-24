@@ -82,6 +82,7 @@ import {
 import {
   ArchiveProduct,
   CatalogOptions,
+  BrowseProducts,
   CountStock,
   DraftId,
   DraftNotFound,
@@ -91,6 +92,7 @@ import {
   InvalidImage,
   NewProduct,
   ProductDetail,
+  ProductList,
   ProductRow,
   ProductUnavailable,
   ReceiveStock,
@@ -196,6 +198,7 @@ const Dashboard = RpcGroup.make(
   Rpc.make("home", { success: Home }),
   Rpc.make("orderCounts", { success: OrderCounts }),
   Rpc.make("listProducts", { success: Schema.Array(ProductRow) }),
+  Rpc.make("browseProducts", { payload: BrowseProducts, success: ProductList }),
   Rpc.make("placeOrder", {
     payload: PlaceOrder,
     success: Schema.Struct({ orderId: OrderId, number: OrderNumber, total: Schema.Int }),

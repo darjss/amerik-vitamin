@@ -1,5 +1,5 @@
 import { OrderId, ProductId } from "@amerik/contracts";
-import type { ListOrders } from "@amerik/contracts";
+import type { BrowseProducts, ListOrders } from "@amerik/contracts";
 import { ApiClient, failureOfCause, runEffect, RuntimeContext } from "@amerik/sdk";
 import type { AppServices, KnownError } from "@amerik/sdk";
 import type { RoutePreloadFuncArgs } from "@solidjs/router";
@@ -192,6 +192,7 @@ export const createReads = () => {
       ),
     ),
     products: read(() => ApiClient.use((api) => api.listProducts())),
+    productList: read((input: BrowseProducts) => ApiClient.use((api) => api.browseProducts(input))),
     product: read((id: string | undefined) =>
       Schema.decodeUnknownEffect(ProductId)(id).pipe(
         Effect.flatMap((productId) => ApiClient.use((api) => api.getProduct({ productId }))),

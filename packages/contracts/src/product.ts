@@ -129,6 +129,39 @@ export const ProductRow = Schema.Struct({
 
 export type ProductRow = typeof ProductRow.Type;
 
+export const ProductView = Schema.Literals(["attention", "top", "all", "archived", "to_order"]);
+
+export type ProductView = typeof ProductView.Type;
+
+export const ProductSort = Schema.Literals(["name", "sold", "stock", "cheap", "expensive"]);
+
+export type ProductSort = typeof ProductSort.Type;
+
+export const BrowseProducts = Schema.Struct({
+  view: ProductView,
+  query: Schema.optional(Schema.String.check(Schema.isMaxLength(100))),
+  brand: Schema.optional(Schema.String),
+  category: Schema.optional(Schema.String),
+  ids: Schema.optional(Schema.Array(ProductId)),
+  sort: Schema.optional(ProductSort),
+  limit: Schema.Int.check(Schema.isGreaterThan(0), Schema.isLessThanOrEqualTo(5000)),
+});
+
+export type BrowseProducts = typeof BrowseProducts.Type;
+
+export const ProductList = Schema.Struct({
+  products: Schema.Array(ProductRow),
+  total: Schema.Int,
+  counts: Schema.Struct({
+    attention: Schema.Int,
+    top: Schema.Int,
+    all: Schema.Int,
+    archived: Schema.Int,
+  }),
+});
+
+export type ProductList = typeof ProductList.Type;
+
 export class ProductUnavailable extends Schema.TaggedError<
   ProductUnavailable,
   { readonly brand: unique symbol }
