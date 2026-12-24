@@ -83,7 +83,7 @@ function ProductGallery(props: { images: ReadonlyArray<string>; alt: string }) {
         <PhotoPatch frame="gallery">
           <div
             ref={(element) => (track = element)}
-            class="no-scrollbar flex h-[calc(60svh-234px)] snap-x snap-mandatory overflow-x-auto md:h-full"
+            class="no-scrollbar flex h-[max(160px,calc(60svh-234px))] snap-x snap-mandatory overflow-x-auto md:h-full"
             onScroll={(event) =>
               setSelectedIndex(
                 Math.round(event.currentTarget.scrollLeft / event.currentTarget.clientWidth),
@@ -236,7 +236,16 @@ function StockLine(props: { stock: number | null; config: StoreConfigView }) {
   const [now, setNow] = createSignal<string>();
 
   onSettled(() => {
-    setNow(clock.format());
+    const readClock = () => setNow(clock.format());
+    const everyMinute = setInterval(readClock, 60_000);
+
+    readClock();
+    document.addEventListener("visibilitychange", readClock);
+
+    return () => {
+      clearInterval(everyMinute);
+      document.removeEventListener("visibilitychange", readClock);
+    };
   });
 
   const leaves = () => {
