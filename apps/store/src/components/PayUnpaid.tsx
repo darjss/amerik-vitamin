@@ -19,6 +19,7 @@ import type { StoreFailure } from "../lib/store-failure";
 import { isLinkClosed, replyOrOffline } from "../lib/store-failure";
 import { Patch } from "../ui/Patch";
 import { Heading } from "../ui/Text";
+import { report } from "./Analytics";
 import { TransferByFacebook } from "./PayMethods";
 import type { HandoffState } from "./PayQPaySection";
 import { PayQPaySection } from "./PayQPaySection";
@@ -100,6 +101,8 @@ export function PayUnpaid(props: {
         ? props.onCheck()
         : setQpayFailure(result.failure);
   });
+
+  createEffect(qpayFailure, (failure) => (failure ? report("qpay", failure.tag) : undefined));
 
   const settleHandoff = (
     status: () => "failed" | "unpaid" | "unknown",

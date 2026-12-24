@@ -5,6 +5,7 @@ import type { JSX } from "@solidjs/web";
 import type { StoreFailure } from "../lib/store-failure";
 import { Button, ButtonLink, CloseButton, TextLink } from "../ui/Button";
 import { Heading } from "../ui/Text";
+import { report } from "./Analytics";
 import { Art } from "./Art";
 import { isOffline, recover } from "./Crash";
 
@@ -64,6 +65,7 @@ const NEXT_STEPS = {
 
 function DeadLink(props: { failure: StoreFailure }) {
   httpStatus(404);
+  onSettled(() => report("page", props.failure.tag));
   const next = () => NEXT_STEPS[props.failure.action.kind === "shop" ? "shop" : "contact"];
 
   return (
@@ -88,6 +90,7 @@ export function LinkProblem(props: { failure: StoreFailure }) {
 
 export function LoadProblem(props: { message?: string; retry: () => void }) {
   httpStatus(503);
+  onSettled(() => report("page", "ServerDown"));
   const offline = createOffline();
 
   return (
