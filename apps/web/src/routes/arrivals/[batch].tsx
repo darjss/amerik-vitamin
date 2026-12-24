@@ -19,6 +19,7 @@ import PlusIcon from "~icons/ph/plus-bold";
 import TagIcon from "~icons/ph/tag";
 
 import { ApiClient, createWrite, dayRange, dollars, money, runEffect } from "@amerik/sdk";
+import type { Failure } from "@amerik/sdk";
 
 import { NavBar, Tab, Tabs } from "../../components/Bars";
 import { Tile } from "../../components/Photos";
@@ -283,7 +284,7 @@ function Row(props: {
   line: Line;
   isOwner: boolean;
   busy: boolean;
-  failed: string | undefined;
+  failed: Failure | undefined;
   onReceive: (input: ReceiveInput) => void;
   onClose: () => void;
   onApplyPrice: (suggested: number) => void;
@@ -425,7 +426,7 @@ function Row(props: {
 
       <Show when={props.isOwner && open() && props.line.product !== null}>
         <div class="space-y-2.5">
-          <Failed text={props.failed} />
+          <Failed failure={props.failed} />
           <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <label class="field !h-9">
               <span class="flex-none text-[12.5px] font-semibold text-ink-3">Хугацаа</span>
@@ -531,7 +532,7 @@ function PricesSheet(props: {
   open: boolean;
   lines: ReadonlyArray<PricedLine>;
   busy: boolean;
-  failed: string | undefined;
+  failed: Failure | undefined;
   onClose: () => void;
   onSave: (changes: ReadonlyArray<PriceChange>) => void;
 }) {
@@ -552,7 +553,7 @@ function PricesSheet(props: {
 function PriceList(props: {
   lines: ReadonlyArray<PricedLine>;
   busy: boolean;
-  failed: string | undefined;
+  failed: Failure | undefined;
   onSave: (changes: ReadonlyArray<PriceChange>) => void;
 }) {
   const [prices, setPrices] = createStore<Record<ProductId, number>>(

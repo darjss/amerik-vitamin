@@ -289,7 +289,7 @@ function KhanPanel(props: {
         prompt={matching()?.description}
         onClose={() => setMatching(undefined)}
       >
-        <Failed text={failed()} />
+        <Failed failure={failed()} />
         <Show
           when={props.orders.length > 0}
           fallback={
@@ -402,9 +402,7 @@ function Row(props: { order: OrderSummary; now: Date; reload: () => Promise<void
         )}
       </Show>
 
-      <Show when={failure(props.order.id)}>
-        {(text) => <div class="mt-1.5 text-[13px] font-semibold text-bad">{text()}</div>}
-      </Show>
+      <Failed failure={failure(props.order.id)} start />
 
       <div class="mt-2.5 flex items-end gap-2.5">
         <div class="flex min-w-0 flex-1 flex-wrap gap-2">
