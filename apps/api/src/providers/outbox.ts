@@ -33,6 +33,7 @@ export const tugrik = (amount: number) => `${amount.toLocaleString("en-US")}₮`
 export const telegramConfig = Config.all({
   token: Config.Redacted("TELEGRAM_ADMIN_BOT_TOKEN"),
   chatId: Config.String("TELEGRAM_ADMIN_CHAT_ID"),
+  enabled: Config.Boolean("TELEGRAM_ALERTS_ENABLED").pipe(Config.withDefault(false)),
 });
 
 const Sent = Schema.Struct({ ok: Schema.Literal(true) });
@@ -77,7 +78,9 @@ const make = Effect.fn("Telegram.make")(function* make(
 });
 
 export const telegramLayer = (config: Effect.Success<typeof telegramConfig>) =>
-  Layer.effect(TelegramPort, make(config)).pipe(Layer.provide(FetchHttpClient.layer));
+  config.enabled
+    ? Layer.effect(TelegramPort, make(config)).pipe(Layer.provide(FetchHttpClient.layer))
+    : Layer.empty;
 
 const SMS_KINDS = [
   "wesend_sms",
@@ -87,6 +90,8 @@ const SMS_KINDS = [
 ] as const;
 
 const CUSTOMER_SMS_HOURS = 24;
+
+const TELEGRAM_ALERT_HOURS = 24;
 
 const LATE_MESSAGE_HOURS = 7 * 24;
 
@@ -355,7 +360,7 @@ export const metaCapiLayer = (config: Effect.Success<typeof metaCapiConfig>) =>
 export const dispatchOutbox = Effect.fn("dispatchOutbox")(function* dispatchOutbox(
   smsLink: (details: SmsDetails) => Effect.Effect<string> = () => Effect.succeed(""),
 ) {
-  const telegram = yield* TelegramPort;
+  const telegram = yield* Effect.serviceOption(TelegramPort);
   const meta = yield* Effect.serviceOption(MetaCapiPort);
   const sms = yield* Effect.serviceOption(WeSendPort);
 
@@ -370,7 +375,7 @@ export const dispatchOutbox = Effect.fn("dispatchOutbox")(function* dispatchOutb
         Match.whenOr("wesend_sms", "restock_waitlist", "order_dispatched", () =>
           Option.isSome(sms),
         ),
-        Match.orElse(() => true),
+        Match.orElse(() => Option.isSome(telegram)),
       ),
     )
     .map((kind) => ({
@@ -380,7 +385,7 @@ export const dispatchOutbox = Effect.fn("dispatchOutbox")(function* dispatchOutb
         Match.whenOr("wesend_sms", "order_dispatched", "abandoned_pay_reminder", () =>
           hoursAgo(CUSTOMER_SMS_HOURS),
         ),
-        Match.orElse(() => undefined),
+        Match.orElse(() => hoursAgo(TELEGRAM_ALERT_HOURS)),
       ),
     }));
 
@@ -425,7 +430,10 @@ export const dispatchOutbox = Effect.fn("dispatchOutbox")(function* dispatchOutb
           "daily_digest",
           "bot_handoff",
           "messenger_order_created",
-          () => telegram.send(row.text),
+          () =>
+            Effect.fromOption(telegram, () => new TelegramUnavailable({})).pipe(
+              Effect.flatMap((port) => port.send(row.text)),
+            ),
         ),
         Match.exhaustive,
       );

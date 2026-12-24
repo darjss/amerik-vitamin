@@ -27,7 +27,7 @@ import {
 } from "./khan-sms.ts";
 import { markShipped, placeOrder, recordPayment } from "../domain/orders.ts";
 import { cancelExpiredPrepayOrders } from "../domain/unpaid-orders.ts";
-import { dispatchOutbox, metaCapiLayer, wesendLayer } from "./outbox.ts";
+import { dispatchOutbox, metaCapiLayer, telegramLayer, wesendLayer } from "./outbox.ts";
 import { sweepQPayInvoices } from "./qpay.ts";
 import { MetaCapiPort, QPayPort, TelegramPort, WeSendPort } from "@amerik/core";
 import * as Redacted from "effect/Redacted";
@@ -72,7 +72,7 @@ describe("khan-sms, heartbeat, outbox dispatcher, and v2.2 order rules", () => {
       }).pipe(Effect.provide(Layer.mergeAll(Layer.succeed(Database, db), TestClock.layer()))),
     );
 
-  const dispatchWith = (ports: Layer.Layer<TelegramPort>, isoTime: string = FIXED_ISO) =>
+  const dispatchWith = (ports: Layer.Layer<never>, isoTime: string = FIXED_ISO) =>
     Effect.runPromise(
       Effect.gen(function* runDispatch() {
         yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe(isoTime)));
@@ -561,7 +561,7 @@ describe("khan-sms, heartbeat, outbox dispatcher, and v2.2 order rules", () => {
 
   it("keeps messages unsent without provider keys and drops stale customer SMS", async () => {
     const unconfigured = Layer.mergeAll(
-      Layer.succeed(TelegramPort, { send: () => Effect.void }),
+      telegramLayer({ token: Redacted.make("token"), chatId: "1", enabled: false }),
       wesendLayer({ apiKey: Redacted.make("") }),
       metaCapiLayer({ pixelId: "", accessToken: Redacted.make("") }),
     );
@@ -570,6 +570,7 @@ describe("khan-sms, heartbeat, outbox dispatcher, and v2.2 order rules", () => {
       Effect.all([
         notify("order_dispatched", "sms", { payload: { phone: "99112233" } }),
         notify("capi_purchase", "purchase", { payload: { value: 1, currency: "MNT" } }),
+        notify("iphone_heartbeat_alert", "alert"),
       ]),
     );
 
@@ -578,7 +579,7 @@ describe("khan-sms, heartbeat, outbox dispatcher, and v2.2 order rules", () => {
     const sent: Array<string> = [];
 
     const configured = Layer.mergeAll(
-      Layer.succeed(TelegramPort, { send: () => Effect.void }),
+      Layer.succeed(TelegramPort, { send: (text) => Effect.sync(() => sent.push(text)) }),
       Layer.succeed(WeSendPort, { sendSms: (row) => Effect.sync(() => sent.push(row.kind)) }),
       Layer.succeed(MetaCapiPort, {
         sendPurchase: (row) => Effect.sync(() => sent.push(row.createdAt.toISOString())),
