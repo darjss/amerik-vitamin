@@ -6,6 +6,16 @@ import { brands, categories, products, stockMoves } from "./schema.ts";
 
 const DEFAULT_SEARCH_LIMIT = 60;
 
+export interface SearchGroup {
+  readonly core: boolean;
+  readonly required: boolean;
+  readonly topics: ReadonlyArray<string>;
+  readonly brands: ReadonlyArray<string>;
+  readonly forms: ReadonlyArray<string>;
+  readonly shelves: ReadonlyArray<string>;
+  readonly words: ReadonlyArray<string>;
+}
+
 export const searchProductsTrgm = Effect.fn("searchProductsTrgm")(
   function* searchProductsTrgm(input: {
     readonly raw: string;
