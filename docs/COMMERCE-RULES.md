@@ -89,7 +89,7 @@ Every outbound message is written to `shop.outbox` inside the **same Postgres tr
 - **A product is one SKU.** "NatureBell D3+K2 240" and "NatureBell D3+K2 120" are two products, no variants table.
 - **Archive products, never delete them.** Old orders point at them.
 - **Slugs change with a 301.** Every old slug stays in `slug_history`.
-- **Search:** Postgres `pg_trgm` + `tsvector` + ported Mongolian↔English `searchSpellings` map (`магни`↔`magnesium`, `д3`↔`d3`, `омега`↔`omega`, `б12`↔`b12`), boosted by 30d sales & PostHog clicks. Zero Upstash Redis.
+- **Search:** Postgres only. Every word a customer may type is a row in `shop.search_terms` that points to one ingredient, brand, form or need. `products.topics` lists what a product is about, main ingredient first; a trigger fills it from the product name. A search keeps products that match every word, then ranks by ingredient position, amount and 30-day sales, with sold-out products last. Something we don't sell returns nothing. Need words (`элэг`, `нойр`) only pick ingredients and never appear on the site.
 
 ## Prices, delivery fee, and bundles
 
