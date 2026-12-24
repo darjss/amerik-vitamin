@@ -54,7 +54,7 @@ export const logStoreSearch = Effect.fn("logStoreSearch")(function* logStoreSear
   const worthKeeping =
     query.length >= 2 &&
     query.length <= LONGEST_LOGGED &&
-    !mayIdentifySomeone(input.query) &&
+    !mayIdentifySomeone(input.query.normalize("NFKC")) &&
     (today?.searches ?? 0) < SEARCHES_KEPT_A_DAY;
 
   yield* Effect.when(save, Effect.succeed(worthKeeping));
