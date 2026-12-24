@@ -39,7 +39,6 @@ const decodeForm = (value: JsonValue | undefined): CheckoutForm | undefined => {
     ? {
         phone: text("phone"),
         name: text("name"),
-        fulfillment: text("fulfillment") === "pickup" ? "pickup" : "courier",
         region: text("region") === "aimag" ? "aimag" : "ub",
         district: text("district"),
         address: text("address"),
@@ -189,7 +188,6 @@ export const orderFingerprint = async (form: CheckoutForm, lines: ReadonlyArray<
   const details = JSON.stringify([
     form.phone,
     form.name.trim(),
-    form.fulfillment,
     formattedAddress(form),
     form.notes.trim(),
     lines.map((line) => `${line.productId}:${line.quantity}`).toSorted(),

@@ -8,7 +8,6 @@ export type PayMethod = "transfer" | "qpay";
 export type CheckoutForm = {
   phone: string;
   name: string;
-  fulfillment: "courier" | "pickup";
   region: "ub" | "aimag";
   district: string;
   address: string;
@@ -21,7 +20,6 @@ export type CheckoutForm = {
 export const emptyCheckoutForm = (): CheckoutForm => ({
   phone: "",
   name: "",
-  fulfillment: "courier",
   region: "ub",
   district: "",
   address: "",
@@ -32,8 +30,8 @@ export const emptyCheckoutForm = (): CheckoutForm => ({
 });
 
 export const checkoutErrors = (form: CheckoutForm) => {
-  const toUb = form.fulfillment === "courier" && form.region === "ub";
-  const toAimag = form.fulfillment === "courier" && form.region === "aimag";
+  const toUb = form.region === "ub";
+  const toAimag = form.region === "aimag";
 
   return {
     phone: isValidPhone(form.phone) ? undefined : "8 оронтой утасны дугаараа бичнэ үү.",
@@ -52,27 +50,23 @@ export const firstInvalidField = (errors: CheckoutErrors) =>
 export const formattedAddress = (form: CheckoutForm) => {
   const detail = form.aimagNote.trim();
 
-  return form.fulfillment === "pickup"
-    ? null
-    : form.region === "ub"
-      ? `${form.district} дүүрэг, ${form.address.trim()}`
-      : detail.length > 0
-        ? `${form.aimag} аймаг · Замын унаа (${detail})`
-        : `${form.aimag} аймаг · Замын унаа`;
+  return form.region === "ub"
+    ? `${form.district} дүүрэг, ${form.address.trim()}`
+    : detail.length > 0
+      ? `${form.aimag} аймаг · Замын унаа (${detail})`
+      : `${form.aimag} аймаг · Замын унаа`;
 };
 
 export const deliveryEta = (form: CheckoutForm, config: StoreConfigView, beforeCutoff: boolean) => {
   const cutoff = formatCutoffTime(config);
 
-  return form.fulfillment === "pickup"
-    ? "Төлбөр орсны дараа бид залгаж, авах хаяг, цагаа тохирно."
-    : form.region === "aimag"
-      ? beforeCutoff
-        ? `${cutoff}-аас өмнө төлбөл өнөөдөр замын унаанд өгнө. Унааны зардлыг хүлээн авагч төлнө.`
-        : "Маргааш замын унаанд өгнө. Унааны зардлыг хүлээн авагч төлнө."
-      : isRemoteDistrict(form.district)
-        ? "Алслагдсан дүүрэгт маргааш хүргэнэ."
-        : beforeCutoff
-          ? `${cutoff}-аас өмнө төлбөл өнөөдөр хүргэлтэд гарна.`
-          : "Маргааш хүргэлтэд гарна.";
+  return form.region === "aimag"
+    ? beforeCutoff
+      ? `${cutoff}-аас өмнө төлбөл өнөөдөр замын унаанд өгнө. Унааны зардлыг хүлээн авагч төлнө.`
+      : "Маргааш замын унаанд өгнө. Унааны зардлыг хүлээн авагч төлнө."
+    : isRemoteDistrict(form.district)
+      ? "Алслагдсан дүүрэгт маргааш хүргэнэ."
+      : beforeCutoff
+        ? `${cutoff}-аас өмнө төлбөл өнөөдөр хүргэлтэд гарна.`
+        : "Маргааш хүргэлтэд гарна.";
 };
