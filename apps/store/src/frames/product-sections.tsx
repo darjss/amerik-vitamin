@@ -9,7 +9,14 @@ import type { JSX } from "@solidjs/web";
 import { For, Show } from "solid-js";
 
 import { potencyNumber, siblingCollection, inCollection } from "../lib/collections";
-import { countText, formatCutoffTime, formText, supply } from "../lib/store-format";
+import {
+  countText,
+  formatCutoffTime,
+  formText,
+  isWritten,
+  supply,
+  writtenAmount,
+} from "../lib/store-format";
 import { StaticBottleImage } from "./frame-helpers";
 import { TextLink } from "../ui/Button";
 import { scrap } from "../ui/Form";
@@ -51,7 +58,11 @@ const LABEL_WORDS = new Map([
 ]);
 
 const labelWords = (words: ReadonlyArray<string>) =>
-  words.map((word) => LABEL_WORDS.get(word.trim().toLowerCase()) ?? word).join(", ");
+  words
+    .flatMap((word) =>
+      isWritten(word) ? [LABEL_WORDS.get(word.trim().toLowerCase()) ?? word] : [],
+    )
+    .join(", ");
 
 export function KeyFacts(props: { product: StoreProductDetail }) {
   const amounts = () => supply(props.product);
@@ -218,16 +229,25 @@ function InfoCard(props: { title: string; children: JSX.Element }) {
 }
 
 export function LabelFacts(props: { label: ProductLabel }) {
+  const hasDaily = () => props.label.facts.some((fact) => writtenAmount(fact.dailyValue));
+
+  const others = () =>
+    props.label.otherIngredients.filter((word) => isWritten(word) && !/^none$/iu.test(word));
+
   return (
     <InfoCard title="Найрлага">
-      <p class="text-ink-muted">Нэг удаагийн хэмжээ: {props.label.servingSize}</p>
+      <Show when={isWritten(props.label.servingSize)}>
+        <p class="text-ink-muted">Нэг удаагийн хэмжээ: {props.label.servingSize}</p>
+      </Show>
       <Show when={props.label.facts.length > 0}>
         <table class="mt-2 w-full tabular-nums">
           <thead class="text-sm text-ink-muted">
             <tr>
               <th class="py-1 text-left font-medium">Шошгон дээрх нэр</th>
               <th class="py-1 text-right font-medium">Хэмжээ</th>
-              <th class="py-1 pl-3 text-right font-medium">Өдрийн %</th>
+              <Show when={hasDaily()}>
+                <th class="py-1 pl-3 text-right font-medium">Өдрийн %</th>
+              </Show>
             </tr>
           </thead>
           <tbody>
@@ -235,17 +255,21 @@ export function LabelFacts(props: { label: ProductLabel }) {
               {(fact) => (
                 <tr class="border-t-2 border-dashed border-line">
                   <td class="py-2 pr-3">{fact().name}</td>
-                  <td class="py-2 text-right font-bold">{fact().amount}</td>
-                  <td class="py-2 pl-3 text-right text-ink-muted">{fact().dailyValue ?? "–"}</td>
+                  <td class="py-2 text-right font-bold">{writtenAmount(fact().amount)}</td>
+                  <Show when={hasDaily()}>
+                    <td class="py-2 pl-3 text-right text-ink-muted">
+                      {writtenAmount(fact().dailyValue)}
+                    </td>
+                  </Show>
                 </tr>
               )}
             </For>
           </tbody>
         </table>
       </Show>
-      <Show when={props.label.otherIngredients.length > 0}>
+      <Show when={others().length > 0}>
         <p class="mt-3 text-base">
-          <b>Бусад орц:</b> {props.label.otherIngredients.join(", ")}
+          <b>Бусад орц:</b> {others().join(", ")}
         </p>
       </Show>
     </InfoCard>
@@ -253,15 +277,20 @@ export function LabelFacts(props: { label: ProductLabel }) {
 }
 
 export function LabelNotes(props: { label: ProductLabel }) {
+  const english = () =>
+    [props.label.suggestedUse, props.label.warnings].filter(
+      (text): text is string => text !== null && isWritten(text),
+    );
+
   return (
     <InfoCard title="Харшил, хэрэглээ">
       <div class="space-y-3">
-        <Show when={props.label.allergens.length > 0}>
+        <Show when={labelWords(props.label.allergens)}>
           <p>
             <b>Харшил үүсгэж болох орц:</b> {labelWords(props.label.allergens)}
           </p>
         </Show>
-        <Show when={props.label.freeOf.length > 0}>
+        <Show when={labelWords(props.label.freeOf)}>
           <p>
             <b>Агуулаагүй:</b> {labelWords(props.label.freeOf)}
           </p>
@@ -270,12 +299,13 @@ export function LabelNotes(props: { label: ProductLabel }) {
           Жирэмсэн, хөхүүл, эсвэл эм ууж байгаа бол эмчээсээ асуугаарай. Хүүхдийн гар хүрэхгүй газар
           хадгална.
         </p>
-        <Show when={props.label.suggestedUse ?? props.label.warnings}>
+        <Show when={english().length > 0}>
           <details>
             <summary>Шошгон дээрх англи бичвэр</summary>
             <div class="mt-2 space-y-2 text-base text-ink-muted" lang="en">
-              <p>{props.label.suggestedUse}</p>
-              <p>{props.label.warnings}</p>
+              <For each={english()} keyed={false}>
+                {(text) => <p>{text()}</p>}
+              </For>
             </div>
           </details>
         </Show>
