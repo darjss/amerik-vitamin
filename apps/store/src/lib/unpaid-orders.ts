@@ -25,7 +25,7 @@ export type OrderedLine = {
 
 type UnpaidOrder = {
   readonly code: string;
-  readonly form: CheckoutForm;
+  readonly fingerprint: string;
   readonly lines: ReadonlyArray<OrderedLine>;
 };
 
@@ -44,7 +44,7 @@ const decodeForm = (value: JsonValue | undefined): CheckoutForm | undefined => {
         aimag: text("aimag"),
         aimagNote: text("aimagNote"),
         notes: text("notes"),
-        method: text("method") === "qpay" ? "qpay" : "transfer",
+        method: text("method") === "transfer" ? "transfer" : "qpay",
       }
     : undefined;
 };
@@ -62,24 +62,30 @@ const decodeLines = (value: JsonValue | undefined): ReadonlyArray<OrderedLine> =
       })
     : [];
 
-export const readUnpaidOrders = (): ReadonlyArray<UnpaidOrder> => {
+const readUnpaidOrders = (): ReadonlyArray<UnpaidOrder> => {
   const stored = readDevice(UNPAID_KEY);
 
   return Array.isArray(stored)
     ? stored.flatMap((entry) => {
         const map = toEntryMap(entry);
         const code = map ? readString(map, "code") : undefined;
-        const form = decodeForm(map?.get("form"));
+        const fingerprint = map ? readString(map, "fingerprint") : undefined;
 
-        return code !== undefined && form !== undefined
-          ? [{ code, form, lines: decodeLines(map?.get("lines")) }]
+        return code !== undefined && fingerprint !== undefined
+          ? [{ code, fingerprint, lines: decodeLines(map?.get("lines")) }]
           : [];
       })
     : [];
 };
 
-const writeUnpaidOrders = (unpaid: ReadonlyArray<UnpaidOrder>) =>
+const writeUnpaidOrders = (unpaid: ReadonlyArray<UnpaidOrder>) => {
   writeDevice(UNPAID_KEY, JSON.stringify(unpaid.slice(0, MAX_UNPAID)));
+  const remembered = unpaid.length === 0 ? readRememberedForm() : undefined;
+
+  const _trimmed = remembered
+    ? rememberDelivery({ ...remembered, name: "", notes: "" })
+    : undefined;
+};
 
 export const rememberUnpaidOrder = (order: UnpaidOrder) =>
   writeUnpaidOrders([order, ...readUnpaidOrders().filter(({ code }) => code !== order.code)]);
@@ -87,11 +93,32 @@ export const rememberUnpaidOrder = (order: UnpaidOrder) =>
 const forgetUnpaidOrder = (code: string) =>
   writeUnpaidOrders(readUnpaidOrders().filter((order) => order.code !== code));
 
-export const takeOrderedLines = (code: string): ReadonlyArray<OrderedLine> => {
-  const paid = readUnpaidOrders().find((order) => order.code === code);
-  const _forgotten = paid ? writeUnpaidOrders([]) : undefined;
+const withoutLines = (
+  lines: ReadonlyArray<OrderedLine>,
+  taken: ReadonlyArray<OrderedLine>,
+): ReadonlyArray<OrderedLine> =>
+  lines.map(({ productId, quantity }) => ({
+    productId,
+    quantity: Math.max(
+      0,
+      quantity - (taken.find((line) => line.productId === productId)?.quantity ?? 0),
+    ),
+  }));
 
-  return paid?.lines ?? [];
+export const takeOrderedLines = (code: string): ReadonlyArray<OrderedLine> => {
+  const unpaid = readUnpaidOrders();
+  const taken = unpaid.find((order) => order.code === code)?.lines ?? [];
+
+  const _forgotten =
+    taken.length > 0
+      ? writeUnpaidOrders(
+          unpaid
+            .filter((order) => order.code !== code)
+            .map((order) => ({ ...order, lines: withoutLines(order.lines, taken) })),
+        )
+      : undefined;
+
+  return taken;
 };
 
 const settleUnpaidOrder = async (
@@ -116,8 +143,10 @@ export const settleUnpaidOrders = (onPaid: (lines: ReadonlyArray<OrderedLine>) =
       .map(({ code }) => settleUnpaidOrder(code, onPaid)),
   );
 
-const orderFingerprint = (form: CheckoutForm, lines: ReadonlyArray<OrderedLine>) =>
-  JSON.stringify([
+const NO_FINGERPRINT = "";
+
+export const orderFingerprint = async (form: CheckoutForm, lines: ReadonlyArray<OrderedLine>) => {
+  const details = JSON.stringify([
     form.phone,
     form.name.trim(),
     form.fulfillment,
@@ -126,15 +155,25 @@ const orderFingerprint = (form: CheckoutForm, lines: ReadonlyArray<OrderedLine>)
     lines.map((line) => `${line.productId}:${line.quantity}`).toSorted(),
   ]);
 
-export const findSameUnpaidOrder = (form: CheckoutForm, lines: ReadonlyArray<OrderedLine>) =>
+  try {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(details));
+
+    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join(
+      "",
+    );
+  } catch {
+    return NO_FINGERPRINT;
+  }
+};
+
+export const findSameUnpaidOrder = (fingerprint: string) =>
   readUnpaidOrders().find(
-    (order) => orderFingerprint(order.form, order.lines) === orderFingerprint(form, lines),
+    (order) => fingerprint !== NO_FINGERPRINT && order.fingerprint === fingerprint,
   );
 
 export const rememberDelivery = (form: CheckoutForm) =>
-  writeDevice(DELIVERY_KEY, JSON.stringify({ ...form, name: "", notes: "" }));
+  writeDevice(DELIVERY_KEY, JSON.stringify(form));
 
 export const forgetDelivery = () => writeDevice(DELIVERY_KEY, "null");
 
-export const readRememberedForm = () =>
-  readUnpaidOrders()[0]?.form ?? decodeForm(readDevice(DELIVERY_KEY));
+export const readRememberedForm = () => decodeForm(readDevice(DELIVERY_KEY));

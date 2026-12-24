@@ -11,7 +11,6 @@ import {
   Loading,
   onSettled,
   Show,
-  untrack,
 } from "solid-js";
 
 import { Art } from "../components/Art";
@@ -41,6 +40,7 @@ import { resolveDeliveryZone } from "../lib/mongolia";
 import {
   findSameUnpaidOrder,
   forgetDelivery,
+  orderFingerprint,
   readRememberedForm,
   rememberDelivery,
   rememberUnpaidOrder,
@@ -58,7 +58,7 @@ const nullIfBlank = (value: string) => (value.trim().length > 0 ? value.trim() :
 function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean }) {
   const cart = useCart();
   const navigate = useNavigate();
-  const [form, setForm] = createStore(untrack(() => emptyCheckoutForm(props.config)));
+  const [form, setForm] = createStore(emptyCheckoutForm());
   const [showErrors, setShowErrors] = createSignal(false);
   const [submitError, setSubmitError] = createSignal<string>();
   const [busy, setBusy] = createOptimistic(false);
@@ -88,7 +88,7 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
     forgetDelivery();
     setPrefilled(false);
     setForm((draft) => {
-      Object.assign(draft, emptyCheckoutForm(props.config));
+      Object.assign(draft, emptyCheckoutForm());
     });
   };
 
@@ -106,7 +106,8 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
       quantity: item.quantity,
     }));
 
-    const unpaid = findSameUnpaidOrder(sent, lines);
+    const fingerprint = await orderFingerprint(sent, lines);
+    const unpaid = findSameUnpaidOrder(fingerprint);
 
     const canReuse =
       unpaid !== undefined &&
@@ -137,7 +138,7 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
     const result = canReuse ? { ok: true as const, code: unpaid.code } : await placeNew();
 
     const _remembered = result.ok
-      ? (rememberUnpaidOrder({ code: result.code, form: sent, lines }), rememberDelivery(sent))
+      ? (rememberUnpaidOrder({ code: result.code, fingerprint, lines }), rememberDelivery(sent))
       : undefined;
 
     yield;

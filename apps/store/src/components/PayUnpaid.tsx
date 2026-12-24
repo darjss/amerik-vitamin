@@ -19,6 +19,8 @@ const APP_OPEN_WAIT_MS = 8000;
 
 const RETURN_CHECK_MS = 10_000;
 
+const FRESH_ANSWER_MS = 5000;
+
 const HANDOFF_KEY = "amerik.bank-app.v1";
 
 const withSession = <A,>(use: (storage: Storage) => A) => {
@@ -47,6 +49,7 @@ export function PayUnpaid(props: {
   data: ResolvedPaymentLink;
   initialQpayInvoice: QPayInvoiceView | undefined;
   initialQpayError: string | undefined;
+  unpaidAsOf: number;
   pollStopped: boolean;
   checkingNow: boolean;
   onCheck: () => void;
@@ -83,24 +86,31 @@ export function PayUnpaid(props: {
     const _handled = result.ok ? setQpayInvoice(result.invoice) : setQpayError(result.message);
   });
 
-  const settleHandoff = (status: "failed" | "unpaid", bank: string, afterMs: number) => {
+  const settleHandoff = (
+    status: () => "failed" | "unpaid" | "unknown",
+    bank: string,
+    afterMs: number,
+  ) => {
     clearTimeout(handoffTimer);
 
     handoffTimer = setTimeout(() => {
       clearHandoff();
-      setHandoff({ status, bank });
+      setHandoff({ status: status(), bank });
     }, afterMs);
   };
+
+  const checkOutcome = () =>
+    props.unpaidAsOf > performance.now() - FRESH_ANSWER_MS ? "unpaid" : "unknown";
 
   const openBank = (bank: string) => {
     saveHandoff(props.code, bank);
     setHandoff({ status: "opening", bank });
-    settleHandoff("failed", bank, APP_OPEN_WAIT_MS);
+    settleHandoff(() => "failed", bank, APP_OPEN_WAIT_MS);
   };
 
   const checkAfterReturn = (bank: string) => {
     setHandoff({ status: "checking", bank });
-    settleHandoff("unpaid", bank, RETURN_CHECK_MS);
+    settleHandoff(checkOutcome, bank, RETURN_CHECK_MS);
   };
 
   const checkAgain = (bank: string) => {

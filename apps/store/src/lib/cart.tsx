@@ -155,12 +155,20 @@ const withoutOrdered = (items: ReadonlyArray<CartItem>, ordered: ReadonlyArray<O
     return quantity > 0 ? [{ product: item.product, quantity }] : [];
   });
 
+const maxQuantity = (product: CartProductSeed) =>
+  product.stock === null ? 99 : Math.max(0, product.stock);
+
 const withStored = (added: ReadonlyArray<CartItem>, stored: ReadonlyArray<CartItem>) => [
-  ...stored.map((item) => ({
-    product: item.product,
-    quantity:
-      item.quantity + (added.find((entry) => entry.product.id === item.product.id)?.quantity ?? 0),
-  })),
+  ...stored.map((item) => {
+    const extra = added.find((entry) => entry.product.id === item.product.id);
+
+    return extra
+      ? {
+          product: extra.product,
+          quantity: Math.min(maxQuantity(extra.product), item.quantity + extra.quantity),
+        }
+      : item;
+  }),
   ...added.filter((item) => stored.every((entry) => entry.product.id !== item.product.id)),
 ];
 
@@ -295,8 +303,7 @@ export const createCartState = () => {
 
   const addItem = (product: CartProductSeed, quantity = 1) => {
     const current = state.items.find((item) => item.product.id === product.id)?.quantity ?? 0;
-    const maxStock = product.stock === null ? 99 : Math.max(0, product.stock);
-    const nextQty = Math.min(maxStock, current + quantity);
+    const nextQty = Math.min(maxQuantity(product), current + quantity);
     const added = nextQty - current;
 
     setState((draft) => {

@@ -24,6 +24,8 @@ const POLL_INTERVAL_MS = 2000;
 
 const POLL_MAX_ACTIVE_MS = 60_000;
 
+const CHECK_LIMIT_MS = 8000;
+
 function PayView(props: {
   code: string;
   initialData: ResolvedPaymentLink;
@@ -38,6 +40,8 @@ function PayView(props: {
   const [pollStopped, setPollStopped] = createSignal(false);
   const [pollRestart, setPollRestart] = createSignal(0);
   const [checkingNow, setCheckingNow] = createSignal(false);
+  const [unpaidAsOf, setUnpaidAsOf] = createSignal(0);
+  let latestAnswer = 0;
   const cart = useCart();
 
   const data = () => polledData() ?? props.initialData;
@@ -53,45 +57,51 @@ function PayView(props: {
     const _removed = paid ? cart.removeOrdered(takeOrderedLines(props.code)) : undefined;
   });
 
+  const askForPayment = async (code: string) => {
+    const startedAt = performance.now();
+
+    const result = await resolvePaymentLinkAction(code).then(
+      (answer) => answer,
+      () => undefined,
+    );
+
+    const _updated =
+      result?.ok && (startedAt >= latestAnswer || isOrderPaid(result.data.order))
+        ? ((latestAnswer = startedAt),
+          setPolledData(result.data),
+          setPolledExpired(result.expired),
+          setUnpaidAsOf(startedAt))
+        : undefined;
+  };
+
   const handleManualCheck = () => {
     setCheckingNow(true);
     setPollStopped(false);
     setPollRestart((value) => value + 1);
 
-    void resolvePaymentLinkAction(props.code)
-      .then((result) => {
-        const _updated = result.ok
-          ? (setPolledData(result.data), setPolledExpired(result.expired))
-          : undefined;
-      })
-      .finally(() => {
-        setCheckingNow(false);
-      });
+    void Promise.race([
+      askForPayment(props.code),
+      new Promise((resolve) => setTimeout(resolve, CHECK_LIMIT_MS)),
+    ]).then(() => setCheckingNow(false));
   };
 
   createEffect(
     () => ({ code: props.code, shouldPoll: payable(), restart: pollRestart() }),
     ({ code, shouldPoll }) => {
       let active = true;
-      let inFlight = false;
+      let askedAt = -CHECK_LIMIT_MS;
       let activeElapsedMs = 0;
 
       const checkPayment = () => {
-        const skip = !active || !shouldPoll || inFlight || document.hidden;
+        const now = performance.now();
+        const waiting = now - askedAt < CHECK_LIMIT_MS;
+        const skip = !active || !shouldPoll || waiting || document.hidden;
 
-        return skip
-          ? undefined
-          : ((inFlight = true),
-            void resolvePaymentLinkAction(code)
-              .then((result) => {
-                const _updated =
-                  active && result.ok
-                    ? (setPolledData(result.data), setPolledExpired(result.expired))
-                    : undefined;
-              })
-              .finally(() => {
-                inFlight = false;
-              }));
+        const finish = () => {
+          askedAt = askedAt === now ? -CHECK_LIMIT_MS : askedAt;
+        };
+
+        return skip ? undefined : ((askedAt = now), void askForPayment(code).then(finish));
       };
 
       const stopTimer = () => {
@@ -114,6 +124,7 @@ function PayView(props: {
         return document.hidden
           ? undefined
           : ((activeElapsedMs = 0),
+            (askedAt = -CHECK_LIMIT_MS),
             setPollStopped(false),
             intervalId === undefined && shouldPoll
               ? (intervalId = setInterval(onTick, POLL_INTERVAL_MS))
@@ -243,6 +254,7 @@ function PayView(props: {
               data={data()}
               initialQpayInvoice={props.initialQpayInvoice}
               initialQpayError={props.initialQpayError}
+              unpaidAsOf={unpaidAsOf()}
               pollStopped={pollStopped()}
               checkingNow={checkingNow()}
               onCheck={handleManualCheck}

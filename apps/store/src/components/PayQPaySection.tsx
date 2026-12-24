@@ -63,7 +63,7 @@ function BankGrid(props: {
 export type HandoffState =
   | { readonly status: "idle" }
   | {
-      readonly status: "opening" | "away" | "checking" | "unpaid" | "failed";
+      readonly status: "opening" | "away" | "checking" | "unpaid" | "unknown" | "failed";
       readonly bank: string;
     };
 
@@ -100,9 +100,10 @@ export function PayQPaySection(props: {
       : undefined;
 
   const stuckBank = () => bankWhen("failed", "unpaid");
+  const noticeBank = () => bankWhen("checking", "unpaid", "unknown", "failed");
 
   createEffect(
-    () => bankWhen("checking", "unpaid", "failed"),
+    () => noticeBank(),
     (bank) => {
       const _shown = bank ? notice.scrollIntoView({ block: "nearest" }) : undefined;
     },
@@ -144,6 +145,19 @@ export function PayQPaySection(props: {
             <p class="mt-1 text-base">Хэдхэн секунд хүлээгээрэй.</p>
             <div class="basting mt-3 h-3" />
           </div>
+        </Show>
+        <Show when={bankWhen("unknown")}>
+          {(bank) => (
+            <div class="mt-3 rounded-cloth bg-butter-soft p-4">
+              <b class="block text-lg">Төлбөрийг шалгаж чадсангүй</b>
+              <p class="mt-1 text-base">
+                Төлсөн бол дахин төлөх хэрэггүй. Интернэтээ шалгаад дахин шалгаарай.
+              </p>
+              <Button class="mt-3 w-full" onClick={() => props.onCheck(bank())}>
+                Дахин шалгах
+              </Button>
+            </div>
+          )}
         </Show>
         <Show when={stuckBank()}>
           {(bank) => (
@@ -213,7 +227,7 @@ export function PayQPaySection(props: {
       >
         {(invoice) => (
           <div class="mt-3">
-            <Show when={!stuckBank() && mainApp()}>
+            <Show when={!noticeBank() && mainApp()}>
               {(app) => (
                 <ButtonLink
                   tone={props.lead ? "cloth" : "butter"}
