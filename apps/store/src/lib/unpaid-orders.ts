@@ -79,8 +79,10 @@ const readUnpaidOrders = (): ReadonlyArray<UnpaidOrder> => {
 };
 
 const writeUnpaidOrders = (unpaid: ReadonlyArray<UnpaidOrder>) => {
+  const newest = readUnpaidOrders()[0]?.code;
+  const newestDone = newest !== undefined && unpaid.every(({ code }) => code !== newest);
+  const remembered = newestDone ? readRememberedForm() : undefined;
   writeDevice(UNPAID_KEY, JSON.stringify(unpaid.slice(0, MAX_UNPAID)));
-  const remembered = unpaid.length === 0 ? readRememberedForm() : undefined;
 
   const _trimmed = remembered
     ? rememberDelivery({ ...remembered, name: "", notes: "" })
