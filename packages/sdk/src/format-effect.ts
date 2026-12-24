@@ -48,24 +48,8 @@ export const longDate = (date: Date) => {
   return { weekday: WEEKDAYS[weekDay], date: `${month}-р сарын ${dayOfMonth}` };
 };
 
-export const failureText = (
-  cause: Cause.Cause<{ readonly _tag: string }>,
-  fallback = "Болсонгүй. Дахин оролдоно уу.",
-) =>
-  Option.match(Cause.findErrorOption(cause), {
-    onNone: () => fallback,
-    onSome: (error) =>
-      Match.value(error).pipe(
-        Match.tag("Unauthorized", () => "Дахин нэвтэрнэ үү."),
-        Match.tag("Forbidden", () => "Энэ үйлдлийг хийх эрхгүй байна."),
-        Match.tag("TuZoneNotConfigured", () => "TU хүргэлтийн бүсийн дугаар тохируулаагүй байна."),
-        Match.tag("WrongOrderStatus", () => "Захиалга аль хэдийн өөрчлөгдсөн байна."),
-        Match.tag("NothingOpen", () => "Энэ бараа аль хэдийн тоологдсон байна."),
-        Match.tag("BatchNotFound", () => "Ачаа өөрчлөгдсөн байна. Ачаа хэсгээс дахин нээнэ үү."),
-        Match.tag("RpcClientError", () => "Интернэт тасарсан. Дахин оролдоно уу."),
-        Match.orElse(() => fallback),
-      ),
-  });
-
-export const offline = (cause: Cause.Cause<{ readonly _tag: string }>) =>
-  Option.exists(Cause.findErrorOption(cause), Predicate.isTagged("RpcClientError"));
+export const outOfReach = (cause: Cause.Cause<{ readonly _tag: string }>) =>
+  Option.exists(
+    Cause.findErrorOption(cause),
+    Predicate.or(Predicate.isTagged("RpcClientError"), Predicate.isTagged("Unauthorized")),
+  );

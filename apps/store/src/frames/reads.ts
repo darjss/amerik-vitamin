@@ -3,11 +3,11 @@ import { query } from "@solidjs/router";
 import type { CatalogFrameInput } from "./catalog-frame";
 import { catalogFrame } from "./catalog-frame";
 import { productDetailFrame } from "./product-detail-frame";
-import { shelfPhotos } from "./store-actions";
+import { menuShelves } from "./store-actions";
 
 export const readCatalogFrame = query(catalogFrame, "catalog-frame");
 
-export const readShelfPhotos = query(shelfPhotos, "shelf-photos");
+export const readMenuShelves = query(menuShelves, "menu-shelves");
 
 export const readProductFrame = query(productDetailFrame, "product-frame");
 

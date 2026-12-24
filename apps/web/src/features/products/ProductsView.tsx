@@ -5,6 +5,7 @@ import MinusIcon from "~icons/ph/minus-bold";
 import PlusIcon from "~icons/ph/plus-bold";
 
 import { digits, money, thousands } from "@amerik/sdk";
+import type { Failure } from "@amerik/sdk";
 
 import { cx } from "../../lib/styles";
 import { Drawer, SaveButton, Segmented } from "../../components/Ui";
@@ -83,7 +84,7 @@ type NumberProps = {
   price?: boolean;
   min?: number;
   busy: boolean;
-  failed: string | undefined;
+  failed: Failure | undefined;
   onSave: (value: number) => void;
 };
 
@@ -103,7 +104,7 @@ export type StockMode = "count" | "receive";
 
 type StockProps = {
   busy: boolean;
-  failed: string | undefined;
+  failed: Failure | undefined;
   onCount: (counted: number) => void;
   onReceive: (received: number) => void;
 };

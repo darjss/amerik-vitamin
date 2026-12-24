@@ -58,10 +58,10 @@ export function Drawer(props: {
       <DialogContent
         style={isRight() ? { left: "auto", right: "0px", top: "0px", bottom: "0px" } : undefined}
         class={cx(
-          "fixed z-50 m-0 flex max-h-[90dvh] w-full flex-col overflow-y-auto bg-bg text-ink shadow-2xl outline-none",
+          "fixed z-50 m-0 flex w-full flex-col overflow-y-auto bg-bg text-ink shadow-2xl outline-none",
           isRight()
-            ? "inset-y-0 right-0 left-auto max-w-[420px] rounded-none"
-            : "inset-x-0 top-auto bottom-0 mx-auto max-w-[44rem] rounded-t-[18px] px-5 pt-0 pb-[calc(env(safe-area-inset-bottom)+20px)] lg:top-1/2 lg:bottom-auto lg:-translate-y-1/2 lg:rounded-[var(--radius-lg)]",
+            ? "inset-y-0 right-0 left-auto h-dvh max-h-none max-w-[420px] rounded-none px-4"
+            : "inset-x-0 max-h-[90dvh] top-auto bottom-0 mx-auto max-w-[44rem] rounded-t-[18px] px-5 pt-0 pb-[calc(env(safe-area-inset-bottom)+20px)] lg:top-1/2 lg:bottom-auto lg:-translate-y-1/2 lg:rounded-[var(--radius-lg)]",
           props.class,
         )}
       >
@@ -70,11 +70,26 @@ export function Drawer(props: {
             <span class="block h-1 w-10 rounded-full bg-line-2" />
           </div>
         </Show>
-        <DialogTitle
-          class={cx("pt-3 pb-3 text-[18px] font-bold tracking-tight", isRight() && "sr-only")}
+        <div
+          class={cx(
+            "flex items-center justify-between",
+            isRight() &&
+              "sticky top-0 z-10 -mx-4 mb-4 bg-bg pt-[env(safe-area-inset-top)] pr-1 pl-4 shadow-[0_1px_0_var(--color-line)]",
+          )}
         >
-          {props.title}
-        </DialogTitle>
+          <DialogTitle class="pt-3 pb-3 text-[18px] font-bold tracking-tight">
+            {props.title}
+          </DialogTitle>
+          <Show when={isRight()}>
+            <button
+              type="button"
+              onClick={() => props.onClose()}
+              class="min-h-11 px-3 text-[15px] font-medium text-ink-2"
+            >
+              Хаах
+            </button>
+          </Show>
+        </div>
         <Show when={props.prompt}>
           {(prompt) => (
             <DialogDescription class="-mt-1 pb-4 text-[13.5px] text-ink-2">

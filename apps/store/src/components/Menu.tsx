@@ -1,8 +1,9 @@
 import { useLocation } from "@solidjs/router";
 import { createMemo, createSignal, Errored, For, Loading, Show } from "solid-js";
 
-import { readShelfPhotos } from "../frames/reads";
+import { readMenuShelves } from "../frames/reads";
 import { useCart } from "../lib/cart";
+import type { PocketArt } from "../lib/navigation";
 import {
   ALL_BRANDS_HREF,
   BRAND_LINKS,
@@ -25,12 +26,12 @@ const ALL_HREF = "/c/all";
 const HELP_LINK =
   "flex min-h-11 items-center border-b-2 border-dashed border-line text-base font-semibold";
 
-function PocketFill(props: { href: string; photo: string | undefined }) {
+function PocketFill(props: { art: PocketArt | undefined; photo: string | undefined }) {
   const [loaded, setLoaded] = createSignal(false);
 
   return (
     <Show
-      when={POCKET_ART.get(props.href)}
+      when={props.art}
       fallback={
         <Show when={props.photo}>
           {(photo) => (
@@ -48,7 +49,7 @@ function PocketFill(props: { href: string; photo: string | undefined }) {
         </Show>
       }
     >
-      {(kind) => <Art name={kind().art} width={kind().width} height={kind().height} eager />}
+      {(art) => <Art name={art().name} width={art().width} height={art().height} eager />}
     </Show>
   );
 }
@@ -56,8 +57,8 @@ function PocketFill(props: { href: string; photo: string | undefined }) {
 export function Menu(props: { search: boolean; close: () => void }) {
   const cart = useCart();
   const location = useLocation();
-  const photos = createMemo(() => readShelfPhotos());
-  const photoOf = (href: string) => photos().find((photo) => photo.href === href)?.image;
+  const shelves = createMemo(() => readMenuShelves());
+  const photoOf = (href: string) => shelves().photos.find((photo) => photo.href === href)?.image;
 
   return (
     <Dialog side="left" title="Цэс" onClose={() => props.close()}>
@@ -72,7 +73,33 @@ export function Menu(props: { search: boolean; close: () => void }) {
             <Show when={props.search}>
               <SearchForm field="menu-search" autofocus />
             </Show>
-            <nav class="mt-5 grid grid-cols-3 gap-x-2 gap-y-3" aria-label="Бараа">
+            <Errored fallback={() => null}>
+              <nav class="mt-5" aria-label="Юунд хэрэгтэй вэ?">
+                <Heading size="label">Юунд хэрэгтэй вэ?</Heading>
+                <div class="mt-2 min-h-111">
+                  <Loading fallback={null}>
+                    <div class="grid grid-cols-3 gap-x-2 gap-y-3">
+                      <For each={shelves().goals} keyed={false}>
+                        {(goal, index) => (
+                          <Pocket
+                            href={goal().href}
+                            label={goal().label}
+                            index={index}
+                            current={location.pathname === goal().href}
+                          >
+                            <PocketFill art={goal().art} photo={goal().image} />
+                          </Pocket>
+                        )}
+                      </For>
+                    </div>
+                  </Loading>
+                </div>
+              </nav>
+            </Errored>
+            <Heading size="label" class="mt-6">
+              Төрлөөр нь
+            </Heading>
+            <nav class="mt-2 grid grid-cols-3 gap-x-2 gap-y-3" aria-label="Төрлөөр нь">
               <For each={SHOP_LINKS} keyed={false}>
                 {(link, index) => (
                   <Pocket
@@ -84,7 +111,10 @@ export function Menu(props: { search: boolean; close: () => void }) {
                   >
                     <Errored fallback={() => null}>
                       <Loading fallback={null}>
-                        <PocketFill href={link().href} photo={photoOf(link().href)} />
+                        <PocketFill
+                          art={POCKET_ART.get(link().href)}
+                          photo={photoOf(link().href)}
+                        />
                       </Loading>
                     </Errored>
                   </Pocket>

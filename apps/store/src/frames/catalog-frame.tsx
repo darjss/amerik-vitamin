@@ -205,7 +205,7 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
   const featured = POPULAR_SLUGS.flatMap((id) => map.get(id) ?? []).filter((p) => p.stock !== 0);
 
   const filteredProducts = home
-    ? [...new Set([...featured, ...catalog.products])].slice(0, 8)
+    ? sections.homeShelf(catalog.products)
     : filterProducts(catalog.products, input.activeCategorySlug, input.activeBrandSlug);
 
   const pageCount = Math.max(1, Math.ceil(filteredProducts.length / PAGE_SIZE));
@@ -285,7 +285,7 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
 
       <main class="flex-1 overflow-x-clip">
         <Show when={home}>
-          <HomeHero />
+          <HomeHero products={catalog.products} />
           <HomeKinds help={<props.help />} />
           <section class="mx-auto mt-14 max-w-shell px-4">
             <Heading size="display">Онцлох бараа</Heading>

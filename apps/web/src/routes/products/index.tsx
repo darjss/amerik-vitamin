@@ -162,7 +162,7 @@ export default function Products() {
       <Errored fallback={(error) => <Problem error={error()} />}>
         <Loading fallback={<ListSkeleton />}>
           <div class="enter lg:max-w-[1040px]">
-            <Failed text={failed()} />
+            <Failed failure={failed()} />
             <Show
               when={shown().length > 0}
               fallback={
