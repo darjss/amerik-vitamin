@@ -114,7 +114,7 @@ export default function NewProductPage() {
                     />
                     <button
                       type="button"
-                      disabled={busy() || !/amazon\.|amzn\./iu.test(url())}
+                      disabled={busy() || !/amazon\.|amzn\.|\/\/a\.co\//iu.test(url())}
                       onClick={() => void start(AmazonSource.make({ url: url() }))}
                       class={button({ tone: "primary", wide: true })}
                     >
