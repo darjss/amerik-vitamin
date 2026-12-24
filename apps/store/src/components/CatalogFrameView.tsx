@@ -167,7 +167,10 @@ export function CatalogFrameView(props: { activeCategorySlug?: string; activeBra
                         searchQuery={searchQuery()}
                         onClear={() => {
                           setQuery("");
-                          navigate(location.pathname, { scroll: false });
+
+                          return location.query.q
+                            ? navigate(location.pathname, { scroll: false })
+                            : undefined;
                         }}
                       />
                     </Errored>
