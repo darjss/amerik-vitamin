@@ -97,6 +97,7 @@
   --breakpoint-sm: 640px;
   --breakpoint-md: 760px;
   --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1240px;
 
   --container-shell: 1240px;
 
@@ -195,6 +196,11 @@
   a,
   summary {
     cursor: pointer;
+  }
+
+  ::selection {
+    background: var(--color-butter);
+    color: var(--color-ink);
   }
 
   :focus-visible {

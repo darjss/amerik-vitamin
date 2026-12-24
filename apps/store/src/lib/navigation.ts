@@ -11,6 +11,17 @@ export const SHOP_LINKS = [
   { href: "/c/all", label: "Бүх бараа" },
 ] as const;
 
+export const ALL_BRANDS_HREF = "/b/all";
+
+export const BRAND_LINKS = [
+  { href: "/b/naturebell", label: "NatureBell" },
+  { href: "/b/nutricost", label: "Nutricost" },
+  { href: "/b/nordic-naturals", label: "Nordic Naturals" },
+  { href: "/b/micro-ingredients", label: "Micro Ingredients" },
+  { href: "/b/now", label: "NOW" },
+  { href: ALL_BRANDS_HREF, label: "Бүх брэнд" },
+] as const;
+
 export const HELP_LINKS = [
   { href: "/order-tracking", label: "Захиалга хянах" },
   { href: "/shipping", label: "Хүргэлт" },

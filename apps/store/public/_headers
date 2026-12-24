@@ -25,3 +25,27 @@
 /print/*
   Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
   X-Content-Type-Options: nosniff
+
+/share/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+  X-Content-Type-Options: nosniff
+
+/favicon.ico
+  Cache-Control: public, max-age=86400
+  X-Content-Type-Options: nosniff
+
+/icon.svg
+  Cache-Control: public, max-age=86400
+  X-Content-Type-Options: nosniff
+
+/icon-*
+  Cache-Control: public, max-age=86400
+  X-Content-Type-Options: nosniff
+
+/apple-touch-icon.png
+  Cache-Control: public, max-age=86400
+  X-Content-Type-Options: nosniff
+
+/manifest.webmanifest
+  Cache-Control: public, max-age=86400
+  X-Content-Type-Options: nosniff

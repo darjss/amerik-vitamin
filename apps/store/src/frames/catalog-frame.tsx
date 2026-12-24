@@ -4,7 +4,13 @@ import * as Match from "effect/Match";
 
 import type { StoreCatalog, StoreConfigView, StoreProductCard } from "@amerik/contracts";
 import { toCartProductSeed } from "../lib/cart";
-import { COLLECTION_NAMES, inCollection, NO_SUCH_SHELF, POPULAR_SLUGS } from "../lib/collections";
+import {
+  ALL_BRANDS,
+  COLLECTION_NAMES,
+  inCollection,
+  NO_SUCH_SHELF,
+  POPULAR_SLUGS,
+} from "../lib/collections";
 import { ApiClient } from "@amerik/sdk";
 import { getRequestEvent } from "@solidjs/web";
 import type { Slot } from "@solidjs/web/frames/server";
@@ -15,7 +21,8 @@ import { fetchStoreCatalog } from "../api/store-read";
 import { SeoHead } from "../components/SeoHead";
 import type { FinderPriority } from "../lib/finder";
 import { FINDER_TOPICS } from "../lib/finder";
-import { FRAME_CACHE_CONTROL } from "../lib/seo";
+import { FRAME_CACHE_CONTROL, HOME_SHARE_IMAGE, SITE_ORIGIN } from "../lib/seo";
+import { shelfShareImage } from "../lib/share-image";
 import { supply } from "../lib/store-format";
 import { applyResponseStatus, StaticFooter, StaticProductCard } from "./frame-helpers";
 import { ButtonLink } from "../ui/Button";
@@ -174,12 +181,29 @@ export async function catalogResultsFrame(input: CatalogResultsFrameInput) {
   );
 }
 
-const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
-  const sections = await import("./home-sections");
+const cacheWithCatalog = () => {
   const headers = getRequestEvent()?.response.headers;
 
   headers?.set("Cache-Tag", "catalog");
   headers?.set("Cache-Control", FRAME_CACHE_CONTROL);
+};
+
+const brandsFrame = async (catalog: StoreCatalog) => {
+  const { BrandsPage } = await import("./brands");
+  cacheWithCatalog();
+
+  return (props: CatalogFrameSlots) => (
+    <BrandsPage
+      catalog={catalog}
+      header={<props.header />}
+      cartDrawer={<props.cartDrawer config={catalog.storeConfig} />}
+    />
+  );
+};
+
+const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
+  const sections = await import("./home-sections");
+  cacheWithCatalog();
 
   const { HomeBand, HomeHero, HomeJourney, HomeKinds, HomeLineup, HomePairs, HomeQuestions } =
     sections;
@@ -245,12 +269,24 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
     pageProducts,
   );
 
+  const shareImage = home
+    ? HOME_SHARE_IMAGE
+    : shelfShareImage(
+        new URL(getRequestEvent()?.request.url ?? SITE_ORIGIN).origin,
+        heading,
+        [...new Set([...featured, ...pageProducts])].filter(
+          (product) => product.stock !== 0 && pageProducts.includes(product),
+        ),
+      );
+
   return (props: CatalogFrameSlots) => (
     <div class="flex min-h-dvh flex-col">
       <SeoHead
         title={seoTitle}
         description={seoDescription}
         canonical={pageHref(canonicalPath, page)}
+        image={shareImage}
+        imageAlt={home ? undefined : `${heading} — Amerik Vitamin`}
         preloadHero={home}
         jsonLd={jsonLd}
       />
@@ -434,9 +470,11 @@ const unmatchedFrame = async (input: CatalogFrameInput) =>
 const knownFrame = async (input: CatalogFrameInput) => {
   const catalog = await fetchStoreCatalog();
 
-  return isShelf(input, catalog)
-    ? await shelfFrame(input, catalog)
-    : await missingFrame(input, catalog);
+  return input.activeBrandSlug === ALL_BRANDS
+    ? await brandsFrame(catalog)
+    : isShelf(input, catalog)
+      ? await shelfFrame(input, catalog)
+      : await missingFrame(input, catalog);
 };
 
 export async function catalogFrame(input: CatalogFrameInput) {
