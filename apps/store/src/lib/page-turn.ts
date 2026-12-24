@@ -1,6 +1,6 @@
 import type { RouterHistory } from "@solidjs/router";
 import { browserHistory, useBeforeLeave } from "@solidjs/router";
-import { createSignal, onSettled } from "solid-js";
+import { createSignal, onSettled, runWithOwner } from "solid-js";
 
 const READY_WITHIN_MS = 100;
 
@@ -9,12 +9,15 @@ const FRAME_PAGE = /^\/($|[?]|[cbp]\/)/u;
 type Turn = {
   readonly to: string;
   readonly back: boolean;
+  readonly link?: HTMLAnchorElement;
   readonly go: () => void;
 };
 
 type SlowTurn = { readonly to: string; readonly room: number };
 
 let showSlow: ((turn: SlowTurn) => void) | undefined;
+
+let motion: typeof import("./page-motion") | undefined;
 
 let current: Turn | undefined;
 
@@ -29,7 +32,12 @@ const rooms = new Map<string, number>();
 const within = (work: Promise<boolean>, ms: number) =>
   Promise.race([work, new Promise<boolean>((resolve) => setTimeout(resolve, ms, false))]);
 
-const pageReady = (turn: Turn) =>
+const settled = () =>
+  new Promise<boolean>((resolve) => {
+    runWithOwner(null, () => onSettled(() => resolve(true)));
+  });
+
+const pageReady = (turn: Pick<Turn, "to" | "back">) =>
   within(
     FRAME_PAGE.test(turn.to)
       ? import("../frames/reads").then(
@@ -46,7 +54,9 @@ const start = async (turn: Turn) => {
 
   const ready = await pageReady(turn);
 
-  const go = () => {
+  const from = shown;
+
+  const swap = () => {
     const _slow = ready ? undefined : showSlow?.({ to: turn.to, room: rooms.get(turn.to) ?? 0 });
 
     current = undefined;
@@ -54,12 +64,15 @@ const start = async (turn: Turn) => {
     turn.go();
   };
 
-  return current === turn ? go() : undefined;
+  const go = () => (current === turn ? swap() : undefined);
+
+  return ready && motion && current === turn ? motion.play({ ...turn, from, go, settled }) : go();
 };
 
 const listenForTaps = () => {
   useBeforeLeave((event) => {
-    const url = tapped ? new URL(tapped.href) : undefined;
+    const link = tapped;
+    const url = link ? new URL(link.href) : undefined;
 
     tapped = undefined;
 
@@ -68,16 +81,28 @@ const listenForTaps = () => {
         ? (event.preventDefault(),
           current?.to === pathOf(url)
             ? undefined
-            : void start({ to: pathOf(url), back: false, go: () => event.retry(true) }))
+            : void start({ to: pathOf(url), back: false, link, go: () => event.retry(true) }))
         : (current = undefined);
   });
 };
+
+const loadMotion = () =>
+  import("./page-motion").then(
+    (loaded) => {
+      motion = loaded;
+
+      return true;
+    },
+    () => false,
+  );
 
 export const usePageTurns = () => {
   const [slowTurn, setSlowTurn] = createSignal<SlowTurn>();
 
   onSettled(() => {
     showSlow = setSlowTurn;
+    void loadMotion();
+    void pageReady({ to: shown, back: false });
   });
 
   const _listening = import.meta.env.SSR ? undefined : listenForTaps();

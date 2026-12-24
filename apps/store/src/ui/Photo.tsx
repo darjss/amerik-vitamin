@@ -15,6 +15,7 @@ export function PhotoPatch(props: {
 }) {
   return (
     <span
+      data-photo={props.frame}
       class={[
         "block bg-photo transition-transform duration-300 ease-spring",
         FRAMES[props.frame],
