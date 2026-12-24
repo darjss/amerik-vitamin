@@ -1,0 +1,805 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "7bc700a0-f67c-4668-bbf9-db4d39e923ee",
+  "prevIds": [
+    "84ec3299-d566-41d4-a57b-ae8d3f48634a"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "shop",
+        "search_outcome"
+      ],
+      "writes": [
+        "s|enum|shop.search_outcome",
+        "n|enum|shop.search_outcome",
+        "e|enum|shop.search_outcome",
+        "n|type|shop.search_outcome"
+      ],
+      "reads": [
+        "n|sch|shop"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "shop",
+        "search_term_kind"
+      ],
+      "writes": [
+        "s|enum|shop.search_term_kind",
+        "n|enum|shop.search_term_kind",
+        "e|enum|shop.search_term_kind",
+        "n|type|shop.search_term_kind"
+      ],
+      "reads": [
+        "n|sch|shop"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "shop",
+        "search_term_status"
+      ],
+      "writes": [
+        "s|enum|shop.search_term_status",
+        "n|enum|shop.search_term_status",
+        "e|enum|shop.search_term_status",
+        "n|type|shop.search_term_status"
+      ],
+      "reads": [
+        "n|sch|shop"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "shop",
+        "search_log"
+      ],
+      "writes": [
+        "s|tbl|shop.search_log",
+        "n|tbl|shop.search_log",
+        "e|tbl|shop.search_log",
+        "n|rel|shop.search_log",
+        "n|type|shop.search_log",
+        "n|rel|shop.search_log_pkey"
+      ],
+      "reads": [
+        "n|sch|shop",
+        "n|enum|shop.search_outcome"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "shop",
+        "search_terms"
+      ],
+      "writes": [
+        "s|tbl|shop.search_terms",
+        "n|tbl|shop.search_terms",
+        "e|tbl|shop.search_terms",
+        "n|rel|shop.search_terms",
+        "n|type|shop.search_terms",
+        "n|rel|shop.search_terms_pkey"
+      ],
+      "reads": [
+        "n|sch|shop",
+        "n|enum|shop.search_term_kind",
+        "n|enum|shop.search_term_status"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "shop",
+        "products",
+        "topics"
+      ],
+      "writes": [
+        "s|col|shop.products.topics",
+        "n|col|shop.products.topics",
+        "e|col|shop.products.topics"
+      ],
+      "reads": [
+        "n|tbl|shop.products",
+        "n|sch|shop"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "shop",
+        "search_log",
+        "search_log_once_a_day_idx"
+      ],
+      "writes": [
+        "s|idx|shop.search_log_once_a_day_idx",
+        "n|idx|shop.search_log_once_a_day_idx",
+        "e|idx|shop.search_log_once_a_day_idx",
+        "n|rel|shop.search_log_once_a_day_idx"
+      ],
+      "reads": [
+        "n|tbl|shop.search_log",
+        "n|sch|shop",
+        "n|col|shop.search_log.day",
+        "n|col|shop.search_log.visitor_id",
+        "n|col|shop.search_log.query"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "shop",
+        "search_terms",
+        "search_terms_one_target_idx"
+      ],
+      "writes": [
+        "s|idx|shop.search_terms_one_target_idx",
+        "n|idx|shop.search_terms_one_target_idx",
+        "e|idx|shop.search_terms_one_target_idx",
+        "n|rel|shop.search_terms_one_target_idx"
+      ],
+      "reads": [
+        "n|tbl|shop.search_terms",
+        "n|sch|shop",
+        "n|col|shop.search_terms.spelling"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "shop",
+        "search_terms",
+        "search_terms_link_idx"
+      ],
+      "writes": [
+        "s|idx|shop.search_terms_link_idx",
+        "n|idx|shop.search_terms_link_idx",
+        "e|idx|shop.search_terms_link_idx",
+        "n|rel|shop.search_terms_link_idx"
+      ],
+      "reads": [
+        "n|tbl|shop.search_terms",
+        "n|sch|shop",
+        "n|col|shop.search_terms.spelling",
+        "n|col|shop.search_terms.target"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "shop",
+        "search_terms",
+        "search_terms_first_letter_idx"
+      ],
+      "writes": [
+        "s|idx|shop.search_terms_first_letter_idx",
+        "n|idx|shop.search_terms_first_letter_idx",
+        "e|idx|shop.search_terms_first_letter_idx",
+        "n|rel|shop.search_terms_first_letter_idx"
+      ],
+      "reads": [
+        "n|tbl|shop.search_terms",
+        "n|sch|shop"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "shop",
+        "search_terms",
+        "search_terms_run_idx"
+      ],
+      "writes": [
+        "s|idx|shop.search_terms_run_idx",
+        "n|idx|shop.search_terms_run_idx",
+        "e|idx|shop.search_terms_run_idx",
+        "n|rel|shop.search_terms_run_idx"
+      ],
+      "reads": [
+        "n|tbl|shop.search_terms",
+        "n|sch|shop",
+        "n|col|shop.search_terms.run_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "name": "search_log",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "name": "search_terms",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "name": "search_outcome",
+        "values": [
+          "found",
+          "not_carried",
+          "unknown"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "name": "search_term_kind",
+        "values": [
+          "ingredient",
+          "audience",
+          "brand",
+          "form",
+          "need",
+          "shelf",
+          "filler",
+          "link"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "name": "search_term_status",
+        "values": [
+          "live",
+          "rejected",
+          "undone"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "products",
+        "name": "topics",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 1,
+        "default": "'{}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "search_log",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "search_log",
+        "name": "day",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "search_log",
+        "name": "visitor_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "search_log",
+        "name": "query",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "search_log",
+        "name": "outcome",
+        "type": "search_outcome",
+        "typeSchema": "shop",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "search_log",
+        "name": "targets",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 1,
+        "default": "'{}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "search_log",
+        "name": "results",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "search_log",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "search_terms",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "search_terms",
+        "name": "word",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "search_terms",
+        "name": "spelling",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "search_terms",
+        "name": "kind",
+        "type": "search_term_kind",
+        "typeSchema": "shop",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "search_terms",
+        "name": "target",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "search_terms",
+        "name": "rank",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "search_terms",
+        "name": "status",
+        "type": "search_term_status",
+        "typeSchema": "shop",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "search_terms",
+        "name": "source",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "search_terms",
+        "name": "reason",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "search_terms",
+        "name": "people",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "search_terms",
+        "name": "run_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "search_terms",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "search_log",
+        "name": "search_log_once_a_day_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "day",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "visitor_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "query",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "search_terms",
+        "name": "search_terms_one_target_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "spelling",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "status = 'live' AND kind <> 'link'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "search_terms",
+        "name": "search_terms_link_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "spelling",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "target",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "status = 'live' AND kind = 'link'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "search_terms",
+        "name": "search_terms_first_letter_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "left(spelling, 1)",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "status = 'live'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "search_terms",
+        "name": "search_terms_run_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "run_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "search_log",
+        "name": "search_log_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "search_terms",
+        "name": "search_terms_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "search_log",
+        "name": "search_log_query_check",
+        "value": "length(\"query\") BETWEEN 1 AND 40",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "search_terms",
+        "name": "search_terms_spelling_check",
+        "value": "\"spelling\" <> ''",
+        "entityType": "checks"
+      }
+    }
+  ]
+}
