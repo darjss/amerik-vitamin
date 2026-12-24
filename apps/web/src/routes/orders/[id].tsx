@@ -173,7 +173,7 @@ export default function OrderPage() {
             <Show when={nextStep(order()) !== undefined || failure(order().id) !== undefined}>
               <Dock>
                 <Failed failure={failure(order().id)} />
-                <StepButton order={order()} reload={reload} wide />
+                <StepButton order={order()} locked={locked()} reload={reload} wide />
               </Dock>
             </Show>
 

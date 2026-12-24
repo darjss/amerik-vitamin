@@ -212,7 +212,14 @@ export default function Orders() {
                           </h2>
                           <div class="card divide overflow-hidden">
                             <For each={day()[1]} keyed={(order) => order.id}>
-                              {(order) => <Row order={order()} now={now()} reload={reload} />}
+                              {(order) => (
+                                <Row
+                                  order={order()}
+                                  now={now()}
+                                  locked={reads.orders.isOld(orders())}
+                                  reload={reload}
+                                />
+                              )}
                             </For>
                           </div>
                         </section>
@@ -359,7 +366,12 @@ function KhanPanel(props: {
   );
 }
 
-function Row(props: { order: OrderSummary; now: Date; reload: () => Promise<void> }) {
+function Row(props: {
+  order: OrderSummary;
+  now: Date;
+  locked: boolean;
+  reload: () => Promise<void>;
+}) {
   const { failure, secondsLeft } = useContext(HeldSteps);
   const held = () => secondsLeft(props.order.id);
 
@@ -442,7 +454,7 @@ function Row(props: { order: OrderSummary; now: Date; reload: () => Promise<void
             </Show>
           }
         >
-          <StepButton order={props.order} reload={props.reload} size="sm" />
+          <StepButton order={props.order} locked={props.locked} reload={props.reload} size="sm" />
         </Show>
       </div>
     </div>
