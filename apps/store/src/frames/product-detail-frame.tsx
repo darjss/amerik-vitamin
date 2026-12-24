@@ -96,7 +96,7 @@ export async function productDetailFrame(slug: string) {
         Match.tag("Product", (data) => {
           const { product, storeConfig } = data;
 
-          const headers = getRequestEvent()?.response.headers;
+          const headers = catalog ? getRequestEvent()?.response.headers : undefined;
 
           headers?.set("Cache-Tag", `catalog,product:${product.slug}`);
           headers?.set("Cache-Control", FRAME_CACHE_CONTROL);
