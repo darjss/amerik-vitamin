@@ -191,7 +191,9 @@ const joinLoneCodes = (tokens: ReadonlyArray<string>) =>
 
 const tokenize = (query: string, isWord: (spelling: string) => boolean) =>
   joinLoneCodes(normalizeSearchText(query).split(" "))
-    .flatMap((token) => (isWord(spellWord(token)) ? [token] : splitToken(token)))
+    .flatMap((token) =>
+      /\d/u.test(token) && isWord(spellWord(token)) ? [token] : splitToken(token),
+    )
     .filter((token) => token !== "");
 
 export const spellSearchWord = (word: string) =>
@@ -359,7 +361,11 @@ const nameLoneVitamins = (index: SearchIndex, tokens: ReadonlyArray<string>) => 
   const spellings = tokens.map(spellWord);
 
   const startsName = (at: number) =>
-    [2, 3, 4].some((length) => index.bySpelling.has(spellings.slice(at, at + length).join(" ")));
+    [2, 3, 4].some(
+      (length) =>
+        at + length <= spellings.length &&
+        index.bySpelling.has(spellings.slice(at, at + length).join(" ")),
+    );
 
   const isLoneVitamin = (at: number) =>
     VITAMIN_LETTERS.has(tokens[at] ?? "") &&
