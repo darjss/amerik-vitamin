@@ -35,12 +35,15 @@ const groupMatches = (group: SearchGroup) =>
   or(
     sql`false`,
     ...whenAny(group.topics, (list) => sql`${products.topics} && ${list}`),
-    ...whenAny(group.brands, (list) => sql`${brands.name} = ANY(${list})`),
+    ...whenAny(
+      group.brands.map((brand) => brand.toLowerCase()),
+      (list) => sql`lower(${brands.name}) = ANY(${list})`,
+    ),
     ...whenAny(group.forms, (list) => sql`${products.form}::text = ANY(${list})`),
     ...whenAny(group.shelves, (list) => sql`${categories.slug} = ANY(${list})`),
     ...group.words.map(
       (word) =>
-        sql`strict_word_similarity(${word}, ${brands.name} || ' ' || ${products.name}) >= ${UNKNOWN_WORD_SIMILARITY}`,
+        sql`strict_word_similarity(${word}, concat_ws(' ', ${brands.name}, ${products.name}, ${products.nameMn})) >= ${UNKNOWN_WORD_SIMILARITY}`,
     ),
   );
 
@@ -150,9 +153,9 @@ export const findProducts = Effect.fn("findProducts")(function* findProducts(inp
     .orderBy(
       desc(sql`core_matched`),
       desc(sql`all_matched`),
+      desc(sql<number>`CASE WHEN ${products.stock} <= 0 THEN 0 ELSE 1 END`),
       asc(topicDistance(input.groups)),
       desc(amountMatches(input.amounts)),
-      desc(sql<number>`CASE WHEN COALESCE(${products.stock}, 0) > 0 THEN 1 ELSE 0 END`),
       desc(sql<number>`round(word_similarity(${input.text}, ${products.name})::numeric, 1)`),
       desc(sql<number>`GREATEST(0, -COALESCE(${sold30.change}, 0))`),
       asc(products.name),
