@@ -64,9 +64,7 @@ export default function NewOrder() {
 
   const [cart, setCart] = createStore<Quantities>(added === undefined ? {} : { [added]: 1 });
 
-  const { write, busy, failed } = createWrite({
-    fallback: "Хадгалж чадсангүй. Дахин оролдоно уу.",
-  });
+  const { write, busy, failed } = createWrite();
 
   const customer = createMemo(() => {
     const typed = phone();

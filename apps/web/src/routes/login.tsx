@@ -1,18 +1,24 @@
 import { createAuthClient } from "better-auth/client";
+import { useSearchParams } from "@solidjs/router";
 import { createSignal, Show } from "solid-js";
 
 const authClient = createAuthClient();
 
+const LOCAL_PATH = /^\/(?![/\\])/u;
+
 export default function Login() {
-  const [failure, setFailure] = createSignal<string>();
+  const [failure, setFailure] = createSignal(false);
+  const [params] = useSearchParams<{ next?: string }>();
+  const next = () => (LOCAL_PATH.test(params.next ?? "") ? params.next : "/");
 
   const signIn = async () => {
-    const { error } = await authClient.signIn.social({
-      provider: "google",
-      callbackURL: "/",
-    });
+    setFailure(false);
 
-    const _failed = error !== null ? setFailure(error.message ?? error.statusText) : undefined;
+    const { error } = await authClient.signIn
+      .social({ provider: "google", callbackURL: next() })
+      .catch((cause: unknown) => ({ error: cause }));
+
+    setFailure(error !== null);
   };
 
   return (
@@ -33,7 +39,9 @@ export default function Login() {
           Google-ээр нэвтрэх
         </button>
         <Show when={failure()}>
-          {(message) => <p class="text-[13.5px] font-medium text-bad">{message()}</p>}
+          <p role="alert" class="text-[13.5px] font-medium text-bad">
+            Нэвтэрч чадсангүй. Дахин оролдоно уу.
+          </p>
         </Show>
       </div>
     </main>

@@ -1,5 +1,6 @@
 import type { BrandRow, CategoryRow } from "@amerik/contracts";
 import { ApiClient, createWrite, runEffect } from "@amerik/sdk";
+import type { Failure } from "@amerik/sdk";
 import { createMemo, createSignal, Errored, For, Loading, Show, untrack } from "solid-js";
 import PencilIcon from "~icons/ph/pencil-simple";
 import PlusIcon from "~icons/ph/plus-bold";
@@ -202,7 +203,7 @@ export default function CatalogPage() {
 function BrandForm(props: {
   initial: BrandRow | undefined;
   busy: boolean;
-  failed: string | undefined;
+  failed: Failure | undefined;
   onSave: (input: {
     id?: BrandRow["id"];
     name: string;
@@ -264,7 +265,7 @@ function BrandForm(props: {
 function CategoryForm(props: {
   initial: CategoryRow | undefined;
   busy: boolean;
-  failed: string | undefined;
+  failed: Failure | undefined;
   onSave: (input: {
     id?: CategoryRow["id"];
     name: string;
