@@ -25,7 +25,7 @@ import * as Schema from "effect/Schema";
 
 import { ApiClient } from "@amerik/sdk";
 import { getRequestEvent } from "@solidjs/web";
-import { runServerExit } from "../api/server-rpc";
+import { describeFailure, runServerExit } from "../api/server-rpc";
 import { fetchStoreCatalog } from "../api/store-read";
 import { filledGoals, inCollection } from "../lib/collections";
 import { SHOP_LINKS } from "../lib/navigation";
@@ -33,7 +33,6 @@ import { FRAME_CACHE_CONTROL } from "../lib/seo";
 import { bundleLineUnitPrice, isOrderPaid } from "../lib/store-format";
 import type { StoreFailure } from "../lib/store-failure";
 import { isLinkClosed } from "../lib/store-failure";
-import { describeFailure } from "./describe-failure";
 import { isBeforeCutoffNow, isIsoExpiredNow } from "./server-time";
 
 export type StoreConfigPayload = {
@@ -66,7 +65,9 @@ export async function subscribeWaitlistAction(
     }),
   );
 
-  return Exit.isSuccess(exit) ? { ok: true } : { ok: false, failure: describeFailure(exit.cause) };
+  return Exit.isSuccess(exit)
+    ? { ok: true }
+    : { ok: false, failure: await describeFailure(exit.cause) };
 }
 
 export async function orderPhotosAction(ids: ReadonlyArray<ProductId>) {
@@ -176,7 +177,7 @@ export async function placeStoreOrderAction(
     ? { ok: true, order: exit.value }
     : {
         ok: false,
-        ...failed(describeFailure(exit.cause)),
+        ...failed(await describeFailure(exit.cause)),
         changed: await Option.match(
           Option.filter(Cause.findErrorOption(exit.cause), Schema.is(PriceChanged)),
           {
@@ -234,7 +235,7 @@ export async function resolvePaymentLinkAction(
           Option.filter(Cause.findErrorOption(exit.cause), Schema.is(PaymentLinkExpired)),
           { onNone: () => undefined, onSome: ({ paid }) => paid },
         ),
-        failure: describeFailure(exit.cause),
+        failure: await describeFailure(exit.cause),
       };
 }
 
@@ -284,7 +285,7 @@ export async function createQPayForLinkAction(code: string): Promise<CreateQPayA
 
   return Exit.isSuccess(exit)
     ? { ok: true, invoice: exit.value }
-    : { ok: false, failure: describeFailure(exit.cause) };
+    : { ok: false, failure: await describeFailure(exit.cause) };
 }
 
 export type LoadPayPageActionResult =
@@ -347,5 +348,5 @@ export async function resolveOrderTrackingAction(
 
   return Exit.isSuccess(exit)
     ? { ok: true, data: exit.value.data, beforeCutoff: exit.value.beforeCutoff }
-    : { ok: false, failure: describeFailure(exit.cause) };
+    : { ok: false, failure: await describeFailure(exit.cause) };
 }
