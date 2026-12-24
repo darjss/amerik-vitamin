@@ -10,7 +10,8 @@ import { For, Show } from "solid-js";
 
 import { fetchStoreCatalog, fetchStoreProduct } from "../api/store-read";
 import { SeoHead } from "../components/SeoHead";
-import { FRAME_CACHE_CONTROL, REDIRECT_CACHE_CONTROL } from "../lib/seo";
+import { FRAME_CACHE_CONTROL, REDIRECT_CACHE_CONTROL, SITE_ORIGIN } from "../lib/seo";
+import { productShareImage } from "../lib/share-image";
 import { formText, productStockState, stockLabel } from "../lib/store-format";
 import { StaticFooter, StaticProductCard } from "./frame-helpers";
 import { Crumbs } from "../ui/Crumbs";
@@ -116,15 +117,24 @@ export async function productDetailFrame(slug: string) {
 
           const jsonLd = buildProductJsonLd(product);
 
+          const shareImage = productShareImage(
+            new URL(getRequestEvent()?.request.url ?? SITE_ORIGIN).origin,
+            product,
+          );
+
           return (props: ProductDetailFrameSlots) => (
             <div class="flex min-h-dvh flex-col">
               <SeoHead
                 title={`${product.nameMn} — ${product.brandName} | Amerik Vitamin`}
-                description={`${product.brandName} ${product.name}. ${product.count} ш ${formText[product.form]}. ${money(product.price)}.`}
+                description={`${product.brandName} ${product.name}. ${product.count} ш ${formText[product.form]}.`}
                 canonical={`/p/${product.slug}`}
-                ogType="product"
-                image={product.images[0]}
+                image={shareImage}
                 imageAlt={`${product.brandName} ${product.name}`}
+                product={{
+                  brand: product.brandName,
+                  price: product.price,
+                  inStock: stockState !== "out",
+                }}
                 jsonLd={jsonLd}
               />
               <props.header />
