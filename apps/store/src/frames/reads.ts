@@ -5,6 +5,21 @@ import { catalogFrame } from "./catalog-frame";
 import { productDetailFrame } from "./product-detail-frame";
 import { menuShelves } from "./store-actions";
 
+export const shelfInput = (
+  place: { readonly search: string },
+  category?: string,
+  brand?: string,
+): CatalogFrameInput => {
+  const asked = new URLSearchParams(place.search);
+
+  return {
+    activeCategorySlug: category ?? null,
+    activeBrandSlug: brand ?? null,
+    page: Number(asked.get("page") ?? 1),
+    sort: asked.get("sort"),
+  };
+};
+
 export const readCatalogFrame = query(catalogFrame, "catalog-frame");
 
 export const readMenuShelves = query(menuShelves, "menu-shelves");
@@ -76,16 +91,12 @@ const landProduct = (slug: string, back: boolean) => {
 
 export const landPage = (to: string, back: boolean) => {
   const url = new URL(to, window.location.origin);
-  const [, kind = "", slug = null] = url.pathname.split("/");
+  const [, kind = "", slug] = url.pathname.split("/");
 
   return kind === "p"
     ? landProduct(slug ?? "", back)
     : landCatalog(
-        {
-          activeCategorySlug: kind === "c" ? slug : null,
-          activeBrandSlug: kind === "b" ? slug : null,
-          page: Number(url.searchParams.get("page") ?? 1),
-        },
+        shelfInput(url, kind === "c" ? slug : undefined, kind === "b" ? slug : undefined),
         back,
       );
 };

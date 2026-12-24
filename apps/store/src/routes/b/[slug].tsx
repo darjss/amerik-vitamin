@@ -2,15 +2,11 @@ import type { RoutePreloadFuncArgs } from "@solidjs/router";
 import { useParams } from "@solidjs/router";
 
 import { CatalogFrameView } from "../../components/CatalogFrameView";
-import { readCatalogFrame } from "../../frames/reads";
+import { readCatalogFrame, shelfInput } from "../../frames/reads";
 
 export const route = {
   preload: ({ params, location }: RoutePreloadFuncArgs) =>
-    readCatalogFrame({
-      activeCategorySlug: null,
-      activeBrandSlug: params.slug ?? null,
-      page: Number(location.query.page ?? 1),
-    }),
+    readCatalogFrame(shelfInput(location, undefined, params.slug)),
 };
 
 export default function BrandPage() {
