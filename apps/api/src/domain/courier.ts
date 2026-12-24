@@ -14,6 +14,7 @@ import * as Option from "effect/Option";
 import { sha256Hex } from "../http/crypto";
 import {
   deductOrderStockOnce,
+  dispatchedText,
   ensureMutable,
   lockOrder,
   owed,
@@ -95,7 +96,9 @@ export const handoffToCourier = Effect.fn("courier.handoff")(function* handoffTo
             yield* setStatus(orderId, "shipped", actor);
             yield* notify(
               "order_dispatched",
-              `Курьерт өглөө #${order.number} (авах мөнгө: ${tugrik(getMoney)})`,
+              getMoney > 0
+                ? `${dispatchedText(order.number)} Kuriert tuluh dun: ${tugrik(getMoney)}.`
+                : dispatchedText(order.number),
               {
                 idempotencyKey: `order_dispatched:${orderId}:${fingerprint}`,
                 payload: {

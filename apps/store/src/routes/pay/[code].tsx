@@ -1,47 +1,30 @@
 import type { QPayInvoiceView, ResolvedPaymentLink } from "@amerik/contracts";
-import { useLocation, useParams } from "@solidjs/router";
-import {
-  action,
-  createEffect,
-  createMemo,
-  createOptimistic,
-  createSignal,
-  Errored,
-  For,
-  Loading,
-  Show,
-} from "solid-js";
+import { useParams } from "@solidjs/router";
+import { createEffect, createMemo, createSignal, Errored, For, Loading, Show } from "solid-js";
 
 import { Art } from "../../components/Art";
 import { LazyCartDrawer } from "../../components/CatalogFrameView";
 import { Footer } from "../../components/Footer";
 import { Header } from "../../components/Header";
-import { PayMethods } from "../../components/PayMethods";
-import { type HandoffState, PayQPaySection } from "../../components/PayQPaySection";
-import { PayTransferSection } from "../../components/PayTransferSection";
+import { PayUnpaid } from "../../components/PayUnpaid";
 import { Problem } from "../../components/Problem";
 import { SeoHead } from "../../components/SeoHead";
 import { money } from "@amerik/sdk/format";
 
-import { formatCutoffTime } from "../../lib/store-format";
-import {
-  createQPayForLinkAction,
-  loadPayPageAction,
-  resolvePaymentLinkAction,
-} from "../../frames/store-actions";
-import type { PayMethod } from "../../lib/checkout-form";
-import { rankQPayApps } from "../../lib/mongolia";
+import { formatCutoffTime, isOrderPaid } from "../../lib/store-format";
+import { loadPayPageAction, resolvePaymentLinkAction } from "../../frames/store-actions";
+import { useCart } from "../../lib/cart";
+import { takeOrderedLines } from "../../lib/unpaid-orders";
 import { ButtonLink } from "../../ui/Button";
 import { Patch } from "../../ui/Patch";
 import { SewingLoader } from "../../ui/Loader";
 import { Heading } from "../../ui/Text";
 
-const isOrderSettled = (order: ResolvedPaymentLink["order"]) =>
-  order.status !== "cancelled" && (order.status !== "new" || order.balance <= 0);
-
 const POLL_INTERVAL_MS = 2000;
 
 const POLL_MAX_ACTIVE_MS = 60_000;
+
+const CHECK_LIMIT_MS = 8000;
 
 function PayView(props: {
   code: string;
@@ -54,97 +37,71 @@ function PayView(props: {
   const [polledData, setPolledData] = createSignal<ResolvedPaymentLink>();
   const [polledExpired, setPolledExpired] = createSignal<boolean>();
 
-  const [qpayInvoice, setQpayInvoice] = createSignal<QPayInvoiceView | undefined>(
-    props.initialQpayInvoice,
-  );
-
-  const [qpayError, setQpayError] = createSignal<string | undefined>(props.initialQpayError);
-  const [qpayBusy, setQpayBusy] = createOptimistic(false);
   const [pollStopped, setPollStopped] = createSignal(false);
   const [pollRestart, setPollRestart] = createSignal(0);
   const [checkingNow, setCheckingNow] = createSignal(false);
-  const [handoff, setHandoff] = createSignal<HandoffState>({ status: "idle" });
-
-  let handoffTimer: ReturnType<typeof setTimeout> | undefined;
-  let qrSectionRef: HTMLElement | undefined;
+  const [unpaidAsOf, setUnpaidAsOf] = createSignal(0);
+  let latestAnswer = 0;
+  const cart = useCart();
 
   const data = () => polledData() ?? props.initialData;
   const order = () => data().order;
   const config = () => data().storeConfig;
   const expired = () => polledExpired() ?? props.initialExpired;
-  const settled = () => isOrderSettled(order());
+  const settled = () => isOrderPaid(order());
   const cancelled = () => order().status === "cancelled";
   const payable = () => !settled() && !cancelled() && !expired();
-  const dueAmount = () => Math.max(0, order().balance);
   const trackingHref = () => `/order/${data().trackingToken}`;
 
-  const account = () => config().khanAccountFull ?? "";
-  const hasAccount = () => account().length > 0;
-  const paymentRef = () => String(order().number);
-
-  const location = useLocation();
-
-  const [method, setMethod] = createSignal<PayMethod>(() =>
-    hasAccount() && location.query.method !== "qpay" ? "transfer" : "qpay",
-  );
-
-  const paidPct = () =>
-    order().total > 0 ? Math.min(100, Math.round((order().paid / order().total) * 100)) : 0;
-
-  const rankedApps = () => {
-    const invoice = qpayInvoice();
-
-    return invoice ? rankQPayApps(invoice.urls) : [];
-  };
-
-  const loadQPay = action(async function* fetchQPay(code: string) {
-    setQpayBusy(true);
-    setQpayError(undefined);
-    const result = await createQPayForLinkAction(code);
-    yield;
-
-    const _handled = result.ok ? setQpayInvoice(result.invoice) : setQpayError(result.message);
+  createEffect(settled, (paid) => {
+    const _removed = paid ? cart.removeOrdered(takeOrderedLines(props.code)) : undefined;
   });
+
+  const askForPayment = async (code: string) => {
+    const startedAt = performance.now();
+
+    const result = await resolvePaymentLinkAction(code).then(
+      (answer) => answer,
+      () => undefined,
+    );
+
+    const _updated =
+      result?.ok && (startedAt >= latestAnswer || isOrderPaid(result.data.order))
+        ? ((latestAnswer = startedAt),
+          setPolledData(result.data),
+          setPolledExpired(result.expired),
+          setUnpaidAsOf(startedAt))
+        : undefined;
+  };
 
   const handleManualCheck = () => {
     setCheckingNow(true);
     setPollStopped(false);
     setPollRestart((value) => value + 1);
 
-    void resolvePaymentLinkAction(props.code)
-      .then((result) => {
-        const _updated = result.ok
-          ? (setPolledData(result.data), setPolledExpired(result.expired))
-          : undefined;
-      })
-      .finally(() => {
-        setCheckingNow(false);
-      });
+    void Promise.race([
+      askForPayment(props.code),
+      new Promise((resolve) => setTimeout(resolve, CHECK_LIMIT_MS)),
+    ]).then(() => setCheckingNow(false));
   };
 
   createEffect(
     () => ({ code: props.code, shouldPoll: payable(), restart: pollRestart() }),
     ({ code, shouldPoll }) => {
       let active = true;
-      let inFlight = false;
+      let askedAt = -CHECK_LIMIT_MS;
       let activeElapsedMs = 0;
 
       const checkPayment = () => {
-        const skip = !active || !shouldPoll || inFlight || document.hidden;
+        const now = performance.now();
+        const waiting = now - askedAt < CHECK_LIMIT_MS;
+        const skip = !active || !shouldPoll || waiting || document.hidden;
 
-        return skip
-          ? undefined
-          : ((inFlight = true),
-            void resolvePaymentLinkAction(code)
-              .then((result) => {
-                const _updated =
-                  active && result.ok
-                    ? (setPolledData(result.data), setPolledExpired(result.expired))
-                    : undefined;
-              })
-              .finally(() => {
-                inFlight = false;
-              }));
+        const finish = () => {
+          askedAt = askedAt === now ? -CHECK_LIMIT_MS : askedAt;
+        };
+
+        return skip ? undefined : ((askedAt = now), void askForPayment(code).then(finish));
       };
 
       const stopTimer = () => {
@@ -164,16 +121,10 @@ function PayView(props: {
         : undefined;
 
       const onVisibilityChange = () => {
-        const _handoffUpdate =
-          document.hidden && handoff().status === "opening"
-            ? setHandoff((prev) =>
-                prev.status === "opening" ? { status: "opened", bank: prev.bank } : prev,
-              )
-            : undefined;
-
         return document.hidden
           ? undefined
           : ((activeElapsedMs = 0),
+            (askedAt = -CHECK_LIMIT_MS),
             setPollStopped(false),
             intervalId === undefined && shouldPoll
               ? (intervalId = setInterval(onTick, POLL_INTERVAL_MS))
@@ -192,7 +143,6 @@ function PayView(props: {
       return () => {
         active = false;
         stopTimer();
-        const _ht = handoffTimer !== undefined ? clearTimeout(handoffTimer) : undefined;
 
         const _rv = shouldPoll
           ? document.removeEventListener("visibilitychange", onVisibilityChange)
@@ -202,19 +152,6 @@ function PayView(props: {
       };
     },
   );
-
-  const handleBankTap = (bankLabel: string) => {
-    const _clearPrev = handoffTimer !== undefined ? clearTimeout(handoffTimer) : undefined;
-    setHandoff({ status: "opening", bank: bankLabel });
-
-    handoffTimer = setTimeout(() => {
-      setHandoff((prev) =>
-        prev.status === "opening" && !document.hidden
-          ? { status: "failed", bank: prev.bank }
-          : prev,
-      );
-    }, 1500);
-  };
 
   return (
     <div class="flex min-h-dvh flex-col">
@@ -312,132 +249,16 @@ function PayView(props: {
               </Patch>
             }
           >
-            <div class="space-y-4">
-              <div class="flex items-center justify-between gap-2">
-                <Heading as="h1">Төлбөр төлөх</Heading>
-              </div>
-
-              <Patch>
-                <div class="flex items-end justify-between gap-3">
-                  <div>
-                    <div class="text-base text-ink-muted">
-                      Захиалга #{order().number} · төлөх дүн
-                    </div>
-                    <div
-                      data-testid="pay-due-amount"
-                      class="mt-0.5 text-3xl font-black leading-none tracking-tight tabular-nums text-ink"
-                    >
-                      {money(dueAmount())}
-                    </div>
-                  </div>
-                  <div class="text-right text-base tabular-nums text-ink-muted">
-                    <Show
-                      when={order().paid > 0}
-                      fallback={<span>Нийт {money(order().total)}</span>}
-                    >
-                      <div class="font-semibold text-accent">Төлсөн {money(order().paid)}</div>
-                      <div>Нийт {money(order().total)}</div>
-                    </Show>
-                  </div>
-                </div>
-
-                <Show when={order().paid > 0}>
-                  <div class="mt-3 space-y-2">
-                    <div class="h-1.5 w-full overflow-hidden rounded-full bg-canvas">
-                      <div
-                        class="h-full w-(--paid) rounded-full bg-accent"
-                        style={{ "--paid": `${paidPct()}%` }}
-                      />
-                    </div>
-                    <p class="text-base font-medium text-accent tabular-nums">
-                      Үлдэгдэл {money(dueAmount())} шилжүүлснээр захиалга баталгаажна.
-                    </p>
-                  </div>
-                </Show>
-
-                <details class="mt-3 border-t border-line pt-2 text-base">
-                  <summary class="flex cursor-pointer list-none items-center justify-between font-medium text-ink-muted">
-                    <span>Захиалгын задаргаа ({order().lines.length} төрөл)</span>
-                    <span>▾</span>
-                  </summary>
-                  <ul class="mt-2 space-y-2">
-                    <For each={order().lines} keyed={(line) => line.productId}>
-                      {(line) => (
-                        <li class="flex justify-between gap-2 text-ink">
-                          <span class="min-w-0 flex-1">
-                            {line().quantity}× {line().nameMn}
-                          </span>
-                          <span class="shrink-0 tabular-nums">
-                            {money(line().unitPrice * line().quantity)}
-                          </span>
-                        </li>
-                      )}
-                    </For>
-                    <li class="flex justify-between gap-2 border-t border-line pt-2 text-ink-muted">
-                      <span>Хүргэлт</span>
-                      <span class="tabular-nums">{money(order().deliveryFee)}</span>
-                    </li>
-                  </ul>
-                </details>
-              </Patch>
-
-              <PayMethods method={method()} transfer={hasAccount()} onSelect={setMethod} />
-
-              <Show
-                when={method() === "transfer"}
-                fallback={
-                  <PayQPaySection
-                    orderNumber={order().number}
-                    transfer={hasAccount()}
-                    qpayBusy={qpayBusy()}
-                    qpayError={qpayError()}
-                    qpayInvoice={qpayInvoice()}
-                    rankedApps={rankedApps()}
-                    handoff={handoff()}
-                    onRetry={() => void loadQPay(props.code)}
-                    onBankTap={handleBankTap}
-                    onUseTransfer={() => setMethod("transfer")}
-                    onScrollToQr={() =>
-                      qrSectionRef?.scrollIntoView({ behavior: "smooth", block: "nearest" })
-                    }
-                    qrRef={(el) => {
-                      qrSectionRef = el;
-                    }}
-                  />
-                }
-              >
-                <PayTransferSection
-                  account={account()}
-                  accountName={config().khanAccountName}
-                  amount={dueAmount()}
-                  reference={paymentRef()}
-                />
-              </Show>
-
-              <Patch pad="snug">
-                <Show
-                  when={!pollStopped()}
-                  fallback={
-                    <div class="flex items-center gap-2">
-                      <span>Автомат шалгалт зогслоо</span>
-                      <button
-                        type="button"
-                        disabled={checkingNow()}
-                        onClick={handleManualCheck}
-                        class="h-8 rounded-cloth border border-line bg-canvas px-3 text-base font-semibold text-ink disabled:opacity-50"
-                      >
-                        {checkingNow() ? "Шалгаж байна..." : "Шалгах"}
-                      </button>
-                    </div>
-                  }
-                >
-                  <span>Төлбөр орохыг шалгаж байна</span>
-                </Show>
-                <a href={trackingHref()} class="shrink-0 font-semibold text-ink">
-                  Захиалгын төлөв →
-                </a>
-              </Patch>
-            </div>
+            <PayUnpaid
+              code={props.code}
+              data={data()}
+              initialQpayInvoice={props.initialQpayInvoice}
+              initialQpayError={props.initialQpayError}
+              unpaidAsOf={unpaidAsOf()}
+              pollStopped={pollStopped()}
+              checkingNow={checkingNow()}
+              onCheck={handleManualCheck}
+            />
           </Show>
         </Show>
       </main>

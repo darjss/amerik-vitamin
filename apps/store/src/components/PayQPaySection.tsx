@@ -1,5 +1,5 @@
 import type { QPayInvoiceView } from "@amerik/contracts";
-import { createSignal, For, Show } from "solid-js";
+import { createEffect, createSignal, For, onSettled, Show } from "solid-js";
 
 import type { RankedBankApp } from "../lib/mongolia";
 import { Button, ButtonLink } from "../ui/Button";
@@ -37,19 +37,50 @@ function BankBadge(props: { app: RankedBankApp }) {
   );
 }
 
+function BankGrid(props: {
+  apps: ReadonlyArray<RankedBankApp>;
+  onBankTap: (bankLabel: string) => void;
+}) {
+  return (
+    <div class="my-3 grid grid-cols-3 gap-2">
+      <For each={props.apps} keyed={(app) => app.link}>
+        {(app) => (
+          <a
+            href={app().link}
+            data-bank={app().label}
+            onClick={() => props.onBankTap(app().label)}
+            class="stitched flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-cloth bg-canvas px-2.5 py-2.5 text-center text-sm leading-tight font-semibold outline-ink/25 transition-transform duration-200 ease-spring active:scale-95"
+          >
+            <BankBadge app={app()} />
+            {app().label}
+          </a>
+        )}
+      </For>
+    </div>
+  );
+}
+
 export type HandoffState =
   | { readonly status: "idle" }
-  | { readonly status: "opening"; readonly bank: string }
-  | { readonly status: "opened"; readonly bank: string }
-  | { readonly status: "failed"; readonly bank: string };
+  | {
+      readonly status: "opening" | "away" | "checking" | "unpaid" | "unknown" | "failed";
+      readonly bank: string;
+    };
+
+const FRONT_BANKS = 4;
 
 const formatQrSrc = (raw: string) =>
   raw.startsWith("data:") || raw.startsWith("http://") || raw.startsWith("https://")
     ? raw
     : `data:image/png;base64,${raw}`;
 
+const FOLD =
+  "flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 font-semibold [&::-webkit-details-marker]:hidden";
+
 export function PayQPaySection(props: {
   orderNumber: number;
+  lead: boolean;
+  transfer: boolean;
   qpayBusy: boolean;
   qpayError: string | undefined;
   qpayInvoice: QPayInvoiceView | undefined;
@@ -57,68 +88,126 @@ export function PayQPaySection(props: {
   handoff: HandoffState;
   onRetry: () => void;
   onBankTap: (bankLabel: string) => void;
-  transfer: boolean;
+  onCheck: (bankLabel: string) => void;
   onUseTransfer: () => void;
-  onScrollToQr: () => void;
-  qrRef: (el: HTMLDivElement) => void;
 }) {
-  const openingBank = () => (props.handoff.status === "opening" ? props.handoff.bank : undefined);
-  const openedBank = () => (props.handoff.status === "opened" ? props.handoff.bank : undefined);
-  const failedBank = () => (props.handoff.status === "failed" ? props.handoff.bank : undefined);
+  let qrFold: HTMLDetailsElement | undefined;
+  let notice!: HTMLDivElement;
+
+  const bankWhen = (...statuses: ReadonlyArray<HandoffState["status"]>) =>
+    props.handoff.status !== "idle" && statuses.includes(props.handoff.status)
+      ? props.handoff.bank
+      : undefined;
+
+  const stuckBank = () => bankWhen("failed", "unpaid");
+  const noticeBank = () => bankWhen("checking", "unpaid", "unknown", "failed");
+
+  createEffect(
+    () => noticeBank(),
+    (bank) => {
+      const _shown = bank ? notice.scrollIntoView({ block: "nearest" }) : undefined;
+    },
+  );
+
+  const mainApp = () => props.rankedApps[0];
+  const frontApps = () => props.rankedApps.slice(1, FRONT_BANKS);
+  const otherApps = () => props.rankedApps.slice(FRONT_BANKS);
+
+  const appNamed = (bank: string) =>
+    props.rankedApps.find((app) => app.label === bank) ?? mainApp();
+
+  const showQr = () => {
+    const _shown = qrFold
+      ? ((qrFold.open = true), qrFold.scrollIntoView({ block: "center" }))
+      : undefined;
+  };
 
   return (
     <Patch>
       <div class="flex items-center justify-between gap-2">
-        <Heading size="section">QPay</Heading>
+        <Heading size="section">Банкны аппаар төлөх</Heading>
         <Show when={props.qpayBusy}>
           <span class="text-base text-ink-muted">Ачаалж байна...</span>
         </Show>
       </div>
 
-      <Show when={openingBank()}>
-        {(bank) => (
-          <div class="space-y-2 rounded-cloth bg-butter-soft p-3">
-            <b>{bank()}</b> апп нээж байна...
-          </div>
-        )}
-      </Show>
-
-      <Show when={openedBank()}>
-        {(bank) => (
-          <div class="space-y-2 rounded-cloth bg-butter-soft p-3">
-            <b>{bank()}</b> апп нээгдлээ. Төлсний дараа буцаж ормогц энэ хуудас автоматаар
-            шинэчлэгдэнэ.
-          </div>
-        )}
-      </Show>
-
-      <Show when={failedBank()}>
-        {(bank) => (
-          <div role="alert" class="space-y-2 rounded-cloth bg-butter-soft p-3">
-            <div class="font-bold">{bank()} апп нээгдсэнгүй</div>
-            <p class="text-base text-ink-muted">
-              Facebook доторх хөтчөөс банкны апп нээгдэхгүй байх тохиолдол бий. QR кодоо хадгалаад
-              банкны аппаараа уншуулаарай.
+      <div ref={notice} role="status" class="scroll-mt-24">
+        <Show when={bankWhen("opening", "away")}>
+          {(bank) => (
+            <p class="mt-3 rounded-cloth bg-butter-soft p-4 text-md">
+              <b>{bank()}</b> апп нээж байна. Төлсний дараа энэ хуудас руу буцаж ирээрэй.
             </p>
-            <div class="flex flex-wrap gap-2">
-              <Show when={props.transfer}>
-                <Button tone="ink" onClick={props.onUseTransfer} class="flex-1">
-                  Дансаар шилжүүлэх
-                </Button>
-              </Show>
-              <Button tone="ink" onClick={props.onScrollToQr}>
-                QR код харах
+          )}
+        </Show>
+        <Show when={bankWhen("checking")}>
+          <div class="mt-3 rounded-cloth bg-butter-soft p-4">
+            <b class="block text-lg">Төлбөрийг шалгаж байна</b>
+            <p class="mt-1 text-base">Хэдхэн секунд хүлээгээрэй.</p>
+            <div class="basting mt-3 h-3" />
+          </div>
+        </Show>
+        <Show when={bankWhen("unknown")}>
+          {(bank) => (
+            <div class="mt-3 rounded-cloth bg-butter-soft p-4">
+              <b class="block text-lg">Төлбөрийг шалгаж чадсангүй</b>
+              <p class="mt-1 text-base">
+                Төлсөн бол дахин төлөх хэрэггүй. Интернэтээ шалгаад дахин шалгаарай.
+              </p>
+              <Button class="mt-3 w-full" onClick={() => props.onCheck(bank())}>
+                Дахин шалгах
               </Button>
             </div>
-          </div>
-        )}
-      </Show>
+          )}
+        </Show>
+        <Show when={stuckBank()}>
+          {(bank) => (
+            <div class="mt-3 space-y-3 rounded-cloth bg-butter-soft p-4">
+              <div>
+                <b class="block text-lg">
+                  {props.handoff.status === "failed"
+                    ? `${bank()} апп нээгдсэнгүй`
+                    : "Төлбөр хараахан орж ирээгүй байна"}
+                </b>
+                <p class="mt-1 text-base">
+                  {props.handoff.status === "failed"
+                    ? "Дахин нээж үзээрэй. Болохгүй бол QR кодоор эсвэл дансаар төлж болно."
+                    : "Төлсөн бол дахин шалгаарай. Амжаагүй бол доороос үргэлжлүүлээрэй."}
+                </p>
+              </div>
+              <Show when={appNamed(bank())}>
+                {(app) => (
+                  <ButtonLink
+                    href={app().link}
+                    class="w-full"
+                    onClick={() => props.onBankTap(app().label)}
+                  >
+                    {app().label} дахин нээх
+                  </ButtonLink>
+                )}
+              </Show>
+              <div class="flex flex-wrap gap-2">
+                <Button tone="butter" class="flex-1" onClick={() => props.onCheck(bank())}>
+                  Дахин шалгах
+                </Button>
+                <Button tone="butter" class="flex-1" onClick={showQr}>
+                  QR код
+                </Button>
+                <Show when={props.transfer}>
+                  <Button tone="butter" class="flex-1" onClick={() => props.onUseTransfer()}>
+                    Дансаар
+                  </Button>
+                </Show>
+              </div>
+            </div>
+          )}
+        </Show>
+      </div>
 
       <Show when={props.qpayError}>
         {(message) => (
-          <div class="space-y-2 rounded-cloth bg-butter-soft p-3">
+          <div class="mt-3 space-y-2 rounded-cloth bg-butter-soft p-3">
             <p class="text-base">{message()}</p>
-            <Button tone="ink" disabled={props.qpayBusy} onClick={props.onRetry}>
+            <Button tone="ink" disabled={props.qpayBusy} onClick={() => props.onRetry()}>
               {props.qpayBusy ? "Уншиж байна..." : "QPay дахин ачаалах"}
             </Button>
           </div>
@@ -129,77 +218,91 @@ export function PayQPaySection(props: {
         when={props.qpayInvoice}
         fallback={
           <Show when={!props.qpayError}>
-            <div class="space-y-2">
-              <div class="basting h-12" />
-              <div class="grid grid-cols-2 gap-2">
-                <div class="basting h-12" />
-                <div class="basting h-12" />
-              </div>
+            <div class="mt-3 space-y-2">
+              <div class="basting h-16" />
+              <div class="basting h-20" />
             </div>
           </Show>
         }
       >
         {(invoice) => (
-          <div class="space-y-3">
-            <Show when={props.rankedApps.length > 0}>
-              <div class="grid grid-cols-2 gap-2">
-                <For each={props.rankedApps} keyed={(app) => app.link}>
-                  {(app) => (
-                    <a
-                      href={app().link}
-                      onClick={() => props.onBankTap(app().label)}
-                      class={
-                        app().hero
-                          ? "col-span-2 flex min-h-12 items-center gap-3 rounded-cloth border border-line bg-canvas px-3 py-2 text-left text-base font-semibold text-ink"
-                          : "flex min-h-12 items-center gap-2 rounded-cloth border border-line bg-canvas px-2 py-2 text-left text-base font-semibold text-ink"
-                      }
-                    >
-                      <BankBadge app={app()} />
-                      <span class="min-w-0 flex-1 truncate">
-                        <span class="block truncate">{app().label}</span>
-                        <Show when={app().hero}>
-                          <span class="block text-base font-medium text-ink-muted">
-                            Хамгийн түгээмэл
-                          </span>
-                        </Show>
-                      </span>
-                      <span class="text-ink-muted">›</span>
-                    </a>
-                  )}
-                </For>
-              </div>
+          <div class="mt-3">
+            <Show when={!noticeBank() && mainApp()}>
+              {(app) => (
+                <ButtonLink
+                  tone={props.lead ? "cloth" : "butter"}
+                  href={app().link}
+                  class="w-full"
+                  data-bank={app().label}
+                  onClick={() => props.onBankTap(app().label)}
+                >
+                  <BankBadge app={app()} />
+                  {app().label} апп нээх
+                </ButtonLink>
+              )}
+            </Show>
+            <BankGrid apps={frontApps()} onBankTap={props.onBankTap} />
+            <Show when={otherApps().length > 0}>
+              <details class="mt-3 border-t-2 border-dashed border-line">
+                <summary class={FOLD}>
+                  <span>Бусад банк ({otherApps().length})</span>
+                  <span aria-hidden="true">▾</span>
+                </summary>
+                <BankGrid apps={otherApps()} onBankTap={props.onBankTap} />
+              </details>
             </Show>
 
-            <div
-              ref={props.qrRef}
-              class="flex items-center gap-3 rounded-cloth border border-line bg-canvas p-3"
-            >
-              <div class="h-28 w-28 shrink-0 overflow-hidden rounded-cloth border border-line bg-surface p-1.5">
-                <img
-                  src={formatQrSrc(invoice().qrImage)}
-                  alt={`QPay QR #${props.orderNumber}`}
-                  width={112}
-                  height={112}
-                  class="h-full w-full object-contain"
-                />
-              </div>
-              <div class="min-w-0 flex-1 space-y-2">
-                <div class="text-base font-semibold text-ink">QPay QR код</div>
-                <p class="text-base leading-snug text-ink-muted">
-                  Зургийг хадгалаад банкны аппын «QR уншуулах → зургаас» хэсгээр төлж болно.
-                </p>
-                <ButtonLink
-                  tone="ink"
-                  href={formatQrSrc(invoice().qrImage)}
-                  download={`qpay-${props.orderNumber}.png`}
-                >
-                  QR хадгалах
-                </ButtonLink>
-              </div>
-            </div>
+            <QrFold
+              src={formatQrSrc(invoice().qrImage)}
+              orderNumber={props.orderNumber}
+              hold={(fold) => {
+                qrFold = fold;
+              }}
+            />
           </div>
         )}
       </Show>
     </Patch>
+  );
+}
+
+function QrFold(props: {
+  src: string;
+  orderNumber: number;
+  hold: (fold: HTMLDetailsElement) => void;
+}) {
+  let fold!: HTMLDetailsElement;
+
+  onSettled(() => {
+    props.hold(fold);
+    fold.open = window.matchMedia("(min-width: 760px)").matches;
+  });
+
+  return (
+    <details ref={fold} class="border-t-2 border-dashed border-line">
+      <summary class={FOLD}>
+        <span>QR кодоор төлөх</span>
+        <span aria-hidden="true">▾</span>
+      </summary>
+      <div class="flex items-center gap-3 pb-1">
+        <div class="h-28 w-28 shrink-0 overflow-hidden rounded-cloth border border-line bg-photo p-1.5">
+          <img
+            src={props.src}
+            alt={`QPay QR #${props.orderNumber}`}
+            width={112}
+            height={112}
+            class="h-full w-full object-contain"
+          />
+        </div>
+        <div class="min-w-0 flex-1 space-y-2">
+          <p class="text-base leading-snug text-ink-muted">
+            Зургийг хадгалаад банкны аппын «QR уншуулах → зургаас» хэсгээр төлж болно.
+          </p>
+          <ButtonLink tone="ink" href={props.src} download={`qpay-${props.orderNumber}.png`}>
+            QR хадгалах
+          </ButtonLink>
+        </div>
+      </div>
+    </details>
   );
 }

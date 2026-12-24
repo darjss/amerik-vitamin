@@ -158,7 +158,7 @@ type BankBrandMeta = {
 
 const BANK_BRANDS: ReadonlyArray<BankBrandMeta> = [
   {
-    pattern: /khan|хаан/iu,
+    pattern: /^(?!.*(?:chinggis|чингис)).*(?:khan|хаан)/iu,
     label: "Хаан банк",
     short: "ХААН",
     color: "#0b8f4a",

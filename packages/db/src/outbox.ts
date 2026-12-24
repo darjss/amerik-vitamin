@@ -1,5 +1,5 @@
 import { newId, OutboxId } from "@amerik/contracts";
-import { and, asc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
@@ -30,7 +30,10 @@ export const notify = Effect.fn("notify")(function* notify(
 export const claimOutbox = Effect.fn("claimOutbox")(function* claimOutbox(
   until: Date,
   limit: number,
-  enabledKinds: ReadonlyArray<(typeof outboxKind.enumValues)[number]>,
+  enabledKinds: ReadonlyArray<{
+    readonly kind: (typeof outboxKind.enumValues)[number];
+    readonly createdAfter: Date | undefined;
+  }>,
 ) {
   const db = yield* Database;
   const now = DateTime.toDateUtc(yield* DateTime.now);
@@ -41,12 +44,20 @@ export const claimOutbox = Effect.fn("claimOutbox")(function* claimOutbox(
     .where(
       and(
         isNull(outbox.sentAt),
-        inArray(outbox.kind, [...enabledKinds]),
+        or(
+          inArray(outbox.kind, []),
+          ...enabledKinds.map(({ kind, createdAfter }) =>
+            and(
+              eq(outbox.kind, kind),
+              createdAfter === undefined ? undefined : gt(outbox.createdAt, createdAfter),
+            ),
+          ),
+        ),
         lt(outbox.attempts, MAX_ATTEMPTS),
         or(isNull(outbox.claimedUntil), lt(outbox.claimedUntil, now)),
       ),
     )
-    .orderBy(asc(outbox.createdAt))
+    .orderBy(asc(outbox.attempts), asc(outbox.createdAt))
     .limit(limit)
     .for("update", { skipLocked: true });
 
@@ -68,6 +79,7 @@ export const claimOutbox = Effect.fn("claimOutbox")(function* claimOutbox(
             text: outbox.text,
             idempotencyKey: outbox.idempotencyKey,
             payload: outbox.payload,
+            createdAt: outbox.createdAt,
           });
 
   return rows.toSorted((a, b) => a.id.localeCompare(b.id));
@@ -80,6 +92,16 @@ export const markSent = Effect.fn("markSent")(function* markSent(id: OutboxId) {
     .update(outbox)
     .set({ sentAt: DateTime.toDateUtc(yield* DateTime.now) })
     .where(eq(outbox.id, id));
+}, dieOnDatabaseError);
+
+export const withdrawUnsent = Effect.fn("withdrawUnsent")(function* withdrawUnsent(
+  idempotencyKey: string,
+) {
+  const db = yield* Database;
+
+  yield* db
+    .delete(outbox)
+    .where(and(eq(outbox.idempotencyKey, idempotencyKey), isNull(outbox.sentAt)));
 }, dieOnDatabaseError);
 
 export const markFailed = Effect.fn("markFailed")(function* markFailed(id: OutboxId) {
