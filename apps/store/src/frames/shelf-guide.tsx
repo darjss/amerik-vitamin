@@ -20,7 +20,7 @@ export function GuideTop(props: {
   products: ReadonlyArray<StoreProductCard>;
 }) {
   const rows = () =>
-    props.types.flatMap((type) => {
+    props.types.map((type) => {
       const prices = props.products
         .filter(
           (product) =>
@@ -28,17 +28,13 @@ export function GuideTop(props: {
         )
         .map((product) => product.price);
 
-      return prices.length > 0
-        ? [
-            {
-              slug: type.slug,
-              label: type.label,
-              line: RULED_SHELVES.get(type.slug)?.line,
-              count: prices.length,
-              price: Math.min(...prices),
-            },
-          ]
-        : [];
+      return {
+        slug: type.slug,
+        label: type.label,
+        line: RULED_SHELVES.get(type.slug)?.line,
+        count: prices.length,
+        price: Math.min(...prices),
+      };
     });
 
   return (
@@ -57,13 +53,18 @@ export function GuideTop(props: {
                   )}
                 </Show>
               </span>
-              <span class="flex-none text-right text-sm tabular-nums">
-                <b class="block">
-                  {money(row().price)}
-                  {row().count > 1 ? "-өөс" : ""}
-                </b>
-                <span class="block text-ink-muted">{row().count} бараа</span>
-              </span>
+              <Show
+                when={row().count > 0}
+                fallback={<span class="flex-none text-sm text-ink-muted">Дууссан</span>}
+              >
+                <span class="flex-none text-right text-sm tabular-nums">
+                  <b class="block">
+                    {money(row().price)}
+                    {row().count > 1 ? "-өөс" : ""}
+                  </b>
+                  <span class="block text-ink-muted">{row().count} бараа</span>
+                </span>
+              </Show>
             </a>
           )}
         </For>
@@ -80,7 +81,12 @@ function Measured(props: { guide: ShelfGuide; products: ReadonlyArray<StoreProdu
         const { days, perDay } = supply(product);
         const { servingSize, dailyUnits } = product;
 
-        return perServing && days && perDay && servingSize && dailyUnits
+        return perServing &&
+          productStockState(product.stock) !== "out" &&
+          days &&
+          perDay &&
+          servingSize &&
+          dailyUnits
           ? [
               {
                 product,
