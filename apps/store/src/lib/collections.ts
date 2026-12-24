@@ -1,4 +1,4 @@
-import type { StoreProductCard } from "@amerik/contracts";
+import type { StoreCatalog, StoreProductCard } from "@amerik/contracts";
 import * as Match from "effect/Match";
 
 const d3 = "naturebell-vitamin-d3-k2-5-000-iu-100-mcg-240-softgels-in-coconut-oil";
@@ -63,9 +63,9 @@ export const GOALS: ReadonlyArray<Shelf> = [
   },
   {
     slug: "women",
-    name: "Эмэгтэйчүүдэд",
+    name: "Эмэгтэй",
     line: "Инозитол, DIM, цангис жимс",
-    members: /^(?:myo-|inositol-|dim-|methyl-folate)|evening-primrose|cranberry|women-s/u,
+    members: /inositol|^dim-|folate|evening-primrose|cranberry|women-s/u,
   },
   {
     slug: "kids",
@@ -85,7 +85,7 @@ export const GOALS: ReadonlyArray<Shelf> = [
     name: "Зүрх",
     line: "Омега-3, CoQ10, наттокиназа",
     members:
-      /^(?:antarctic-krill|omega-3|ultimate-omega|coq10|ubiquinol|citrus-bergamot)-|(?:natto|lumbro)kinase/u,
+      /^(?!myo-inositol).*(?:krill|omega|coq10|ubiquinol|bergamot|nattokinase|lumbrokinase)/u,
   },
   {
     slug: "brain",
@@ -101,7 +101,7 @@ export const GOALS: ReadonlyArray<Shelf> = [
   },
   {
     slug: "skin",
-    name: "Арьс, үс, хумс",
+    name: "Арьс, үс",
     line: "Коллаген, биотин, гиалуроны хүчил",
     members: /collagen|biotin|hyaluronic-acid|hair-skin-nails/u,
   },
@@ -199,6 +199,22 @@ export const inCollection = (product: StoreProductCard, slug: string) => {
 
       return members ? !kids && members.test(line) : product.categorySlug === slug;
     }),
+  );
+};
+
+const HELPER_SHELVES = new Set(["adult", "d3-pair", "pack", "omega-pair"]);
+
+export const shelvesBesideCategories = ({ categories, products }: StoreCatalog) => {
+  const memberKey = (slug: string) =>
+    products
+      .filter((product) => inCollection(product, slug))
+      .map((product) => product.id)
+      .join();
+
+  const repeats = new Set(["", ...categories.map((category) => memberKey(category.slug))]);
+
+  return [...COLLECTION_NAMES.keys()].filter(
+    (slug) => !HELPER_SHELVES.has(slug) && !repeats.has(memberKey(slug)),
   );
 };
 
