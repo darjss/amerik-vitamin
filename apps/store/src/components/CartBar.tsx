@@ -25,7 +25,11 @@ export function CartBar(props: { config: StoreConfigView }) {
             </b>
           </span>
         </button>
-        <ButtonLink class="flex-1" href="/checkout">
+        <ButtonLink
+          class="flex-1"
+          href="/checkout"
+          onClick={() => cart.trackCheckout(props.config)}
+        >
           Захиалах
         </ButtonLink>
       </div>

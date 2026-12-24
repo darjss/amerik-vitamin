@@ -21,6 +21,8 @@ import * as Schema from "effect/Schema";
 import { ApiClient } from "@amerik/sdk";
 import { runServerExit } from "../api/server-rpc";
 import { fetchStoreCatalog } from "../api/store-read";
+import { bundleLineUnitPrice } from "../lib/store-format";
+import { isOrderPaid } from "../lib/unpaid-orders";
 import { isBeforeCutoffNow, isIsoExpiredNow, serverFailureText } from "./server-time";
 
 export type StoreConfigPayload = {
@@ -142,6 +144,43 @@ export async function resolvePaymentLinkAction(
         ),
         message: serverFailureText(exit.cause),
       };
+}
+
+export type UnpaidOrderCheckInput = Pick<PlaceStoreOrderActionInput, "fulfillment" | "lines"> & {
+  readonly code: string;
+};
+
+export async function isUnpaidOrderCurrentAction(input: UnpaidOrderCheckInput): Promise<boolean> {
+  const [link, catalog] = await Promise.all([
+    resolvePaymentLinkAction(input.code),
+    fetchStoreCatalog(),
+  ]);
+
+  const config = catalog.storeConfig;
+  const deliveryFee = input.fulfillment === "pickup" ? 0 : config.deliveryFee;
+
+  const wouldOrderTheSame = (order: ResolvedPaymentLink["order"]) =>
+    order.status === "new" &&
+    order.fulfillment === input.fulfillment &&
+    order.deliveryFee === deliveryFee &&
+    order.lines.length === input.lines.length &&
+    input.lines.every(({ productId, quantity }) => {
+      const product = catalog.products.find((entry) => entry.id === productId);
+      const line = order.lines.find((entry) => entry.productId === productId);
+
+      return (
+        product !== undefined &&
+        line !== undefined &&
+        line.quantity === quantity &&
+        (product.stock === null || product.stock >= quantity) &&
+        line.unitPrice === bundleLineUnitPrice(product.price, quantity, config)
+      );
+    });
+
+  return (
+    link.ok &&
+    (isOrderPaid(link.data.order) || (!link.expired && wouldOrderTheSame(link.data.order)))
+  );
 }
 
 export type CreateQPayActionResult =

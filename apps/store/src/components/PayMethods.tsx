@@ -31,6 +31,18 @@ function MethodCard(props: {
   );
 }
 
+export function TransferByFacebook() {
+  return (
+    <p class="text-base">
+      Дансаар шилжүүлэх бол{" "}
+      <TextLink href={FACEBOOK_PAGE_URL} target="_blank" rel="noopener noreferrer">
+        Facebook-ээр
+      </TextLink>{" "}
+      дансаа аваарай.
+    </p>
+  );
+}
+
 export function PayMethods(props: {
   method: PayMethod;
   transfer: boolean;
@@ -59,13 +71,7 @@ export function PayMethods(props: {
         Банкны апп шууд нээгдэнэ. QR код бас бий.
       </MethodCard>
       <Show when={!props.transfer}>
-        <p class="text-base">
-          Дансаар шилжүүлэх бол{" "}
-          <TextLink href={FACEBOOK_PAGE_URL} target="_blank" rel="noopener noreferrer">
-            Facebook-ээр
-          </TextLink>{" "}
-          дансаа аваарай.
-        </p>
+        <TransferByFacebook />
       </Show>
     </div>
   );
