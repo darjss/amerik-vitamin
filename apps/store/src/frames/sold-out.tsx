@@ -4,7 +4,7 @@ import type { JSX } from "@solidjs/web";
 import { For, Show } from "solid-js";
 
 import { toCartProductSeed } from "../lib/cart";
-import { formatCutoffTime, nameParts, supply } from "../lib/store-format";
+import { formatCutoffTime, nameParts, strengthText, supply } from "../lib/store-format";
 import { Blossom } from "../ui/Blossom";
 import { Button } from "../ui/Button";
 import { PhotoPatch } from "../ui/Photo";
@@ -17,8 +17,8 @@ const differences = (product: StoreProductCard, match: StoreProductCard) => {
   return [
     product.potency && match.potency
       ? product.potency === match.potency
-        ? `Хэмжээ нь адил, ${match.potency}`
-        : `Нэг удаад ${match.potency}, дууссан нь ${product.potency}`
+        ? `Хэмжээ нь адил, ${strengthText(match.potency)}`
+        : `Нэг удаад ${strengthText(match.potency)}, дууссан нь ${strengthText(product.potency)}`
       : undefined,
     matchDays && days && matchDays !== days
       ? `${matchDays} хоног хүрнэ, дууссан нь ${days} хоног`
