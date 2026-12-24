@@ -19,8 +19,11 @@ import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
 import { ApiClient } from "@amerik/sdk";
+import { getRequestEvent } from "@solidjs/web";
 import { runServerExit } from "../api/server-rpc";
 import { fetchStoreCatalog } from "../api/store-read";
+import { inCollection } from "../lib/collections";
+import { FRAME_CACHE_CONTROL } from "../lib/seo";
 import { bundleLineUnitPrice, isOrderPaid } from "../lib/store-format";
 import { isBeforeCutoffNow, isIsoExpiredNow, serverFailureText } from "./server-time";
 
@@ -57,6 +60,31 @@ export async function subscribeWaitlistAction(
   return Exit.isSuccess(exit)
     ? { ok: true }
     : { ok: false, message: serverFailureText(exit.cause) };
+}
+
+export async function orderPhotosAction(ids: ReadonlyArray<ProductId>) {
+  const { products } = await fetchStoreCatalog();
+
+  return products
+    .filter((product) => ids.includes(product.id))
+    .map((product) => ({ id: product.id, image: product.images[0] ?? null }));
+}
+
+const PHOTO_SHELVES = ["b12", "zinc", "collagen", "kids"] as const;
+
+export async function shelfPhotos() {
+  const { products } = await fetchStoreCatalog();
+  const headers = getRequestEvent()?.response.headers;
+
+  headers?.set("Cache-Tag", "catalog");
+  headers?.set("Cache-Control", FRAME_CACHE_CONTROL);
+
+  return PHOTO_SHELVES.map((shelf) => ({
+    href: `/c/${shelf}`,
+    image: products.find(
+      (product) => product.stock !== 0 && product.images.length > 0 && inCollection(product, shelf),
+    )?.images[0],
+  }));
 }
 
 export type PlaceStoreOrderActionInput = {

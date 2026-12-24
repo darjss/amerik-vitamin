@@ -2,9 +2,9 @@
 
 import * as Match from "effect/Match";
 
-import type { StoreConfigView, StoreProductCard } from "@amerik/contracts";
+import type { StoreCatalog, StoreConfigView, StoreProductCard } from "@amerik/contracts";
 import { toCartProductSeed } from "../lib/cart";
-import { COLLECTION_NAMES, inCollection, POPULAR_SLUGS } from "../lib/collections";
+import { COLLECTION_NAMES, inCollection, NO_SUCH_SHELF, POPULAR_SLUGS } from "../lib/collections";
 import { ApiClient } from "@amerik/sdk";
 import { getRequestEvent } from "@solidjs/web";
 import type { Slot } from "@solidjs/web/frames/server";
@@ -17,7 +17,7 @@ import type { FinderPriority } from "../lib/finder";
 import { FINDER_TOPICS } from "../lib/finder";
 import { FRAME_CACHE_CONTROL } from "../lib/seo";
 import { supply } from "../lib/store-format";
-import { StaticFooter, StaticProductCard } from "./frame-helpers";
+import { applyResponseStatus, StaticFooter, StaticProductCard } from "./frame-helpers";
 import { ButtonLink } from "../ui/Button";
 import { Crumbs } from "../ui/Crumbs";
 import { ChipLink } from "../ui/Form";
@@ -42,7 +42,7 @@ type CatalogFrameSlots = {
   save: Slot<{ slug: string }>;
   help: Slot;
   results: Slot;
-  cartDrawer: Slot<{ config: StoreConfigView }>;
+  cartDrawer: Slot<{ config?: StoreConfigView }>;
 };
 
 type CatalogResultsFrameSlots = {
@@ -174,9 +174,8 @@ export async function catalogResultsFrame(input: CatalogResultsFrameInput) {
   );
 }
 
-export async function catalogFrame(input: CatalogFrameInput) {
-  const [sections, catalog] = await Promise.all([import("./home-sections"), fetchStoreCatalog()]);
-
+const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
+  const sections = await import("./home-sections");
   const headers = getRequestEvent()?.response.headers;
 
   headers?.set("Cache-Tag", "catalog");
@@ -386,4 +385,62 @@ export async function catalogFrame(input: CatalogFrameInput) {
       <props.cartDrawer config={catalog.storeConfig} />
     </div>
   );
+};
+
+const missingFrame = async (input: CatalogFrameInput, catalog: StoreCatalog | undefined) => {
+  applyResponseStatus(404);
+  const { NotFoundPage } = await import("./not-found");
+
+  const title =
+    input.activeCategorySlug === NO_SUCH_SHELF
+      ? "Ийм хуудас алга"
+      : input.activeBrandSlug
+        ? "Ийм брэнд алга"
+        : "Ийм ангилал алга";
+
+  return (props: CatalogFrameSlots) => (
+    <NotFoundPage
+      title={title}
+      catalog={catalog}
+      header={<props.header />}
+      save={(slug) => <props.save $key={slug} slug={slug} />}
+      cartDrawer={<props.cartDrawer config={catalog?.storeConfig} />}
+    />
+  );
+};
+
+const isShelf = (input: CatalogFrameInput, catalog: StoreCatalog) => {
+  const slug = input.activeCategorySlug?.replace(/-budget$/u, "");
+
+  return (
+    (slug === undefined ||
+      COLLECTION_NAMES.has(slug) ||
+      catalog.categories.some((category) => category.slug === slug)) &&
+    (input.activeBrandSlug == null ||
+      catalog.brands.some((brand) => brand.slug === input.activeBrandSlug))
+  );
+};
+
+const unmatchedFrame = async (input: CatalogFrameInput) =>
+  missingFrame(
+    input,
+    await fetchStoreCatalog().catch((error) => {
+      console.warn("Missing page rendered without popular products", { error });
+
+      return undefined;
+    }),
+  );
+
+const knownFrame = async (input: CatalogFrameInput) => {
+  const catalog = await fetchStoreCatalog();
+
+  return isShelf(input, catalog)
+    ? await shelfFrame(input, catalog)
+    : await missingFrame(input, catalog);
+};
+
+export async function catalogFrame(input: CatalogFrameInput) {
+  return input.activeCategorySlug === NO_SUCH_SHELF
+    ? await unmatchedFrame(input)
+    : await knownFrame(input);
 }

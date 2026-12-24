@@ -27,6 +27,20 @@ export const KIND_LINKS = [
   { href: "/c/sports", label: "Спорт", art: "p5", width: 132, height: 188 },
 ] as const;
 
+const ALL_KIND = {
+  href: "/c/all",
+  label: "Бүх бараа",
+  art: "s6",
+  width: 300,
+  height: 214,
+} as const;
+
+type PocketArt = (typeof KIND_LINKS)[number] | typeof ALL_KIND;
+
+export const POCKET_ART: ReadonlyMap<string, PocketArt> = new Map(
+  [...KIND_LINKS, ALL_KIND].map((kind) => [kind.href, kind]),
+);
+
 export const PAY_LOGOS = [
   { src: "/banks/khaan.webp", name: "Хаан банк" },
   { src: "/banks/tdb.webp", name: "TDB" },
