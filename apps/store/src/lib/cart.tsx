@@ -10,17 +10,17 @@ import {
 } from "solid-js";
 
 import { trackAddToCart, trackInitiateCheckout } from "../components/Analytics";
-import { resolvePaymentLinkAction } from "../frames/store-actions";
 import type { JsonValue } from "./device-store";
-import { readDevice, readFiniteNumber, readString, toEntryMap, writeDevice } from "./device-store";
+import {
+  hasUnpaidOrders,
+  readDevice,
+  readFiniteNumber,
+  readString,
+  toEntryMap,
+  writeDevice,
+} from "./device-store";
 import { bundleDiscountPct, bundleLineUnitPrice } from "./store-format";
 import type { OrderedLine } from "./unpaid-orders";
-import {
-  forgetUnpaidOrder,
-  isOrderPaid,
-  readUnpaidOrders,
-  takeOrderedLines,
-} from "./unpaid-orders";
 
 const CART_STORAGE_KEY = "amerik.store.cart.v1";
 
@@ -211,9 +211,7 @@ export const createCartState = () => {
     },
   );
 
-  const removeOrdered = (code: string) => {
-    const ordered = takeOrderedLines(code);
-
+  const removeOrdered = (ordered: ReadonlyArray<OrderedLine>) => {
     const _removed =
       ordered.length === 0
         ? undefined
@@ -227,21 +225,13 @@ export const createCartState = () => {
             );
   };
 
-  const checkUnpaidOrder = async (code: string) => {
-    const link = await resolvePaymentLinkAction(code);
-    const paid = link.ok && isOrderPaid(link.data.order);
-
-    const dead = link.ok ? link.expired || link.data.order.status === "cancelled" : link.notFound;
-
-    const _settled = paid ? removeOrdered(code) : dead ? forgetUnpaidOrder(code) : undefined;
+  const dropPaidOrders = async () => {
+    const _dropped = hasUnpaidOrders()
+      ? await import("./unpaid-orders").then(({ settleUnpaidOrders }) =>
+          settleUnpaidOrders(removeOrdered),
+        )
+      : undefined;
   };
-
-  const dropPaidOrders = () =>
-    Promise.allSettled(
-      readUnpaidOrders()
-        .filter(({ code }) => window.location.pathname !== `/pay/${code}`)
-        .map(({ code }) => checkUnpaidOrder(code)),
-    );
 
   const restoreCart = () => {
     const stored = readStoredCart() ?? [];
@@ -268,13 +258,12 @@ export const createCartState = () => {
   };
 
   onSettled(() => {
-    const _restoring =
-      readUnpaidOrders().length === 0
-        ? restoreCart()
-        : void Promise.race([
-            dropPaidOrders(),
-            new Promise((resolve) => setTimeout(resolve, PAID_CHECK_LIMIT_MS)),
-          ]).then(restoreCart);
+    const _restoring = hasUnpaidOrders()
+      ? void Promise.race([
+          dropPaidOrders(),
+          new Promise((resolve) => setTimeout(resolve, PAID_CHECK_LIMIT_MS)),
+        ]).then(restoreCart, restoreCart)
+      : restoreCart();
 
     const onStorage = (event: StorageEvent) =>
       event.key === CART_STORAGE_KEY ? followStoredCart() : undefined;

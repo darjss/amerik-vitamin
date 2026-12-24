@@ -2,6 +2,8 @@ import { isServer } from "@solidjs/web";
 
 type JsonPrimitive = string | number | boolean | null;
 
+export const UNPAID_KEY = "amerik.unpaid.v1";
+
 export type JsonValue = JsonPrimitive | Array<JsonValue> | { [key: string]: JsonValue };
 
 export const toEntryMap = (value: JsonValue | undefined) =>
@@ -43,4 +45,10 @@ export const writeDevice = (key: string, serialized: string) => {
   } catch {
     return;
   }
+};
+
+export const hasUnpaidOrders = () => {
+  const stored = readDevice(UNPAID_KEY);
+
+  return Array.isArray(stored) && stored.length > 0;
 };

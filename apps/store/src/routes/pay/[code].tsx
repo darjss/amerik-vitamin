@@ -11,10 +11,10 @@ import { Problem } from "../../components/Problem";
 import { SeoHead } from "../../components/SeoHead";
 import { money } from "@amerik/sdk/format";
 
-import { formatCutoffTime } from "../../lib/store-format";
+import { formatCutoffTime, isOrderPaid } from "../../lib/store-format";
 import { loadPayPageAction, resolvePaymentLinkAction } from "../../frames/store-actions";
 import { useCart } from "../../lib/cart";
-import { isOrderPaid } from "../../lib/unpaid-orders";
+import { takeOrderedLines } from "../../lib/unpaid-orders";
 import { ButtonLink } from "../../ui/Button";
 import { Patch } from "../../ui/Patch";
 import { SewingLoader } from "../../ui/Loader";
@@ -50,7 +50,7 @@ function PayView(props: {
   const trackingHref = () => `/order/${data().trackingToken}`;
 
   createEffect(settled, (paid) => {
-    const _removed = paid ? cart.removeOrdered(props.code) : undefined;
+    const _removed = paid ? cart.removeOrdered(takeOrderedLines(props.code)) : undefined;
   });
 
   const handleManualCheck = () => {

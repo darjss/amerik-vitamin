@@ -1,11 +1,18 @@
-import type { ProductId, ResolvedPaymentLink } from "@amerik/contracts";
+import type { ProductId } from "@amerik/contracts";
 
+import { resolvePaymentLinkAction } from "../frames/store-actions";
 import type { CheckoutForm } from "./checkout-form";
 import { formattedAddress } from "./checkout-form";
 import type { JsonValue } from "./device-store";
-import { readDevice, readFiniteNumber, readString, toEntryMap, writeDevice } from "./device-store";
-
-const UNPAID_KEY = "amerik.unpaid.v1";
+import {
+  readDevice,
+  readFiniteNumber,
+  readString,
+  toEntryMap,
+  UNPAID_KEY,
+  writeDevice,
+} from "./device-store";
+import { isOrderPaid } from "./store-format";
 
 const DELIVERY_KEY = "amerik.delivery.v1";
 
@@ -21,9 +28,6 @@ type UnpaidOrder = {
   readonly form: CheckoutForm;
   readonly lines: ReadonlyArray<OrderedLine>;
 };
-
-export const isOrderPaid = (order: ResolvedPaymentLink["order"]) =>
-  order.status !== "cancelled" && (order.status !== "new" || order.balance <= 0);
 
 const decodeForm = (value: JsonValue | undefined): CheckoutForm | undefined => {
   const map = toEntryMap(value);
@@ -80,7 +84,7 @@ const writeUnpaidOrders = (unpaid: ReadonlyArray<UnpaidOrder>) =>
 export const rememberUnpaidOrder = (order: UnpaidOrder) =>
   writeUnpaidOrders([order, ...readUnpaidOrders().filter(({ code }) => code !== order.code)]);
 
-export const forgetUnpaidOrder = (code: string) =>
+const forgetUnpaidOrder = (code: string) =>
   writeUnpaidOrders(readUnpaidOrders().filter((order) => order.code !== code));
 
 export const takeOrderedLines = (code: string): ReadonlyArray<OrderedLine> => {
@@ -89,6 +93,28 @@ export const takeOrderedLines = (code: string): ReadonlyArray<OrderedLine> => {
 
   return paid?.lines ?? [];
 };
+
+const settleUnpaidOrder = async (
+  code: string,
+  onPaid: (lines: ReadonlyArray<OrderedLine>) => void,
+) => {
+  const link = await resolvePaymentLinkAction(code);
+  const paid = link.ok && isOrderPaid(link.data.order);
+  const dead = link.ok ? link.expired || link.data.order.status === "cancelled" : link.notFound;
+
+  const _settled = paid
+    ? onPaid(takeOrderedLines(code))
+    : dead
+      ? forgetUnpaidOrder(code)
+      : undefined;
+};
+
+export const settleUnpaidOrders = (onPaid: (lines: ReadonlyArray<OrderedLine>) => void) =>
+  Promise.allSettled(
+    readUnpaidOrders()
+      .filter(({ code }) => window.location.pathname !== `/pay/${code}`)
+      .map(({ code }) => settleUnpaidOrder(code, onPaid)),
+  );
 
 const orderFingerprint = (form: CheckoutForm, lines: ReadonlyArray<OrderedLine>) =>
   JSON.stringify([

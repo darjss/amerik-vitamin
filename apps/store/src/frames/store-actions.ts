@@ -21,8 +21,7 @@ import * as Schema from "effect/Schema";
 import { ApiClient } from "@amerik/sdk";
 import { runServerExit } from "../api/server-rpc";
 import { fetchStoreCatalog } from "../api/store-read";
-import { bundleLineUnitPrice } from "../lib/store-format";
-import { isOrderPaid } from "../lib/unpaid-orders";
+import { bundleLineUnitPrice, isOrderPaid } from "../lib/store-format";
 import { isBeforeCutoffNow, isIsoExpiredNow, serverFailureText } from "./server-time";
 
 export type StoreConfigPayload = {
