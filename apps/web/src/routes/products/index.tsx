@@ -2,20 +2,32 @@ import { LOW_STOCK } from "@amerik/contracts";
 import type { ProductId, ProductRow } from "@amerik/contracts";
 import { useSearchParams } from "@solidjs/router";
 import * as Match from "effect/Match";
-import { createMemo, createOptimistic, createSignal, Errored, For, Loading, Show } from "solid-js";
+import {
+  createMemo,
+  createOptimistic,
+  createSignal,
+  Errored,
+  For,
+  Loading,
+  Show,
+  useContext,
+} from "solid-js";
 import ChevronRightIcon from "~icons/ph/caret-right-bold";
 import SearchIcon from "~icons/ph/magnifying-glass";
 import MinusIcon from "~icons/ph/minus-bold";
 import PlusIcon from "~icons/ph/plus-bold";
 
-import { ApiClient, createWrite, matches, money, runEffect } from "@amerik/sdk";
+import { ApiClient, createWrite, matches, money } from "@amerik/sdk";
 
 import { Tile } from "../../components/Photos";
 import { PageHead, useIsOwner } from "../../components/Shell";
 import { ListSkeleton } from "../../components/Skeletons";
 import { EmptyState, Failed, Problem } from "../../components/Ui";
 import { marginLabel, PRICE_STEP } from "../../features/products/ProductsView";
+import { preloadWith, Reads } from "../../lib/reads";
 import { cx } from "../../lib/styles";
+
+export const route = { preload: preloadWith((reads) => reads.products.preload()) };
 
 const views = [
   { key: "attention", label: "Анхаарах" },
@@ -39,7 +51,8 @@ const inView = (view: View, product: ProductRow) =>
 
 export default function Products() {
   const isOwner = useIsOwner();
-  const products = createMemo(() => runEffect(ApiClient.use((api) => api.listProducts())));
+  const reads = useContext(Reads);
+  const products = reads.products.createRead(() => []);
   const [params, setParams] = useSearchParams<{ view?: string; q?: string }>();
   const { write, busy, failed, setFailed } = createWrite({ source: products });
   const [pendingId, setPendingId] = createOptimistic<ProductId | undefined>(undefined);
@@ -178,6 +191,7 @@ export default function Products() {
                       product={product()}
                       isOwner={isOwner()}
                       busy={busy() && pendingId() === product().id}
+                      locked={reads.products.isOld(products())}
                       onStock={(delta) => adjustStock(product(), delta)}
                       onPrice={(delta) => adjustPrice(product(), delta)}
                       onToggleArchive={() => toggleArchive(product())}
@@ -197,6 +211,7 @@ function CardRow(props: {
   product: ProductRow;
   isOwner: boolean;
   busy: boolean;
+  locked: boolean;
   onStock: (delta: number) => void;
   onPrice: (delta: number) => void;
   onToggleArchive: () => void;
@@ -265,7 +280,7 @@ function CardRow(props: {
             <button
               type="button"
               aria-label="Хасах"
-              disabled={props.busy || stock() <= 0}
+              disabled={props.busy || props.locked || stock() <= 0}
               onClick={() => props.onStock(-1)}
             >
               <MinusIcon class="size-3.5" />
@@ -285,7 +300,7 @@ function CardRow(props: {
             <button
               type="button"
               aria-label="Нэмэх"
-              disabled={props.busy}
+              disabled={props.busy || props.locked}
               onClick={() => props.onStock(1)}
             >
               <PlusIcon class="size-3.5" />
@@ -298,7 +313,7 @@ function CardRow(props: {
               role="switch"
               aria-checked={active() ? "true" : "false"}
               aria-label={active() ? "Идэвхтэй" : "Архивласан"}
-              disabled={props.busy}
+              disabled={props.busy || props.locked}
               class="toggle"
               data-on={active() ? "" : undefined}
               onClick={() => props.onToggleArchive()}
@@ -321,7 +336,7 @@ function CardRow(props: {
         <div class="mt-2.5 flex flex-wrap items-center gap-2 rounded-[var(--radius)] bg-sunk/60 px-3 py-2">
           <button
             type="button"
-            disabled={props.busy || props.product.price <= PRICE_STEP}
+            disabled={props.busy || props.locked || props.product.price <= PRICE_STEP}
             class="btn btn-line btn-sm num"
             onClick={() => props.onPrice(-PRICE_STEP)}
           >
@@ -335,7 +350,7 @@ function CardRow(props: {
           </span>
           <button
             type="button"
-            disabled={props.busy}
+            disabled={props.busy || props.locked}
             class="btn btn-line btn-sm num"
             onClick={() => props.onPrice(PRICE_STEP)}
           >

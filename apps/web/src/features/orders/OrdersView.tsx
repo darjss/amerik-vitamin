@@ -130,6 +130,7 @@ export const HeldSteps = createContext<ReturnType<typeof createHeldSteps>>();
 export function StepButton(props: {
   order: Pick<OrderSummary, "id" | "status" | "terms">;
   reload: () => Promise<void>;
+  locked: boolean;
   size?: "sm";
   wide?: boolean;
 }) {
@@ -143,7 +144,7 @@ export function StepButton(props: {
           fallback={
             <button
               type="button"
-              disabled={running(props.order.id)}
+              disabled={props.locked || running(props.order.id)}
               class={cx(
                 button({ tone: "primary", size: props.size, wide: props.wide }),
                 "relative z-[1]",

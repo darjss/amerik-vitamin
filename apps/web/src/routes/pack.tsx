@@ -1,6 +1,5 @@
-import type { OrderId, PackingQueueResponse, ProductId } from "@amerik/contracts";
+import type { OrderId, ProductId } from "@amerik/contracts";
 import * as DateTime from "effect/DateTime";
-import * as Effect from "effect/Effect";
 import {
   createEffect,
   createMemo,
@@ -30,7 +29,10 @@ import { DispatchStep, isTuEligible } from "../features/pack/PackDispatch";
 import type { QueueOrder } from "../features/pack/PackDispatch";
 import { groupShelf, PackTicks, shelfProgress } from "../features/pack/ticks";
 import type { QueueLine, ShelfEntry } from "../features/pack/ticks";
+import { preloadWith, Reads } from "../lib/reads";
 import { cx } from "../lib/styles";
+
+export const route = { preload: preloadWith((reads) => reads.packingQueue.preload()) };
 
 type Step = "pick" | "bag" | "send";
 
@@ -64,20 +66,13 @@ const cutoffText = (now: Date, hour: number, minute: number) => {
 export default function PackPage() {
   const ticks = useContext(PackTicks);
 
-  const queue = createMemo<PackingQueueResponse>((shown) =>
-    runEffect(
-      ApiClient.use((api) => api.listPackingQueue()).pipe(
-        Effect.catchTag("RpcClientError", (error) =>
-          shown === undefined ? Effect.fail(error) : Effect.succeed(shown),
-        ),
-      ),
-    ),
-  );
-
+  const reads = useContext(Reads);
+  const queue = reads.packingQueue.createRead(() => []);
   const now = createMemo(() => runEffect(DateTime.nowAsDate));
   const [step, setStep] = createSignal<Step>("pick");
   const { write, busy, failed, setFailed } = createWrite({ source: queue });
 
+  const locked = () => busy() || reads.packingQueue.isOld(queue());
   const [readying, setReadying] = createSignal<OrderId>();
 
   createEffect(
@@ -149,7 +144,7 @@ export default function PackPage() {
               <ShelfStep
                 rows={shelf()}
                 orderCount={toPack().length}
-                busy={busy()}
+                busy={locked()}
                 onShortage={({ orderId, productId, needed, stock }) => {
                   const shortageQty = Math.max(1, needed - Math.max(stock ?? 0, 0));
 
@@ -167,7 +162,7 @@ export default function PackPage() {
             <Show when={step() === "bag"}>
               <BagStep
                 orders={toPack()}
-                busy={busy()}
+                busy={locked()}
                 readying={busy() ? readying() : undefined}
                 onReady={(orderId) => {
                   setReadying(orderId);
@@ -183,7 +178,7 @@ export default function PackPage() {
             <Show when={step() === "send"}>
               <DispatchStep
                 orders={readyOrders()}
-                busy={busy()}
+                busy={locked()}
                 onDispatchTu={(orderIds) =>
                   void write(
                     ApiClient.use((api) => api.dispatchTuBatch({ orderIds })),
