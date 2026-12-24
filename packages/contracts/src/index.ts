@@ -1,5 +1,7 @@
 export { Api, DatabaseUnavailable, HideDefects } from "./api.ts";
 
+export type { DashboardError } from "./api.ts";
+
 export { Authenticated, CurrentUser, Forbidden, Role, SessionUser, Unauthorized } from "./auth.ts";
 
 export type { CurrentPrincipal } from "./auth.ts";
