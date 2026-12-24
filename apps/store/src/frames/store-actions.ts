@@ -167,7 +167,10 @@ export async function resolvePaymentLinkAction(
         ok: false,
         notFound: Option.exists(
           Cause.findErrorOption(exit.cause),
-          Predicate.isTagged("PaymentLinkNotFound"),
+          Predicate.or(
+            Predicate.isTagged("PaymentLinkNotFound"),
+            Predicate.isTagged("PaymentLinkExpired"),
+          ),
         ),
         message: serverFailureText(exit.cause),
       };

@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { For } from "solid-js";
+import { For, Show } from "solid-js";
 
 import { Art } from "../components/Art";
 import { Blossom } from "./Blossom";
@@ -53,7 +53,7 @@ export function ShelfLoader() {
   );
 }
 
-export function ProductLoader() {
+function ProductLoader() {
   return (
     <Loader>
       <div class="grid gap-7 lg:grid-cols-[minmax(0,1fr)_460px] lg:gap-12">
@@ -69,6 +69,14 @@ export function ProductLoader() {
         </div>
       </div>
     </Loader>
+  );
+}
+
+export function PageLoader(props: { to: string }) {
+  return (
+    <Show when={props.to.startsWith("/p/")} fallback={<ShelfLoader />}>
+      <ProductLoader />
+    </Show>
   );
 }
 
