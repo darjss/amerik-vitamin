@@ -37,7 +37,7 @@ const settled = () =>
     runWithOwner(null, () => onSettled(() => resolve(true)));
   });
 
-const pageReady = (turn: Turn) =>
+const pageReady = (turn: Pick<Turn, "to" | "back">) =>
   within(
     FRAME_PAGE.test(turn.to)
       ? import("../frames/reads").then(
@@ -102,6 +102,7 @@ export const usePageTurns = () => {
   onSettled(() => {
     showSlow = setSlowTurn;
     void loadMotion();
+    void pageReady({ to: shown, back: false });
   });
 
   const _listening = import.meta.env.SSR ? undefined : listenForTaps();
