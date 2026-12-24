@@ -48,5 +48,8 @@ export const longDate = (date: Date) => {
   return { weekday: WEEKDAYS[weekDay], date: `${month}-р сарын ${dayOfMonth}` };
 };
 
-export const offline = (cause: Cause.Cause<{ readonly _tag: string }>) =>
-  Option.exists(Cause.findErrorOption(cause), Predicate.isTagged("RpcClientError"));
+export const outOfReach = (cause: Cause.Cause<{ readonly _tag: string }>) =>
+  Option.exists(
+    Cause.findErrorOption(cause),
+    Predicate.or(Predicate.isTagged("RpcClientError"), Predicate.isTagged("Unauthorized")),
+  );

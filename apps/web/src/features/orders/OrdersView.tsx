@@ -28,7 +28,7 @@ import {
   digits,
   failureOfCause,
   money,
-  offline,
+  outOfReach,
   RuntimeContext,
   thousands,
 } from "@amerik/sdk";
@@ -89,7 +89,7 @@ export const createHeldSteps = () => {
         : delete draft[orderId];
     });
 
-    const shouldReload = Exit.isSuccess(exit) || !offline(exit.cause);
+    const shouldReload = Exit.isSuccess(exit) || !outOfReach(exit.cause);
     yield shouldReload ? reload() : undefined;
   });
 
