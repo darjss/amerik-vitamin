@@ -6,9 +6,9 @@ import { For, Show } from "solid-js";
 import { Art } from "../components/Art";
 import { SearchForm } from "../components/SearchForm";
 import { toCartProductSeed } from "../lib/cart";
-import { inCollection, potencyNumber } from "../lib/collections";
+import { inCollection, POPULAR_SLUGS, potencyNumber, siblingCollection } from "../lib/collections";
 import { KIND_LINKS } from "../lib/navigation";
-import { countText, formatCutoffTime, supply } from "../lib/store-format";
+import { countText, formatCutoffTime, productStockState, supply } from "../lib/store-format";
 import { StaticBottleImage } from "./frame-helpers";
 import { TextLink } from "../ui/Button";
 import { scrap } from "../ui/Form";
@@ -16,9 +16,103 @@ import { PhotoPatch } from "../ui/Photo";
 import { Heading } from "../ui/Text";
 
 const SIDE_BOTTLE =
-  "h-[clamp(170px,46vw,230px)] w-auto drop-shadow-cut transition-transform duration-300 ease-spring hover:-translate-y-4 hover:rotate-3 md:h-[clamp(200px,17.5vw,300px)]";
+  "h-[clamp(170px,46vw,230px)] w-auto max-w-none drop-shadow-cut md:h-[clamp(200px,17.5vw,300px)]";
 
-export function HomeHero() {
+const HERO_BOTTLES = [
+  {
+    slug: "naturebell-magnesium-glycinate-500-mg-240-capsules",
+    art: "glycinate",
+    width: 251,
+    height: 470,
+    class: SIDE_BOTTLE,
+  },
+  {
+    slug: "micro-ingredients-vitamin-d3-k2-5-000-iu-100-mcg-300-softgels-in-coconut-oil",
+    art: "pouch",
+    width: 353,
+    height: 490,
+    class:
+      "h-[clamp(185px,50vw,250px)] w-auto max-w-none drop-shadow-cut md:h-[clamp(240px,21vw,360px)]",
+  },
+  {
+    slug: "micro-ingredients-omega-3-fish-oil-4-200-mg-1-200-mg-900-mg-240-softgels-lemon-flavor",
+    art: "fish",
+    width: 340,
+    height: 463,
+    class: SIDE_BOTTLE,
+  },
+] as const;
+
+function HeroBottle(props: { bottle: (typeof HERO_BOTTLES)[number]; product: StoreProductCard }) {
+  return (
+    <a href={`/p/${props.product.slug}`} preload="viewport" class="group relative">
+      <span
+        data-photo="hero"
+        class="block transition-transform duration-300 ease-spring group-hover:-translate-y-3"
+      >
+        <Art
+          folder="print"
+          name={props.bottle.art}
+          width={props.bottle.width}
+          height={props.bottle.height}
+          alt={props.product.nameMn}
+          priority
+          class={props.bottle.class}
+        />
+      </span>
+      <span class="absolute inset-x-0 -bottom-5 text-center">
+        <b class="weave stitched inline-block -rotate-2 rounded-cloth bg-surface px-3 py-2 text-md leading-none font-black tracking-tight shadow-lift outline-accent/30 transition-transform duration-300 ease-spring group-hover:rotate-6 group-odd:rotate-3">
+          {productStockState(props.product.stock) === "out"
+            ? "Дууссан"
+            : money(props.product.price)}
+        </b>
+      </span>
+    </a>
+  );
+}
+
+const GOOD_VALUE = 1.5;
+
+const isGoodValue = (product: StoreProductCard, products: ReadonlyArray<StoreProductCard>) => {
+  const { perDay } = supply(product);
+
+  return products
+    .filter(
+      (other) =>
+        other.stock !== 0 &&
+        other.line === product.line &&
+        other.potency === product.potency &&
+        other.form === product.form,
+    )
+    .every((twin) => (perDay ?? 0) <= (supply(twin).perDay ?? Infinity) * GOOD_VALUE);
+};
+
+const byDayPrice = (products: ReadonlyArray<StoreProductCard>) =>
+  products.toSorted(
+    (a, b) => (supply(a).perDay ?? Infinity) - (supply(b).perDay ?? Infinity) || a.price - b.price,
+  );
+
+export const homeShelf = (products: ReadonlyArray<StoreProductCard>) => {
+  const inStock = products.filter((product) => product.stock !== 0);
+
+  const popular = POPULAR_SLUGS.flatMap(
+    (slug) => inStock.find((p) => p.slug === slug) ?? [],
+  ).filter((product) => isGoodValue(product, inStock));
+
+  const kinds = new Set(popular.map(siblingCollection));
+
+  const cheapestOfOtherKinds = byDayPrice(inStock).filter((product) => {
+    const kind = siblingCollection(product);
+    const isNew = kind !== undefined && !kinds.has(kind);
+    kinds.add(kind);
+
+    return isNew;
+  });
+
+  return [...new Set([...byDayPrice(popular), ...cheapestOfOtherKinds, ...inStock])].slice(0, 8);
+};
+
+export function HomeHero(props: { products: ReadonlyArray<StoreProductCard> }) {
   return (
     <section
       class="relative h-[clamp(480px,128vw,600px)] overflow-clip bg-sky md:h-[clamp(520px,42vw,720px)]"
@@ -51,23 +145,13 @@ export function HomeHero() {
         <Art name="s1" width={230} height={231} priority />
       </button>
       <div class="absolute inset-x-0 bottom-8.5 z-2 flex items-end justify-center">
-        <Art
-          folder="print"
-          name="glycinate"
-          width={251}
-          height={470}
-          priority
-          class={SIDE_BOTTLE}
-        />
-        <Art
-          folder="print"
-          name="d3"
-          width={275}
-          height={490}
-          priority
-          class="-mx-2 h-[clamp(200px,56vw,280px)] w-auto drop-shadow-cut transition-transform duration-300 ease-spring hover:-translate-y-4 md:mx-2 md:h-[clamp(240px,21vw,360px)]"
-        />
-        <Art folder="print" name="fish" width={290} height={490} priority class={SIDE_BOTTLE} />
+        <For each={HERO_BOTTLES} keyed={false}>
+          {(bottle) => (
+            <Show when={props.products.find((product) => product.slug === bottle().slug)}>
+              {(product) => <HeroBottle bottle={bottle()} product={product()} />}
+            </Show>
+          )}
+        </For>
       </div>
     </section>
   );
