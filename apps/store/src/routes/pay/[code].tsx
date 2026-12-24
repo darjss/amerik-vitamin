@@ -36,6 +36,7 @@ function PayView(props: {
   initialExpired: boolean;
   initialQpayInvoice: QPayInvoiceView | undefined;
   initialQpayError: string | undefined;
+  onLinkGone: (message: string) => void;
 }) {
   const [polledData, setPolledData] = createSignal<ResolvedPaymentLink>();
   const [polledExpired, setPolledExpired] = createSignal<boolean>();
@@ -58,6 +59,16 @@ function PayView(props: {
     const _removed = paid ? cart.removeOrdered(takeOrderedLines(props.code)) : undefined;
   });
 
+  const showExpired = (paid: number) => {
+    const current = data();
+
+    setPolledData({
+      ...current,
+      order: { ...current.order, paid, balance: current.order.total - paid },
+    });
+    setPolledExpired(true);
+  };
+
   const askForPayment = async (code: string) => {
     const startedAt = performance.now();
 
@@ -72,6 +83,14 @@ function PayView(props: {
           setPolledData(result.data),
           setPolledExpired(result.expired),
           setUnpaidAsOf(startedAt))
+        : undefined;
+
+    const _closed =
+      result?.ok === false && result.notFound && startedAt >= latestAnswer
+        ? ((latestAnswer = startedAt),
+          result.paidBeforeExpiry === undefined
+            ? props.onLinkGone(result.message)
+            : showExpired(result.paidBeforeExpiry))
         : undefined;
   };
 
@@ -202,16 +221,18 @@ export default function PaymentPage() {
 
   const resolved = createMemo(() => loadPayPageAction(params.code ?? ""));
 
+  const [linkGone, setLinkGone] = createSignal<string>();
+
   const okResult = () => {
     const current = resolved();
 
-    return current.ok ? current : undefined;
+    return current.ok && linkGone() === undefined ? current : undefined;
   };
 
   const errorMessage = () => {
     const current = resolved();
 
-    return current.ok ? undefined : current.message;
+    return current.ok ? linkGone() : current.message;
   };
 
   return (
@@ -226,6 +247,7 @@ export default function PaymentPage() {
               initialExpired={ok().expired}
               initialQpayInvoice={ok().qpayInvoice}
               initialQpayError={ok().qpayError}
+              onLinkGone={setLinkGone}
             />
           )}
         </Show>
