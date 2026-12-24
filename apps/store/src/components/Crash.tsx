@@ -1,8 +1,6 @@
 import { httpStatus, isServer } from "@solidjs/web";
 import { onSettled, untrack } from "solid-js";
 
-import { Button } from "../ui/Button";
-
 export const isOffline = () => !isServer && !navigator.onLine;
 
 const reloadPage = () => window.location.reload();
@@ -41,9 +39,13 @@ export function Crash(props: { error: unknown; retry: () => void }) {
           ? "Холболтоо шалгаад дахин оролдоно уу."
           : "Хуудсыг шинэчлээд үзээрэй. Сагс тань хэвээрээ."}
       </p>
-      <Button class="w-full" onClick={() => recover(props.retry)}>
+      <button
+        type="button"
+        class="min-h-14 w-full rounded-cloth bg-orange px-5 text-md font-bold shadow-press"
+        onClick={() => recover(props.retry)}
+      >
         {offline ? "Дахин оролдох" : "Хуудсыг шинэчлэх"}
-      </Button>
+      </button>
     </div>
   );
 }
