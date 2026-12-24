@@ -254,7 +254,7 @@ Here's what actually stands between us and that number. It's not the framework.
 - **Never be out of stock on fast sellers.** And keep the niche SKUs stocked too, because competitors won't carry them. That's the moat.
 - **Reply faster than any human shop.** The customer who messaged three shops at 2 am buys from whoever answers first. That's us. Always.
 - **Reorder reminders.** Nobody else does this.
-- **Registered products, then official.** Once registration and authorization land: the distributor statement, permit numbers, authenticity, expiry dates on every product. Gray-market sellers can't say that. Until the paperwork says so, we don't say so either.
+- **Registered products, then official.** Once registration and authorization land: the distributor statement, permit numbers, authenticity, expiry dates on every product. Gray-market sellers can't say that.
 - **Price per SKU, not per formula.** Undercut on hero products like D3+K2, magnesium, and omega-3. Keep full margin on the niche stuff nobody else has.
 - **Out-post everyone.** When posts generate themselves, daily per brand costs nothing.
 
@@ -305,7 +305,7 @@ The site got pulled from Google and the Facebook page went quiet on purpose, whi
 When that clears, marketing goes hard, and two dedicated brand sites go live with it.
 
 - Brand sites own the canonical URLs for their products.
-- **No "official" or "authorized" wording until the authorization actually permits it.** Then permit numbers and approved wording only.
+- Store wording follows [COMMERCE-RULES.md](COMMERCE-RULES.md#hard-lines). Permit numbers appear only once they exist.
 - Brand guidelines win over our taste on brand sites.
 - At relaunch, 301 **every** old URL. Old backlinks are the cheapest SEO on earth. The day-of list is [RELAUNCH.md](RELAUNCH.md).
 
@@ -349,7 +349,7 @@ Break these and the PR gets closed without a review.
 7. **One cache.** Workers Cache with tags. If you want a second cache, you want a bug.
 8. **The model never moves money.** It can write down an order it saw agreed in a chat ([ADR 0005](adr/0005-chat-orders-created-automatically.md)), and every such order is one tap to undo. Payments get confirmed by code, and Amazon checkouts run only on a human tap.
 9. **Nothing publishes without a human tap.** Reels, posts, boosts.
-10. **No health claims. Ever. No "official" until the paperwork says so.**
+10. **Say what it helps, never that it cures.** The wording rules live in [COMMERCE-RULES.md](COMMERCE-RULES.md#hard-lines).
 11. **Mom never needs a laptop.** If a flow only works on desktop, it doesn't work.
 12. **Stable URLs forever.** Slug changes 301. Old URLs never 404.
 13. **No feature without a person.** Name who uses it and what they stop doing.
