@@ -5,7 +5,7 @@ import { asc, count, eq } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
-import { transliterateCyrillicToLatin } from "./product-search";
+import { transliterateCyrillicToLatin } from "./search-reader";
 
 const { brands, categories, products } = schema;
 

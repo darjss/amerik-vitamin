@@ -135,6 +135,10 @@ export const products = shop.table(
       .default(sql`'{}'`),
     description: text("description"),
     label: jsonb("label").$type<ProductLabel>(),
+    topics: text("topics")
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
     weightGrams: integer("weight_grams"),
     active: boolean("active").notNull().default(true),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
