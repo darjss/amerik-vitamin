@@ -4,7 +4,7 @@ import { dynamic } from "@solidjs/web";
 import { createEffect, createSignal, Errored, lazy, Loading, Show } from "solid-js";
 
 import { catalogResultsFrame } from "../frames/catalog-frame";
-import { readCatalogFrame } from "../frames/reads";
+import { readCatalogFrame, shelfInput } from "../frames/reads";
 import { parseCartProductSeedJson, useCart } from "../lib/cart";
 import { sewAndHop } from "../lib/quick-add";
 import { CartBar } from "./CartBar";
@@ -104,11 +104,7 @@ export function CatalogFrameView(props: { activeCategorySlug?: string; activeBra
   const [searchAttempt, setSearchAttempt] = createSignal(1);
 
   const Frame = dynamic(() =>
-    readCatalogFrame({
-      activeCategorySlug: props.activeCategorySlug ?? null,
-      activeBrandSlug: props.activeBrandSlug ?? null,
-      page: Number(location.query.page ?? 1),
-    }),
+    readCatalogFrame(shelfInput(location, props.activeCategorySlug, props.activeBrandSlug)),
   );
 
   const activeQuery = () => (query().trim().length >= 2 ? query().trim() : "");

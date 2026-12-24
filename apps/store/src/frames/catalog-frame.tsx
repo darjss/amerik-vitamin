@@ -4,6 +4,7 @@ import * as Match from "effect/Match";
 
 import type { StoreCatalog, StoreConfigView, StoreProductCard } from "@amerik/contracts";
 import { toCartProductSeed } from "../lib/cart";
+import type { ShelfSort } from "../lib/collections";
 import {
   ALL_BRANDS,
   COLLECTION_NAMES,
@@ -11,6 +12,8 @@ import {
   NO_SUCH_SHELF,
   POPULAR_SLUGS,
   RULED_SHELVES,
+  SHELF_SORTS,
+  sortShelf,
 } from "../lib/collections";
 import { ApiClient } from "@amerik/sdk";
 import { getRequestEvent } from "@solidjs/web";
@@ -36,6 +39,7 @@ export type CatalogFrameInput = {
   readonly activeCategorySlug?: string | null;
   readonly activeBrandSlug?: string | null;
   readonly page?: number;
+  readonly sort?: string | null;
 };
 
 export type CatalogResultsFrameInput = {
@@ -58,7 +62,34 @@ type CatalogResultsFrameSlots = {
 
 const PAGE_SIZE = 48;
 
-const pageHref = (path: string, page: number) => (page > 1 ? `${path}?page=${page}` : path);
+const pageHref = (path: string, page: number, sort?: ShelfSort) => {
+  const asked = [sort ? `sort=${sort}` : [], page > 1 ? `page=${page}` : []].flat();
+
+  return asked.length > 0 ? `${path}?${asked.join("&")}` : path;
+};
+
+function SortChoices(props: { path: string; sort: ShelfSort }) {
+  return (
+    <nav class="flex gap-3.5 text-sm font-semibold" aria-label="Эрэмбэ">
+      <For each={SHELF_SORTS} keyed={false}>
+        {(choice) => (
+          <a
+            href={pageHref(props.path, 1, choice().sort)}
+            class={[
+              "py-2",
+              choice().sort === props.sort
+                ? "text-accent underline decoration-dashed decoration-2 underline-offset-4"
+                : "",
+            ]}
+            aria-current={choice().sort === props.sort ? "page" : undefined}
+          >
+            {choice().label}
+          </a>
+        )}
+      </For>
+    </nav>
+  );
+}
 
 const filterProducts = (
   products: ReadonlyArray<StoreProductCard>,
@@ -197,6 +228,7 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
     sections;
 
   const home = !input.activeCategorySlug && !input.activeBrandSlug;
+  const sort = SHELF_SORTS.find((choice) => choice.sort === input.sort)?.sort;
   const slug = input.activeCategorySlug?.replace(/-budget$/u, "");
   const collection = COLLECTION_NAMES.get(slug ?? "");
   const shelfLine = RULED_SHELVES.get(slug ?? "")?.line;
@@ -206,7 +238,10 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
 
   const filteredProducts = home
     ? [...new Set([...featured, ...catalog.products])].slice(0, 8)
-    : filterProducts(catalog.products, input.activeCategorySlug, input.activeBrandSlug);
+    : sortShelf(
+        filterProducts(catalog.products, input.activeCategorySlug, input.activeBrandSlug),
+        sort,
+      );
 
   const pageCount = Math.max(1, Math.ceil(filteredProducts.length / PAGE_SIZE));
   const page = Math.min(Math.max(1, Math.trunc(input.page ?? 1) || 1), pageCount);
@@ -313,10 +348,18 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
             <Show when={shelfLine}>
               <p class="mt-1 text-md font-medium">{shelfLine}</p>
             </Show>
-            <p class="mt-1 text-ink-muted" data-initial-catalog="true">
-              {filteredProducts.length} бараа
-              {input.activeCategorySlug?.endsWith("-budget") ? ", 100,000₮ хүртэл" : ""}
-            </p>
+            <div
+              class="mt-1 flex items-center justify-between gap-3 text-ink-muted"
+              data-initial-catalog="true"
+            >
+              <span>
+                {filteredProducts.length} бараа
+                {input.activeCategorySlug?.endsWith("-budget") ? ", 100,000₮ хүртэл" : ""}
+              </span>
+              <Show when={filteredProducts.length > 2}>
+                <SortChoices path={canonicalPath} sort={sort} />
+              </Show>
+            </div>
             <div class="mt-4">
               <props.search />
             </div>
@@ -381,7 +424,10 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
                   aria-label="Хуудаслалт"
                 >
                   <Show when={page > 1}>
-                    <ButtonLink rel="prev" href={`${pageHref(canonicalPath, page - 1)}#shelf`}>
+                    <ButtonLink
+                      rel="prev"
+                      href={`${pageHref(canonicalPath, page - 1, sort)}#shelf`}
+                    >
                       Өмнөх
                     </ButtonLink>
                   </Show>
@@ -389,7 +435,10 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
                     {page} / {pageCount}
                   </span>
                   <Show when={page < pageCount}>
-                    <ButtonLink rel="next" href={`${pageHref(canonicalPath, page + 1)}#shelf`}>
+                    <ButtonLink
+                      rel="next"
+                      href={`${pageHref(canonicalPath, page + 1, sort)}#shelf`}
+                    >
                       Дараах
                     </ButtonLink>
                   </Show>
