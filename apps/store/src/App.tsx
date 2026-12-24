@@ -4,7 +4,7 @@ import { pageRoutes } from "virtual:file-routes";
 import { Errored, Loading } from "solid-js";
 
 import { Analytics } from "./components/Analytics";
-import { CrashProblem } from "./components/Problem";
+import { Crash } from "./components/Crash";
 import { CartContext, createCartState } from "./lib/cart";
 
 import "./app.css";
@@ -23,7 +23,7 @@ export default function App() {
         {(props) => (
           <>
             <Analytics />
-            <Errored fallback={(error, retry) => <CrashProblem error={error()} retry={retry} />}>
+            <Errored fallback={(error, retry) => <Crash error={error()} retry={retry} />}>
               <Loading fallback={<main />}>{props.children}</Loading>
             </Errored>
           </>

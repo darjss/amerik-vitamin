@@ -1,21 +1,11 @@
-import { httpStatus, isServer } from "@solidjs/web";
-import { Errored, Loading, onSettled, Show, untrack } from "solid-js";
+import { httpStatus } from "@solidjs/web";
+import { Errored, Loading, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 
 import { Button, ButtonLink, CloseButton, TextLink } from "../ui/Button";
 import { Heading } from "../ui/Text";
 import { Art } from "./Art";
-
-const isOffline = () => !isServer && !navigator.onLine;
-
-const reloadPage = () => window.location.reload();
-
-export const recover = (retryOffline: () => void) => (isOffline() ? retryOffline() : reloadPage());
-
-const wasReloaded = () =>
-  performance
-    .getEntriesByType("navigation")
-    .some((entry) => entry instanceof PerformanceNavigationTiming && entry.type === "reload");
+import { isOffline, recover } from "./Crash";
 
 function ProblemPage(props: {
   title: string;
@@ -68,30 +58,6 @@ export function LoadProblem(props: { message?: string; retry: () => void }) {
       <TextLink class="mt-5 inline-block" href="/">
         Нүүр хуудас
       </TextLink>
-    </ProblemPage>
-  );
-}
-
-export function CrashProblem(props: { error: unknown; retry: () => void }) {
-  httpStatus(500);
-  console.error(untrack(() => props.error));
-  const offline = isOffline();
-
-  onSettled(() => (offline || wasReloaded() ? undefined : reloadPage()));
-
-  return (
-    <ProblemPage
-      offline={offline}
-      title={offline ? "Интернэт алга" : "Хуудас нээгдсэнгүй"}
-      message={
-        offline
-          ? "Холболтоо шалгаад дахин оролдоно уу."
-          : "Хуудсыг шинэчлээд үзээрэй. Сагс тань хэвээрээ."
-      }
-    >
-      <Button class="w-full" onClick={() => recover(props.retry)}>
-        {offline ? "Дахин оролдох" : "Хуудсыг шинэчлэх"}
-      </Button>
     </ProblemPage>
   );
 }

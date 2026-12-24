@@ -11,7 +11,8 @@ import { CartBar } from "./CartBar";
 import { Header } from "./Header";
 import { Button } from "../ui/Button";
 import { ShelfLoader } from "../ui/Loader";
-import { LazyPart, LoadProblem, recover } from "./Problem";
+import { recover } from "./Crash";
+import { LazyPart, LoadProblem } from "./Problem";
 import { SEARCH_INPUT, SearchBox } from "./SearchForm";
 
 const DeferredCartDrawer = lazy(() =>

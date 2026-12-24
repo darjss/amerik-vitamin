@@ -20,7 +20,8 @@ import { CheckoutDelivery } from "../components/CheckoutDelivery";
 import { Footer } from "../components/Footer";
 import { Header } from "../components/Header";
 import { PayMethods } from "../components/PayMethods";
-import { LoadProblem, recover } from "../components/Problem";
+import { recover } from "../components/Crash";
+import { LoadProblem } from "../components/Problem";
 import { SeoHead } from "../components/SeoHead";
 import {
   getStoreConfigAction,

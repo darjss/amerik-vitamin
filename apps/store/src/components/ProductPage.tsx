@@ -18,7 +18,8 @@ import { digits, imageUrl, money } from "@amerik/sdk/format";
 import { trackViewContent } from "./Analytics";
 import { LazyCartDrawer, SaveButton, useQuickAdd } from "./CatalogFrameView";
 import { Header } from "./Header";
-import { Problem } from "./Problem";
+import { recover } from "./Crash";
+import { LoadProblem, Problem } from "./Problem";
 import { StoreImage } from "./StoreImage";
 import { readProductFrame } from "../frames/reads";
 import { subscribeWaitlistAction } from "../frames/store-actions";
@@ -270,7 +271,7 @@ export function ProductPage() {
 
   return (
     <div onClick={quickAdd}>
-      <Errored fallback={() => <Problem />}>
+      <Errored fallback={(_error, retry) => <LoadProblem retry={() => recover(retry)} />}>
         <Loading fallback={<ProductLoader />}>
           <Frame
             header={() => <Header />}
@@ -284,7 +285,7 @@ export function ProductPage() {
             cartDrawer={(slotProps) => <LazyCartDrawer config={slotProps.config} />}
             redirect={(slotProps) => <RedirectToSlug targetSlug={slotProps.targetSlug} />}
             notFound={() => <Problem message="Бараа олдсонгүй." />}
-            failed={() => <Problem />}
+            failed={() => <LoadProblem retry={() => recover(() => undefined)} />}
           />
         </Loading>
       </Errored>

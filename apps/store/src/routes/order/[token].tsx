@@ -5,7 +5,8 @@ import { createMemo, Errored, For, Loading, Show } from "solid-js";
 import { LazyCartDrawer } from "../../components/CatalogFrameView";
 import { Footer } from "../../components/Footer";
 import { Header } from "../../components/Header";
-import { LoadProblem, Problem, recover } from "../../components/Problem";
+import { recover } from "../../components/Crash";
+import { LoadProblem, Problem } from "../../components/Problem";
 import { SeoHead } from "../../components/SeoHead";
 import { money } from "@amerik/sdk/format";
 
