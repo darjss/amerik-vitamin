@@ -16,6 +16,8 @@ const Menu = lazy(() => import("./Menu").then((mod) => ({ default: mod.Menu })))
 const COUNT =
   "absolute top-0 right-0 min-w-5 rounded-full bg-thread px-1 text-center text-xs leading-5 font-bold text-ink";
 
+const KIND_ROW = SHOP_LINKS.filter((link) => link.href !== "/c/all");
+
 const TUCK_AFTER = 120;
 
 const SCROLL_NOISE = 8;
@@ -25,7 +27,14 @@ export function Header(props: { bare?: boolean }) {
   const location = useLocation();
   const [menu, setMenu] = createSignal<"browse" | "search">();
   const [tucked, setTucked] = createSignal(false);
+
   const searched = () => String(location.query.q ?? "");
+
+  const [typed, setTyped] = createSignal(() => {
+    const _page = location.pathname;
+
+    return searched();
+  });
 
   onSettled(() => {
     let last = window.scrollY;
@@ -39,9 +48,16 @@ export function Header(props: { bare?: boolean }) {
           : undefined;
     };
 
-    window.addEventListener("scroll", onScroll, { passive: true });
+    const onReturn = (event: PageTransitionEvent) =>
+      event.persisted ? setTyped(searched()) : undefined;
 
-    return () => window.removeEventListener("scroll", onScroll);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("pageshow", onReturn);
+
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("pageshow", onReturn);
+    };
   });
 
   return (
@@ -63,7 +79,7 @@ export function Header(props: { bare?: boolean }) {
               href="/"
               class={[
                 "flex-none transition-transform duration-300 ease-spring hover:-rotate-3",
-                { "max-lg:mr-auto": !props.bare, "mr-auto": props.bare },
+                { "max-xl:mr-auto": !props.bare, "mr-auto": props.bare },
               ]}
             >
               <Art
@@ -77,10 +93,10 @@ export function Header(props: { bare?: boolean }) {
             </a>
             <Show when={!props.bare}>
               <nav
-                class="hidden h-11 flex-1 flex-wrap overflow-hidden text-base font-semibold whitespace-nowrap lg:flex"
+                class="hidden flex-1 text-base font-semibold whitespace-nowrap xl:flex"
                 aria-label="Ангилал"
               >
-                <For each={SHOP_LINKS} keyed={false}>
+                <For each={KIND_ROW} keyed={false}>
                   {(link) => (
                     <a
                       class="flex h-11 min-w-11 items-center justify-center px-2 decoration-thread decoration-wavy decoration-2 underline-offset-4 hover:underline aria-[current=page]:underline"
@@ -93,8 +109,8 @@ export function Header(props: { bare?: boolean }) {
                 </For>
               </nav>
             </Show>
-            <div class={["hidden md:block", props.bare ? "w-90" : "w-90 lg:w-66"]}>
-              <SearchForm field="header-search" value={searched()} />
+            <div class={["hidden md:block", props.bare ? "w-90" : "w-90 xl:w-66"]}>
+              <SearchForm field="header-search" value={typed()} onInput={setTyped} />
             </div>
             <IconButton class="md:hidden" aria-label="Хайх" onClick={() => setMenu("search")}>
               <svg viewBox="0 0 24 24" aria-hidden="true">
