@@ -93,7 +93,7 @@ export function Menu(props: { search: boolean; close: () => void }) {
             </nav>
             <nav class="mt-6" aria-label="Брэнд">
               <Heading size="label">Брэнд</Heading>
-              <div class="mt-2 grid grid-cols-3 gap-2">
+              <div class="mt-2 grid grid-cols-2 gap-2">
                 <For each={BRAND_LINKS} keyed={false}>
                   {(link, index) => (
                     <BrandPatch
@@ -128,9 +128,9 @@ export function Menu(props: { search: boolean; close: () => void }) {
               </div>
             </nav>
           </div>
-          <div class="flex items-center gap-2 bg-canvas px-4 pt-2.5 pb-safe shadow-bar">
+          <div class="bg-canvas px-4 pt-2.5 pb-safe shadow-bar">
             <Button
-              class="flex-1"
+              class="w-full"
               onClick={() => {
                 close();
                 cart.setHelpOpen(true);
@@ -138,24 +138,6 @@ export function Menu(props: { search: boolean; close: () => void }) {
             >
               <Art name="s1" width={230} height={231} eager class="-my-4 size-14" />
               Сонгоход тусална уу
-            </Button>
-            <Button
-              tone="butter"
-              aria-label={`Хадгалсан бараа, ${cart.saved().length}`}
-              onClick={() => {
-                close();
-                cart.setListOpen(true);
-              }}
-            >
-              <svg
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-                fill="currentColor"
-                class="w-6 text-thread"
-              >
-                <path d="M12 21C9 18 2 14 2 8a5.2 5.2 0 0 1 10-2 5.2 5.2 0 0 1 10 2c0 6-7 10-10 13Z" />
-              </svg>
-              {cart.saved().length}
             </Button>
           </div>
         </div>

@@ -15,7 +15,7 @@ import {
 import { digits, imageUrl, money } from "@amerik/sdk/format";
 
 import { trackViewContent } from "./Analytics";
-import { LazyCartDrawer, SaveButton, useQuickAdd } from "./CatalogFrameView";
+import { LazyCartDrawer, useQuickAdd } from "./CatalogFrameView";
 import { Header } from "./Header";
 import { Problem } from "./Problem";
 import { StoreImage } from "./StoreImage";
@@ -235,15 +235,9 @@ function ProductBuyBox(props: { product: StoreProductDetail; config: StoreConfig
           selectedQty={selectedQty()}
           onSelect={setSelectedQty}
         />
-        <div class="flex items-center gap-2">
-          <Button class="flex-1 max-md:hidden" onClick={add}>
-            Сагсанд нэмэх, {money(quote().total)}
-          </Button>
-          <p class="flex items-center gap-1 text-base font-semibold">
-            <SaveButton slug={props.product.slug} />
-            Хадгалах
-          </p>
-        </div>
+        <Button class="w-full max-md:hidden" onClick={add}>
+          Сагсанд нэмэх, {money(quote().total)}
+        </Button>
         <div class="fixed inset-x-0 bottom-0 z-25 flex items-center gap-3.5 bg-canvas px-4 pt-2.5 pb-safe shadow-bar md:hidden">
           <b class="text-lg font-black leading-tight tracking-tight tabular-nums">
             {money(quote().total)}
@@ -275,7 +269,6 @@ export function ProductPage() {
           buyBox={(slotProps) => (
             <ProductBuyBox product={slotProps.product} config={slotProps.config} />
           )}
-          save={(slotProps) => <SaveButton slug={slotProps.slug} />}
           cartDrawer={(slotProps) => <LazyCartDrawer config={slotProps.config} />}
           redirect={(slotProps) => <RedirectToSlug targetSlug={slotProps.targetSlug} />}
           notFound={() => <Problem message="Бараа олдсонгүй." />}

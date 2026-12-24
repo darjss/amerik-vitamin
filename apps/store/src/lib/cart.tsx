@@ -184,9 +184,7 @@ const rememberFilledCart = (filled: boolean) => {
 export const createCartState = () => {
   const expectedFilled = expectsFilledCart();
   const [hydrated, setHydrated] = createSignal(false);
-  const [listOpen, setListOpen] = createSignal(false);
   const [helpOpen, setHelpOpen] = createSignal(false);
-  const [saved, setSaved] = createSignal<string[]>([]);
 
   const [state, setState] = createStore<CartState>({
     items: [],
@@ -194,30 +192,6 @@ export const createCartState = () => {
   });
 
   const count = () => state.items.reduce((sum, item) => sum + item.quantity, 0);
-
-  const toggleSaved = (slug: string) =>
-    setSaved((items) =>
-      items.includes(slug) ? items.filter((item) => item !== slug) : [...items, slug],
-    );
-
-  const savedKey = "amerik.saved.v1";
-  onSettled(() => {
-    try {
-      setSaved((localStorage.getItem(savedKey) ?? "").split(",").filter(Boolean));
-    } catch {
-      return;
-    }
-  });
-  createEffect(
-    () => (hydrated() ? saved().join(",") : undefined),
-    (items) => {
-      try {
-        const _saved = items === undefined ? undefined : localStorage.setItem(savedKey, items);
-      } catch {
-        return;
-      }
-    },
-  );
 
   const removeOrdered = (ordered: ReadonlyArray<OrderedLine>) => {
     const _removed =
@@ -410,10 +384,6 @@ export const createCartState = () => {
     state,
     ready: hydrated,
     expectedFilled,
-    saved,
-    toggleSaved,
-    listOpen,
-    setListOpen,
     helpOpen,
     setHelpOpen,
     count,
