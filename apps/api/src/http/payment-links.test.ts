@@ -458,10 +458,10 @@ describe("payment-links", () => {
         isoTime,
       );
 
-    await pay(web, "2026-12-21T04:59:00.000Z");
-    await pay(messenger, "2026-12-21T04:59:00.000Z");
-    await pay(web, "2026-12-21T04:59:30.000Z");
-    const [text, ...rest] = await sendAll("2026-12-21T04:59:59.000Z");
+    await pay(web, "2026-12-21T02:59:00.000Z");
+    await pay(messenger, "2026-12-21T02:59:00.000Z");
+    await pay(web, "2026-12-21T02:59:30.000Z");
+    const [text, ...rest] = await sendAll("2026-12-21T02:59:59.000Z");
     const [message, token] = text.split(`${STORE_URL}/order/`);
 
     expect(rest).toEqual([]);
@@ -475,7 +475,7 @@ describe("payment-links", () => {
     expect(lateText).toContain(`#${late.number} tulbur orloo. 12/22-nd hurgeltend garna. `);
 
     const delayed = await placeWith("web");
-    await pay(delayed, "2026-12-21T04:59:00.000Z");
+    await pay(delayed, "2026-12-21T02:59:00.000Z");
     const [delayedText] = await sendAll("2026-12-21T16:00:00.000Z");
     expect(delayedText).toContain(`#${delayed.number} tulbur orloo. ${STORE_URL}/order/`);
   });

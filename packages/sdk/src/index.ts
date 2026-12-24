@@ -21,7 +21,7 @@ export {
 
 export type { ResponsiveImageAttrs, ResponsiveImageInput } from "./format";
 
-export { Failure, failureOfCause } from "./failure";
+export { Failure, failureOf, failureOfCause } from "./failure";
 
 export { daysBetween, dayTitle, longDate, outOfReach, when } from "./format-effect";
 

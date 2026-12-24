@@ -15,7 +15,6 @@ import type {
   EditOrder,
   OrderEventData,
   OrderEventType,
-  OrderNumber,
   OrderSource,
   OrderStatus,
   PlaceOrder,
@@ -560,14 +559,10 @@ export const recordPayment = Effect.fn("recordPayment")(function* recordPayment(
   return { paymentId, status };
 }, transaction);
 
-export const dispatchedText = (orderNumber: OrderNumber) =>
-  `Amerik Vitamin: Zahialga #${orderNumber} hurgeltend garlaa.`;
-
 export const markShipped = Effect.fn("markShipped")(function* markShipped(
   orderId: OrderId,
   actor: string,
 ) {
-  const db = yield* Database;
   const order = yield* lockOrder(orderId);
   yield* ensureMutable(order);
   yield* Effect.fail(new WrongOrderStatus({ orderId, status: order.status })).pipe(
@@ -576,25 +571,6 @@ export const markShipped = Effect.fn("markShipped")(function* markShipped(
   yield* requirePackingLines(orderId);
   yield* deductOrderStockOnce(order, actor);
   yield* setStatus(orderId, "shipped", actor);
-
-  const [customer] =
-    order.customerId === null
-      ? []
-      : yield* db
-          .select({ phone: customers.phone })
-          .from(customers)
-          .where(eq(customers.id, order.customerId))
-          .limit(1);
-
-  yield* notify("order_dispatched", dispatchedText(order.number), {
-    idempotencyKey: `order_dispatched:${orderId}`,
-    payload: {
-      orderId,
-      orderNumber: order.number,
-      phone: customer?.phone ?? null,
-      provider: "manual",
-    },
-  });
 }, transaction);
 
 export const markDelivered = Effect.fn("markDelivered")(function* markDelivered(

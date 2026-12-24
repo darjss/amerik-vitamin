@@ -14,11 +14,11 @@ import {
   Show,
   useContext,
 } from "solid-js";
-import BanknoteIcon from "~icons/ph/money-bold";
 import CheckIcon from "~icons/ph/check-bold";
 import CheckCircleIcon from "~icons/ph/check-circle-fill";
 import CopyIcon from "~icons/ph/copy-bold";
 import LinkIcon from "~icons/ph/link-bold";
+import WalkIcon from "~icons/ph/person-simple-walk-bold";
 import PhoneIcon from "~icons/ph/phone-fill";
 import WarningIcon from "~icons/ph/warning-circle-fill";
 
@@ -113,17 +113,6 @@ export default function OrderPage() {
     );
   };
 
-  const collectCash = () => {
-    const current = order();
-
-    void write(
-      ApiClient.use((api) =>
-        api.collectCourierCash({ orderId: current.id, amount: current.balance }),
-      ),
-      () => undefined,
-    );
-  };
-
   return (
     <div class="lg:max-w-[760px]">
       <Errored fallback={(error) => <Problem error={error()} />}>
@@ -164,7 +153,6 @@ export default function OrderPage() {
                 payLink={payLink()}
                 linkCopied={linkCopied()}
                 onPay={() => open("pay")}
-                onCollectCash={collectCash}
                 onCreateLink={makePaymentLink}
                 onCopyLink={(url) => void copyLink(url)}
               />
@@ -187,6 +175,36 @@ export default function OrderPage() {
                 >
                   Хаяг, тэмдэглэл засах
                 </button>
+                <Show when={nextStep(order())?.step === "send_tu"}>
+                  <button
+                    type="button"
+                    disabled={locked()}
+                    onClick={() =>
+                      void write(
+                        ApiClient.use((api) => api.handoffToCourier({ orderIds: [orderId()] })),
+                        close,
+                      )
+                    }
+                    class={button({ wide: true })}
+                  >
+                    <WalkIcon class="size-4" />
+                    Өөрсдөө аваачиж өгөх
+                  </button>
+                  <button
+                    type="button"
+                    disabled={locked()}
+                    onClick={() =>
+                      void write(
+                        ApiClient.use((api) => api.markShipped({ orderId: orderId() })),
+                        close,
+                      )
+                    }
+                    class={button({ wide: true })}
+                  >
+                    Илгээсэн гэж тэмдэглэх
+                  </button>
+                </Show>
+                <Failed failure={failed()} />
                 <Show when={isOwner() && editable(order())}>
                   <button
                     type="button"
@@ -382,7 +400,6 @@ function Payment(props: {
   payLink: string | undefined;
   linkCopied: "copied" | "failed" | undefined;
   onPay: () => void;
-  onCollectCash: () => void;
   onCreateLink: () => void;
   onCopyLink: (url: string) => void;
 }) {
@@ -419,17 +436,6 @@ function Payment(props: {
           <div class="mt-2.5 space-y-2">
             <Failed failure={props.failed} />
             <div class="flex flex-wrap gap-2">
-              <Show when={props.order.terms === "cod"}>
-                <button
-                  type="button"
-                  disabled={props.busy}
-                  onClick={() => props.onCollectCash()}
-                  class={cx(button({ tone: "ok" }), "flex-1")}
-                >
-                  <BanknoteIcon class="size-4" />
-                  Бэлэн мөнгө авсан
-                </button>
-              </Show>
               <button
                 type="button"
                 disabled={props.busy}

@@ -109,10 +109,15 @@ export const route = {
   }),
 };
 
-const waitingDays = (order: Pick<OrderSummary, "status" | "terms" | "createdAt">, now: Date) => {
+const waitingDays = (
+  order: Pick<OrderSummary, "status" | "terms" | "fulfillment" | "createdAt">,
+  now: Date,
+) => {
   const days = daysBetween(order.createdAt, now);
 
-  return nextStep(order)?.step === "ship" && days >= 2 ? days : undefined;
+  const step = nextStep(order)?.step;
+
+  return step !== undefined && step !== "deliver" && days >= 2 ? days : undefined;
 };
 
 export default function Orders() {

@@ -6,14 +6,6 @@ export const DeliveryZone = Schema.Literals(["green", "yellow", "red", "aimag"])
 
 export type DeliveryZone = typeof DeliveryZone.Type;
 
-export class CodOrderNotAllowedForTu extends Schema.TaggedError<
-  CodOrderNotAllowedForTu,
-  { readonly brand: unique symbol }
->()("CodOrderNotAllowedForTu", {
-  orderId: OrderId,
-  orderNumber: OrderNumber,
-}) {}
-
 export class OrderUnpaidForTu extends Schema.TaggedError<
   OrderUnpaidForTu,
   { readonly brand: unique symbol }

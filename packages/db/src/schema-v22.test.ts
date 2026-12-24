@@ -112,7 +112,7 @@ describe("schema v2.2 Postgres 17 constraints", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]?.id).toBe(1);
     expect(rows[0]?.deliveryFee).toBe(7000);
-    expect(rows[0]?.cutoffHourUb).toBe(13);
+    expect(rows[0]?.cutoffHourUb).toBe(11);
     expect(rows[0]?.cutoffMinuteUb).toBe(0);
     expect(rows[0]?.khanAccount).toBe("7435");
 

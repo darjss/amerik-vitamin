@@ -27,7 +27,6 @@ import {
   TuDispatchResult,
   TuDeliveryUnavailable,
   TuZoneNotConfigured,
-  CodOrderNotAllowedForTu,
   OrderUnpaidForTu,
 } from "./delivery.ts";
 import * as Schema from "effect/Schema";
@@ -163,7 +162,6 @@ const Dashboard = RpcGroup.make(
       TuDeliveryUnavailable,
       TuZoneNotConfigured,
       OrderUnpaidForTu,
-      CodOrderNotAllowedForTu,
       IncompletePackingLines,
     ]),
   }),

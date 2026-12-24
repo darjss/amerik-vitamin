@@ -146,7 +146,7 @@ Meta wouldn't publish my Flue bot. My coworker said Zernio. Zernio carries it no
 - Live prices. Live stock. **Expiry dates** (113 conversations in the export asked about expiry, the customers are telling us something).
 - Code handles every tap, every order, every payment. The model answers questions. **The model never moves money.**
 - Bot orders go through the exact same order function as mom's dashboard. **Every chat sale lands in the database.** This single fact fixes more of the business than any UI ever will.
-- Bot orders default to cash on delivery (`COD`, shipped via local `/courier`, never TU), with optional Khan transfer before packing. Website orders are 100% prepay only (QPay or Khan transfer) and ship via TU Delivery (`getMoney: 0`).
+- Bot orders default to paying later by bank transfer (`terms: cod`) and ship via TU Delivery (`getMoney: 0`) even while unpaid. Website orders are 100% prepay only (QPay or Khan transfer) and ship via TU Delivery (`getMoney: 0`).
 - Hard stuff gets handed to a human: a Telegram ping, one tap to take over, and the bot shuts up. She answers in the page inbox like she always has. One more tap gives the chat back. No timers. The bot never wakes up mid-conversation on its own.
 - It pilots on the small NatureBell + Micro Ingredients page first. Two brands, small catalog, fewer ways to embarrass us.
 
@@ -158,7 +158,7 @@ Her own manual orders stay cash on delivery, because that's how she sells and we
 
 ### 4.3 Delivery dispatches itself
 
-Orders ready to go become tu-delivery dispatches, batched. The customer gets "on the way." The courier's webhook says delivered, so `delivered` finally means something. Mom prints labels and hands over boxes.
+Orders ready to go become tu-delivery dispatches, batched. TU tells the customer it is on the way. The courier's webhook says delivered, so `delivered` finally means something. Mom prints labels and hands over boxes.
 
 ### 4.4 The dashboard lives in her pocket. Telegram taps her on the shoulder.
 
