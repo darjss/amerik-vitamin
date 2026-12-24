@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "e521734c-7085-4015-8375-9e516cb5cc29",
+  "prevIds": [
+    "f5a25768-fde7-444d-9cd6-78261169bddf"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "shop",
+        "orders",
+        "ad_match"
+      ],
+      "writes": [
+        "s|col|shop.orders.ad_match",
+        "n|col|shop.orders.ad_match",
+        "e|col|shop.orders.ad_match"
+      ],
+      "reads": [
+        "n|tbl|shop.orders",
+        "n|sch|shop"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "orders",
+        "name": "ad_match",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

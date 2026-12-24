@@ -9,6 +9,7 @@ import {
   StockMoveReason,
 } from "@amerik/contracts";
 import type {
+  AdMatch,
   AmazonOrderNumber,
   BankTransactionId,
   BrandId,
@@ -259,6 +260,7 @@ export const orders = shop.table(
     total: integer("total").notNull(),
     deliveryZone: text("delivery_zone"),
     aimagName: text("aimag_name"),
+    adMatch: jsonb("ad_match").$type<AdMatch>(),
     stockDeductedAt: timestamp("stock_deducted_at", { withTimezone: true }),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
     legacyId: integer("legacy_id").unique(),

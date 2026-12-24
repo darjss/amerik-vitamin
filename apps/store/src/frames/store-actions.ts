@@ -1,6 +1,11 @@
 "use server";
 
-import { PlaceStoreOrder, WaitlistSubscribeInput } from "@amerik/contracts";
+import {
+  AdMatch,
+  FacebookCookie,
+  PlaceStoreOrder,
+  WaitlistSubscribeInput,
+} from "@amerik/contracts";
 import type {
   DeliveryZone,
   Fulfillment,
@@ -11,12 +16,14 @@ import type {
   ResolvedPaymentLink,
   StoreConfigView,
 } from "@amerik/contracts";
+import { getRequestEvent } from "@solidjs/web";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
+import * as Cookies from "effect/http/Cookies";
 
 import { ApiClient } from "@amerik/sdk";
 import { runServerExit } from "../api/server-rpc";
@@ -84,6 +91,23 @@ export type PlaceStoreOrderActionResult =
   | { readonly ok: true; readonly order: PlaceStoreOrderResult }
   | { readonly ok: false; readonly message: string };
 
+const readAdMatch = () => {
+  const headers = getRequestEvent()?.request.headers;
+  const cookies = Cookies.parseHeader(headers?.get("cookie") ?? "");
+
+  const facebookCookie = (name: "_fbp" | "_fbc") =>
+    Option.getOrUndefined(Schema.decodeUnknownOption(FacebookCookie)(cookies[name]));
+
+  return Option.getOrUndefined(
+    Schema.decodeUnknownOption(AdMatch)({
+      ipAddress: headers?.get("cf-connecting-ip"),
+      userAgent: headers?.get("user-agent")?.slice(0, 512),
+      fbp: facebookCookie("_fbp"),
+      fbc: facebookCookie("_fbc"),
+    }),
+  );
+};
+
 export async function placeStoreOrderAction(
   input: PlaceStoreOrderActionInput,
 ): Promise<PlaceStoreOrderActionResult> {
@@ -95,6 +119,7 @@ export async function placeStoreOrderAction(
     notes: input.notes ?? undefined,
     deliveryZone: input.deliveryZone ?? undefined,
     lines: input.lines,
+    adMatch: readAdMatch(),
   };
 
   const exit = await runServerExit(
