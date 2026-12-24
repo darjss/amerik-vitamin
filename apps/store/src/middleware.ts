@@ -161,7 +161,7 @@ const applyHeaders = async (request: Request, response: Response, durationMs: nu
               "public, max-age=30, s-maxage=604800, stale-while-revalidate=2592000",
             ),
             headers.set("Cache-Tag", cacheTagFor(url.pathname)))
-          : isCatalogHtml
+          : isCatalogHtml || response.status === 404
             ? headers.set("Cache-Control", "private, no-cache")
             : undefined;
 

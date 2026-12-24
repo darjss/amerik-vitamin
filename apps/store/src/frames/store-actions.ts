@@ -59,6 +59,14 @@ export async function subscribeWaitlistAction(
     : { ok: false, message: serverFailureText(exit.cause) };
 }
 
+export async function orderPhotosAction(ids: ReadonlyArray<ProductId>) {
+  const { products } = await fetchStoreCatalog();
+
+  return products
+    .filter((product) => ids.includes(product.id))
+    .map((product) => ({ id: product.id, image: product.images[0] ?? null }));
+}
+
 export type PlaceStoreOrderActionInput = {
   readonly phone: string;
   readonly name?: string | null;
