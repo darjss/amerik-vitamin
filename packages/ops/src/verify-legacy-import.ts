@@ -279,8 +279,11 @@ const importCustomers = Effect.fn("Ops.importCustomers")(function* importCustome
   const changed = legacyCustomers.flatMap((row) => {
     const current = known.get(row.legacyId);
 
-    return current !== undefined && (current.phone !== row.phone || current.address !== row.address)
-      ? [{ id: current.id, phone: row.phone, address: row.address }]
+    const phone = current?.phone || row.phone;
+    const address = current?.address?.trim() ? current.address : row.address;
+
+    return current !== undefined && (current.phone !== phone || current.address !== address)
+      ? [{ id: current.id, phone, address }]
       : [];
   });
 
