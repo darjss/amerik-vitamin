@@ -13,9 +13,24 @@ export const readProductFrame = query(productDetailFrame, "product-frame");
 
 const BACK_KEEPS_MS = 300_000;
 
+const BACK_KEEPS_PAGES = 8;
+
 const seen = new Map<string, { readonly at: number; readonly reuse: () => void }>();
 
 export const forgetFrames = () => seen.clear();
+
+const remember = (key: string, reuse: () => void) => {
+  const now = performance.now();
+
+  seen.delete(key);
+  seen.set(key, { at: now, reuse });
+
+  const extra = seen.size - BACK_KEEPS_PAGES;
+
+  [...seen]
+    .filter(([, page], index) => index < extra || now - page.at >= BACK_KEEPS_MS)
+    .forEach(([old]) => seen.delete(old));
+};
 
 const land = <Frame>(
   key: string,
@@ -29,7 +44,7 @@ const land = <Frame>(
     ? (last.reuse(), Promise.resolve(true))
     : read().then(
         (frame) => {
-          seen.set(key, { at: performance.now(), reuse: () => reuse(frame) });
+          remember(key, () => reuse(frame));
 
           return true;
         },

@@ -239,7 +239,10 @@ function ProductBuyBox(props: { product: StoreProductDetail; config: StoreConfig
         <Button class="w-full max-md:hidden" onClick={add}>
           Сагсанд нэмэх, {money(quote().total)}
         </Button>
-        <div class="fixed inset-x-0 bottom-0 z-25 flex items-center gap-3.5 bg-canvas px-4 pt-2.5 pb-safe shadow-bar md:hidden">
+        <div
+          data-page-bar=""
+          class="fixed inset-x-0 bottom-0 z-25 flex items-center gap-3.5 bg-canvas px-4 pt-2.5 pb-safe shadow-bar md:hidden"
+        >
           <b class="text-lg font-black leading-tight tracking-tight tabular-nums">
             {money(quote().total)}
             <span class="block text-xs font-medium tracking-normal text-ink-muted">
