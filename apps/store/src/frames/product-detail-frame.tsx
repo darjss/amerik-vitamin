@@ -24,7 +24,6 @@ type ProductDetailFrameSlots = {
   header: Slot;
   gallery: Slot<{ images: ReadonlyArray<string>; alt: string }>;
   buyBox: Slot<{ product: StoreProductDetail; config: StoreConfigView }>;
-  save: Slot<{ slug: string }>;
   cartDrawer: Slot<{ config: StoreConfigView }>;
   redirect: Slot<{ targetSlug: string }>;
   notFound: Slot;
@@ -63,7 +62,6 @@ const missingProduct = async (catalog: StoreCatalog | undefined) => {
           title="Ийм бараа алга"
           catalog={found()}
           header={<props.header />}
-          save={(slug) => <props.save $key={slug} slug={slug} />}
           cartDrawer={<props.cartDrawer config={found().storeConfig} />}
         />
       )}
@@ -223,12 +221,7 @@ export async function productDetailFrame(slug: string) {
                     <Heading>Бусад бараа</Heading>
                     <div class="mt-5 grid grid-cols-2 gap-x-3.5 gap-y-6.5 md:grid-cols-4 md:gap-x-6 md:gap-y-8.5">
                       <For each={more} keyed={(other) => other.id}>
-                        {(other) => (
-                          <StaticProductCard
-                            product={other()}
-                            save={<props.save $key={other().id} slug={other().slug} />}
-                          />
-                        )}
+                        {(other) => <StaticProductCard product={other()} />}
                       </For>
                     </div>
                   </section>

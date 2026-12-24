@@ -14,14 +14,7 @@ import {
   WrongOrderStatus,
 } from "@amerik/contracts";
 import { QPayPort } from "@amerik/core";
-import {
-  customerByPhone,
-  Database,
-  dieOnDatabaseError,
-  schema,
-  searchProductsTrgm,
-  transaction,
-} from "@amerik/db";
+import { customerByPhone, Database, dieOnDatabaseError, schema, transaction } from "@amerik/db";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -35,7 +28,7 @@ import {
   resolvePaymentLink,
 } from "../http/payment-links";
 import { createQPayInvoice } from "../providers/qpay";
-import { expandStoreSearchTerms } from "./product-search";
+import { findStoreProducts } from "./product-search";
 import { sold30ByProduct, sold30Since, sold30Subquery } from "./sold30";
 import { loadStoreConfig } from "./store";
 
@@ -235,12 +228,9 @@ export const getStoreProduct = Effect.fn("getStoreProduct")(function* getStorePr
 export const searchStoreProducts = Effect.fn("searchStoreProducts")(function* searchStoreProducts(
   query: string,
 ) {
-  const { raw, phrase, terms } = expandStoreSearchTerms(query);
-  const since = yield* sold30Since();
+  const found = yield* findStoreProducts(query);
 
-  const rows = yield* searchProductsTrgm({ raw, phrase, terms, since });
-
-  return rows.map(({ soldChange, images, ...row }) => ({
+  return found.products.map(({ soldChange, images, ...row }) => ({
     ...row,
     images: images.slice(0, 1),
     sold30: Math.max(0, -(soldChange ?? 0)),

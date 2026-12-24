@@ -1,11 +1,29 @@
 import { httpStatus } from "@solidjs/web";
-import { createSignal, Errored, Loading, Show } from "solid-js";
+import { createSignal, Errored, Loading, onSettled, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 
 import { Button, ButtonLink, CloseButton, TextLink } from "../ui/Button";
 import { Heading } from "../ui/Text";
 import { Art } from "./Art";
 import { isOffline, recover } from "./Crash";
+
+const createOffline = () => {
+  const [offline, setOffline] = createSignal(isOffline());
+
+  onSettled(() => {
+    const follow = () => setOffline(isOffline());
+
+    window.addEventListener("online", follow);
+    window.addEventListener("offline", follow);
+
+    return () => {
+      window.removeEventListener("online", follow);
+      window.removeEventListener("offline", follow);
+    };
+  });
+
+  return offline;
+};
 
 function ProblemPage(props: {
   title: string;
@@ -40,12 +58,7 @@ export function Problem(props: { message?: string }) {
 
 export function LoadProblem(props: { message?: string; retry: () => void }) {
   httpStatus(503);
-  const [offline, setOffline] = createSignal(isOffline());
-
-  const retry = () => {
-    setOffline(isOffline());
-    props.retry();
-  };
+  const offline = createOffline();
 
   return (
     <ProblemPage
@@ -57,7 +70,7 @@ export function LoadProblem(props: { message?: string; retry: () => void }) {
           : "Манай талд саатал гарлаа. Түр хүлээгээд дахин оролдоно уу."
       }
     >
-      <Button class="w-full" onClick={retry}>
+      <Button class="w-full" onClick={() => props.retry()}>
         Дахин оролдох
       </Button>
       <TextLink class="mt-5 inline-block" href="/">
@@ -67,27 +80,29 @@ export function LoadProblem(props: { message?: string; retry: () => void }) {
   );
 }
 
+function PartProblem(props: { retry: () => void; onClose: () => void }) {
+  const offline = createOffline();
+
+  return (
+    <div
+      role="alert"
+      class="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-md items-center gap-3 rounded-cloth bg-surface p-4 shadow-lift"
+    >
+      <p class="flex-1 text-base">
+        {offline() ? "Интернэт алга. Холболтоо шалгаарай." : "Нээгдсэнгүй. Хуудсыг шинэчлээрэй."}
+      </p>
+      <Button tone="butter" onClick={() => recover(props.retry)}>
+        {offline() ? "Дахин" : "Шинэчлэх"}
+      </Button>
+      <CloseButton onClose={() => props.onClose()} />
+    </div>
+  );
+}
+
 export function LazyPart(props: { onClose: () => void; children: JSX.Element }) {
   return (
     <Errored
-      fallback={(_error, retry) => (
-        <div
-          role="alert"
-          class="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-md items-center gap-3 rounded-cloth bg-surface p-4 shadow-lift"
-        >
-          <p class="flex-1 text-base">
-            <Show when={isOffline()} fallback="Нээгдсэнгүй. Хуудсыг шинэчлээрэй.">
-              Интернэт алга. Холболтоо шалгаарай.
-            </Show>
-          </p>
-          <Button tone="butter" onClick={() => recover(retry)}>
-            <Show when={isOffline()} fallback="Шинэчлэх">
-              Дахин
-            </Show>
-          </Button>
-          <CloseButton onClose={() => props.onClose()} />
-        </div>
-      )}
+      fallback={(_error, retry) => <PartProblem retry={retry} onClose={() => props.onClose()} />}
     >
       <Loading fallback={null}>{props.children}</Loading>
     </Errored>

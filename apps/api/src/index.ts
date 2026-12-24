@@ -19,15 +19,18 @@ import {
   cloudflareEdgeCacheLayer,
   isSchemaBinaryHeader,
   NO_STORE_CACHE_CONTROL,
+  purgeCatalogCache,
   withServerTiming,
 } from "./http/edge-cache";
 import { apiRoutes } from "./http/routes";
 import { smsLinkTo } from "./http/payment-links";
 import { ApiHandlers, domainServices, HideDefectsLive } from "./http/rpc";
+import { learnSearchWords, searchWordsEnabled } from "./domain/search-words";
 import { cancelExpiredPrepayOrders, remindAbandonedCheckouts } from "./domain/unpaid-orders";
 import { AuthenticatedLive, authSettings } from "./providers/auth";
 import { Drafts, ProductDraftWorkflow } from "./providers/drafts";
 import { checkIphoneHeartbeat } from "./providers/khan-sms";
+import { Model, modelConfig } from "./providers/model";
 import { legacyMirrorEnabled, runLegacyOrderMirror } from "./providers/legacy-mirror";
 import {
   dispatchOutbox,
@@ -114,6 +117,8 @@ export default ApiWorker.make(
     const tuWebhookSecret = yield* runtimeSecret("TU_WEBHOOK_SECRET");
     const paymentSecret = yield* runtimeSecret("PAYMENT_LINK_SECRET");
     const mirror = yield* legacyMirrorEnabled;
+    const learnsSearchWords = yield* searchWordsEnabled;
+    const model = Model.layer(yield* modelConfig);
 
     const services = Layer.mergeAll(
       database,
@@ -154,6 +159,17 @@ export default ApiWorker.make(
       enqueueDailyDigest().pipe(
         Effect.provide(services),
         logFailure("daily digest"),
+        Effect.andThen(dispatch),
+      ),
+    );
+
+    yield* Cloudflare.Workers.cron("0 1 * * MON", () =>
+      learnSearchWords().pipe(
+        Effect.tap(() => purgeCatalogCache()),
+        Effect.when(Effect.succeed(learnsSearchWords)),
+        Effect.asVoid,
+        Effect.provide(Layer.mergeAll(services, model, edgeCache)),
+        logFailure("weekly search words"),
         Effect.andThen(dispatch),
       ),
     );

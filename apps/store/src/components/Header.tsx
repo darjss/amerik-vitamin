@@ -8,8 +8,6 @@ import { Art } from "./Art";
 import { LazyPart } from "./Problem";
 import { SearchForm } from "./SearchForm";
 
-const Saved = lazy(() => import("./Saved").then((mod) => ({ default: mod.Saved })));
-
 const Finder = lazy(() => import("./Finder").then((mod) => ({ default: mod.Finder })));
 
 const Menu = lazy(() => import("./Menu").then((mod) => ({ default: mod.Menu })));
@@ -119,14 +117,6 @@ export function Header(props: { bare?: boolean }) {
                 <path d="m15 15 6 6" />
               </svg>
             </IconButton>
-            <IconButton aria-label="Хадгалсан бараа" onClick={() => cart.setListOpen(true)}>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 21C9 18 2 14 2 8a5.2 5.2 0 0 1 10-2 5.2 5.2 0 0 1 10 2c0 6-7 10-10 13Z" />
-              </svg>
-              <Show when={cart.saved().length > 0}>
-                <b class={COUNT}>{cart.saved().length}</b>
-              </Show>
-            </IconButton>
             <IconButton
               data-bag=""
               aria-label={`Сагс, ${cart.count()} ширхэг`}
@@ -148,11 +138,6 @@ export function Header(props: { bare?: boolean }) {
             <Menu search={mode() === "search"} close={() => setMenu(undefined)} />
           </LazyPart>
         )}
-      </Show>
-      <Show when={cart.listOpen()}>
-        <LazyPart onClose={() => cart.setListOpen(false)}>
-          <Saved />
-        </LazyPart>
       </Show>
       <Show when={cart.helpOpen()}>
         <LazyPart onClose={() => cart.setHelpOpen(false)}>

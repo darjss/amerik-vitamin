@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "import-amazon": "node --env-file-if-exists=../../.env scripts/import-amazon-orders.ts",
-    "test": "vp test --run --passWithNoTests"
+    "test": "vp test --run --passWithNoTests",
+    "undo-search-words": "node --env-file-if-exists=../../.env scripts/undo-search-words.ts"
   },
   "dependencies": {
     "@alchemy.run/cloudflare": "catalog:",

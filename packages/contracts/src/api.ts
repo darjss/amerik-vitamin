@@ -100,6 +100,7 @@ import {
 } from "./product.ts";
 import {
   InsufficientStock,
+  LogStoreSearch,
   PlaceStoreOrder,
   PlaceStoreOrderResult,
   PriceChanged,
@@ -301,6 +302,7 @@ export class Api extends RpcGroup.make(
     payload: { query: Schema.String },
     success: Schema.Array(StoreProductCard),
   }),
+  Rpc.make("logStoreSearch", { payload: LogStoreSearch }),
   Rpc.make("placeStoreOrder", {
     payload: PlaceStoreOrder,
     success: PlaceStoreOrderResult,

@@ -6,6 +6,7 @@ const PUBLIC_ROUTES = new Set([
   "health",
   "storeConfig",
   "subscribeRestockWaitlist",
+  "logStoreSearch",
   "listStoreCatalog",
   "getStoreProduct",
   "searchStoreProducts",
