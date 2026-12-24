@@ -25,7 +25,7 @@ export { failureOfCause } from "./failure";
 
 export type { Failure } from "./failure";
 
-export { daysBetween, dayTitle, longDate, offline, when } from "./format-effect";
+export { daysBetween, dayTitle, longDate, outOfReach, when } from "./format-effect";
 
 export { createAsync, createRuntime, createWrite, runEffect, RuntimeContext } from "./solid-effect";
 

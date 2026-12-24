@@ -21,7 +21,7 @@ import type { Refreshable } from "solid-js";
 import type { ApiClient } from "./client";
 import { failureOfCause } from "./failure";
 import type { Failure, KnownError } from "./failure";
-import { offline } from "./format-effect";
+import { outOfReach } from "./format-effect";
 
 export type AppServices = ApiClient;
 
@@ -118,7 +118,7 @@ export const createWrite = (options: { source?: Refreshable<unknown> } = {}) => 
       : setFailed(failureOfCause(exit.cause));
 
     const shouldRefresh =
-      options.source !== undefined && (Exit.isSuccess(exit) || !offline(exit.cause));
+      options.source !== undefined && (Exit.isSuccess(exit) || !outOfReach(exit.cause));
 
     yield shouldRefresh && options.source !== undefined ? refresh(options.source) : undefined;
   });
