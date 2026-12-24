@@ -1,6 +1,6 @@
 import type { StoreConfigView } from "@amerik/contracts";
 import * as DateTime from "effect/DateTime";
-import { createMemo, Errored, For, Loading, Show } from "solid-js";
+import { createMemo, Errored, For, Loading, Show, useContext } from "solid-js";
 import ArrowRightIcon from "~icons/ph/arrow-right-bold";
 import BankIcon from "~icons/ph/bank-bold";
 import CaretRightIcon from "~icons/ph/caret-right-bold";
@@ -9,12 +9,21 @@ import ClockIcon from "~icons/ph/clock-bold";
 import PackageIcon from "~icons/ph/package-bold";
 import WarningIcon from "~icons/ph/warning-circle-fill";
 
-import { ApiClient, longDate, money, runEffect } from "@amerik/sdk";
+import { longDate, money, runEffect } from "@amerik/sdk";
 
 import { Tile } from "../components/Photos";
 import { PageHead } from "../components/Shell";
 import { HomeSkeleton } from "../components/Skeletons";
 import { Pill, Problem } from "../components/Ui";
+import { preloadWith, Reads } from "../lib/reads";
+
+export const route = {
+  preload: preloadWith((reads) => {
+    reads.home.preload();
+    reads.storeConfig.preload();
+    reads.khanCredits.preload();
+  }),
+};
 
 const UB_ZONE = "Asia/Ulaanbaatar";
 
@@ -34,13 +43,10 @@ const cutoffCountdown = (now: Date, config: StoreConfigView) => {
 };
 
 export default function Home() {
-  const home = createMemo(() => runEffect(ApiClient.use((api) => api.home())));
-  const config = createMemo(() => runEffect(ApiClient.use((api) => api.storeConfig())));
-
-  const khanCredits = createMemo(() =>
-    runEffect(ApiClient.use((api) => api.listUnmatchedKhanCredits())),
-  );
-
+  const reads = useContext(Reads);
+  const home = reads.home.createRead(() => []);
+  const config = reads.storeConfig.createRead(() => []);
+  const khanCredits = reads.khanCredits.createRead(() => []);
   const now = createMemo(() => runEffect(DateTime.nowAsDate));
 
   const date = () => longDate(now());

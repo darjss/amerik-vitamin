@@ -28,3 +28,5 @@ export { daysBetween, dayTitle, longDate, outOfReach, when } from "./format-effe
 export { createAsync, createRuntime, createWrite, runEffect, RuntimeContext } from "./solid-effect";
 
 export type { AppServices } from "./solid-effect";
+
+export type { KnownError } from "./failure";

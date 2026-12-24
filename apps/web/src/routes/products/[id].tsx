@@ -2,7 +2,6 @@ import { ProductId, stockLevel } from "@amerik/contracts";
 import type { ProductDetail, ProductLabel, StockMove } from "@amerik/contracts";
 import { useLocation, useParams } from "@solidjs/router";
 import * as DateTime from "effect/DateTime";
-import * as Effect from "effect/Effect";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { createMemo, createSignal, Errored, For, Loading, Show, useContext } from "solid-js";
@@ -42,8 +41,16 @@ import {
   stockTone,
 } from "../../features/products/ProductsView";
 import type { StockMode } from "../../features/products/ProductsView";
+import { preloadWith, Reads } from "../../lib/reads";
 import { button, cx } from "../../lib/styles";
 import { copyText, formText, reasonText } from "../../lib/words";
+
+export const route = {
+  preload: preloadWith((reads, { params }) => {
+    reads.product.preload(params.id);
+    reads.catalogOptions.preload();
+  }),
+};
 
 type SheetKind = StockMode | "price" | "menu" | "edit";
 
@@ -61,22 +68,16 @@ export default function ProductPage() {
       : "/products";
   };
 
-  const product = createMemo(() => {
-    const id = params.id;
-
-    return runEffect(
-      Schema.decodeUnknownEffect(ProductId)(id).pipe(
-        Effect.flatMap((known) => ApiClient.use((api) => api.getProduct({ productId: known }))),
-      ),
-    );
-  });
-
-  const options = createMemo(() => runEffect(ApiClient.use((api) => api.catalogOptions())));
-  const allProducts = createMemo(() => runEffect(ApiClient.use((api) => api.listProducts())));
+  const reads = useContext(Reads);
+  const product = reads.product.createRead(() => [params.id]);
+  const options = reads.catalogOptions.createLazyRead(() => []);
+  const allProducts = reads.products.createLazyRead(() => []);
 
   const now = createMemo(() => runEffect(DateTime.nowAsDate));
   const [sheet, setSheet] = createSignal<SheetKind>();
   const { write, busy, failed, setFailed } = createWrite({ source: product });
+
+  const locked = () => busy() || reads.product.isOld(product());
 
   const open = (next: SheetKind | undefined) => {
     setFailed(undefined);
@@ -118,7 +119,7 @@ export default function ProductPage() {
             <StockSheet
               product={stockMode() === undefined ? undefined : product()}
               mode={stockMode() ?? "count"}
-              busy={busy()}
+              busy={locked()}
               failed={failed()}
               onClose={close}
               onCount={(counted) =>
@@ -140,7 +141,7 @@ export default function ProductPage() {
               prompt={`Одоо ${money(product().price)}. Хуучин захиалгын үнэ өөрчлөгдөхгүй.`}
               start={product().price}
               price
-              busy={busy()}
+              busy={locked()}
               failed={failed()}
               onClose={close}
               onSave={(price) =>
@@ -153,7 +154,7 @@ export default function ProductPage() {
             <MenuSheet
               open={sheet() === "menu"}
               product={product()}
-              busy={busy()}
+              busy={locked()}
               failed={failed()}
               onClose={close}
               onEdit={() => open("edit")}
@@ -165,11 +166,11 @@ export default function ProductPage() {
               }
             />
             <EditProductSheet
-              open={sheet() === "edit"}
+              open={sheet() === "edit" && !reads.product.isOld(product())}
               product={product()}
               options={options()}
               allProducts={allProducts()}
-              busy={busy()}
+              busy={locked()}
               failed={failed()}
               onClose={close}
               onSave={(input) =>

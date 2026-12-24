@@ -1,12 +1,17 @@
 import { createAuthClient } from "better-auth/client";
 import { useSearchParams } from "@solidjs/router";
-import { createSignal, Show } from "solid-js";
+import { createSignal, onSettled, Show, useContext } from "solid-js";
+
+import { Reads } from "../lib/reads";
 
 const authClient = createAuthClient();
 
 const LOCAL_PATH = /^\/(?![/\\])/u;
 
 export default function Login() {
+  const { forget } = useContext(Reads);
+  onSettled(forget);
+
   const [failure, setFailure] = createSignal(false);
   const [params] = useSearchParams<{ next?: string }>();
   const next = () => (LOCAL_PATH.test(params.next ?? "") ? params.next : "/");
