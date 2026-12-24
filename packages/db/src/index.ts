@@ -17,4 +17,6 @@ export * as schema from "./schema.ts";
 
 export { searchProductsTrgm } from "./search.ts";
 
+export type { SearchGroup } from "./search.ts";
+
 export { moveStock } from "./stock.ts";
