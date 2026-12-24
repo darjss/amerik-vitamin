@@ -32,6 +32,7 @@ import { SHOP_LINKS } from "../lib/navigation";
 import { FRAME_CACHE_CONTROL } from "../lib/seo";
 import { bundleLineUnitPrice, isOrderPaid } from "../lib/store-format";
 import type { StoreFailure } from "../lib/store-failure";
+import { isLinkClosed } from "../lib/store-failure";
 import { describeFailure } from "./describe-failure";
 import { isBeforeCutoffNow, isIsoExpiredNow } from "./server-time";
 
@@ -308,16 +309,20 @@ export async function loadPayPageAction(code: string): Promise<LoadPayPageAction
 
   const qpayResult = payable ? await createQPayForLinkAction(code) : undefined;
 
-  return resolved.ok
-    ? {
-        ok: true,
-        data: resolved.data,
-        beforeCutoff: resolved.beforeCutoff,
-        expired: resolved.expired,
-        qpayInvoice: qpayResult?.ok ? qpayResult.invoice : undefined,
-        qpayFailure: qpayResult && !qpayResult.ok ? qpayResult.failure : undefined,
-      }
-    : resolved;
+  const qpayFailure = qpayResult && !qpayResult.ok ? qpayResult.failure : undefined;
+
+  return qpayFailure && isLinkClosed(qpayFailure)
+    ? { ok: false, failure: qpayFailure }
+    : resolved.ok
+      ? {
+          ok: true,
+          data: resolved.data,
+          beforeCutoff: resolved.beforeCutoff,
+          expired: resolved.expired,
+          qpayInvoice: qpayResult?.ok ? qpayResult.invoice : undefined,
+          qpayFailure,
+        }
+      : resolved;
 }
 
 export type ResolveOrderTrackingActionResult =
