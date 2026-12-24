@@ -15,7 +15,7 @@ import { fetchStoreCatalog, fetchStoreProduct } from "../api/store-read";
 import { SeoHead } from "../components/SeoHead";
 import { FRAME_CACHE_CONTROL, SITE_ORIGIN } from "../lib/seo";
 import { productShareImage } from "../lib/share-image";
-import { formText, productStockState, stockLabel } from "../lib/store-format";
+import { countText, formText, productStockState, stockLabel } from "../lib/store-format";
 import { applyResponseStatus, StaticFooter, StaticProductCard } from "./frame-helpers";
 import { Crumbs } from "../ui/Crumbs";
 import { Heading } from "../ui/Text";
@@ -147,7 +147,7 @@ export async function productDetailFrame(slug: string) {
             <div class="flex min-h-dvh flex-col">
               <SeoHead
                 title={`${product.nameMn} — ${product.brandName} | Amerik Vitamin`}
-                description={`${product.brandName} ${product.name}. ${product.count} ш ${formText[product.form]}.`}
+                description={`${product.brandName} ${product.name}. ${countText(product)} ${formText[product.form]}.`}
                 canonical={`/p/${product.slug}`}
                 image={shareImage}
                 imageAlt={`${product.brandName} ${product.name}`}

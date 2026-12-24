@@ -29,20 +29,22 @@ type SupplyInput = {
 const BULK_UNITS = new Map<ProductForm, string>([
   ["powder", "г"],
   ["liquid", "мл"],
-  ["drops", "мл"],
+  ["drops", "дусал"],
 ]);
 
 export const countText = (product: Pick<SupplyInput, "form" | "count">) =>
   `${product.count} ${BULK_UNITS.get(product.form) ?? "ш"}`;
 
-export const supply = (product: SupplyInput) => {
-  const byServing =
-    product.servings !== null &&
-    (BULK_UNITS.has(product.form) || product.dailyUnits === product.servingSize);
+const amountsAgree = (product: SupplyInput) =>
+  product.servingSize === null ||
+  ((product.dailyUnits === null || product.dailyUnits % product.servingSize === 0) &&
+    (product.servings === null ||
+      Math.floor(product.count / product.servingSize) === product.servings));
 
-  const days = byServing
+export const supply = (product: SupplyInput) => {
+  const days = BULK_UNITS.has(product.form)
     ? product.servings
-    : product.dailyUnits !== null && product.dailyUnits > 0
+    : product.dailyUnits !== null && product.dailyUnits > 0 && amountsAgree(product)
       ? Math.floor(product.count / product.dailyUnits)
       : null;
 
@@ -50,6 +52,12 @@ export const supply = (product: SupplyInput) => {
     ? { days, perDay: Math.round(product.price / days) }
     : { days: undefined, perDay: undefined };
 };
+
+const UNWRITTEN = /^(?:null|undefined|unknown|n\/a|[-–])?$/iu;
+
+export const isWritten = (text: string) => !UNWRITTEN.test(text.trim());
+
+export const writtenAmount = (text: string | null) => (text && /\d/u.test(text) ? text : undefined);
 
 export const bundleDiscountPct = (quantity: number, config: StoreConfigView) =>
   quantity >= 3 ? config.bundle3DiscountPct : quantity === 2 ? config.bundle2DiscountPct : 0;
