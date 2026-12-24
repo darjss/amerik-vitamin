@@ -48,8 +48,8 @@ export const serverFailureText = (
         Match.tag("InvalidOrder", () => "Захиалгын мэдээлэл буруу байна. Сагсаа шалгана уу."),
         Match.tag("PaymentLinkNotFound", () => "Төлбөрийн холбоос олдсонгүй."),
         Match.tag("PaymentLinkExpired", (details) =>
-          (details as { readonly paid?: boolean }).paid
-            ? "Энэ захиалгын төлбөр орсон."
+          ((details as { readonly paid?: number }).paid ?? 0) > 0
+            ? "Энэ захиалгад төлбөр орсон байна."
             : "Төлбөрийн хугацаа дууссан.",
         ),
         Match.tag("OrderAlreadySettled", () => "Энэ захиалгад төлөх зүйл алга."),

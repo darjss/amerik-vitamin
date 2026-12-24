@@ -129,18 +129,14 @@ export const resolvePaymentLink = Effect.fn("resolvePaymentLink")(function* reso
       and(eq(paymentLinks.code, nonce), eq(paymentLinks.tokenHash, yield* sha256Hex(signature))),
     );
 
-  const link = yield* Effect.fromNullishOr(found).pipe(
-    Effect.mapError(missing),
-    Effect.filterOrFail(
-      ({ expiresAt }) => expiresAt === null || expiresAt > nowDate,
-      ({ order }) =>
-        new PaymentLinkExpired({ paid: order.status !== "new" && order.status !== "cancelled" }),
-    ),
-  );
+  const { expiresAt, order } = yield* Effect.fromNullishOr(found).pipe(Effect.mapError(missing));
+  const paid = yield* paidSum(order.id);
 
-  const { order } = link;
+  yield* expiresAt === null || expiresAt > nowDate
+    ? Effect.void
+    : Effect.fail(new PaymentLinkExpired({ paid }));
 
-  const [lines, paid, invoices, config] = yield* Effect.all([
+  const [lines, invoices, config] = yield* Effect.all([
     db
       .select({
         productId: orderLines.productId,
@@ -153,7 +149,6 @@ export const resolvePaymentLink = Effect.fn("resolvePaymentLink")(function* reso
       .innerJoin(products, eq(products.id, orderLines.productId))
       .where(eq(orderLines.orderId, order.id))
       .orderBy(asc(products.name)),
-    paidSum(order.id),
     db
       .select({
         id: qpayInvoices.id,
@@ -171,7 +166,7 @@ export const resolvePaymentLink = Effect.fn("resolvePaymentLink")(function* reso
   return {
     code,
     trackingToken: tracking.token,
-    expiresAt: link.expiresAt?.toISOString() ?? null,
+    expiresAt: expiresAt?.toISOString() ?? null,
     order: {
       id: order.id,
       number: order.number,

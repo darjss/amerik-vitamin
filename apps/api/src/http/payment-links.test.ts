@@ -248,7 +248,7 @@ describe("payment-links", () => {
       ),
     ).toEqual(new PaymentLinkNotFound({ code: expiredCode }));
     expect(await failureOf(resolvePaymentLink(expiredCode, secret), AFTER_EXPIRY_ISO)).toEqual(
-      new PaymentLinkExpired({ paid: false }),
+      new PaymentLinkExpired({ paid: 0 }),
     );
     expect(await failureOf(resolveOrderTracking(expiredCode, secret), AFTER_EXPIRY_ISO)).toEqual(
       new TrackingNotFound(),
@@ -258,7 +258,7 @@ describe("payment-links", () => {
       recordPayment({ orderId: placed.orderId, amount: placed.total, method: "transfer" }, "test"),
     );
     expect(await failureOf(resolvePaymentLink(expiredCode, secret), AFTER_EXPIRY_ISO)).toEqual(
-      new PaymentLinkExpired({ paid: true }),
+      new PaymentLinkExpired({ paid: placed.total }),
     );
     expect(await failureOf(createQPayForLink(expiredCode, secret))).toEqual(
       new OrderAlreadySettled({ orderId: placed.orderId }),
@@ -293,6 +293,7 @@ describe("payment-links", () => {
     expect(repeated.orderId).toBe(first.orderId);
     expect(repeated.paymentCode).toBe(first.paymentCode);
     expect(repeated.total).toBe(45000);
+    expect(repeated.discountTotal).toBeUndefined();
     expect(Exit.findErrorOption(changed)).toEqual(Option.some(new PriceChanged({ total: 46000 })));
     expect(await Effect.runPromise(db.select().from(orders))).toHaveLength(1);
 

@@ -328,6 +328,7 @@ const insertStoreOrder = Effect.fn("insertStoreOrder")(function* insertStoreOrde
         : Effect.succeed({
             productId: line.productId,
             quantity: line.quantity,
+            basePrice: row.price,
             unitPrice: bundleUnitPrice(
               row.price,
               line.quantity,
@@ -338,6 +339,11 @@ const insertStoreOrder = Effect.fn("insertStoreOrder")(function* insertStoreOrde
   });
 
   const deliveryFee = input.fulfillment === "pickup" ? 0 : config.deliveryFee;
+
+  const discountTotal = pricedLines.reduce(
+    (acc, line) => acc + (line.basePrice - line.unitPrice) * line.quantity,
+    0,
+  );
 
   const total = pricedLines.reduce(
     (acc, line) => acc + line.unitPrice * line.quantity,
@@ -379,10 +385,21 @@ const insertStoreOrder = Effect.fn("insertStoreOrder")(function* insertStoreOrde
 
   return yield* Option.match(Option.fromNullishOr(inserted), {
     onNone: () =>
-      findPlacedOrder(placementKey).pipe(Effect.flatMap(Effect.fromOption), Effect.orDie),
+      findPlacedOrder(placementKey).pipe(
+        Effect.flatMap(Effect.fromOption),
+        Effect.map((placedId) => ({ orderId: placedId })),
+        Effect.orDie,
+      ),
     onSome: () =>
       Effect.gen(function* insertDetails() {
-        yield* db.insert(orderLines).values(pricedLines.map((line) => ({ ...line, orderId })));
+        yield* db.insert(orderLines).values(
+          pricedLines.map((line) => ({
+            orderId,
+            productId: line.productId,
+            quantity: line.quantity,
+            unitPrice: line.unitPrice,
+          })),
+        );
 
         yield* db.insert(orderEvents).values({
           id: yield* newId(OrderEventId),
@@ -392,7 +409,7 @@ const insertStoreOrder = Effect.fn("insertStoreOrder")(function* insertStoreOrde
           createdAt: now,
         });
 
-        return orderId;
+        return { orderId, discountTotal };
       }),
   });
 });
@@ -404,35 +421,22 @@ export const placeStoreOrder = Effect.fn("placeStoreOrder")(function* placeStore
   const db = yield* Database;
   const placementKey = yield* placementKeyOf(input);
 
-  const orderId = yield* findPlacedOrder(placementKey).pipe(
-    Effect.flatMap(
-      Option.match({
-        onNone: () => insertStoreOrder(input, placementKey),
-        onSome: Effect.succeed,
-      }),
-    ),
-  );
+  const placed: { readonly orderId: OrderId; readonly discountTotal?: number } =
+    yield* findPlacedOrder(placementKey).pipe(
+      Effect.flatMap(
+        Option.match({
+          onNone: () => insertStoreOrder(input, placementKey),
+          onSome: (orderId) => Effect.succeed({ orderId }),
+        }),
+      ),
+    );
 
-  const [[order], lines] = yield* Effect.all([
-    db
-      .select({ number: orders.number, total: orders.total, deliveryFee: orders.deliveryFee })
-      .from(orders)
-      .where(eq(orders.id, orderId)),
-    db
-      .select({
-        quantity: orderLines.quantity,
-        unitPrice: orderLines.unitPrice,
-        basePrice: products.price,
-      })
-      .from(orderLines)
-      .innerJoin(products, eq(products.id, orderLines.productId))
-      .where(eq(orderLines.orderId, orderId)),
-  ]);
+  const { orderId } = placed;
 
-  const discountTotal = lines.reduce(
-    (acc, line) => acc + Math.max(0, line.basePrice - line.unitPrice) * line.quantity,
-    0,
-  );
+  const [order] = yield* db
+    .select({ number: orders.number, total: orders.total, deliveryFee: orders.deliveryFee })
+    .from(orders)
+    .where(eq(orders.id, orderId));
 
   const link = yield* createPaymentLinkInTx(orderId, paymentSecret).pipe(
     Effect.catchTag("OrderNotFound", Effect.die),
@@ -441,9 +445,8 @@ export const placeStoreOrder = Effect.fn("placeStoreOrder")(function* placeStore
   const tracking = yield* createTrackingToken(orderId, paymentSecret);
 
   return {
-    orderId,
+    ...placed,
     ...order,
-    discountTotal,
     paymentCode: link.code,
     trackingToken: tracking.token,
     expiresAt: link.expiresAt?.toISOString() ?? null,

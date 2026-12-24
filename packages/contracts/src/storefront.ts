@@ -140,7 +140,7 @@ export const PlaceStoreOrderResult = Schema.Struct({
   number: OrderNumber,
   total: Schema.Int,
   deliveryFee: Schema.Int,
-  discountTotal: Schema.Int,
+  discountTotal: Schema.optional(Schema.Int),
   paymentCode: Schema.String,
   trackingToken: Schema.String,
   expiresAt: Schema.NullOr(Schema.String),
