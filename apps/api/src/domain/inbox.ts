@@ -19,6 +19,8 @@ import {
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
+import { unansweredByTu } from "./orders";
+
 const {
   brands,
   customers,
@@ -204,13 +206,7 @@ export const getOrder = Effect.fn("getOrder")(function* getOrder(orderId: OrderI
     db
       .select({ id: deliveryDispatches.id })
       .from(deliveryDispatches)
-      .where(
-        and(
-          eq(deliveryDispatches.orderId, orderId),
-          eq(deliveryDispatches.provider, "tu_delivery"),
-          eq(deliveryDispatches.status, "pending"),
-        ),
-      ),
+      .where(yield* unansweredByTu(orderId)),
   ]).pipe(dieOnDatabaseError);
 
   const order = yield* Effect.fromNullishOr(found).pipe(

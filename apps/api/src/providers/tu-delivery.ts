@@ -17,7 +17,7 @@ import {
   type DeliveryZone,
 } from "@amerik/contracts";
 import { TuDeliveryPort } from "@amerik/core";
-import { Database, schema, transaction } from "@amerik/db";
+import { Database, dieOnDatabaseError, schema, transaction } from "@amerik/db";
 import { and, desc, eq } from "drizzle-orm";
 import * as Config from "effect/Config";
 import * as DateTime from "effect/DateTime";
@@ -41,6 +41,7 @@ import {
   deductOrderStockOnce,
   ensureMutable,
   lockOrder,
+  unansweredByTu,
   owed,
   requirePackingLines,
   setStatus,
@@ -442,6 +443,18 @@ const confirmDispatch = Effect.fn("tu.confirmDispatch")(function* confirmDispatc
   }).pipe(Effect.orDie);
 }, transaction);
 
+const noteNoAnswer = Effect.fn("tu.noteNoAnswer")(function* noteNoAnswer(result: TuDispatchResult) {
+  const db = yield* Database;
+
+  yield* db
+    .update(deliveryDispatches)
+    .set({ dispatchedAt: DateTime.toDateUtc(yield* DateTime.now) })
+    .where(
+      and(eq(deliveryDispatches.id, result.dispatchId), eq(deliveryDispatches.status, "pending")),
+    )
+    .pipe(dieOnDatabaseError);
+});
+
 export const dispatchTuBatch = Effect.fn("tu.dispatchBatch")(function* dispatchTuBatch(
   ids: ReadonlyArray<OrderId>,
   actor: string,
@@ -463,7 +476,7 @@ export const dispatchTuBatch = Effect.fn("tu.dispatchBatch")(function* dispatchT
                   Effect.logWarning("TU dispatch pending", {
                     dispatchId: result.dispatchId,
                     error: unavailable._tag,
-                  }).pipe(Effect.as(result)),
+                  }).pipe(Effect.andThen(noteNoAnswer(result)), Effect.as(result)),
                 ),
               ),
             onSuccess: ({ externalId }) => confirmDispatch(result, externalId, actor),
@@ -481,13 +494,7 @@ export const releaseTuDispatch = Effect.fn("tu.releaseDispatch")(function* relea
   const [pending] = yield* db
     .select()
     .from(deliveryDispatches)
-    .where(
-      and(
-        eq(deliveryDispatches.orderId, orderId),
-        eq(deliveryDispatches.provider, "tu_delivery"),
-        eq(deliveryDispatches.status, "pending"),
-      ),
-    )
+    .where(yield* unansweredByTu(orderId))
     .for("update");
 
   const { id, fingerprint } = yield* Effect.fromNullishOr(pending).pipe(
