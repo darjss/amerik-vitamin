@@ -1,9 +1,11 @@
-import { Unauthorized } from "@amerik/contracts";
-import { Badge, Button, cx, Drawer, EmptyState, Problem as SharedProblem } from "@amerik/ui";
+import { Badge, Button, buttonClasses, cx, Drawer, EmptyState } from "@amerik/ui";
 import type { BadgeTone } from "@amerik/ui";
-import type { Failure } from "@amerik/sdk";
+import { Failure } from "@amerik/sdk";
+import { useLocation } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
-import { createEffect, createSignal, createUniqueId, For, Show } from "solid-js";
+import { createEffect, createSignal, createUniqueId, For, Match, Show, Switch } from "solid-js";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import WarningIcon from "~icons/ph/warning-circle-fill";
 
 export type Icon = (props: JSX.SvgSVGAttributes<SVGSVGElement>) => JSX.Element;
@@ -123,8 +125,55 @@ export const createCopied = () => {
   return { copied, copy };
 };
 
-export function Problem(props: { error: unknown }) {
-  return <SharedProblem unauthorized={props.error instanceof Unauthorized} />;
+const LOAD_FAILURE: Failure = {
+  text: "Ачаалж чадсангүй. Дахин оролдоно уу.",
+  action: "retry",
+};
+
+const failureOfPage = Option.liftPredicate(Schema.is(Schema.Struct({ failure: Failure })));
+
+const reloadPage = () => window.location.reload();
+
+export function Problem(props: { error: unknown; retry?: () => void }) {
+  const location = useLocation();
+  const [offline, setOffline] = createSignal(false);
+
+  const failure = () =>
+    Option.match(failureOfPage(props.error), {
+      onNone: () => LOAD_FAILURE,
+      onSome: (thrown) => thrown.failure,
+    });
+
+  const retry = () => {
+    setOffline(!navigator.onLine);
+    const _reload = navigator.onLine ? (props.retry ?? reloadPage)() : undefined;
+  };
+
+  return (
+    <div role="alert" class="card m-4 grid gap-3.5 p-5">
+      <p>{offline() ? "Интернэт алга. Холболтоо шалгаад дахин оролдоно уу." : failure().text}</p>
+      <Switch>
+        <Match when={failure().action === "login"}>
+          <a
+            href={`/login?next=${encodeURIComponent(location.pathname + location.search)}`}
+            class={buttonClasses({ variant: "primary" })}
+          >
+            Нэвтрэх
+          </a>
+        </Match>
+        <Match when={failure().action === "back"}>
+          <a href="/" class={buttonClasses({})}>
+            Нүүр рүү буцах
+          </a>
+        </Match>
+        <Match when={failure().action === "retry"}>
+          <Button variant="primary" onClick={retry}>
+            Дахин оролдох
+          </Button>
+        </Match>
+      </Switch>
+    </div>
+  );
 }
 
 export function Dock(props: { children: JSX.Element }) {
