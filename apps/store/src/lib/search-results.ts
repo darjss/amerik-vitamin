@@ -121,7 +121,7 @@ const SPLIT_THOUSANDS = new RegExp(
 );
 
 const DOSE = new RegExp(
-  String.raw`(?<![\p{L}\d])(\d{2,})\s?(iu|mg|мг|mcg|мкг)?(?![\p{L}\d])${PACK}`,
+  String.raw`(?<![\p{L}\d])(\d{2,})(?:\s?(iu|mg|мг|mcg|мкг)(?![\p{L}\d])|(?![\p{L}\d])${PACK})`,
   "giu",
 );
 
