@@ -129,6 +129,7 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
     setSubmitError(undefined);
     const sent = { ...form };
     const ordered = lines();
+    const photos = cart.state.items.flatMap(({ product }) => product.image ?? []);
     const shown = { bag: bag(), total: summary().grandTotal };
 
     const fingerprint = await orderFingerprint(sent, ordered);
@@ -170,6 +171,7 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
           due: shown.total,
           fingerprint,
           lines: ordered,
+          photos,
         }),
         rememberDelivery(sent),
         forgetOrderKey())
