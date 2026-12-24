@@ -36,6 +36,7 @@ import {
 } from "../lib/store-format";
 import { Button, ButtonLink } from "../ui/Button";
 import { Chip, Field, Input } from "../ui/Form";
+import { replyOrOffline } from "../lib/store-failure";
 import { Patch } from "../ui/Patch";
 import { PhotoPatch } from "../ui/Photo";
 import { Heading } from "../ui/Text";
@@ -182,10 +183,10 @@ function RestockWaitlist(props: { productId: StoreProductDetail["id"] }) {
   ) {
     setBusy(true);
     setErrorMsg(undefined);
-    const result = await subscribeWaitlistAction({ productId, phone });
+    const result = await replyOrOffline(subscribeWaitlistAction({ productId, phone }));
     yield;
 
-    const _handled = result.ok ? setSubmittedPhone(phone) : setErrorMsg(result.message);
+    const _handled = result.ok ? setSubmittedPhone(phone) : setErrorMsg(result.failure.text);
   });
 
   const submit = (productId: StoreProductDetail["id"]) => {

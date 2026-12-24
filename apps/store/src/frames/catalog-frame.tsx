@@ -12,6 +12,7 @@ import {
   NO_SUCH_SHELF,
   POPULAR_SLUGS,
   RULED_SHELVES,
+  shelfKinds,
   SHELF_SORTS,
   sortShelf,
   TYPE_ROWS,
@@ -43,9 +44,7 @@ export type CatalogFrameInput = {
   readonly sort?: string | null;
 };
 
-export type CatalogResultsFrameInput = {
-  readonly activeCategorySlug?: string | null;
-  readonly activeBrandSlug?: string | null;
+export type CatalogResultsFrameInput = CatalogFrameInput & {
   readonly searchQuery: string;
 };
 
@@ -166,6 +165,7 @@ export async function finderPicks(input: {
 
 export async function catalogResultsFrame(input: CatalogResultsFrameInput) {
   const trimmed = input.searchQuery.trim();
+  const { CatalogResults } = await import("./catalog-results");
 
   const baseProducts =
     trimmed.length === 0
@@ -179,26 +179,12 @@ export async function catalogResultsFrame(input: CatalogResultsFrameInput) {
   );
 
   return (props: CatalogResultsFrameSlots) => (
-    <Show
-      when={filteredProducts.length > 0}
-      fallback={
-        <Patch pad="roomy" class="mt-8">
-          <p class="text-lg font-bold">Олдсонгүй</p>
-          <p class="mt-1 text-ink-muted">Өөр үгээр хайж үзээрэй.</p>
-          <Show when={trimmed.length > 0}>
-            <props.clearSearch />
-          </Show>
-        </Patch>
-      }
-    >
-      <div class="mt-6 grid grid-cols-2 gap-x-3.5 gap-y-6.5 md:grid-cols-4 md:gap-x-6 md:gap-y-8.5">
-        <For each={filteredProducts} keyed={(product) => product.id}>
-          {(product, index) => (
-            <StaticProductCard product={product()} priority={index() === 0} eager={index() < 4} />
-          )}
-        </For>
-      </div>
-    </Show>
+    <CatalogResults
+      query={trimmed}
+      products={filteredProducts}
+      found={baseProducts}
+      clearSearch={<props.clearSearch />}
+    />
   );
 }
 
@@ -223,7 +209,11 @@ const brandsFrame = async (catalog: StoreCatalog) => {
 };
 
 const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
-  const sections = await import("./home-sections");
+  const [sections, { GuideText, GuideTop, SHELF_GUIDES }] = await Promise.all([
+    import("./home-sections"),
+    import("./shelf-guide"),
+  ]);
+
   cacheWithCatalog();
 
   const { HomeBand, HomeHero, HomeJourney, HomeKinds, HomeLineup, HomePairs, HomeQuestions } =
@@ -274,6 +264,9 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
         ...catalog.categories.map((category) => ({ slug: category.slug, label: category.name })),
       ];
 
+  const kinds = sort || pageCount > 1 ? [] : shelfKinds(slug ?? "", pageProducts);
+  const groups = kinds.length > 0 ? kinds : [{ name: "", line: "", products: pageProducts }];
+
   const matchedCategory = input.activeCategorySlug
     ? catalog.categories.find((cat) => cat.slug === slug)
     : undefined;
@@ -295,15 +288,19 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
       ? `${heading}${capText} — Amerik Vitamin`
       : "Amerik Vitamin — АНУ-аас импортлосон витамин, эрдэс бодис";
 
+  const guide = page === 1 && !sort ? SHELF_GUIDES.get(input.activeCategorySlug ?? "") : undefined;
+
   const seoTitle = page > 1 ? `${baseTitle} · ${page}-р хуудас` : baseTitle;
 
-  const seoDescription = shelfLine
-    ? `${heading}: ${shelfLine.replace(/\.$/u, "")}. АНУ-аас импортлосон витамин, эрдэс бодис.`
-    : matchedCategory
-      ? `${heading} ангиллын бүтээгдэхүүнүүд. АНУ-аас импортлосон витамин, эрдэс бодис.`
-      : matchedBrand
-        ? `${heading} брэндийн бүтээгдэхүүнүүд. АНУ-аас импортлосон витамин, эрдэс бодис.`
-        : "АНУ-аас импортлосон витамин, эрдэс бодис, хүнсний нэмэлт. Улаанбаатар хотод өдөр бүр хүргэлттэй.";
+  const seoDescription = guide
+    ? guide.seoDescription
+    : shelfLine
+      ? `${heading}: ${shelfLine.replace(/\.$/u, "")}. АНУ-аас импортлосон витамин, эрдэс бодис.`
+      : matchedCategory
+        ? `${heading} ангиллын бүтээгдэхүүнүүд. АНУ-аас импортлосон витамин, эрдэс бодис.`
+        : matchedBrand
+          ? `${heading} брэндийн бүтээгдэхүүнүүд. АНУ-аас импортлосон витамин, эрдэс бодис.`
+          : "АНУ-аас импортлосон витамин, эрдэс бодис, хүнсний нэмэлт. Улаанбаатар хотод өдөр бүр хүргэлттэй.";
 
   const canonicalPath = input.activeCategorySlug?.endsWith("-budget")
     ? `/c/${input.activeCategorySlug}`
@@ -319,7 +316,7 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
 
   const jsonLd = buildItemListJsonLd(
     collection || matchedCategory || matchedBrand ? heading : undefined,
-    pageProducts,
+    groups.flatMap((group) => group.products),
   );
 
   const shareImage = home
@@ -335,7 +332,7 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
   return (props: CatalogFrameSlots) => (
     <div class="flex min-h-dvh flex-col">
       <SeoHead
-        title={seoTitle}
+        title={guide?.seoTitle ?? seoTitle}
         description={seoDescription}
         canonical={pageHref(canonicalPath, page)}
         image={shareImage}
@@ -400,21 +397,32 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
             <div class="mt-4">
               <props.search />
             </div>
-            <nav
-              class="no-scrollbar mt-3 flex gap-2 overflow-x-auto px-0.5 py-2.5"
-              aria-label={typeRow ? "Төрөл" : "Ангилал"}
+            <Show
+              when={guide}
+              fallback={
+                <nav
+                  class="no-scrollbar mt-3 flex gap-2 overflow-x-auto px-0.5 py-2.5"
+                  aria-label={typeRow ? "Төрөл" : "Ангилал"}
+                >
+                  <For each={chips} keyed={(chip) => chip.slug}>
+                    {(chip) => (
+                      <ChipLink
+                        href={pageHref(`/c/${chip().slug}${cap}`, 1, sort)}
+                        current={slug === chip().slug}
+                      >
+                        {chip().label}
+                      </ChipLink>
+                    )}
+                  </For>
+                </nav>
+              }
             >
-              <For each={chips} keyed={(chip) => chip.slug}>
-                {(chip) => (
-                  <ChipLink
-                    href={pageHref(`/c/${chip().slug}${cap}`, 1, sort)}
-                    current={slug === chip().slug}
-                  >
-                    {chip().label}
-                  </ChipLink>
-                )}
-              </For>
-            </nav>
+              {(found) => (
+                <div data-initial-catalog="true">
+                  <GuideTop guide={found()} types={chips.slice(1)} products={catalog.products} />
+                </div>
+              )}
+            </Show>
             <details class="mt-1" open={matchedBrand !== undefined}>
               <summary class="font-semibold">Брэндээр харах</summary>
               <nav class="flex flex-wrap gap-2 px-0.5 py-2.5" aria-label="Брэнд">
@@ -443,17 +451,27 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
                   </Patch>
                 }
               >
-                <div class="mt-6 grid grid-cols-2 gap-x-3.5 gap-y-6.5 md:grid-cols-4 md:gap-x-6 md:gap-y-8.5">
-                  <For each={pageProducts} keyed={(product) => product.id}>
-                    {(product, index) => (
-                      <StaticProductCard
-                        product={product()}
-                        priority={index() === 0}
-                        eager={index() < 4}
-                      />
-                    )}
-                  </For>
-                </div>
+                <For each={groups} keyed={false}>
+                  {(group, groupIndex) => (
+                    <section>
+                      <Show when={group().name}>
+                        <Heading class="mt-8">{group().name}</Heading>
+                        <p class="mt-1 text-ink-muted">{group().line}</p>
+                      </Show>
+                      <div class="mt-6 grid grid-cols-2 gap-x-3.5 gap-y-6.5 md:grid-cols-4 md:gap-x-6 md:gap-y-8.5">
+                        <For each={group().products} keyed={(product) => product.id}>
+                          {(product, index) => (
+                            <StaticProductCard
+                              product={product()}
+                              priority={groupIndex + index() === 0}
+                              eager={groupIndex === 0 && index() < 4}
+                            />
+                          )}
+                        </For>
+                      </div>
+                    </section>
+                  )}
+                </For>
               </Show>
               <Show when={pageCount > 1}>
                 <nav
@@ -485,6 +503,9 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
                 <ButtonLink fit href={`/c/${slug}`}>
                   Бүх үнээр харах
                 </ButtonLink>
+              </Show>
+              <Show when={guide}>
+                {(found) => <GuideText guide={found()} products={catalog.products} />}
               </Show>
             </div>
           </section>

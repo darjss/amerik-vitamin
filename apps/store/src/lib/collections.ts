@@ -27,11 +27,14 @@ export const POPULAR_SLUGS = [
   "micro-ingredients-liposomal-vitamin-c-2-500-mg-240-capsules",
 ] as const;
 
+type ShelfKind = { readonly name: string; readonly line: string; readonly members: RegExp };
+
 type Shelf = {
   readonly slug: string;
   readonly name: string;
   readonly line: string;
   readonly members?: RegExp;
+  readonly kinds?: ReadonlyArray<ShelfKind>;
   readonly iu?: number;
   readonly art?: PocketArt;
 };
@@ -41,34 +44,138 @@ export const GOALS: ReadonlyArray<Shelf> = [
     slug: "sleep",
     name: "Нойр",
     line: "Магнийн глицинат, теанин, мелатонин",
-    members: /magnesium-(?:lysinate-)?glycinate|theanine|melatonin|apigenin|ashwagandha|^glycine-/u,
+    kinds: [
+      {
+        name: "Магнийн глицинат",
+        line: "Глицинтэй нийлсэн, ходоодонд зөөлөн магни.",
+        members: /magnesium-(?:lysinate-)?glycinate/u,
+      },
+      {
+        name: "Теанин ба 5-HTP",
+        line: "Теанин нь цайны навчинд байдаг амин хүчил.",
+        members: /theanine/u,
+      },
+      {
+        name: "Мелатонин",
+        line: "Орой болоход биед ялгардаг даавар.",
+        members: /melatonin/u,
+      },
+      {
+        name: "Глицин ба апигенин",
+        line: "Амин хүчил ба ургамлын бодис.",
+        members: /^glycine-|apigenin/u,
+      },
+      {
+        name: "Ашваганда",
+        line: "Тайвширч амрахад хэрэглэдэг ургамал.",
+        members: /ashwagandha/u,
+      },
+    ],
     art: { name: "s4", width: 230, height: 220 },
   },
   {
     slug: "immunity",
     name: "Дархлаа",
     line: "Д3, С аминдэм, цайр, мөөг",
-    members: /^(?:vitamin-(?:c|d3)|liposomal-vitamin-c|zinc)-|mushroom|colostrum/u,
+    kinds: [
+      {
+        name: "Д3, Д3 + К2",
+        line: "Наранд бага гарах үед дутах нь элбэг.",
+        members: /^vitamin-d3-/u,
+      },
+      {
+        name: "С аминдэм",
+        line: "Капсул, нунтаг, зажилдаг хэлбэртэй.",
+        members: /^(?:liposomal-)?vitamin-c-/u,
+      },
+      {
+        name: "Цайр",
+        line: "Кверцетин, С аминдэмтэй нийлсэн нь ч бий.",
+        members: /^zinc-/u,
+      },
+      {
+        name: "Мөөг ба уураг сүү",
+        line: "Капсул болон нунтаг хэлбэртэй.",
+        members: /mushroom|colostrum/u,
+      },
+    ],
     art: { name: "p4", width: 132, height: 129 },
   },
   {
     slug: "gut",
     name: "Гэдэс",
     line: "Эслэг, пробиотик, фермент",
-    members:
-      /psyllium|glucomannan|inulin|probiotics|(?:digestive|super)-enzymes|^bromelain|licorice|pepzin|colostrum/u,
+    kinds: [
+      {
+        name: "Эслэг",
+        line: "Ус сайн ууж хэрэглэнэ.",
+        members: /psyllium|glucomannan|inulin/u,
+      },
+      {
+        name: "Пробиотик",
+        line: "Гэдсэнд амьдардаг сайн бактери.",
+        members: /probiotics/u,
+      },
+      {
+        name: "Фермент",
+        line: "Хоолыг задлахад оролцдог.",
+        members: /(?:digestive|super)-enzymes|^bromelain/u,
+      },
+      {
+        name: "Ходоодонд",
+        line: "Чихэр өвс, цайрын карнозин, уураг сүү.",
+        members: /licorice|pepzin|colostrum/u,
+      },
+    ],
   },
   {
     slug: "joints",
     name: "Үе мөч",
     line: "Глюкозамин, коллаген, шар үндэс",
-    members: /^(?:glucosamine|turmeric|hyaluronic-acid)-|collagen/u,
+    kinds: [
+      {
+        name: "Глюкозамин, хондроитин",
+        line: "Мөгөөрсөнд байдаг бодисууд.",
+        members: /^glucosamine-/u,
+      },
+      {
+        name: "Коллаген, гиалуроны хүчил",
+        line: "Холбогч эдийн уураг ба чийг барьдаг бодис.",
+        members: /collagen|^hyaluronic-acid-/u,
+      },
+      {
+        name: "Шар үндэс",
+        line: "Идэвхтэй бодис нь куркумин.",
+        members: /^turmeric-/u,
+      },
+    ],
   },
   {
     slug: "women",
     name: "Эмэгтэй",
     line: "Инозитол, DIM, цангис жимс",
-    members: /inositol|^dim-|folate|evening-primrose|cranberry|women-s/u,
+    kinds: [
+      {
+        name: "Инозитол",
+        line: "Мио ба D-хиро гэсэн хоёр хэлбэртэй.",
+        members: /inositol/u,
+      },
+      {
+        name: "DIM, үдшийн примула",
+        line: "Ургамлын гаралтай.",
+        members: /^dim-|evening-primrose/u,
+      },
+      {
+        name: "Цангис жимс",
+        line: "D-манноз, ацеролатай нь бий.",
+        members: /cranberry/u,
+      },
+      {
+        name: "Фолат, пробиотик",
+        line: "B9 аминдэм ба сайн бактери.",
+        members: /folate|women-s/u,
+      },
+    ],
   },
   {
     slug: "kids",
@@ -80,33 +187,107 @@ export const GOALS: ReadonlyArray<Shelf> = [
     slug: "energy",
     name: "Эрч хүч",
     line: "B12, CoQ10, карнитин, креатин",
-    members: /b12-|b-complex|^(?:coq10|ubiquinol|pqq)-|carnitine|creatine/u,
+    kinds: [
+      {
+        name: "B аминдэм",
+        line: "Хоолыг энерги болгоход оролцдог.",
+        members: /b12-|b-complex/u,
+      },
+      {
+        name: "CoQ10",
+        line: "Убихинол нь CoQ10-ын нэг хэлбэр.",
+        members: /^(?:coq10|ubiquinol|pqq)-/u,
+      },
+      {
+        name: "Карнитин, креатин",
+        line: "Булчинд байдаг бодисууд.",
+        members: /carnitine|creatine/u,
+      },
+    ],
     art: { name: "p5", width: 132, height: 188 },
   },
   {
     slug: "heart",
     name: "Зүрх",
     line: "Омега-3, CoQ10, наттокиназа",
-    members:
-      /^(?!myo-inositol).*(?:krill|omega|coq10|ubiquinol|bergamot|nattokinase|lumbrokinase)/u,
+    kinds: [
+      {
+        name: "Омега-3",
+        line: "Загас ба криллийн тос.",
+        members: /^(?!coq10).*(?:krill|omega)/u,
+      },
+      {
+        name: "CoQ10",
+        line: "Убихинол нь CoQ10-ын нэг хэлбэр.",
+        members: /^(?:coq10|ubiquinol|pqq-with-coq10)-/u,
+      },
+      {
+        name: "Наттокиназа, люмброкиназа",
+        line: "Цус шингэлэх эм ууж байвал эмчээсээ асуугаарай.",
+        members: /nattokinase|lumbrokinase/u,
+      },
+      {
+        name: "Бергамот",
+        line: "Цитрус жимсний ханд.",
+        members: /bergamot/u,
+      },
+    ],
   },
   {
     slug: "brain",
     name: "Тархи",
     line: "Гинкго, холин, магнийн L-треонат",
-    members: /ginkgo|choline|l-threonate|acetyl-l-carnitine/u,
+    kinds: [
+      {
+        name: "Холин",
+        line: "Цитиколин нь холины нэг хэлбэр.",
+        members: /choline/u,
+      },
+      {
+        name: "Гинкго, L-треонат, карнитин",
+        line: "Ургамал, магни, амин хүчил.",
+        members: /ginkgo|l-threonate|acetyl-l-carnitine/u,
+      },
+    ],
   },
   {
     slug: "liver",
     name: "Элэг",
     line: "Сүүн өргөст, TUDCA, NAC",
-    members: /milk-thistle|liver-cleanse|tudca|^nac-|glutathione/u,
+    kinds: [
+      {
+        name: "TUDCA",
+        line: "Цөсний хүчлийн нэг хэлбэр.",
+        members: /tudca/u,
+      },
+      {
+        name: "Сүүн өргөст",
+        line: "Идэвхтэй бодис нь силимарин.",
+        members: /milk-thistle|liver-cleanse/u,
+      },
+      {
+        name: "NAC, глутатион",
+        line: "Бие NAC-аас глутатион үүсгэдэг.",
+        members: /^nac-|glutathione/u,
+      },
+    ],
   },
   {
     slug: "skin",
     name: "Арьс, үс",
     line: "Коллаген, биотин, гиалуроны хүчил",
-    members: /collagen|biotin|hyaluronic-acid|hair-skin-nails/u,
+    kinds: [
+      {
+        name: "Коллаген, гиалуроны хүчил",
+        line: "Арьсанд байдаг уураг ба чийг барьдаг бодис.",
+        members: /collagen|^hyaluronic-acid-/u,
+      },
+      {
+        name: "Биотин",
+        line: "B7 аминдэм.",
+        members: /biotin|hair-skin-nails/u,
+      },
+    ],
   },
   {
     slug: "herbal",
@@ -289,6 +470,20 @@ export const COLLECTION_NAMES = new Map([
 const lineKey = (product: StoreProductCard) =>
   `${product.line.toLowerCase().replaceAll(/[^a-z0-9]+/gu, "-")}-`;
 
+const firstKind = (product: StoreProductCard, kinds: ReadonlyArray<ShelfKind>) =>
+  kinds.find((kind) => kind.members.test(lineKey(product)));
+
+export const shelfKinds = (slug: string, products: ReadonlyArray<StoreProductCard>) => {
+  const kinds = RULED_SHELVES.get(slug)?.kinds ?? [];
+
+  return kinds
+    .map((kind) => ({
+      ...kind,
+      products: products.filter((product) => firstKind(product, kinds) === kind),
+    }))
+    .filter((kind) => kind.products.length > 0);
+};
+
 export const inCollection = (product: StoreProductCard, slug: string): boolean => {
   const kids = product.categorySlug === "kids";
   const line = product.slug.slice(product.brandSlug.length + 1);
@@ -310,14 +505,16 @@ export const inCollection = (product: StoreProductCard, slug: string): boolean =
     Match.when("pack", () => product.slug === d3 || product.slug === pouch),
     Match.when("omega-pair", () => product.slug === fish || product.slug === krill),
     Match.orElse(() => {
-      const { members, iu } = RULED_SHELVES.get(slug) ?? {};
+      const { members, kinds, iu } = RULED_SHELVES.get(slug) ?? {};
 
       return iu
         ? inCollection(product, "vitamin-d") &&
             strengths(product).some((entry) => entry.unit === "iu" && entry.amount === iu)
         : members
           ? !kids && members.test(lineKey(product))
-          : product.categorySlug === slug;
+          : kinds
+            ? !kids && firstKind(product, kinds) !== undefined
+            : product.categorySlug === slug;
     }),
   );
 };

@@ -1,7 +1,9 @@
 import type { ProductId } from "@amerik/contracts";
 import { useLocation } from "@solidjs/router";
 import { isServer } from "@solidjs/web";
-import { createEffect } from "solid-js";
+import { createEffect, onSettled } from "solid-js";
+
+import type { FailedStep, FailedTag } from "../lib/report-failure";
 
 type FbqFn = ((...args: ReadonlyArray<unknown>) => void) & {
   callMethod?: (...args: ReadonlyArray<unknown>) => void;
@@ -415,8 +417,22 @@ const scheduleDeferred = (callback: () => void) => {
   const _catchUp = activeBeforeHydration ? trigger() : undefined;
 };
 
+export const report = (step: FailedStep, tag: FailedTag) =>
+  void import("../lib/report-failure").then(
+    ({ reportFailure }) => reportFailure(posthogKey(), posthogHost(), step, tag),
+    console.warn,
+  );
+
+const reportUncaught = () => report("script", "Uncaught");
+
 export function Analytics() {
   const location = useLocation();
+
+  onSettled(() => {
+    window.addEventListener("error", reportUncaught);
+    window.addEventListener("unhandledrejection", reportUncaught);
+  });
+
   let lastTrackedPath = "";
   let deferredScheduled = false;
   let analyticsUnlocked = false;

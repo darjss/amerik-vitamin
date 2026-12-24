@@ -1,0 +1,134 @@
+.sheet {
+  position: fixed;
+  inset: var(--top, 0) auto auto 0;
+  width: 100%;
+  max-width: none;
+  height: var(--tall, 100dvh);
+  max-height: none;
+  margin: 0;
+  flex-direction: column;
+  overflow: clip;
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  &[open] {
+    display: flex;
+  }
+  &::backdrop {
+    background: #271e1499;
+  }
+  @media (width >= 760px) {
+    inset: var(--y) auto auto var(--x);
+    width: var(--w);
+    height: fit-content;
+    max-height: calc(100dvh - 24px);
+    border-radius: var(--radius-cloth);
+    box-shadow: var(--shadow-sheet);
+  }
+}
+
+.clearable::-webkit-search-cancel-button {
+  width: 40px;
+  height: 40px;
+  margin-right: -10px;
+  appearance: none;
+  background:
+    linear-gradient(45deg, #0000 47%, var(--color-ink) 0 53%, #0000 0) center/16px 16px no-repeat,
+    linear-gradient(-45deg, #0000 47%, var(--color-ink) 0 53%, #0000 0) center/16px 16px no-repeat;
+}
+
+.scroller {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 10px 16px calc(20px + env(safe-area-inset-bottom));
+}
+
+.chips {
+  display: flex;
+  gap: 8px;
+  margin: 0 -16px;
+  padding: 2px 16px 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  &:not(:has(a, button)) {
+    display: none;
+  }
+  & * {
+    flex: none;
+    white-space: nowrap;
+  }
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 2px dashed var(--color-line);
+}
+
+.link {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0;
+}
+
+.recent {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  border-bottom: 2px dashed var(--color-line);
+  text-align: left;
+  font-size: 17px;
+  font-weight: 550;
+}
+
+.thread {
+  position: relative;
+  z-index: 2;
+  width: var(--room);
+  height: 3px;
+  margin: -21px 0 18px var(--from);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+  &[data-sewn] {
+    opacity: 1;
+  }
+  &:before,
+  &:after {
+    content: "";
+    position: absolute;
+    left: 2px;
+    transition: 0.24s var(--ease-out);
+  }
+  &:before {
+    inset: 0 -20px 0 0;
+    background: repeating-linear-gradient(90deg, var(--color-thread) 0 9px, #0000 0 14px);
+    clip-path: inset(0 calc(100% - var(--inked) - 10px) 0 0);
+  }
+  &:after {
+    bottom: 0;
+    width: 58px;
+    aspect-ratio: 220 / 64;
+    background: url("/sewn/needle.avif") 0 0/100% 100%;
+    filter: drop-shadow(0 3px 2px #5a2d0055);
+    transform-origin: 18% 100%;
+    translate: var(--inked);
+  }
+  &[data-busy]:after {
+    animation: dip 0.36s ease-in-out infinite alternate;
+  }
+  &[data-lost]:after {
+    rotate: 58deg;
+  }
+}
+
+@keyframes dip {
+  to {
+    transform: translateY(5px) rotate(14deg);
+  }
+}

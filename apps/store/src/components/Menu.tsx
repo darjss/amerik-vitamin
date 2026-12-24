@@ -18,7 +18,6 @@ import { Dialog } from "../ui/Dialog";
 import { Pocket, PocketPhoto } from "../ui/Pocket";
 import { Heading } from "../ui/Text";
 import { Art } from "./Art";
-import { SearchForm } from "./SearchForm";
 import { StoreImage } from "./StoreImage";
 
 const ALL_HREF = "/c/all";
@@ -54,7 +53,7 @@ function PocketFill(props: { art: PocketArt | undefined; photo: string | undefin
   );
 }
 
-export function Menu(props: { search: boolean; close: () => void }) {
+export function Menu(props: { close: () => void }) {
   const cart = useCart();
   const location = useLocation();
   const shelves = createMemo(() => readMenuShelves());
@@ -70,11 +69,8 @@ export function Menu(props: { search: boolean; close: () => void }) {
           }
         >
           <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-1 pb-6">
-            <Show when={props.search}>
-              <SearchForm field="menu-search" autofocus />
-            </Show>
             <Errored fallback={() => null}>
-              <nav class="mt-5" aria-label="Юунд хэрэгтэй вэ?">
+              <nav class="mt-2" aria-label="Юунд хэрэгтэй вэ?">
                 <Heading size="label">Юунд хэрэгтэй вэ?</Heading>
                 <div class="mt-2 min-h-111">
                   <Loading fallback={null}>

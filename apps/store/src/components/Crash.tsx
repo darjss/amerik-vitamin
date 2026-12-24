@@ -1,6 +1,8 @@
 import { httpStatus, isServer } from "@solidjs/web";
 import { onSettled, untrack } from "solid-js";
 
+import { report } from "./Analytics";
+
 export const isOffline = () => !isServer && !navigator.onLine;
 
 const reloadPage = () => window.location.reload();
@@ -29,7 +31,7 @@ export function Crash(props: { error: unknown; retry: () => void }) {
   console.error(untrack(() => props.error));
   const offline = isOffline();
 
-  onSettled(() => (!offline && claimReload() ? reloadPage() : undefined));
+  onSettled(() => (!offline && claimReload() ? reloadPage() : report("page", "Crash")));
 
   return (
     <div class="mx-auto max-w-lg px-4 py-16 text-center text-md" role="alert">
