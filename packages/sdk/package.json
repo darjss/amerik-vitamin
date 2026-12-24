@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./clock": "./src/clock.ts",
     "./format": "./src/format.ts"
   },
   "dependencies": {
