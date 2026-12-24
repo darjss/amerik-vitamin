@@ -15,7 +15,8 @@ import { fetchStoreCatalog } from "../api/store-read";
 import { SeoHead } from "../components/SeoHead";
 import type { FinderPriority } from "../lib/finder";
 import { FINDER_TOPICS } from "../lib/finder";
-import { FRAME_CACHE_CONTROL } from "../lib/seo";
+import { FRAME_CACHE_CONTROL, HOME_SHARE_IMAGE, SITE_ORIGIN } from "../lib/seo";
+import { shelfShareImage } from "../lib/share-image";
 import { supply } from "../lib/store-format";
 import { applyResponseStatus, StaticFooter, StaticProductCard } from "./frame-helpers";
 import { ButtonLink } from "../ui/Button";
@@ -245,12 +246,24 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
     pageProducts,
   );
 
+  const shareImage = home
+    ? HOME_SHARE_IMAGE
+    : shelfShareImage(
+        new URL(getRequestEvent()?.request.url ?? SITE_ORIGIN).origin,
+        heading,
+        [...new Set([...featured, ...pageProducts])].filter(
+          (product) => product.stock !== 0 && pageProducts.includes(product),
+        ),
+      );
+
   return (props: CatalogFrameSlots) => (
     <div class="flex min-h-dvh flex-col">
       <SeoHead
         title={seoTitle}
         description={seoDescription}
         canonical={pageHref(canonicalPath, page)}
+        image={shareImage}
+        imageAlt={home ? undefined : `${heading} — Amerik Vitamin`}
         preloadHero={home}
         jsonLd={jsonLd}
       />
