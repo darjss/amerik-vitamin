@@ -10,6 +10,8 @@ export const INSTAGRAM_URL = "https://www.instagram.com/amerikhunsbaraa/";
 
 export const SUPPORT_EMAIL = "info@amerikvitamin.mn";
 
+export const FRAME_CACHE_CONTROL = "public, max-age=120, s-maxage=604800";
+
 export const REDIRECT_CACHE_CONTROL = "public, max-age=3600, s-maxage=604800";
 
 const POLICY_LINKS = [

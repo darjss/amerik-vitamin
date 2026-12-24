@@ -10,7 +10,7 @@ import { For, Show } from "solid-js";
 
 import { fetchStoreCatalog, fetchStoreProduct } from "../api/store-read";
 import { SeoHead } from "../components/SeoHead";
-import { REDIRECT_CACHE_CONTROL } from "../lib/seo";
+import { FRAME_CACHE_CONTROL, REDIRECT_CACHE_CONTROL } from "../lib/seo";
 import { formText, productStockState, stockLabel } from "../lib/store-format";
 import { StaticFooter, StaticProductCard } from "./frame-helpers";
 import { Crumbs } from "../ui/Crumbs";
@@ -96,7 +96,11 @@ export async function productDetailFrame(slug: string) {
         Match.tag("Product", (data) => {
           const { product, storeConfig } = data;
 
-          getRequestEvent()?.response.headers.set("Cache-Tag", `catalog,product:${product.slug}`);
+          const headers = getRequestEvent()?.response.headers;
+
+          headers?.set("Cache-Tag", `catalog,product:${product.slug}`);
+          headers?.set("Cache-Control", FRAME_CACHE_CONTROL);
+
           const stockState = productStockState(product.stock);
           const siblings = siblingsOf(product, catalog?.products ?? []);
           const compared = new Set(siblings.rows.map((row) => row.id));
