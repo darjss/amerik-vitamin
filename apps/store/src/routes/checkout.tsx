@@ -20,7 +20,8 @@ import { CheckoutDelivery } from "../components/CheckoutDelivery";
 import { Footer } from "../components/Footer";
 import { Header } from "../components/Header";
 import { PayMethods } from "../components/PayMethods";
-import { Problem } from "../components/Problem";
+import { recover } from "../components/Crash";
+import { LoadProblem } from "../components/Problem";
 import { SeoHead } from "../components/SeoHead";
 import {
   getStoreConfigAction,
@@ -350,7 +351,7 @@ export default function CheckoutPage() {
   const payload = createMemo(() => getStoreConfigAction());
 
   return (
-    <Errored fallback={() => <Problem />}>
+    <Errored fallback={(_error, retry) => <LoadProblem retry={() => recover(retry)} />}>
       <Loading fallback={<SewingLoader />}>
         <CheckoutContent config={payload().config} beforeCutoff={payload().beforeCutoff} />
       </Loading>

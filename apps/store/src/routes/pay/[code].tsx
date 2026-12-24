@@ -7,7 +7,8 @@ import { Footer } from "../../components/Footer";
 import { Header } from "../../components/Header";
 import { PaidOrder } from "../../components/PaidOrder";
 import { PayUnpaid } from "../../components/PayUnpaid";
-import { Problem } from "../../components/Problem";
+import { recover } from "../../components/Crash";
+import { LoadProblem, Problem } from "../../components/Problem";
 import { SeoHead } from "../../components/SeoHead";
 import { money } from "@amerik/sdk/format";
 
@@ -232,7 +233,7 @@ export default function PaymentPage() {
   };
 
   return (
-    <Errored fallback={() => <Problem message="Төлбөрийн хуудас ачаалж чадсангүй." />}>
+    <Errored fallback={(_error, retry) => <LoadProblem retry={() => recover(retry)} />}>
       <Loading fallback={<SewingLoader />}>
         <Show when={okResult()} fallback={<Problem message={errorMessage()} />}>
           {(ok) => (
