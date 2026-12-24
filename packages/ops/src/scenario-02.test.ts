@@ -94,7 +94,7 @@ const SETUP_LEGACY_DDL = [
     updated_at timestamp without time zone NOT NULL,
     deleted_at timestamp without time zone
   )`,
-  `CREATE TABLE public.ecom_vit_khaan_consumed_transaction (
+  `CREATE TABLE public.ecom_vit_khan_bank_credit (
     id integer PRIMARY KEY,
     payment_number text NOT NULL,
     fingerprint text NOT NULL
@@ -140,7 +140,7 @@ const SEED_LEGACY_ROWS = [
     (2003, 1001, 256000, 'qpay', 'inv-2001-fail', 'PAY-2001-FAIL', 'failed', '2026-12-01 07:01:00', '2026-12-01 07:01:00', NULL),
     (2004, 1002, 120000, 'qpay', 'inv-2002-a', 'PAY-2002-A', 'success', '2026-12-02 08:05:00', '2026-12-02 08:06:00', NULL),
     (2005, 1003, 45000, 'qpay', 'inv-2003-del', 'PAY-2003-DEL', 'success', '2026-12-02 09:05:00', '2026-12-02 09:06:00', NULL)`,
-  `INSERT INTO public.ecom_vit_khaan_consumed_transaction (id, payment_number, fingerprint) VALUES
+  `INSERT INTO public.ecom_vit_khan_bank_credit (id, payment_number, fingerprint) VALUES
     (4001, 'PAY-2001-B', 'khan-fp-2001-b')`,
 ];
 
@@ -349,7 +349,7 @@ describe("Scenario 02 — catalog reconciliation & legacy import parity (Postgre
 
         const afterReconcileFirst = yield* importAndVerifyLegacySnapshot("scenario-02");
         const afterReconcileSecond = yield* importAndVerifyLegacySnapshot("scenario-02");
-        const standaloneParity = yield* verifyLegacyParity();
+        const standaloneParity = yield* verifyLegacyParity("all");
 
         const orderCount = (yield* db.select().from(orders)).length;
         const paymentCount = (yield* db.select().from(payments)).length;

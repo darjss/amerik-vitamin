@@ -18,9 +18,6 @@
     },
     "infra": {
       "entry": ["alchemy.run.ts"]
-    },
-    "packages/db": {
-      "entry": ["scripts/*.ts"]
     }
   },
   "ignore": [".claude/**", "tools/oxlint/anti-slop/shared/**"],
