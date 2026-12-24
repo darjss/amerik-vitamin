@@ -4,6 +4,7 @@ import { ApiClient, failureOfCause, runEffect, RuntimeContext } from "@amerik/sd
 import type { AppServices, KnownError } from "@amerik/sdk";
 import type { RoutePreloadFuncArgs } from "@solidjs/router";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Schema from "effect/Schema";
 import {
@@ -35,9 +36,17 @@ const keptFirst = <A>(kept: A, fresh: AsyncIterable<A>): AsyncIterable<A> => ({
 
 const createKeptReads = () => {
   const runtime = useContext(RuntimeContext);
-  const [unreachable, setUnreachable] = createSignal(false);
+  const [unreached, setUnreached] = createSignal<ReadonlyArray<() => void>>([]);
   const shownReads = new Set<() => void>();
   const forgets: Array<() => void> = [];
+
+  const markReached = (ask: () => void, reached: boolean) => {
+    setUnreached((asks) => {
+      const others = asks.filter((other) => other !== ask);
+
+      return reached ? others : [...others, ask];
+    });
+  };
 
   const forget = () => {
     for (const drop of forgets) drop();
@@ -71,7 +80,6 @@ const createKeptReads = () => {
         Effect.tap((value) =>
           Effect.sync(() => {
             kept.set(key, value);
-            setUnreachable(false);
           }),
         ),
         Effect.tapCause((cause) =>
@@ -79,19 +87,26 @@ const createKeptReads = () => {
         ),
       );
 
-    const fetchOrKeep = (key: string, args: Args) =>
+    const preloaded = (key: string) => {
+      const exit = early.get(key)?.pollUnsafe();
+
+      return exit !== undefined && Exit.isSuccess(exit);
+    };
+
+    const fetchOrKeep = (key: string, args: Args, onReached: (reached: boolean) => void) =>
       Effect.suspend(() => {
         const started = early.get(key);
         early.delete(key);
 
         return started === undefined ? fetch(key, args) : Fiber.join(started);
       }).pipe(
+        Effect.tap(() => Effect.sync(() => onReached(true))),
         Effect.catchCause((cause) => {
           const last = kept.get(key);
 
           return last !== undefined && failureOfCause(cause).action === "retry"
             ? Effect.sync(() => {
-                setUnreachable(true);
+                onReached(false);
 
                 return last;
               })
@@ -110,13 +125,14 @@ const createKeptReads = () => {
 
     const createRead = (args: () => Args) => {
       let asked = "";
+      const ask = () => void refresh(shown);
 
       const shown = createMemo(() => {
         const current = args();
         const key = JSON.stringify(current);
-        const last = key === asked ? undefined : kept.get(key);
+        const last = key === asked || preloaded(key) ? undefined : kept.get(key);
         asked = key;
-        const fresh = runEffect(fetchOrKeep(key, current));
+        const fresh = runEffect(fetchOrKeep(key, current, (reached) => markReached(ask, reached)));
 
         return last === undefined ? fresh : (old.add(last), keptFirst(last, fresh));
       });
@@ -129,11 +145,11 @@ const createKeptReads = () => {
       });
 
       onSettled(() => {
-        const ask = () => void refresh(shown);
         shownReads.add(ask);
 
         return () => {
           shownReads.delete(ask);
+          markReached(ask, true);
         };
       });
 
@@ -146,7 +162,7 @@ const createKeptReads = () => {
           const current = args();
           const key = JSON.stringify(current);
           const last = kept.get(key);
-          const fresh = runEffect(fetchOrKeep(key, current));
+          const fresh = runEffect(fetchOrKeep(key, current, () => {}));
 
           return last === undefined ? fresh : keptFirst(last, fresh);
         },
@@ -156,7 +172,7 @@ const createKeptReads = () => {
     return { preload, createRead, createLazyRead, isOld: (value: A) => old.has(value) };
   };
 
-  return { read, forget, reload, unreachable };
+  return { read, forget, reload, unreachable: () => unreached().length > 0 };
 };
 
 export const createReads = () => {
