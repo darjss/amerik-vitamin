@@ -2,7 +2,10 @@ const HOP_MS = 620;
 
 const SEWN_MS = 1500;
 
-const visibleBag = () => document.querySelector<HTMLElement>("[data-bag]");
+const visibleBag = () =>
+  [...document.querySelectorAll<HTMLElement>("[data-bag]")].findLast(
+    (bag) => bag.offsetParent !== null,
+  );
 
 const hop = (image: HTMLImageElement, bag: HTMLElement) => {
   const from = image.getBoundingClientRect();

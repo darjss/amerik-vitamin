@@ -66,8 +66,8 @@ This file holds only what no tool can check. When you see the same mistake twice
 
 ## Hard lines
 
-- No health claims. No "official" or "authorized" wording until the authorization exists.
+- Benefit and "official" wording follow [docs/COMMERCE-RULES.md](docs/COMMERCE-RULES.md#hard-lines). Never say a product cures or treats a disease.
 - Nothing publishes to social without a human tap.
 - No agent emails suppliers, Eagle Shine included.
 - Commit synthetic fixtures in the real format. Secrets, real customer data and real Amazon order numbers stay out of git.
-- The Zernio key for agents is scoped to the pilot page profile only.
+- Agents may read any connected page through Zernio. They publish, edit, delete or message on none of them, except the pilot page with a human tap.

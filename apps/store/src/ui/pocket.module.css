@@ -1,0 +1,80 @@
+.pocket {
+  position: relative;
+  display: flex;
+  height: 102px;
+  flex-direction: column;
+  justify-content: flex-end;
+  text-align: center;
+  --rim: 12px;
+}
+
+.wide {
+  height: 96px;
+  grid-column: 1 / -1;
+  & .inside {
+    inset: 0 0 38px;
+    z-index: 3;
+  }
+}
+
+.inside {
+  position: absolute;
+  inset: 0 12px 34px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  transition: transform 0.3s var(--ease-spring);
+  animation: climb 0.45s var(--ease-spring) var(--late) backwards;
+  & img {
+    max-height: 68px;
+    width: auto;
+    object-fit: contain;
+  }
+}
+
+.photo {
+  width: 54px;
+  height: 78px;
+  rotate: -3deg;
+  transform: translateY(100%);
+  opacity: 0;
+  transition:
+    transform 0.4s var(--ease-spring),
+    opacity 0.15s;
+}
+
+.loaded {
+  transform: none;
+  opacity: 1;
+}
+
+.pocket:hover .inside,
+.pocket[aria-current] .inside {
+  transform: translateY(-5px) rotate(3deg);
+}
+
+.pocket:active .inside {
+  transform: translateY(-14px) rotate(-4deg);
+}
+
+.label {
+  display: grid;
+  height: 32px;
+  margin: -4px -10px;
+  place-items: center;
+  font-size: 14px;
+  font-weight: 740;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.pocket[aria-current] .label {
+  text-decoration: underline wavy var(--color-thread) 2px;
+  text-underline-offset: 4px;
+}
+
+@keyframes climb {
+  from {
+    transform: translateY(70%);
+  }
+}

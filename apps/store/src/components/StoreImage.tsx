@@ -10,6 +10,7 @@ export function StoreImage(props: {
   priority?: boolean;
   eager?: boolean;
   class?: string;
+  onLoad?: () => void;
 }) {
   const [fallbackMode, setFallbackMode] = createSignal(false);
 
@@ -56,6 +57,7 @@ export function StoreImage(props: {
           loading={attrs().loading}
           fetchpriority={attrs().fetchpriority}
           decoding={attrs().decoding}
+          onLoad={() => props.onLoad?.()}
           onError={() => {
             setFallbackMode(true);
           }}
