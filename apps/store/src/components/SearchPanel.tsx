@@ -12,7 +12,7 @@ import { SHORTEST_SEARCH } from "../lib/search-words";
 import type { SearchResults } from "../lib/search-results";
 import { FACEBOOK_PAGE_URL } from "../lib/seo";
 import { Button, ButtonLink, TextButton, TextLink } from "../ui/Button";
-import { ChipLink } from "../ui/Form";
+import { Chip, ChipLink } from "../ui/Form";
 import { PhotoPatch } from "../ui/Photo";
 import { Pocket } from "../ui/Pocket";
 import { Heading } from "../ui/Text";
@@ -41,14 +41,17 @@ const POCKETS = SHOP_LINKS.flatMap((link) => {
 
 const answers = new Map<string, SearchResults>();
 
-const lookUp = async (query: string) => {
-  const known = answers.get(query);
+const answerKey = (query: string, strength: string | null) => `${query}|${strength}`;
+
+const lookUp = async (query: string, strength: string | null) => {
+  const key = answerKey(query, strength);
+  const known = answers.get(key);
 
   return (
     known ??
-    (await searchResults(query).then(
+    (await searchResults(query, strength).then(
       (found) => {
-        answers.set(query, found);
+        answers.set(key, found);
 
         return found;
       },
@@ -75,9 +78,26 @@ const sew = (input: HTMLInputElement, thread: HTMLElement) => {
   thread.toggleAttribute("data-sewn", written > 0 && written <= room);
 };
 
+const CHIP_ARROWS = new Map([
+  ["ArrowRight", "nextElementSibling"],
+  ["ArrowLeft", "previousElementSibling"],
+] as const);
+
+const focusChip = (event: KeyboardEvent) => {
+  const chip = document.activeElement?.closest("[role=radio]");
+  const beside = chip && CHIP_ARROWS.get(event.key as "ArrowLeft" | "ArrowRight");
+  const next = beside ? chip[beside] : undefined;
+
+  return next instanceof HTMLElement ? (event.preventDefault(), next.focus()) : undefined;
+};
+
 const focusRow = (input: HTMLInputElement, scroller: HTMLElement, step: number) => {
   const stops = [input, ...scroller.querySelectorAll<HTMLElement>(ROW)];
-  const at = stops.findIndex((stop) => stop === document.activeElement);
+
+  const at = Math.max(
+    0,
+    stops.findIndex((stop) => stop === document.activeElement),
+  );
 
   stops[Math.min(stops.length - 1, Math.max(0, at + step))]?.focus();
 };
@@ -173,7 +193,7 @@ export function SearchPanel(props: { input: HTMLInputElement }) {
   const place = readSearchPlace();
   const [answer, setAnswer] = createSignal<{ query: string; found: SearchResults | undefined }>();
   const written = untrack(() => props.input.value.trim());
-  let asked = { query: written, turn: 0 };
+  let asked = { query: written, strength: place?.strength ?? null, turn: 0 };
   let shownTurn = -1;
   let top = place?.top ?? 0;
   let scroller!: HTMLDivElement;
@@ -181,9 +201,9 @@ export function SearchPanel(props: { input: HTMLInputElement }) {
   let pause: ReturnType<typeof setTimeout> | undefined;
   let settling: ReturnType<typeof setTimeout> | undefined;
 
-  const load = async ({ query, turn }: typeof asked) => {
+  const load = async ({ query, strength, turn }: typeof asked) => {
     const long = query.length >= SHORTEST_SEARCH;
-    const found = long ? await lookUp(query) : undefined;
+    const found = long ? await lookUp(query, strength) : undefined;
     const isLatest = turn === asked.turn;
     const isNews = turn > shownTurn && (found?.total ?? 0) > 0;
 
@@ -195,12 +215,15 @@ export function SearchPanel(props: { input: HTMLInputElement }) {
     const _rested = isLatest ? thread.removeAttribute("data-busy") : undefined;
   };
 
-  const ask = (query: string) => {
+  const ask = (query: string, strength: string | null = null) => {
     clearTimeout(pause);
     clearTimeout(settling);
-    asked = { query, turn: asked.turn + 1 };
-    thread.toggleAttribute("data-busy", query.length >= SHORTEST_SEARCH && !answers.has(query));
-    saveSearchPlace({ query, top: 0 });
+    asked = { query, strength, turn: asked.turn + 1 };
+    thread.toggleAttribute(
+      "data-busy",
+      query.length >= SHORTEST_SEARCH && !answers.has(answerKey(query, strength)),
+    );
+    saveSearchPlace({ query, strength, top: 0 });
     void load(asked);
   };
 
@@ -209,7 +232,7 @@ export function SearchPanel(props: { input: HTMLInputElement }) {
     reportSearch(query);
   };
 
-  const retry = () => ask(asked.query);
+  const retry = () => ask(asked.query, asked.strength);
 
   createEffect(
     () => answer(),
@@ -226,6 +249,7 @@ export function SearchPanel(props: { input: HTMLInputElement }) {
     settle(query);
     saveSearchPlace({
       query,
+      strength: query === asked.query ? asked.strength : null,
       top: scroller.scrollTop,
     });
   };
@@ -242,6 +266,8 @@ export function SearchPanel(props: { input: HTMLInputElement }) {
 
     const onKey = (event: KeyboardEvent) => {
       const step = ARROWS.get(event.key) ?? 0;
+
+      focusChip(event);
 
       const _moved =
         step === 0 ? undefined : (event.preventDefault(), focusRow(input, scroller, step));
@@ -338,7 +364,28 @@ export function SearchPanel(props: { input: HTMLInputElement }) {
                         </ChipLink>
                       )}
                     </For>
+                    <div class="contents" role="radiogroup" aria-label="Тун">
+                      <For each={found().strengths}>
+                        {(strength) => (
+                          <Chip
+                            checked={found().strength === strength}
+                            onSelect={() =>
+                              ask(query(), found().strength === strength ? "" : strength)
+                            }
+                          >
+                            {strength}
+                          </Chip>
+                        )}
+                      </For>
+                    </div>
                   </div>
+                  <Show when={found().missing}>
+                    {(strength) => (
+                      <p class="pb-2 text-md font-bold" role="status">
+                        {strength()} тунтай нь манайд алга. Бусад тун:
+                      </p>
+                    )}
+                  </Show>
                   <For each={found().rows} keyed={(row) => row.seed.id}>
                     {(row) => <Row row={row()} />}
                   </For>

@@ -182,7 +182,7 @@ export async function catalogResultsFrame(input: CatalogResultsFrameInput) {
     <CatalogResults
       query={trimmed}
       products={filteredProducts}
-      elsewhere={baseProducts.length > 0}
+      found={baseProducts}
       clearSearch={<props.clearSearch />}
     />
   );

@@ -7,13 +7,13 @@ import * as Schema from "effect/Schema";
 
 import { runServerEffect } from "../api/server-rpc";
 
-export async function searchResults(query: string) {
+export async function searchResults(query: string, strength: string | null) {
   const [products, { toSearchResults }] = await Promise.all([
     runServerEffect(ApiClient.use((api) => api.searchStoreProducts({ query }))),
     import("../lib/search-results"),
   ]);
 
-  return toSearchResults(query, products);
+  return toSearchResults(query, strength, products);
 }
 
 export async function logSearch(search: typeof LogStoreSearch.Encoded) {

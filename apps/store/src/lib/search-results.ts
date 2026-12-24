@@ -20,6 +20,11 @@ const strengthOf = (product: StoreProductCard) => {
   return amount && unit ? `${amount} ${unit}` : undefined;
 };
 
+const amountOf = (strength: string) => Number(strength.replaceAll(/[^\d.]/gu, ""));
+
+const ingredientOf = (product: StoreProductCard) =>
+  product.line.toLowerCase().split(/\s+/u).slice(0, 2).join(" ");
+
 const shortName = (product: StoreProductCard) =>
   product.nameMn.split(/,?\s\d[\d,.]*\s?(?:IU|мг|мкг|мл|г|ш|зөөлөн|капсул|шахмал)/u)[0] ??
   product.nameMn;
@@ -43,6 +48,21 @@ const toRow = (product: StoreProductCard) => {
     soldOut: stock === "out",
     note: stock === "in" ? perDay && `өдөрт ${money(perDay)}` : stockLabel(product.stock),
   };
+};
+
+const strengthsOf = (products: ReadonlyArray<StoreProductCard>) => {
+  const [first] = products;
+  const alike = first ? products.filter((p) => ingredientOf(p) === ingredientOf(first)) : [];
+
+  const strengths = [...new Set(alike.flatMap((product) => strengthOf(product) ?? []))].toSorted(
+    (a, b) => amountOf(a) - amountOf(b),
+  );
+
+  const units = new Set(strengths.map((strength) => strength.split(" ")[1]));
+
+  return alike.length * 2 >= products.length && strengths.length > 1 && units.size === 1
+    ? { alike, strengths }
+    : { alike, strengths: [] };
 };
 
 const GOAL_LINKS = GOALS.map((goal) => ({ href: `/c/${goal.slug}`, label: goal.name }));
@@ -85,10 +105,70 @@ const tellApart = (row: SearchRow, _index: number, rows: ReadonlyArray<SearchRow
     : row;
 };
 
-export const toSearchResults = (query: string, products: ReadonlyArray<StoreProductCard>) => ({
-  total: products.length,
-  rows: products.slice(0, ROWS).map(toRow).map(tellApart),
-  shelves: shelvesOf(query, products),
-});
+const UNITS = new Map([
+  ["iu", "IU"],
+  ["mg", "mg"],
+  ["мг", "mg"],
+  ["mcg", "mcg"],
+  ["мкг", "mcg"],
+]);
+
+type Dose = { readonly amount: string; readonly unit: string | undefined };
+
+const typedDoses = (query: string): ReadonlyArray<Dose> =>
+  [
+    ...query
+      .replaceAll(/(?<!\p{L})(d3|д3|k2|к2|b12|б12|в12)(?=\d{3})/giu, "$1 ")
+      .replaceAll(/(?<=(?<!\p{L}\d*)\d)[ ,](?=\d{3}(?!\d))/gu, "")
+      .matchAll(/(?<![\p{L}\d])(\d{2,})\s?(iu|mg|мг|mcg|мкг)?(?![\p{L}\d])/giu),
+  ].map(([, amount = "", unit = ""]) => ({ amount, unit: UNITS.get(unit.toLowerCase()) }));
+
+const isSold = (dose: Dose, names: ReadonlyArray<string>) =>
+  names.some((name) =>
+    dose.unit
+      ? new RegExp(`(?<!\\d)${dose.amount} ?${dose.unit}\\b`, "u").test(name)
+      : name.includes(dose.amount),
+  );
+
+export const missingStrength = (query: string, products: ReadonlyArray<StoreProductCard>) => {
+  const { alike } = strengthsOf(products);
+  const names = products.map((product) => product.name.replaceAll(",", ""));
+  const units = new Set(alike.flatMap((product) => strengthOf(product)?.split(" ")[1] ?? []));
+  const [unit] = units;
+
+  const dose = typedDoses(query).find((typed) => typed.amount.length > 2 && !isSold(typed, names));
+
+  return dose && units.size === 1 && alike.length * 2 >= products.length
+    ? `${Number(dose.amount).toLocaleString("en-US")} ${dose.unit ?? unit}`
+    : undefined;
+};
+
+export const toSearchResults = (
+  query: string,
+  picked: string | null,
+  products: ReadonlyArray<StoreProductCard>,
+) => {
+  const { alike, strengths } = strengthsOf(products);
+
+  const isTyped = (entry: string) =>
+    typedDoses(query).some(
+      (dose) =>
+        dose.amount === String(amountOf(entry)) && entry.endsWith(` ${dose.unit ?? ""}`.trimEnd()),
+    );
+
+  const strength =
+    strengths.find((entry) => (picked === null ? isTyped(entry) : entry === picked)) ?? "";
+
+  const shown = strength ? alike.filter((product) => strengthOf(product) === strength) : products;
+
+  return {
+    total: products.length,
+    missing: missingStrength(query, products),
+    rows: shown.slice(0, ROWS).map(toRow).map(tellApart),
+    shelves: shelvesOf(query, products),
+    strengths,
+    strength,
+  };
+};
 
 export type SearchResults = ReturnType<typeof toSearchResults>;
