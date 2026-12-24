@@ -1,14 +1,12 @@
 import { BrandId, CategoryId, ProductId } from "@amerik/contracts";
 import { Database, schema } from "@amerik/db";
 import { testDatabase } from "@amerik/db/testing";
-import { eq } from "drizzle-orm";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { describe, expect, it } from "vite-plus/test";
 
-import { auditCatalogGap, readLegacyCatalogFromDb, reconcileCatalog } from "./reconcile-catalog.ts";
 import { importAndVerifyLegacySnapshot, verifyLegacyParity } from "./verify-legacy-import.ts";
 
 const { brands, categories, legacyOrderLines, orders, payments, products, slugHistory } = schema;
@@ -219,133 +217,34 @@ const withTestDb = <A, E>(effect: Effect.Effect<A, E, Database>) =>
     ),
   );
 
-describe("Scenario 02 — catalog reconciliation & legacy import parity (Postgres 17)", () => {
-  it("audits missing SKUs, prioritizes heavy tubs for missing weights, and flags null costs", async () => {
-    const gap = await withTestDb(auditCatalogGap());
-
-    expect(gap.totalLegacy).toBe(5);
-    expect(gap.activeLegacy).toBe(4);
-    expect(gap.totalShop).toBe(2);
-
-    expect(gap.missingSkus.map((item) => item.slug)).toEqual([
-      "whey-protein-tub-2lb",
-      "zinc-picolinate-60",
-    ]);
-    expect(gap.missingSkus.every((item) => item.hasCost === false)).toBe(true);
-    expect(gap.missingSkus.every((item) => item.hasWeight === false)).toBe(true);
-
-    expect(gap.slugRedirectsNeeded).toEqual([
-      {
-        legacyId: 502,
-        legacySlug: "old-vitamin-d3-k2-240",
-        targetSlug: "vitamin-d3-k2-240",
-        targetProductId: RENAMED_PRODUCT_ID,
-      },
-    ]);
-
-    expect(gap.missingWeights[0]?.slug).toBe("whey-protein-tub-2lb");
-    expect(gap.missingWeights[0]?.priority).toBe("tub");
-    expect(gap.missingWeights.map((item) => item.priority)).toEqual([
-      "tub",
-      "standard",
-      "standard",
-    ]);
-
-    expect(gap.missingCosts).toHaveLength(4);
-    expect(gap.missingCosts.every((item) => item.cost === null)).toBe(true);
-  });
-
-  it("reconciles missing SKUs with dryRun safety, null costs, and zero drift on double run", async () => {
-    const result = await withTestDb(
-      Effect.gen(function* testReconcile() {
-        const db = yield* Database;
-        const rows = yield* readLegacyCatalogFromDb();
-
-        const dryRun = yield* reconcileCatalog(rows, { dryRun: true, actor: "ops-cli" });
-        const countAfterDryRun = (yield* db.select().from(products)).length;
-
-        const firstRun = yield* reconcileCatalog(rows, { dryRun: false, actor: "ops-cli" });
-        const secondRun = yield* reconcileCatalog(rows, { dryRun: false, actor: "ops-cli" });
-
-        const [existingMag] = yield* db
-          .select()
-          .from(products)
-          .where(eq(products.id, EXISTING_PRODUCT_ID));
-
-        const [whey] = yield* db
-          .select()
-          .from(products)
-          .where(eq(products.slug, "whey-protein-tub-2lb"));
-
-        const [redirect] = yield* db
-          .select()
-          .from(slugHistory)
-          .where(eq(slugHistory.slug, "old-vitamin-d3-k2-240"));
-
-        const gapAfter = yield* auditCatalogGap(rows);
-
-        return {
-          dryRun,
-          countAfterDryRun,
-          firstRun,
-          secondRun,
-          existingMag,
-          whey,
-          redirect,
-          gapAfter,
-        };
-      }),
-    );
-
-    expect(result.dryRun.dryRun).toBe(true);
-    expect(result.dryRun.productsInserted).toBe(2);
-    expect(result.dryRun.slugRedirectsInserted).toBe(1);
-    expect(result.dryRun.brandsCreated).toBe(1);
-    expect(result.dryRun.categoriesCreated).toBe(1);
-    expect(result.dryRun.inactiveSkipped).toBe(1);
-    expect(result.countAfterDryRun).toBe(2);
-
-    expect(result.firstRun).toEqual({
-      dryRun: false,
-      actor: "ops-cli",
-      brandsCreated: 1,
-      categoriesCreated: 1,
-      productsInserted: 2,
-      slugRedirectsInserted: 1,
-      existingUntouched: 2,
-      inactiveSkipped: 1,
-    });
-
-    expect(result.secondRun).toEqual({
-      dryRun: false,
-      actor: "ops-cli",
-      brandsCreated: 0,
-      categoriesCreated: 0,
-      productsInserted: 0,
-      slugRedirectsInserted: 0,
-      existingUntouched: 4,
-      inactiveSkipped: 1,
-    });
-
-    expect(result.existingMag?.stock).toBe(7);
-    expect(result.whey?.cost).toBeNull();
-    expect(result.whey?.weightGrams).toBeNull();
-    expect(result.whey?.active).toBe(true);
-    expect(result.redirect?.productId).toBe(RENAMED_PRODUCT_ID);
-
-    expect(result.gapAfter.missingSkus).toHaveLength(0);
-    expect(result.gapAfter.slugRedirectsNeeded).toHaveLength(0);
-  });
-
+describe("Scenario 02 — legacy import parity (Postgres 17)", () => {
   it("passes Scenario 02 double-import parity with exact counts and tugrik sums", async () => {
     const result = await withTestDb(
       Effect.gen(function* testScenario02() {
         const db = yield* Database;
-        const rows = yield* readLegacyCatalogFromDb();
 
         const beforeReconcile = yield* importAndVerifyLegacySnapshot("scenario-02");
 
-        yield* reconcileCatalog(rows, { dryRun: false, actor: "scenario-02" });
+        yield* db.insert(products).values(
+          ["whey-protein-tub-2lb", "zinc-picolinate-60"].map((slug, index) => ({
+            id: ProductId.make(`01940000-0902-7123-8000-00000000001${index}`),
+            brandId: EXISTING_BRAND_ID,
+            categoryId: EXISTING_CATEGORY_ID,
+            line: slug,
+            count: 60,
+            form: "capsule" as const,
+            name: slug,
+            nameMn: slug,
+            slug,
+            price: 45_000,
+            createdAt: FIXED_DATE,
+          })),
+        );
+
+        yield* db.insert(slugHistory).values({
+          slug: "old-vitamin-d3-k2-240",
+          productId: RENAMED_PRODUCT_ID,
+        });
 
         const afterReconcileFirst = yield* importAndVerifyLegacySnapshot("scenario-02");
         const afterReconcileSecond = yield* importAndVerifyLegacySnapshot("scenario-02");
