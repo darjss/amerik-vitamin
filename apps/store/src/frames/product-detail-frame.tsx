@@ -14,6 +14,7 @@ import { For, Show } from "solid-js";
 import { fetchStoreCatalog, fetchStoreProduct } from "../api/store-read";
 import { SeoHead } from "../components/SeoHead";
 import { FRAME_CACHE_CONTROL, SITE_ORIGIN } from "../lib/seo";
+import { closestInStock } from "../lib/relatives";
 import { productShareImage } from "../lib/share-image";
 import { countText, formText, nameParts, productStockState, stockLabel } from "../lib/store-format";
 import { applyResponseStatus, StaticFooter, StaticProductCard } from "./frame-helpers";
@@ -84,8 +85,9 @@ const isMissing = Exit.match({
 });
 
 export async function productDetailFrame(slug: string) {
-  const [sections, exit, catalog] = await Promise.all([
+  const [sections, { SoldOutTop }, exit, catalog] = await Promise.all([
     import("./product-sections"),
+    import("./sold-out"),
     fetchStoreProduct(slug).catch((error) => Exit.die(error)),
     fetchStoreCatalog().catch((error) => {
       console.warn("Product page rendered without catalog siblings", { slug, error });
@@ -125,6 +127,10 @@ export async function productDetailFrame(slug: string) {
 
           const stockState = productStockState(product.stock);
           const title = nameParts(product);
+
+          const match =
+            stockState === "out" ? closestInStock(product, catalog?.products ?? []) : undefined;
+
           const siblings = siblingsOf(product, catalog?.products ?? []);
           const compared = new Set(siblings.rows.map((row) => row.id));
 
@@ -170,45 +176,59 @@ export async function productDetailFrame(slug: string) {
                   ]}
                 />
 
-                <div class="mt-2 grid gap-4 lg:grid-cols-[minmax(0,1fr)_460px] lg:gap-12">
-                  <props.gallery
-                    images={product.images}
-                    alt={`${product.brandName} ${product.name}`}
-                  />
+                <Show
+                  when={match}
+                  fallback={
+                    <div class="mt-2 grid gap-4 lg:grid-cols-[minmax(0,1fr)_460px] lg:gap-12">
+                      <props.gallery
+                        images={product.images}
+                        alt={`${product.brandName} ${product.name}`}
+                      />
 
-                  <div class="space-y-3">
-                    <div>
-                      <a
-                        href={`/b/${product.brandSlug}`}
-                        class="text-sm font-semibold text-ink-muted"
-                      >
-                        {product.brandName}
-                      </a>
-                      <Heading as="h1" class="mt-1">
-                        {title.name}
-                        <span class="block text-base font-medium leading-snug tracking-normal text-ink-muted">
-                          {[title.count, title.variant].filter(Boolean).join(", ")}
-                        </span>
-                      </Heading>
-                      <p
-                        class={[
-                          "mt-3 flex items-baseline justify-between gap-3",
-                          stockState === "out" ? "" : "max-md:hidden",
-                        ]}
-                      >
-                        <b class="text-3xl font-black leading-none tracking-tight tabular-nums">
-                          {money(product.price)}
-                        </b>
-                        <Show when={stockState === "out"}>
-                          <span class="font-semibold text-accent">{stockLabel(product.stock)}</span>
-                        </Show>
-                      </p>
+                      <div class="space-y-3">
+                        <div>
+                          <a
+                            href={`/b/${product.brandSlug}`}
+                            class="text-sm font-semibold text-ink-muted"
+                          >
+                            {product.brandName}
+                          </a>
+                          <Heading as="h1" class="mt-1">
+                            {title.name}
+                            <span class="block text-base font-medium leading-snug tracking-normal text-ink-muted">
+                              {[title.count, title.variant].filter(Boolean).join(", ")}
+                            </span>
+                          </Heading>
+                          <p
+                            class={[
+                              "mt-3 flex items-baseline justify-between gap-3",
+                              stockState === "out" ? "" : "max-md:hidden",
+                            ]}
+                          >
+                            <b class="text-3xl font-black leading-none tracking-tight tabular-nums">
+                              {money(product.price)}
+                            </b>
+                            <Show when={stockState === "out"}>
+                              <span class="font-semibold text-accent">
+                                {stockLabel(product.stock)}
+                              </span>
+                            </Show>
+                          </p>
+                        </div>
+                        <KeyFacts product={product} />
+                        <props.buyBox product={product} config={storeConfig} />
+                        <DeliveryBox config={storeConfig} />
+                      </div>
                     </div>
-                    <KeyFacts product={product} />
-                    <props.buyBox product={product} config={storeConfig} />
-                    <DeliveryBox config={storeConfig} />
-                  </div>
-                </div>
+                  }
+                >
+                  {(found) => (
+                    <SoldOutTop product={product} match={found()} config={storeConfig}>
+                      <props.buyBox product={product} config={storeConfig} />
+                      <DeliveryBox config={storeConfig} />
+                    </SoldOutTop>
+                  )}
+                </Show>
 
                 <SiblingTable
                   product={product}
