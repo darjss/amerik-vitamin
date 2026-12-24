@@ -63,7 +63,6 @@ She owns voice, hooks, the calendar, template look, and where money goes.
 
 ## Banned
 
-- Health claims: "cures," "treats," "prevents."
+- Disease claims: "cures," "treats," "prevents." Benefit wording follows [COMMERCE-RULES.md](COMMERCE-RULES.md#hard-lines).
 - "No.1," "best," and anything we can't prove.
-- "Official" or "authorized" before the authorization exists.
 - Competitor brands in our creatives.
