@@ -30,6 +30,9 @@ export type StoreFailure = {
   readonly action: FailureAction;
 };
 
+export const isLinkClosed = ({ tag }: StoreFailure) =>
+  tag === "PaymentLinkExpired" || tag === "PaymentLinkNotFound";
+
 const OFFLINE: StoreFailure = {
   tag: "Offline",
   text: "Холболт тасарлаа. Интернэтээ шалгаад дахин оролдоно уу.",

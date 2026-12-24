@@ -16,7 +16,7 @@ import { createQPayForLinkAction } from "../frames/store-actions";
 import type { PayMethod } from "../lib/checkout-form";
 import { rankQPayApps } from "../lib/mongolia";
 import type { StoreFailure } from "../lib/store-failure";
-import { replyOrOffline } from "../lib/store-failure";
+import { isLinkClosed, replyOrOffline } from "../lib/store-failure";
 import { Patch } from "../ui/Patch";
 import { Heading } from "../ui/Text";
 import { TransferByFacebook } from "./PayMethods";
@@ -94,7 +94,11 @@ export function PayUnpaid(props: {
     const result = await replyOrOffline(createQPayForLinkAction(code));
     yield;
 
-    const _handled = result.ok ? setQpayInvoice(result.invoice) : setQpayFailure(result.failure);
+    const _handled = result.ok
+      ? setQpayInvoice(result.invoice)
+      : isLinkClosed(result.failure)
+        ? props.onCheck()
+        : setQpayFailure(result.failure);
   });
 
   const settleHandoff = (
