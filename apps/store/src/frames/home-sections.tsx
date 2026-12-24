@@ -15,8 +15,7 @@ import { scrap } from "../ui/Form";
 import { PhotoPatch } from "../ui/Photo";
 import { Heading } from "../ui/Text";
 
-const SIDE_BOTTLE =
-  "h-[clamp(170px,46vw,230px)] w-auto max-w-none drop-shadow-cut md:h-[clamp(200px,17.5vw,300px)]";
+const SIDE_BOTTLE = "h-[min(46vw,clamp(230px,17.5vw,300px))] w-auto max-w-none drop-shadow-cut";
 
 const HERO_BOTTLES = [
   {
@@ -31,8 +30,7 @@ const HERO_BOTTLES = [
     art: "pouch",
     width: 353,
     height: 490,
-    class:
-      "h-[clamp(185px,50vw,250px)] w-auto max-w-none drop-shadow-cut md:h-[clamp(240px,21vw,360px)]",
+    class: "h-[min(50vw,clamp(250px,21vw,360px))] w-auto max-w-none drop-shadow-cut",
   },
   {
     slug: "micro-ingredients-omega-3-fish-oil-4-200-mg-1-200-mg-900-mg-240-softgels-lemon-flavor",
@@ -61,7 +59,7 @@ function HeroBottle(props: { bottle: (typeof HERO_BOTTLES)[number]; product: Sto
         />
       </span>
       <span class="absolute inset-x-0 -bottom-5 text-center">
-        <b class="weave stitched inline-block -rotate-2 rounded-cloth bg-surface px-3 py-2 text-md leading-none font-black tracking-tight shadow-lift outline-accent/30 transition-transform duration-300 ease-spring group-hover:rotate-6 group-odd:rotate-3">
+        <b class="weave stitched inline-block -rotate-2 rounded-cloth bg-surface px-3 py-2 text-md leading-none font-black tracking-tight shadow-lift outline-accent/30 transition-transform duration-300 ease-spring group-hover:rotate-12 group-odd:rotate-3">
           {productStockState(props.product.stock) === "out"
             ? "Дууссан"
             : money(props.product.price)}
@@ -112,7 +110,10 @@ export const homeShelf = (products: ReadonlyArray<StoreProductCard>) => {
   return [...new Set([...byDayPrice(popular), ...cheapestOfOtherKinds, ...inStock])].slice(0, 8);
 };
 
-export function HomeHero(props: { products: ReadonlyArray<StoreProductCard> }) {
+export function HomeHero(props: {
+  products: ReadonlyArray<StoreProductCard>;
+  children: JSX.Element;
+}) {
   return (
     <section
       class="relative h-[clamp(480px,128vw,600px)] overflow-clip bg-sky md:h-[clamp(520px,42vw,720px)]"
@@ -126,7 +127,7 @@ export function HomeHero(props: { products: ReadonlyArray<StoreProductCard> }) {
         class="absolute inset-0 size-full object-cover object-bottom"
         priority
       />
-      <h1 class="absolute inset-x-0 top-4.5 z-3 md:top-8">
+      <h1 class="absolute inset-x-0 top-4.5 z-3 has-[~section]:opacity-0 md:top-8">
         <Art
           name="patch"
           width={520}
@@ -153,6 +154,7 @@ export function HomeHero(props: { products: ReadonlyArray<StoreProductCard> }) {
           )}
         </For>
       </div>
+      {props.children}
     </section>
   );
 }
