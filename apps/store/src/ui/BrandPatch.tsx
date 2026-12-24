@@ -18,7 +18,7 @@ export function BrandPatch(props: {
     <a
       href={props.href}
       class={[
-        "weave stitched flex min-h-15 flex-col items-center justify-center rounded-cloth px-2.5 py-2 text-center shadow-lift outline-current/45 transition-transform duration-200 ease-spring odd:-rotate-1 even:rotate-1 hover:scale-103 active:scale-97 aria-[current=page]:underline",
+        "weave stitched flex min-h-15 flex-col items-center justify-center rounded-cloth px-2.5 py-2 text-center shadow-lift outline-current/45 transition-transform duration-200 ease-spring odd:-rotate-1 even:rotate-1 hover:scale-103 focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-ink focus-visible:outline-solid active:scale-97 aria-[current=page]:underline",
         props.plain ? "bg-surface text-ink" : CLOTH[props.index % CLOTH.length],
       ]}
       aria-current={props.current ? "page" : undefined}
