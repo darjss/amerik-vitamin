@@ -2,6 +2,7 @@ import { readString, toEntryMap, type JsonValue } from "./device-store";
 
 export type SearchPlace = {
   readonly query: string;
+  readonly strength: string | null;
   readonly top: number;
 };
 
@@ -12,6 +13,7 @@ export const readSearchPlace = (): SearchPlace | undefined => {
   return place
     ? {
         query: readString(place, "query") ?? "",
+        strength: readString(place, "strength") ?? null,
         top: Number(place.get("top") ?? 0),
       }
     : undefined;
