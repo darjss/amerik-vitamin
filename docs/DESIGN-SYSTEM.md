@@ -22,6 +22,7 @@ The default Tailwind colour, type, radius, shadow and breakpoint scales are clea
 - `Form.tsx`: `Field` wraps `Input`, `TextArea` and `Select` with a label, hint and error. `Chip`, `ChipLink`, `Choice` and `ChoiceLink` are for picking.
 - `Dialog.tsx`: a native `<dialog>` from the `left`, `right` or `middle`.
 - `Photo.tsx`: `PhotoPatch` frames a product photo.
+- `Pocket.tsx`: a cloth pocket link with artwork or a product photo standing in it.
 - `Bag.tsx`: `BagMouth` is the open bag with product photos standing in it, and `BagFront` is its cloth front at any size. `TiedBag.tsx` packs and ties it once. Their CSS modules load with the component, so the bag costs the first page nothing.
 - `Loader.tsx`: `ShelfLoader`, `ProductLoader` and `SewingLoader`. A loader has the size of what it replaces and shows something being sewn, never grey bars.
 
