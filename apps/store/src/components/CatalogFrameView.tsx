@@ -11,7 +11,8 @@ import { CartBar } from "./CartBar";
 import { Header } from "./Header";
 import { Button } from "../ui/Button";
 import { ShelfLoader } from "../ui/Loader";
-import { Problem } from "./Problem";
+import { recover } from "./Crash";
+import { LazyPart, LoadProblem } from "./Problem";
 import { SEARCH_INPUT, SearchBox } from "./SearchForm";
 
 const DeferredCartDrawer = lazy(() =>
@@ -31,9 +32,14 @@ export function LazyCartDrawer(props: { config?: StoreConfigView }) {
 
   return (
     <Show when={opened()}>
-      <Loading fallback={null}>
+      <LazyPart
+        onClose={() => {
+          cart.closeCart();
+          setOpened(false);
+        }}
+      >
         <DeferredCartDrawer config={props.config} />
-      </Loading>
+      </LazyPart>
     </Show>
   );
 }
@@ -77,17 +83,15 @@ function SearchResultsFrame(props: {
   );
 
   return (
-    <Errored fallback={() => <Problem message="Хайлт ачаалж чадсангүй." />}>
-      <Loading fallback={<ShelfLoader />}>
-        <Results
-          clearSearch={() => (
-            <Button tone="ink" class="mt-4" onClick={() => props.onClear()}>
-              Хайлт цэвэрлэх
-            </Button>
-          )}
-        />
-      </Loading>
-    </Errored>
+    <Loading fallback={<ShelfLoader />}>
+      <Results
+        clearSearch={() => (
+          <Button tone="ink" class="mt-4" onClick={() => props.onClear()}>
+            Хайлт цэвэрлэх
+          </Button>
+        )}
+      />
+    </Loading>
   );
 }
 
@@ -97,6 +101,7 @@ export function CatalogFrameView(props: { activeCategorySlug?: string; activeBra
   const location = useLocation();
   const navigate = useNavigate();
   const [query, setQuery] = createSignal(() => String(location.query.q ?? ""));
+  const [searchAttempt, setSearchAttempt] = createSignal(1);
 
   const Frame = dynamic(() =>
     readCatalogFrame({
@@ -116,7 +121,7 @@ export function CatalogFrameView(props: { activeCategorySlug?: string; activeBra
         jumpSun(event);
       }}
     >
-      <Errored fallback={() => <Problem />}>
+      <Errored fallback={(_error, retry) => <LoadProblem retry={() => recover(retry)} />}>
         <Frame
           header={() => <Header />}
           help={() => (
@@ -146,18 +151,31 @@ export function CatalogFrameView(props: { activeCategorySlug?: string; activeBra
           results={() => (
             <Show when={activeQuery()}>
               {(searchQuery) => (
-                <SearchResultsFrame
-                  activeCategorySlug={props.activeCategorySlug}
-                  activeBrandSlug={props.activeBrandSlug}
-                  searchQuery={searchQuery()}
-                  onClear={() => {
-                    setQuery("");
+                <Show when={searchAttempt()} keyed>
+                  {(attempt) => (
+                    <Errored
+                      fallback={() => (
+                        <LoadProblem
+                          message="Хайлт ачаалсангүй"
+                          retry={() => setSearchAttempt(attempt + 1)}
+                        />
+                      )}
+                    >
+                      <SearchResultsFrame
+                        activeCategorySlug={props.activeCategorySlug}
+                        activeBrandSlug={props.activeBrandSlug}
+                        searchQuery={searchQuery()}
+                        onClear={() => {
+                          setQuery("");
 
-                    return location.query.q
-                      ? navigate(location.pathname, { scroll: false })
-                      : undefined;
-                  }}
-                />
+                          return location.query.q
+                            ? navigate(location.pathname, { scroll: false })
+                            : undefined;
+                        }}
+                      />
+                    </Errored>
+                  )}
+                </Show>
               )}
             </Show>
           )}

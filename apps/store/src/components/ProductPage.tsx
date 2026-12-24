@@ -17,7 +17,8 @@ import { digits, imageUrl, money } from "@amerik/sdk/format";
 import { trackViewContent } from "./Analytics";
 import { LazyCartDrawer, useQuickAdd } from "./CatalogFrameView";
 import { Header } from "./Header";
-import { Problem } from "./Problem";
+import { recover } from "./Crash";
+import { LoadProblem, Problem } from "./Problem";
 import { StoreImage } from "./StoreImage";
 import { forgetFrames, readProductFrame } from "../frames/reads";
 import { subscribeWaitlistAction } from "../frames/store-actions";
@@ -262,7 +263,7 @@ export function ProductPage() {
 
   return (
     <div onClick={quickAdd}>
-      <Errored fallback={() => <Problem />}>
+      <Errored fallback={(_error, retry) => <LoadProblem retry={() => recover(retry)} />}>
         <Frame
           header={() => <Header />}
           gallery={(slotProps) => <ProductGallery images={slotProps.images} alt={slotProps.alt} />}
@@ -275,7 +276,7 @@ export function ProductPage() {
           failed={() => {
             forgetFrames();
 
-            return <Problem />;
+            return <LoadProblem retry={() => recover(() => undefined)} />;
           }}
         />
       </Errored>
