@@ -40,6 +40,7 @@ import {
 import { sha256Hex, verifyHmacSha256 } from "../http/crypto";
 import {
   deductOrderStockOnce,
+  dispatchedText,
   ensureMutable,
   lockOrder,
   owed,
@@ -419,7 +420,7 @@ const shipDispatch = Effect.fn("tu.shipDispatch")(function* shipDispatch(
 
   yield* deductOrderStockOnce(order, actor);
   yield* setStatus(orderId, "shipped", actor);
-  yield* notify("order_dispatched", `TU Delivery-д өглөө #${orderNumber} (${zone})`, {
+  yield* notify("order_dispatched", dispatchedText(orderNumber), {
     idempotencyKey: `order_dispatched:${orderId}:${fingerprint}`,
     payload: {
       orderId,
