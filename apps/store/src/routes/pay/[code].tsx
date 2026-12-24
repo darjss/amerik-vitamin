@@ -12,10 +12,10 @@ import {
   Show,
 } from "solid-js";
 
-import { Art } from "../../components/Art";
 import { LazyCartDrawer } from "../../components/CatalogFrameView";
 import { Footer } from "../../components/Footer";
 import { Header } from "../../components/Header";
+import { PaidOrder } from "../../components/PaidOrder";
 import { PayMethods } from "../../components/PayMethods";
 import { type HandoffState, PayQPaySection } from "../../components/PayQPaySection";
 import { PayTransferSection } from "../../components/PayTransferSection";
@@ -23,7 +23,6 @@ import { Problem } from "../../components/Problem";
 import { SeoHead } from "../../components/SeoHead";
 import { money } from "@amerik/sdk/format";
 
-import { formatCutoffTime } from "../../lib/store-format";
 import {
   createQPayForLinkAction,
   loadPayPageAction,
@@ -228,66 +227,11 @@ function PayView(props: {
         <Show
           when={!settled()}
           fallback={
-            <section class="space-y-4">
-              <Patch>
-                <Art
-                  name="cheer"
-                  width={240}
-                  height={228}
-                  class="mx-auto mb-4 w-36 animate-nod"
-                  eager
-                />
-                <div class="text-center">
-                  <div class="min-w-0">
-                    <Heading as="h1">Төлбөр баталгаажлаа</Heading>
-                    <p class="mt-1 text-base text-ink-muted tabular-nums">
-                      Захиалга #{order().number} ·{" "}
-                      {money(order().paid > 0 ? order().paid : order().total)}
-                    </p>
-                  </div>
-                </div>
-
-                <p class="mt-4 text-center text-md">
-                  {order().fulfillment === "pickup"
-                    ? "Таны захиалга савлагаанд орлоо. Ирж авах хаяг, цагийг бид утсаар эсвэл Facebook хуудсаар тохирно."
-                    : props.beforeCutoff
-                      ? `Таны захиалга савлагаанд орлоо. ${formatCutoffTime(config())} хүртэл баталгаажсан тул өнөөдөр хүргэлтэнд гарна.`
-                      : `Таны захиалга савлагаанд орлоо. Маргааш хүргэлтэнд гарна.`}
-                </p>
-
-                <ButtonLink href={trackingHref()} class="mt-5 w-full">
-                  Захиалгаа хянах
-                </ButtonLink>
-              </Patch>
-
-              <Patch>
-                <Heading size="section">Захиалгын бүтээгдэхүүн</Heading>
-                <ul class="mt-2 divide-y-2 divide-dashed divide-line text-base">
-                  <For each={order().lines} keyed={(line) => line.productId}>
-                    {(line) => (
-                      <li class="flex items-center justify-between gap-3 py-2">
-                        <span class="min-w-0 flex-1 text-ink">
-                          {line().quantity}× {line().nameMn}
-                        </span>
-                        <span class="shrink-0 font-semibold tabular-nums text-ink">
-                          {money(line().unitPrice * line().quantity)}
-                        </span>
-                      </li>
-                    )}
-                  </For>
-                </ul>
-                <div class="mt-2 space-y-1 border-t border-line pt-2 text-base tabular-nums">
-                  <div class="flex justify-between text-ink-muted">
-                    <span>{order().fulfillment === "pickup" ? "Ирж авах" : "Хүргэлт"}</span>
-                    <span>{money(order().deliveryFee)}</span>
-                  </div>
-                  <div class="flex justify-between font-bold text-ink">
-                    <span>Нийт төлсөн</span>
-                    <span>{money(order().paid > 0 ? order().paid : order().total)}</span>
-                  </div>
-                </div>
-              </Patch>
-            </section>
+            <PaidOrder
+              link={data()}
+              beforeCutoff={props.beforeCutoff}
+              trackingHref={trackingHref()}
+            />
           }
         >
           <Show

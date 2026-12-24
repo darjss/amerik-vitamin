@@ -16,7 +16,7 @@
 @utility bag-front {
   position: relative;
   z-index: 2;
-  border: var(--rim, 27px) solid #0000;
+  border: var(--rim, 25px) solid #0000;
   border-image: url("/sewn/bag-front.avif") 34 round;
   background:
     url("/sewn/linen.avif") 0 0/140px padding-box,
@@ -53,8 +53,111 @@
       translate: -20% -2%;
     }
   }
-  &.leaving > span {
+  & > b {
+    animation: plop 0.55s var(--ease-spring) var(--late, 0ms) backwards;
+  }
+  &.leaving > * {
     animation: leave 0.45s ease-in forwards;
+  }
+}
+
+@utility tying {
+  & .packing {
+    opacity: 0;
+    transform-origin: 50% 100%;
+    animation: pack 1.9s ease-in both;
+  }
+  & .tied {
+    animation: thump 0.45s var(--ease-spring) 1.9s backwards;
+  }
+  & .cheer {
+    animation-delay: 2.2s;
+  }
+  & .cinch path {
+    stroke: var(--color-thread);
+    stroke-width: 4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 1;
+    opacity: 0;
+    animation: cinch 0.65s ease-in-out 1.25s;
+  }
+  &.still * {
+    animation: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    & * {
+      animation: none !important;
+    }
+  }
+}
+
+@utility satin {
+  overflow: visible;
+  stroke-linejoin: round;
+  & path {
+    stroke: var(--color-line-strong);
+    stroke-width: 3;
+    stroke-dasharray: 8 7;
+  }
+  & path:nth-child(2) {
+    stroke: var(--color-accent);
+    stroke-width: 36;
+    stroke-dasharray: none;
+  }
+  & path:nth-child(3) {
+    stroke: var(--color-thread);
+    stroke-width: 32;
+    stroke-dasharray: none;
+  }
+  & path:nth-child(4) {
+    stroke: var(--color-orange);
+    stroke-width: 32;
+    stroke-dasharray: 1.4 3.2;
+  }
+}
+
+@utility satin-needle {
+  position: absolute;
+  top: 52%;
+  left: 46%;
+  width: 62%;
+  aspect-ratio: 220 / 64;
+  background: url("/sewn/needle.avif") 0 0/100% 100%;
+  filter: drop-shadow(0 3px 2px #5a2d0055);
+}
+
+@keyframes pack {
+  0%,
+  66% {
+    opacity: 1;
+    transform: none;
+  }
+  99% {
+    opacity: 1;
+    transform: scaleY(0.74);
+  }
+}
+
+@keyframes thump {
+  0% {
+    opacity: 0;
+    transform: scale(1.12, 0.8);
+  }
+  1% {
+    opacity: 1;
+  }
+}
+
+@keyframes cinch {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 1;
+  }
+  85%,
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
   }
 }
 

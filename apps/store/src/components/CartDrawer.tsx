@@ -122,14 +122,14 @@ export function CartDrawer(props: { config?: StoreConfigView }) {
                     class="absolute bottom-full left-1/2 -mb-3 -ml-23 w-46 origin-bottom animate-peek"
                   />
                   <Heading>Сагс хоосон байна</Heading>
-                  <p class="mt-1 mb-4 text-base text-ink-muted">Юу хийх вэ?</p>
+                  <p class="mt-1 mb-4 text-base text-ink-muted">Сонгосон бараа чинь энд орно.</p>
                   <ButtonLink href="/c/all" onClick={close}>
                     Бараа харах
                   </ButtonLink>
                 </div>
               }
             >
-              <div class="-mx-1.5 min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5">
+              <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5">
                 <ul>
                   <For each={cart.state.items} keyed={(item) => item.product.id}>
                     {(item) => {
@@ -186,7 +186,7 @@ export function CartDrawer(props: { config?: StoreConfigView }) {
                   )}
                 </Show>
               </div>
-              <div class="-mx-1.5 space-y-2.5 border-t-2 border-dashed border-accent/50 px-1.5 pt-2.5">
+              <div class="mx-1.5 space-y-2.5 border-t-2 border-dashed border-accent/50 pt-2.5">
                 <Show when={summary()}>{(totals) => <CartTotals tight totals={totals()} />}</Show>
                 <ButtonLink href="/checkout" onClick={close}>
                   Захиалах

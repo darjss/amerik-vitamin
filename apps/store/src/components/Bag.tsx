@@ -2,6 +2,7 @@ import type { ProductId } from "@amerik/contracts";
 import { For, Repeat, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 
+import type { CartProductSeed } from "../lib/cart";
 import { PhotoPatch } from "../ui/Photo";
 import { StoreImage } from "./StoreImage";
 
@@ -13,11 +14,7 @@ export type Bottle = {
 };
 
 export const toBottle = (item: {
-  readonly product: {
-    readonly id: ProductId;
-    readonly nameMn: string;
-    readonly image: string | null;
-  };
+  readonly product: CartProductSeed;
   readonly quantity: number;
 }): Bottle => ({
   id: item.product.id,
@@ -26,16 +23,7 @@ export const toBottle = (item: {
   quantity: item.quantity,
 });
 
-export function MiniBag(props: { bottles: ReadonlyArray<Bottle> }) {
-  return (
-    <span data-bag="" class="-mt-7 block w-17">
-      <BagMouth class="h-12" bottles={props.bottles} shown={3} late={420} />
-      <span class="bag-front block h-6 [--rim:7px]" />
-    </span>
-  );
-}
-
-const WIDTHS = [37, 31, 28, 25, 23, 22, 21] as const;
+const WIDTHS = [40, 35, 32, 30, 27, 25, 23] as const;
 
 const PHOTO_BREAKPOINTS = [180, 240, 360] as const;
 
@@ -52,7 +40,7 @@ const seat = (index: number, total: number) => {
   const deep = index < back;
   const inRow = deep ? back : total - back;
   const place = deep ? index : index - back;
-  const width = WIDTHS[Math.min(inRow, WIDTHS.length) - 1] ?? 21;
+  const width = WIDTHS[Math.min(inRow, WIDTHS.length) - 1] ?? 23;
   const gap = Math.min(width * 0.96, (SPREAD - width) / Math.max(1, inRow - 1));
 
   return {
@@ -146,7 +134,7 @@ export function BagMouth(props: {
                 keyed
               >
                 {(quantity) => (
-                  <b class="absolute -top-2.5 -right-1.5 min-w-7 animate-bump rounded-full bg-butter px-1.5 text-center text-sm leading-7 font-black tabular-nums shadow-lift">
+                  <b class="absolute -top-2.5 -left-1.5 min-w-7 rounded-full bg-butter px-1.5 text-center text-sm leading-7 font-black tabular-nums shadow-lift">
                     {quantity}
                   </b>
                 )}

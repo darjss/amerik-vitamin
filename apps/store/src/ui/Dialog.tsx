@@ -8,7 +8,7 @@ const FRAME = "text-ink overscroll-contain backdrop:bg-ink/60";
 
 const SIDES = {
   left: "fixed inset-y-0 right-auto left-0 m-0 h-dvh max-h-none w-[min(88vw,400px)] flex-col bg-canvas shadow-sheet open:flex open:animate-slide-left",
-  bag: "weave fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-[min(94vw,440px)] flex-col overflow-hidden bg-peach-soft shadow-sheet open:flex open:animate-slide-right",
+  bag: "weave fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-[min(94vw,440px)] flex-col overflow-clip bg-peach-soft shadow-sheet open:flex open:animate-slide-right",
   middle:
     "m-auto max-h-[90dvh] w-[min(94vw,500px)] rounded-cloth bg-canvas px-5 py-6 text-md shadow-sheet open:animate-drop-in",
 } as const;

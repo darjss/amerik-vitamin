@@ -1,6 +1,6 @@
 "use server";
 
-import type { StoreConfigView, StoreProductDetail } from "@amerik/contracts";
+import type { StoreCatalog, StoreConfigView, StoreProductDetail } from "@amerik/contracts";
 import { money } from "@amerik/sdk/format";
 import { getRequestEvent } from "@solidjs/web";
 import type { Slot } from "@solidjs/web/frames/server";
@@ -10,9 +10,9 @@ import { For, Show } from "solid-js";
 
 import { fetchStoreCatalog, fetchStoreProduct } from "../api/store-read";
 import { SeoHead } from "../components/SeoHead";
-import { FRAME_CACHE_CONTROL, REDIRECT_CACHE_CONTROL } from "../lib/seo";
+import { FRAME_CACHE_CONTROL } from "../lib/seo";
 import { formText, productStockState, stockLabel } from "../lib/store-format";
-import { StaticFooter, StaticProductCard } from "./frame-helpers";
+import { applyResponseStatus, StaticFooter, StaticProductCard } from "./frame-helpers";
 import { Crumbs } from "../ui/Crumbs";
 import { Heading } from "../ui/Text";
 
@@ -47,16 +47,23 @@ const buildProductJsonLd = (product: StoreProductDetail) =>
     },
   });
 
-const applyResponseStatus = (status: number, location?: string) => {
-  const event = getRequestEvent();
+const missingProduct = async (catalog: StoreCatalog | undefined) => {
+  applyResponseStatus(404);
+  const { NotFoundPage } = await import("./not-found");
 
-  const _applied = event
-    ? ((event.response.status = status),
-      location
-        ? (event.response.headers.set("Location", location),
-          event.response.headers.set("Cache-Control", REDIRECT_CACHE_CONTROL))
-        : undefined)
-    : undefined;
+  return (props: ProductDetailFrameSlots) => (
+    <Show when={catalog} fallback={<props.notFound />}>
+      {(found) => (
+        <NotFoundPage
+          title="Ийм бараа алга"
+          catalog={found()}
+          header={<props.header />}
+          save={(slug) => <props.save $key={slug} slug={slug} />}
+          cartDrawer={<props.cartDrawer config={found().storeConfig} />}
+        />
+      )}
+    </Show>
+  );
 };
 
 export async function productDetailFrame(slug: string) {
@@ -82,11 +89,7 @@ export async function productDetailFrame(slug: string) {
   } = sections;
 
   return Exit.isFailure(exit)
-    ? (() => {
-        applyResponseStatus(404);
-
-        return (props: ProductDetailFrameSlots) => <props.notFound />;
-      })()
+    ? await missingProduct(catalog)
     : Match.value(exit.value).pipe(
         Match.tag("Redirect", (r) => {
           applyResponseStatus(301, `/p/${r.targetSlug}`);

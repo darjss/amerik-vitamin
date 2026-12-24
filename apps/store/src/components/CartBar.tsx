@@ -1,10 +1,11 @@
 import type { StoreConfigView } from "@amerik/contracts";
 import { money } from "@amerik/sdk/format";
-import { Show } from "solid-js";
+import { lazy, Loading, Show } from "solid-js";
 
 import { useCart } from "../lib/cart";
 import { ButtonLink } from "../ui/Button";
-import { MiniBag, toBottle } from "./Bag";
+
+const MiniBag = lazy(() => import("./MiniBag").then((mod) => ({ default: mod.MiniBag })));
 
 export function CartBar(props: { config: StoreConfigView }) {
   const cart = useCart();
@@ -17,7 +18,11 @@ export function CartBar(props: { config: StoreConfigView }) {
           class="flex items-center gap-3 text-left text-xs leading-tight"
           onClick={() => cart.openCart()}
         >
-          <MiniBag bottles={cart.state.items.map(toBottle)} />
+          <span data-bag="" class="-mt-7 block h-18 w-17">
+            <Loading fallback={null}>
+              <MiniBag items={cart.state.items} />
+            </Loading>
+          </span>
           <span>
             {cart.count()} ш
             <b class="block text-lg font-black tracking-tight tabular-nums">

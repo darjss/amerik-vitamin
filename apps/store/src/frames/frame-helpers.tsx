@@ -1,17 +1,31 @@
 import type { StoreConfigView, StoreProductCard } from "@amerik/contracts";
 import { money, responsiveImageProps } from "@amerik/sdk/format";
 
+import { getRequestEvent } from "@solidjs/web";
 import type { JSX } from "@solidjs/web";
 
 import { Show } from "solid-js";
 
 import { toCartProductSeed } from "../lib/cart";
+import { REDIRECT_CACHE_CONTROL } from "../lib/seo";
 import { Footer } from "../components/Footer";
 import { Blossom } from "../ui/Blossom";
 import { ButtonLink } from "../ui/Button";
 import { scrap } from "../ui/Form";
 import { PhotoPatch } from "../ui/Photo";
 import { countText, productStockState, stockLabel, supply } from "../lib/store-format";
+
+export const applyResponseStatus = (status: number, location?: string) => {
+  const event = getRequestEvent();
+
+  const _applied = event
+    ? ((event.response.status = status),
+      location
+        ? (event.response.headers.set("Location", location),
+          event.response.headers.set("Cache-Control", REDIRECT_CACHE_CONTROL))
+        : undefined)
+    : undefined;
+};
 
 const CARD_IMAGE_BREAKPOINTS = [180, 240, 360, 480] as const;
 
