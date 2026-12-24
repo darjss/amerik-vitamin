@@ -18,7 +18,7 @@ export type CheckoutForm = {
   method: PayMethod;
 };
 
-export const emptyCheckoutForm = (config: StoreConfigView): CheckoutForm => ({
+export const emptyCheckoutForm = (): CheckoutForm => ({
   phone: "",
   name: "",
   fulfillment: "courier",
@@ -28,7 +28,7 @@ export const emptyCheckoutForm = (config: StoreConfigView): CheckoutForm => ({
   aimag: "",
   aimagNote: "",
   notes: "",
-  method: config.khanAccountFull === null ? "qpay" : "transfer",
+  method: "qpay",
 });
 
 export const checkoutErrors = (form: CheckoutForm) => {

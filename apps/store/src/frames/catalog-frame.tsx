@@ -413,10 +413,11 @@ const isShelf = (input: CatalogFrameInput, catalog: StoreCatalog) => {
   const slug = input.activeCategorySlug?.replace(/-budget$/u, "");
 
   return (
-    (!slug ||
+    (slug === undefined ||
       COLLECTION_NAMES.has(slug) ||
       catalog.categories.some((category) => category.slug === slug)) &&
-    (!input.activeBrandSlug || catalog.brands.some((brand) => brand.slug === input.activeBrandSlug))
+    (input.activeBrandSlug == null ||
+      catalog.brands.some((brand) => brand.slug === input.activeBrandSlug))
   );
 };
 

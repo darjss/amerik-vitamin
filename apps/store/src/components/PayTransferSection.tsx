@@ -11,6 +11,7 @@ export function PayTransferSection(props: {
   accountName: string | null;
   amount: number;
   reference: string;
+  lead: boolean;
 }) {
   const [copied, setCopied] = createSignal<string>();
   const [failed, setFailed] = createSignal(false);
@@ -95,7 +96,12 @@ export function PayTransferSection(props: {
           </div>
         )}
       </For>
-      <Button class="mt-5 w-full" data-copy="all" onClick={() => void copyAll()}>
+      <Button
+        tone={props.lead ? "cloth" : "butter"}
+        class="mt-5 w-full"
+        data-copy="all"
+        onClick={() => void copyAll()}
+      >
         {copied() === "all" ? "Бүгдийг хууллаа" : "Бүгдийг хуулах"}
       </Button>
       <p role="status" class="mt-3 text-base">

@@ -1,4 +1,4 @@
-import type { OrderId, ProductId } from "@amerik/contracts";
+import type { ProductId } from "@amerik/contracts";
 import { useLocation } from "@solidjs/router";
 import { isServer } from "@solidjs/web";
 import { createEffect } from "solid-js";
@@ -20,8 +20,6 @@ type PosthogEventProperties = {
   readonly quantity?: number;
   readonly value?: number;
   readonly num_items?: number;
-  readonly order_id?: OrderId;
-  readonly event_key?: string;
   readonly $current_url?: string;
   readonly $pathname?: string;
   readonly $referrer?: string;
@@ -80,11 +78,7 @@ type PixelParams = {
   readonly value: number;
 };
 
-type PixelOptions = {
-  readonly eventID: string;
-};
-
-type MetaPixelEvent = "AddToCart" | "InitiateCheckout" | "Purchase" | "ViewContent";
+type MetaPixelEvent = "AddToCart" | "InitiateCheckout" | "ViewContent";
 
 type QueuedPosthogEvent = {
   readonly event: string;
@@ -94,7 +88,6 @@ type QueuedPosthogEvent = {
 type QueuedPixelEvent = {
   readonly event: MetaPixelEvent;
   readonly params: PixelParams;
-  readonly options?: PixelOptions;
 };
 
 const PRIVATE_PATH_PREFIXES = [
@@ -169,25 +162,25 @@ const posthogAssetUrl = (host: string) =>
     ? "https://eu-assets.i.posthog.com/static/array.js"
     : "https://us-assets.i.posthog.com/static/array.js";
 
-const enqueuePixel = (event: MetaPixelEvent, params: PixelParams, options?: PixelOptions) => {
+const enqueuePixel = (event: MetaPixelEvent, params: PixelParams) => {
   const _trimmed = metaPixelQueue.length >= MAX_POSTHOG_QUEUE ? metaPixelQueue.shift() : undefined;
 
-  metaPixelQueue.push({ event, params, options });
+  metaPixelQueue.push({ event, params });
 };
 
 const flushPixelQueue = (fbq: FbqFn) => {
   metaPixelQueue.splice(0).forEach((entry) => {
-    fbq("track", entry.event, entry.params, entry.options);
+    fbq("track", entry.event, entry.params);
   });
 };
 
-const trackPixel = (event: MetaPixelEvent, params: PixelParams, options?: PixelOptions) => {
+const trackPixel = (event: MetaPixelEvent, params: PixelParams) => {
   const _tracked = isCurrentRoutePrivate()
     ? undefined
     : window.fbq
-      ? window.fbq("track", event, params, options)
+      ? window.fbq("track", event, params)
       : metaPixelCode()
-        ? enqueuePixel(event, params, options)
+        ? enqueuePixel(event, params)
         : undefined;
 };
 
@@ -283,36 +276,6 @@ export const trackInitiateCheckout = (payload: {
   });
 
   capturePosthog("initiate_checkout", {
-    num_items: numItems,
-    value: payload.value,
-  });
-};
-
-export const trackPurchase = (payload: {
-  readonly orderId: OrderId;
-  readonly items: ReadonlyArray<PixelContent>;
-  readonly value: number;
-  readonly dedupeKey?: string;
-}) => {
-  const numItems = payload.items.reduce((sum, item) => sum + item.quantity, 0);
-  const eventID = payload.dedupeKey ?? payload.orderId;
-
-  trackPixel(
-    "Purchase",
-    {
-      content_ids: payload.items.map((item) => item.id),
-      content_type: "product",
-      contents: payload.items,
-      currency: "MNT",
-      num_items: numItems,
-      value: payload.value,
-    },
-    { eventID },
-  );
-
-  capturePosthog("purchase", {
-    order_id: payload.orderId,
-    event_key: eventID,
     num_items: numItems,
     value: payload.value,
   });

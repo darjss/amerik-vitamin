@@ -81,14 +81,13 @@
   }
 }
 
-.name {
+.initial {
   position: absolute;
-  inset: 8px;
-  overflow: hidden;
-  font-size: 12px;
-  font-weight: 650;
-  line-height: 1.25;
-  overflow-wrap: anywhere;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 28px;
+  font-weight: 820;
 }
 
 .count {

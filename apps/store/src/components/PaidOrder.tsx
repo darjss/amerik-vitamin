@@ -13,12 +13,15 @@ type PaidLink = Pick<ResolvedPaymentLink, "order" | "storeConfig">;
 
 const TIED_KEY = "amerik.store.tied";
 
+const TIED_KEPT = 20;
+
 const tiedBefore = (order: string) => {
   try {
-    const seen = sessionStorage.getItem(TIED_KEY) === order;
-    sessionStorage.setItem(TIED_KEY, order);
+    const tied = sessionStorage.getItem(TIED_KEY)?.split(" ") ?? [];
+    const others = tied.filter((entry) => entry !== order);
+    sessionStorage.setItem(TIED_KEY, [...others, order].slice(-TIED_KEPT).join(" "));
 
-    return seen;
+    return tied.includes(order);
   } catch {
     return false;
   }
