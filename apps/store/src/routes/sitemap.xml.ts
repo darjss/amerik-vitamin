@@ -1,4 +1,5 @@
 import { fetchStoreCatalog } from "../api/store-read";
+import { ALL_BRANDS_HREF } from "../lib/navigation";
 import { PUBLIC_INFO_PATHS, SITE_ORIGIN } from "../lib/seo";
 
 const escapeXml = (value: string) =>
@@ -20,6 +21,7 @@ export const GET = async () => {
     ...catalog.categories.map((category) =>
       urlEntry(`/c/${encodeURIComponent(category.slug)}`, "0.8"),
     ),
+    urlEntry(ALL_BRANDS_HREF, "0.7"),
     ...catalog.brands.map((brand) => urlEntry(`/b/${encodeURIComponent(brand.slug)}`, "0.7")),
     ...catalog.products.map((product) => urlEntry(`/p/${encodeURIComponent(product.slug)}`, "0.9")),
     ...PUBLIC_INFO_PATHS.map((path) => urlEntry(path, "0.4")),
