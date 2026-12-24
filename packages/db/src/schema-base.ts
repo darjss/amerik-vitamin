@@ -263,6 +263,7 @@ export const orders = shop.table(
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
     legacyId: integer("legacy_id").unique(),
     legacyNumber: text("legacy_number").unique(),
+    placementKey: text("placement_key").unique(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
   },
   (table) => [

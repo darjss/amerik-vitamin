@@ -147,70 +147,68 @@ export function CatalogFrameView(props: { activeCategorySlug?: string; activeBra
       }}
     >
       <Errored fallback={(_error, retry) => <LoadProblem retry={() => recover(retry)} />}>
-        <Loading fallback={<ShelfLoader />}>
-          <Frame
-            header={() => <Header />}
-            save={(slot) => <SaveButton slug={slot.slug} />}
-            help={() => (
-              <Button class="w-full" onClick={() => cart.setHelpOpen(true)}>
-                Сонгоход тусална уу
-              </Button>
-            )}
-            search={() => (
-              <div class="max-w-xl md:hidden">
-                <SearchBox>
-                  <label for="store-search" class="sr-only">
-                    Бараа хайх
-                  </label>
-                  <input
-                    id="store-search"
-                    type="search"
-                    class={SEARCH_INPUT}
-                    value={query()}
-                    onInput={(event) => {
-                      setQuery(event.currentTarget.value);
-                    }}
-                    placeholder="Нэр, брэнд, хэмжээ"
-                  />
-                </SearchBox>
-              </div>
-            )}
-            results={() => (
-              <Show when={activeQuery()}>
-                {(searchQuery) => (
-                  <Show when={searchAttempt()} keyed>
-                    {(attempt) => (
-                      <Errored
-                        fallback={() => (
-                          <LoadProblem
-                            message="Хайлт ачаалсангүй"
-                            retry={() => setSearchAttempt(attempt + 1)}
-                          />
-                        )}
-                      >
-                        <SearchResultsFrame
-                          activeCategorySlug={props.activeCategorySlug}
-                          activeBrandSlug={props.activeBrandSlug}
-                          searchQuery={searchQuery()}
-                          onClear={() => {
-                            setQuery("");
-                            navigate(location.pathname, { scroll: false });
-                          }}
+        <Frame
+          header={() => <Header />}
+          save={(slot) => <SaveButton slug={slot.slug} />}
+          help={() => (
+            <Button class="w-full" onClick={() => cart.setHelpOpen(true)}>
+              Сонгоход тусална уу
+            </Button>
+          )}
+          search={() => (
+            <div class="max-w-xl md:hidden">
+              <SearchBox>
+                <label for="store-search" class="sr-only">
+                  Бараа хайх
+                </label>
+                <input
+                  id="store-search"
+                  type="search"
+                  class={SEARCH_INPUT}
+                  value={query()}
+                  onInput={(event) => {
+                    setQuery(event.currentTarget.value);
+                  }}
+                  placeholder="Нэр, брэнд, хэмжээ"
+                />
+              </SearchBox>
+            </div>
+          )}
+          results={() => (
+            <Show when={activeQuery()}>
+              {(searchQuery) => (
+                <Show when={searchAttempt()} keyed>
+                  {(attempt) => (
+                    <Errored
+                      fallback={() => (
+                        <LoadProblem
+                          message="Хайлт ачаалсангүй"
+                          retry={() => setSearchAttempt(attempt + 1)}
                         />
-                      </Errored>
-                    )}
-                  </Show>
-                )}
-              </Show>
-            )}
-            cartDrawer={(slotProps) => (
-              <>
-                <Show when={slotProps.config}>{(config) => <CartBar config={config()} />}</Show>
-                <LazyCartDrawer config={slotProps.config} />
-              </>
-            )}
-          />
-        </Loading>
+                      )}
+                    >
+                      <SearchResultsFrame
+                        activeCategorySlug={props.activeCategorySlug}
+                        activeBrandSlug={props.activeBrandSlug}
+                        searchQuery={searchQuery()}
+                        onClear={() => {
+                          setQuery("");
+                          navigate(location.pathname, { scroll: false });
+                        }}
+                      />
+                    </Errored>
+                  )}
+                </Show>
+              )}
+            </Show>
+          )}
+          cartDrawer={(slotProps) => (
+            <>
+              <Show when={slotProps.config}>{(config) => <CartBar config={config()} />}</Show>
+              <LazyCartDrawer config={slotProps.config} />
+            </>
+          )}
+        />
       </Errored>
     </div>
   );
