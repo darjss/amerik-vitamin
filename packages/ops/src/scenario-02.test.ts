@@ -223,7 +223,7 @@ describe("Scenario 02 — legacy import parity (Postgres 17)", () => {
       Effect.gen(function* testScenario02() {
         const db = yield* Database;
 
-        const beforeReconcile = yield* importAndVerifyLegacySnapshot("scenario-02");
+        const beforeReconcile = yield* importAndVerifyLegacySnapshot("scenario-02", "all");
 
         yield* db.insert(products).values(
           ["whey-protein-tub-2lb", "zinc-picolinate-60"].map((slug, index) => ({
@@ -246,8 +246,8 @@ describe("Scenario 02 — legacy import parity (Postgres 17)", () => {
           productId: RENAMED_PRODUCT_ID,
         });
 
-        const afterReconcileFirst = yield* importAndVerifyLegacySnapshot("scenario-02");
-        const afterReconcileSecond = yield* importAndVerifyLegacySnapshot("scenario-02");
+        const afterReconcileFirst = yield* importAndVerifyLegacySnapshot("scenario-02", "all");
+        const afterReconcileSecond = yield* importAndVerifyLegacySnapshot("scenario-02", "all");
         const standaloneParity = yield* verifyLegacyParity("all");
 
         const orderCount = (yield* db.select().from(orders)).length;
