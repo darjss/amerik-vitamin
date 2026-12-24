@@ -12,6 +12,7 @@ import {
   NO_SUCH_SHELF,
   POPULAR_SLUGS,
   RULED_SHELVES,
+  shelfKinds,
   SHELF_SORTS,
   sortShelf,
   TYPE_ROWS,
@@ -273,6 +274,9 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
         ...catalog.categories.map((category) => ({ slug: category.slug, label: category.name })),
       ];
 
+  const kinds = sort || pageCount > 1 ? [] : shelfKinds(slug ?? "", pageProducts);
+  const groups = kinds.length > 0 ? kinds : [{ name: "", line: "", products: pageProducts }];
+
   const matchedCategory = input.activeCategorySlug
     ? catalog.categories.find((cat) => cat.slug === slug)
     : undefined;
@@ -440,17 +444,27 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
                   </Patch>
                 }
               >
-                <div class="mt-6 grid grid-cols-2 gap-x-3.5 gap-y-6.5 md:grid-cols-4 md:gap-x-6 md:gap-y-8.5">
-                  <For each={pageProducts} keyed={(product) => product.id}>
-                    {(product, index) => (
-                      <StaticProductCard
-                        product={product()}
-                        priority={index() === 0}
-                        eager={index() < 4}
-                      />
-                    )}
-                  </For>
-                </div>
+                <For each={groups} keyed={false}>
+                  {(group, groupIndex) => (
+                    <section>
+                      <Show when={group().name}>
+                        <Heading class="mt-8">{group().name}</Heading>
+                        <p class="mt-1 text-ink-muted">{group().line}</p>
+                      </Show>
+                      <div class="mt-6 grid grid-cols-2 gap-x-3.5 gap-y-6.5 md:grid-cols-4 md:gap-x-6 md:gap-y-8.5">
+                        <For each={group().products} keyed={(product) => product.id}>
+                          {(product, index) => (
+                            <StaticProductCard
+                              product={product()}
+                              priority={groupIndex + index() === 0}
+                              eager={groupIndex === 0 && index() < 4}
+                            />
+                          )}
+                        </For>
+                      </div>
+                    </section>
+                  )}
+                </For>
               </Show>
               <Show when={pageCount > 1}>
                 <nav
