@@ -286,6 +286,8 @@ const Dashboard = RpcGroup.make(
   }),
 ).middleware(Authenticated);
 
+export type DashboardError = Rpc.Error<RpcGroup.Rpcs<typeof Dashboard>>;
+
 export class Api extends RpcGroup.make(
   Rpc.make("storeConfig", { success: StoreConfigView }),
   Rpc.make("subscribeRestockWaitlist", {

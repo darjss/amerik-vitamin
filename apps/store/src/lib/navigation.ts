@@ -29,6 +29,8 @@ export const BRAND_LABELS = new Map([
   ["/b/double-wood", "/brands/double-wood-label.webp"],
   ["/b/doctor-s-best", "/brands/doctors-best-label.webp"],
   ["/b/wholesome-story", "/brands/wholesome-story-label.webp"],
+  ["/b/nordic-naturals", "/brands/nordic-naturals-label.webp"],
+  ["/b/now", "/brands/now-label.webp"],
 ]);
 
 export const HELP_LINKS = [

@@ -20,7 +20,7 @@ const resolveSlug = (name: string, provided: string | undefined) => {
   const candidate = rawSlug.length > 0 ? slugify(rawSlug) : slugify(name);
 
   return candidate.length === 0
-    ? Effect.fail(new InvalidSlug({ value: name }))
+    ? Effect.fail(new InvalidSlug({ value: rawSlug.length > 0 ? rawSlug : name }))
     : Effect.succeed(candidate);
 };
 
