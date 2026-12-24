@@ -16,7 +16,7 @@ import { PhotoPatch } from "../ui/Photo";
 import { Heading } from "../ui/Text";
 
 const SIDE_BOTTLE =
-  "h-[clamp(170px,46vw,230px)] w-auto max-w-none drop-shadow-cut md:h-[clamp(200px,17.5vw,300px)]";
+  "h-[clamp(145px,46vw,230px)] w-auto max-w-none drop-shadow-cut md:h-[clamp(200px,17.5vw,300px)]";
 
 const HERO_BOTTLES = [
   {
@@ -32,7 +32,7 @@ const HERO_BOTTLES = [
     width: 353,
     height: 490,
     class:
-      "h-[clamp(185px,50vw,250px)] w-auto max-w-none drop-shadow-cut md:h-[clamp(240px,21vw,360px)]",
+      "h-[clamp(158px,50vw,250px)] w-auto max-w-none drop-shadow-cut md:h-[clamp(240px,21vw,360px)]",
   },
   {
     slug: "micro-ingredients-omega-3-fish-oil-4-200-mg-1-200-mg-900-mg-240-softgels-lemon-flavor",
