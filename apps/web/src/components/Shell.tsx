@@ -1,7 +1,7 @@
 import type { Role } from "@amerik/contracts";
 import { Button } from "@amerik/ui";
 import { ApiClient, createWrite } from "@amerik/sdk";
-import { useLocation } from "@solidjs/router";
+import { useLocation, usePreloadRoute } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import { createContext, createSignal, For, onSettled, Show, useContext } from "solid-js";
 import BellIcon from "~icons/ph/bell";
@@ -26,6 +26,7 @@ import TruckFillIcon from "~icons/ph/truck-fill";
 import UsersIcon from "~icons/ph/users";
 import UsersFillIcon from "~icons/ph/users-fill";
 
+import { Reads } from "../lib/reads";
 import { cx } from "../lib/styles";
 import { Drawer } from "./Ui";
 import type { Icon } from "./Ui";
@@ -72,6 +73,12 @@ export const useIsOwner = () => {
 
   return () => role() === "owner";
 };
+
+const PRELOADED_TABS = ["/pack", "/orders", "/products", "/"];
+
+const PRELOAD_AFTER_MS = 1500;
+
+const PRELOAD_GAP_MS = 500;
 
 const isCurrent = (pathname: string, href: string) =>
   href === "/" ? pathname === "/" : pathname.startsWith(href);
@@ -234,6 +241,24 @@ export function AppShell(props: { children: JSX.Element }) {
 
   onSettled(loadRole);
 
+  const reads = useContext(Reads);
+  const location = useLocation();
+  const preload = usePreloadRoute();
+
+  onSettled(() => {
+    const timers = PRELOADED_TABS.map((href, position) =>
+      setTimeout(
+        () =>
+          isCurrent(location.pathname, href) ? undefined : preload(href, { preloadData: true }),
+        PRELOAD_AFTER_MS + position * PRELOAD_GAP_MS,
+      ),
+    );
+
+    return () => {
+      for (const timer of timers) clearTimeout(timer);
+    };
+  });
+
   return (
     <RoleContext value={role}>
       <MenuContext value={() => setMenuOpen(true)}>
@@ -248,6 +273,14 @@ export function AppShell(props: { children: JSX.Element }) {
                 <Button disabled={busy()} onClick={loadRole}>
                   Дахин шалгах
                 </Button>
+              </div>
+            </Show>
+            <Show when={reads.unreachable()}>
+              <div role="alert" class="note my-3 items-center">
+                <span class="min-w-0 flex-1">
+                  Шинэчилж чадсангүй. Энэ хуучин мэдээлэл байж болно.
+                </span>
+                <Button onClick={() => reads.reload()}>Шинэчлэх</Button>
               </div>
             </Show>
             {props.children}

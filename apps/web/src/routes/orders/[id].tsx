@@ -3,7 +3,6 @@ import type { EditOrder, OrderDetail } from "@amerik/contracts";
 import { useParams } from "@solidjs/router";
 import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
-import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import {
   createMemo,
@@ -40,8 +39,13 @@ import {
   StepButton,
   Stepper,
 } from "../../features/orders/OrdersView";
+import { preloadWith, Reads } from "../../lib/reads";
 import { button, cx, round } from "../../lib/styles";
 import { methodText, sourceText, statusText } from "../../lib/words";
+
+export const route = {
+  preload: preloadWith((reads, { params }) => reads.order.preload(params.id)),
+};
 
 type SheetKind = "menu" | "pay" | "edit" | "cancel";
 
@@ -57,21 +61,14 @@ export default function OrderPage() {
   const isOwner = useIsOwner();
   const orderId = () => Schema.decodeUnknownSync(OrderId)(params.id);
 
-  const order = createMemo(() => {
-    const id = params.id;
-
-    return runEffect(
-      Schema.decodeUnknownEffect(OrderId)(id).pipe(
-        Effect.flatMap((known) => ApiClient.use((api) => api.getOrder({ orderId: known }))),
-      ),
-    );
-  });
-
+  const reads = useContext(Reads);
+  const order = reads.order.createRead(() => [params.id]);
   const now = createMemo(() => runEffect(DateTime.nowAsDate));
   const { failure } = useContext(HeldSteps);
   const [sheet, setSheet] = createSignal<SheetKind>();
   const [payLink, setPayLink] = createSignal<string>();
   const { write, busy, failed, setFailed } = createWrite({ source: order });
+  const locked = () => busy() || reads.order.isOld(order());
   const { copied: linkCopied, copy: copyLink } = createCopied();
 
   const open = (next: SheetKind | undefined) => {
@@ -162,7 +159,7 @@ export default function OrderPage() {
               <Payment
                 order={order()}
                 now={now()}
-                busy={busy()}
+                busy={locked()}
                 failed={failed()}
                 payLink={payLink()}
                 linkCopied={linkCopied()}
@@ -205,7 +202,7 @@ export default function OrderPage() {
             <PaySheet
               open={sheet() === "pay"}
               balance={order().balance}
-              busy={busy()}
+              busy={locked()}
               failed={failed()}
               onClose={close}
               onSave={(amount, method) =>
@@ -219,7 +216,7 @@ export default function OrderPage() {
             <EditSheet
               open={sheet() === "edit"}
               order={order()}
-              busy={busy()}
+              busy={locked()}
               failed={failed()}
               onClose={close}
               onSave={edit}
@@ -227,7 +224,7 @@ export default function OrderPage() {
 
             <CancelSheet
               open={sheet() === "cancel"}
-              busy={busy()}
+              busy={locked()}
               failed={failed()}
               onClose={close}
               onCancel={() =>

@@ -10,6 +10,7 @@ import { ZoomProvider } from "./components/Photos";
 import { AppShell } from "./components/Shell";
 import { createHeldSteps, HeldSteps } from "./features/orders/OrdersView";
 import { createPackTicks, PackTicks } from "./features/pack/ticks";
+import { createReads, Reads } from "./lib/reads";
 
 import "@fontsource-variable/onest/wght.css";
 import "@fontsource-variable/unbounded/wght.css";
@@ -31,19 +32,21 @@ function Layout(props: { children: JSX.Element }) {
 export default function App() {
   return (
     <RuntimeContext value={createRuntime(isServer ? serverLayer : WebLayer)}>
-      <HeldSteps value={createHeldSteps()}>
-        <PackTicks value={createPackTicks()}>
-          <ZoomProvider>
-            <Router>
-              {(props) => (
-                <Layout>
-                  <Loading fallback={<div class="p-6" />}>{props.children}</Loading>
-                </Layout>
-              )}
-            </Router>
-          </ZoomProvider>
-        </PackTicks>
-      </HeldSteps>
+      <Reads value={createReads()}>
+        <HeldSteps value={createHeldSteps()}>
+          <PackTicks value={createPackTicks()}>
+            <ZoomProvider>
+              <Router>
+                {(props) => (
+                  <Layout>
+                    <Loading fallback={<div class="p-6" />}>{props.children}</Loading>
+                  </Layout>
+                )}
+              </Router>
+            </ZoomProvider>
+          </PackTicks>
+        </HeldSteps>
+      </Reads>
     </RuntimeContext>
   );
 }

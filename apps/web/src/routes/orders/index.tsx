@@ -38,6 +38,7 @@ import { PageHead, useIsOwner } from "../../components/Shell";
 import { ListSkeleton } from "../../components/Skeletons";
 import { Drawer, EmptyState, Failed, Pill, Problem } from "../../components/Ui";
 import { HeldSteps, nextStep, payment, StepButton } from "../../features/orders/OrdersView";
+import { preloadWith, Reads } from "../../lib/reads";
 import { cx } from "../../lib/styles";
 import { statusText } from "../../lib/words";
 
@@ -73,6 +74,19 @@ const searchOf = (query: string): ListOrders | undefined => {
       : undefined;
 };
 
+const viewOf = (key: string | undefined) => views.find((view) => view.key === key) ?? views[0];
+
+const filterOf = ({ q, view }: { q?: string; view?: string }): ListOrders =>
+  searchOf(q ?? "") ?? viewOf(view).input;
+
+export const route = {
+  preload: preloadWith((reads, { location }) => {
+    reads.orders.preload(filterOf(Object.fromEntries(new URLSearchParams(location.search))));
+    reads.orderCounts.preload();
+    reads.khanCredits.preload();
+  }),
+};
+
 const waitingDays = (order: Pick<OrderSummary, "status" | "terms" | "createdAt">, now: Date) => {
   const days = daysBetween(order.createdAt, now);
 
@@ -81,21 +95,14 @@ const waitingDays = (order: Pick<OrderSummary, "status" | "terms" | "createdAt">
 
 export default function Orders() {
   const [params, setParams] = useSearchParams<{ view?: string; q?: string }>();
-  const view = () => views.find((candidate) => candidate.key === params.view) ?? views[0];
+  const view = () => viewOf(params.view);
   const isKhan = () => view().key === "khan";
-  const input = createMemo(() => searchOf(params.q ?? "") ?? view().input);
+  const input = createMemo(() => filterOf(params));
 
-  const orders = createMemo(() => {
-    const filter = input();
-
-    return runEffect(ApiClient.use((api) => api.listOrders(filter)));
-  });
-
-  const counts = createMemo(() => runEffect(ApiClient.use((api) => api.orderCounts())));
-
-  const khanCredits = createMemo(() =>
-    runEffect(ApiClient.use((api) => api.listUnmatchedKhanCredits())),
-  );
+  const reads = useContext(Reads);
+  const orders = reads.orders.createRead(() => [input()]);
+  const counts = reads.orderCounts.createRead(() => []);
+  const khanCredits = reads.khanCredits.createRead(() => []);
 
   const now = createMemo(() => runEffect(DateTime.nowAsDate));
 
@@ -215,7 +222,12 @@ export default function Orders() {
                 </>
               }
             >
-              <KhanPanel credits={khanCredits()} orders={orders()} onAssigned={reload} />
+              <KhanPanel
+                credits={khanCredits()}
+                orders={orders()}
+                locked={reads.orders.isOld(orders()) || reads.khanCredits.isOld(khanCredits())}
+                onAssigned={reload}
+              />
             </Show>
           </div>
         </Loading>
@@ -227,6 +239,7 @@ export default function Orders() {
 function KhanPanel(props: {
   credits: ReadonlyArray<KhanCreditSummary>;
   orders: ReadonlyArray<OrderSummary>;
+  locked: boolean;
   onAssigned: () => Promise<void>;
 }) {
   const isOwner = useIsOwner();
@@ -301,7 +314,7 @@ function KhanPanel(props: {
               {(order) => (
                 <button
                   type="button"
-                  disabled={busy()}
+                  disabled={busy() || props.locked}
                   class="px-pad flex w-full items-center gap-3 py-3 text-left hover:bg-sunk/60"
                   onClick={() => {
                     const credit = matching();
