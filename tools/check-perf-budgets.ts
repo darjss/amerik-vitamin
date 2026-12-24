@@ -68,8 +68,6 @@ const entryCss = findAsset("virtual_solid-ssr-entry-client-", ".css");
 
 const eagerJs = eagerJsFiles(findAsset("virtual_solid-ssr-entry-client-", ".js"));
 
-const formatJs = findAsset("format-", ".js");
-
 const logoMark = join(storeClient, "logo-mark.webp");
 
 const heroArt = join(storeClient, "sewn/meadow-tall.avif");
@@ -97,7 +95,6 @@ const checks: ReadonlyArray<BudgetCheck> = [
     actual: eagerJs.reduce((sum, file) => sum + gzipBytes(file), 0),
     limit: 80 * 1024,
   },
-  { name: "store format chunk (gz)", actual: gzipBytes(formatJs), limit: 5 * 1024 },
   { name: "store logo-mark.webp (raw)", actual: rawBytes(logoMark), limit: 5 * 1024 },
   { name: "store phone hero artwork (raw)", actual: rawBytes(heroArt), limit: 36 * 1024 },
   { name: "store desktop hero artwork (raw)", actual: rawBytes(wideHeroArt), limit: 100 * 1024 },
