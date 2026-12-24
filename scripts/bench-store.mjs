@@ -454,7 +454,7 @@ const runJourneyOnce = (cdp, profile, url = "https://beta.amerikvitamin.mn/") =>
         clickWait(
           cdp,
           sid,
-          `(()=>{const add=Array.from(document.querySelectorAll('button')).find(b=>b.textContent.includes('Сагс')&&b.getAttribute('aria-label')!=='Сагс нээх');if(add)add.click();const open=document.querySelector('button[aria-label="Сагс нээх"]');if(!open)return false;open.click();return true;})()`,
+          `(()=>{const add=Array.from(document.querySelectorAll('button')).find(b=>b.textContent.includes('Сагс')&&!b.hasAttribute('data-bag'));if(add)add.click();const open=document.querySelector('button[data-bag]');if(!open)return false;open.click();return true;})()`,
           `Boolean(document.querySelector('a[href="/checkout"]'))`,
         ),
       );

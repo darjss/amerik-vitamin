@@ -38,7 +38,7 @@ export function HomeHero() {
           width={520}
           height={296}
           alt="Amerik Vitamin"
-          eager
+          priority
           class="mx-auto h-auto w-[min(74vw,400px)] -rotate-2 md:w-[clamp(300px,25vw,400px)] drop-shadow-cut"
         />
       </h1>
@@ -48,19 +48,26 @@ export function HomeHero() {
         data-jump=""
         aria-label="Нар"
       >
-        <Art name="s1" width={230} height={231} eager />
+        <Art name="s1" width={230} height={231} priority />
       </button>
       <div class="absolute inset-x-0 bottom-8.5 z-2 flex items-end justify-center">
-        <Art folder="print" name="glycinate" width={251} height={470} eager class={SIDE_BOTTLE} />
+        <Art
+          folder="print"
+          name="glycinate"
+          width={251}
+          height={470}
+          priority
+          class={SIDE_BOTTLE}
+        />
         <Art
           folder="print"
           name="d3"
           width={275}
           height={490}
-          eager
+          priority
           class="-mx-2 h-[clamp(200px,56vw,280px)] w-auto drop-shadow-cut transition-transform duration-300 ease-spring hover:-translate-y-4 md:mx-2 md:h-[clamp(240px,21vw,360px)]"
         />
-        <Art folder="print" name="fish" width={290} height={490} eager class={SIDE_BOTTLE} />
+        <Art folder="print" name="fish" width={290} height={490} priority class={SIDE_BOTTLE} />
       </div>
     </section>
   );

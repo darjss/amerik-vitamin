@@ -69,8 +69,20 @@ const cacheTagFor = (pathname: string) => {
 const isHtmlResponse = (response: Response) =>
   (response.headers.get("content-type") ?? "").toLowerCase().includes("text/html");
 
-const inlineStylesheet = async (response: Response, headers: Headers) => {
-  const html = await response.text();
+const letHeroLoadFirst = (html: string) =>
+  html
+    .replaceAll(
+      /<link rel="modulepreload" href="([^"]+)">/gu,
+      '<link rel="modulepreload" href="$1" fetchpriority="low">',
+    )
+    .replace(
+      /<script type="module" src="(\/assets\/[^"]+)" async>/u,
+      '<script type="module" src="$1" fetchpriority="low" async>',
+    );
+
+const inlineStylesheet = async (response: Response, headers: Headers, pathname: string) => {
+  const source = await response.text();
+  const html = pathname === "/" ? letHeroLoadFirst(source) : source;
 
   const nextHtml =
     INLINE_STYLESHEET_RE && INLINE_STYLESHEET_RE.test(html)
@@ -133,7 +145,7 @@ const applyHeaders = async (request: Request, response: Response, durationMs: nu
 
   const body =
     INLINE_STYLESHEET_RE && inlineCss.css.length > 0 && isHtmlResponse(response)
-      ? await inlineStylesheet(response, headers)
+      ? await inlineStylesheet(response, headers, url.pathname)
       : response.body;
 
   return new Response(body, {

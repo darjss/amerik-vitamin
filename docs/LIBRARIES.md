@@ -51,6 +51,7 @@ Read `apps/web/node_modules/solid-js/CHEATSHEET.md` first; its last section list
 - `onMount` is `onSettled`, `Suspense` is `Loading`, `ErrorBoundary` is `Errored`, `<Dynamic>` is `dynamic(() => Component)`. There is no `MetaProvider`.
 - `createEffect(compute, apply)` takes two functions.
 - `@solidjs/vite-plugin` next.48 calls middleware as `(event, next)`. filesystem-routing 0.4.0 still takes the bare request, so `apps/web/src/middleware.ts` adapts it. A typecheck and a build both passed with the old shape; only loading a page showed the break.
+- Hydration compares against the server HTML, so anything read from a cookie must be captured once at startup, before an effect rewrites it. `createCartState` does this for the checkout cart cookie; reading it later left checkout stuck on the wrong state.
 - `HOT_SCOPE_TIME` is a wall-clock budget and flaked on tranzfer2's CI runners. When component tests land, set `captureArtifact(fn, { attribution: { hotTime: { budgetMs } } })` once instead of allow-listing it per test.
 
 ### Reactivity diagnostics

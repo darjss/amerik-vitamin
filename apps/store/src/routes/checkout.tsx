@@ -9,6 +9,7 @@ import {
   createStore,
   Errored,
   Loading,
+  onSettled,
   Show,
   untrack,
 } from "solid-js";
@@ -50,6 +51,14 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
   const [showErrors, setShowErrors] = createSignal(false);
   const [submitError, setSubmitError] = createSignal<string>();
   const [busy, setBusy] = createOptimistic(false);
+  const [settled, setSettled] = createSignal(false);
+
+  const showForm = () =>
+    settled() && cart.ready() ? cart.state.items.length > 0 : cart.expectedFilled;
+
+  onSettled(() => {
+    setSettled(true);
+  });
 
   const summary = () => cart.totals(props.config, form.fulfillment);
   const errors = createMemo(() => checkoutErrors(form));
@@ -104,10 +113,16 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
       <Header bare />
       <main class="mx-auto w-full max-w-5xl flex-1 px-4 pt-4">
         <Show
-          when={!cart.ready() || cart.state.items.length > 0}
+          when={showForm()}
           fallback={
             <Patch pad="roomy" class="mx-auto mt-6 max-w-lg">
-              <Art name="walker" width={220} height={273} class="mx-auto w-40 animate-nod" />
+              <Art
+                name="walker"
+                width={220}
+                height={273}
+                priority
+                class="mx-auto w-40 animate-nod"
+              />
               <Heading as="h1" class="mt-4">
                 Сагс хоосон байна
               </Heading>
