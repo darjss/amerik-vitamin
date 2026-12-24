@@ -42,7 +42,7 @@ type CatalogFrameSlots = {
   save: Slot<{ slug: string }>;
   help: Slot;
   results: Slot;
-  cartDrawer: Slot<{ config: StoreConfigView }>;
+  cartDrawer: Slot<{ config?: StoreConfigView }>;
 };
 
 type CatalogResultsFrameSlots = {
@@ -387,7 +387,7 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
   );
 };
 
-const missingFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
+const missingFrame = async (input: CatalogFrameInput, catalog: StoreCatalog | undefined) => {
   applyResponseStatus(404);
   const { NotFoundPage } = await import("./not-found");
 
@@ -404,7 +404,7 @@ const missingFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => 
       catalog={catalog}
       header={<props.header />}
       save={(slug) => <props.save $key={slug} slug={slug} />}
-      cartDrawer={<props.cartDrawer config={catalog.storeConfig} />}
+      cartDrawer={<props.cartDrawer config={catalog?.storeConfig} />}
     />
   );
 };
@@ -421,10 +421,26 @@ const isShelf = (input: CatalogFrameInput, catalog: StoreCatalog) => {
   );
 };
 
-export async function catalogFrame(input: CatalogFrameInput) {
+const unmatchedFrame = async (input: CatalogFrameInput) =>
+  missingFrame(
+    input,
+    await fetchStoreCatalog().catch((error) => {
+      console.warn("Missing page rendered without popular products", { error });
+
+      return undefined;
+    }),
+  );
+
+const knownFrame = async (input: CatalogFrameInput) => {
   const catalog = await fetchStoreCatalog();
 
   return isShelf(input, catalog)
     ? await shelfFrame(input, catalog)
     : await missingFrame(input, catalog);
+};
+
+export async function catalogFrame(input: CatalogFrameInput) {
+  return input.activeCategorySlug === NO_SUCH_SHELF
+    ? await unmatchedFrame(input)
+    : await knownFrame(input);
 }

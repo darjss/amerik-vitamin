@@ -174,6 +174,6 @@ export function StaticProductCard(props: {
   );
 }
 
-export function StaticFooter(props: { config: StoreConfigView }) {
+export function StaticFooter(props: { config?: StoreConfigView }) {
   return <Footer config={props.config} />;
 }
