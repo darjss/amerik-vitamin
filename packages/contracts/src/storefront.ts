@@ -9,6 +9,7 @@ import {
   OrderNumber,
   ProductId,
   QPayInvoiceId,
+  SearchVisitorId,
 } from "./ids.ts";
 import { Fulfillment, OrderStatus, PaymentTerms, Phone, Tugrik } from "./order.ts";
 import { StoreConfigView } from "./packing.ts";
@@ -68,6 +69,13 @@ export const StoreCategory = Schema.Struct({
 });
 
 export type StoreCategory = typeof StoreCategory.Type;
+
+export const LogStoreSearch = Schema.Struct({
+  query: Schema.String,
+  visitorId: SearchVisitorId,
+});
+
+export type LogStoreSearch = typeof LogStoreSearch.Type;
 
 export const StoreProductTwin = Schema.Struct({
   productId: ProductId,
