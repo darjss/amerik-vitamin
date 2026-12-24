@@ -14,6 +14,7 @@ import {
   RULED_SHELVES,
   SHELF_SORTS,
   sortShelf,
+  TYPE_ROWS,
 } from "../lib/collections";
 import { ApiClient } from "@amerik/sdk";
 import { getRequestEvent } from "@solidjs/web";
@@ -247,6 +248,28 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
   const page = Math.min(Math.max(1, Math.trunc(input.page ?? 1) || 1), pageCount);
   const pageProducts = filteredProducts.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
+  const typeRow = TYPE_ROWS.find((row) =>
+    [...row.shelves, ...row.types.map((type) => type.slug)].some((shelf) => shelf === slug),
+  );
+
+  const parentShelf = typeRow?.shelves.find((shelf) => shelf === slug) ?? typeRow?.shelves[0];
+
+  const parentName =
+    COLLECTION_NAMES.get(parentShelf ?? "") ??
+    catalog.categories.find((category) => category.slug === parentShelf)?.name;
+
+  const chips = typeRow
+    ? [
+        { slug: parentShelf ?? "", label: "Бүгд" },
+        ...typeRow.types.filter((type) =>
+          catalog.products.some((product) => inCollection(product, type.slug)),
+        ),
+      ]
+    : [
+        { slug: "all", label: "Бүгд" },
+        ...catalog.categories.map((category) => ({ slug: category.slug, label: category.name })),
+      ];
+
   const matchedCategory = input.activeCategorySlug
     ? catalog.categories.find((cat) => cat.slug === slug)
     : undefined;
@@ -341,7 +364,15 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
         </Show>
         <Show when={!home}>
           <section id="shelf" class="mx-auto max-w-shell px-4 pt-5">
-            <Crumbs links={[{ href: "/", label: "Нүүр" }]} current={heading} />
+            <Crumbs
+              links={[
+                { href: "/", label: "Нүүр" },
+                ...(parentShelf && parentName && parentShelf !== slug
+                  ? [{ href: `/c/${parentShelf}`, label: parentName }]
+                  : []),
+              ]}
+              current={heading}
+            />
             <Heading as="h1" size="display" class="mt-2">
               {heading}
             </Heading>
@@ -365,15 +396,15 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
             </div>
             <nav
               class="no-scrollbar mt-3 flex gap-2 overflow-x-auto px-0.5 py-2.5"
-              aria-label="Ангилал"
+              aria-label={typeRow ? "Төрөл" : "Ангилал"}
             >
-              <ChipLink href="/c/all" current={slug === "all"}>
-                Бүгд
-              </ChipLink>
-              <For each={catalog.categories} keyed={(cat) => cat.id}>
-                {(cat) => (
-                  <ChipLink href={`/c/${cat().slug}`} current={slug === cat().slug}>
-                    {cat().name}
+              <For each={chips} keyed={(chip) => chip.slug}>
+                {(chip) => (
+                  <ChipLink
+                    href={pageHref(`/c/${chip().slug}`, 1, sort)}
+                    current={slug === chip().slug}
+                  >
+                    {chip().label}
                   </ChipLink>
                 )}
               </For>

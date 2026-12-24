@@ -153,8 +153,85 @@ export const MAGNESIUM_TYPES: ReadonlyArray<Shelf> = [
   },
 ];
 
+const D3_STRENGTHS: ReadonlyArray<Shelf> = [
+  {
+    slug: "vitamin-d-1000",
+    name: "Д3 1,000 IU",
+    line: "Нэг удаагийн хэмжээнд 1,000 IU.",
+    members: /^vitamin-d3-(?:.*-)?1-000-iu/u,
+  },
+  {
+    slug: "vitamin-d-2000",
+    name: "Д3 2,000 IU",
+    line: "Нэг удаагийн хэмжээнд 2,000 IU.",
+    members: /^vitamin-d3-(?:.*-)?2-000-iu/u,
+  },
+  {
+    slug: "vitamin-d-5000",
+    name: "Д3 5,000 IU",
+    line: "Нэг удаагийн хэмжээнд 5,000 IU.",
+    members: /^vitamin-d3-(?:.*-)?5-000-iu/u,
+  },
+  {
+    slug: "vitamin-d-10000",
+    name: "Д3 10,000 IU",
+    line: "Нэг удаагийн хэмжээнд 10,000 IU. Өндөр хэмжээ тул эмчээсээ асуугаарай.",
+    members: /^vitamin-d3-(?:.*-)?10-000-iu/u,
+  },
+];
+
+const OMEGA_KINDS: ReadonlyArray<Shelf> = [
+  {
+    slug: "omega-fish",
+    name: "Загасны тос",
+    line: "Загаснаас гаргасан омега-3.",
+    members: /^(?:omega-3-fish-oil|ultimate-omega)-/u,
+  },
+  {
+    slug: "omega-krill",
+    name: "Криллийн тос",
+    line: "Далайн жижиг хавч криллээс гаргасан омега-3.",
+    members: /krill/u,
+  },
+];
+
+export const TYPE_ROWS = [
+  {
+    shelves: ["magnesium"],
+    types: [
+      { slug: "magnesium-glycinate", label: "Глицинат" },
+      { slug: "magnesium-citrate", label: "Цитрат" },
+      { slug: "magnesium-complex", label: "Комплекс" },
+      { slug: "magnesium-taurate", label: "Таурат" },
+      { slug: "magnesium-malate", label: "Малат" },
+      { slug: "magnesium-l-threonate", label: "L-треонат" },
+    ],
+  },
+  {
+    shelves: ["vitamin-d"],
+    types: [
+      { slug: "vitamin-d-1000", label: "1,000 IU" },
+      { slug: "vitamin-d-2000", label: "2,000 IU" },
+      { slug: "vitamin-d-5000", label: "5,000 IU" },
+      { slug: "vitamin-d-10000", label: "10,000 IU" },
+      { slug: "kids-immunity", label: "Хүүхдийн" },
+    ],
+  },
+  {
+    shelves: ["omega", "omega-3"],
+    types: [
+      { slug: "omega-fish", label: "Загас" },
+      { slug: "omega-krill", label: "Крилл" },
+      { slug: "kids-omega", label: "Хүүхдийн" },
+    ],
+  },
+] as const;
+
 export const RULED_SHELVES = new Map(
-  [...GOALS, ...MAGNESIUM_TYPES].map((shelf) => [shelf.slug, shelf]),
+  [...GOALS, ...MAGNESIUM_TYPES, ...D3_STRENGTHS, ...OMEGA_KINDS].map((shelf) => [
+    shelf.slug,
+    shelf,
+  ]),
 );
 
 export const SHELF_SORTS = [
