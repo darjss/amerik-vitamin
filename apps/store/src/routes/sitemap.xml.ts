@@ -1,4 +1,5 @@
 import { fetchStoreCatalog } from "../api/store-read";
+import { shelvesBesideCategories } from "../lib/collections";
 import { ALL_BRANDS_HREF } from "../lib/navigation";
 import { PUBLIC_INFO_PATHS, SITE_ORIGIN } from "../lib/seo";
 
@@ -18,9 +19,10 @@ export const GET = async () => {
 
   const entries = [
     urlEntry("/", "1.0"),
-    ...catalog.categories.map((category) =>
-      urlEntry(`/c/${encodeURIComponent(category.slug)}`, "0.8"),
-    ),
+    ...[
+      ...catalog.categories.map((category) => category.slug),
+      ...shelvesBesideCategories(catalog),
+    ].map((slug) => urlEntry(`/c/${encodeURIComponent(slug)}`, "0.8")),
     urlEntry(ALL_BRANDS_HREF, "0.7"),
     ...catalog.brands.map((brand) => urlEntry(`/b/${encodeURIComponent(brand.slug)}`, "0.7")),
     ...catalog.products.map((product) => urlEntry(`/p/${encodeURIComponent(product.slug)}`, "0.9")),
