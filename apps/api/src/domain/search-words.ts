@@ -255,15 +255,19 @@ export const learnSearchWords = Effect.fn("learnSearchWords")(function* learnSea
       ),
   );
 
-  yield* Effect.when(
-    saveDecisions(runId, learned.decisions),
-    Effect.succeed(learned.decisions.length > 0),
-  );
+  const undone = yield* Effect.gen(function* saveUnlessWorse() {
+    yield* Effect.when(
+      saveDecisions(runId, learned.decisions),
+      Effect.succeed(learned.decisions.length > 0),
+    );
 
-  const after = yield* scoreSearch(yield* liveSearchTerms("all"), queries);
-  const undone = groupsThatDropped(before, after).length > 0;
+    const after = yield* scoreSearch(yield* liveSearchTerms("all"), queries);
+    const worse = groupsThatDropped(before, after).length > 0;
 
-  yield* Effect.when(undoSearchWords(runId), Effect.succeed(undone));
+    yield* Effect.when(undoSearchWords(runId), Effect.succeed(worse));
+
+    return worse;
+  }).pipe(transaction);
 
   const added = learned.decisions.filter((decision) => decision.status === "live");
 

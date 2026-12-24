@@ -12,7 +12,9 @@ const run = Effect.fn("UndoSearchWords.run")(function* run(input: string | undef
   const runId = yield* Schema.decodeUnknownEffect(SearchRunId)(input);
   const words = yield* undoSearchWords(runId);
 
-  yield* Console.log(`${words} search words undone`);
+  yield* Console.log(
+    `${words} search words undone. Cached searches refresh after the next product or stock change.`,
+  );
 });
 
 const database = Layer.unwrap(Effect.map(Config.Redacted("DATABASE_URL"), Database.fromUrl));
