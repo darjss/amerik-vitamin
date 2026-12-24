@@ -27,13 +27,11 @@ import { ListSkeleton } from "../components/Skeletons";
 import { EmptyState, Failed, Pill, Problem } from "../components/Ui";
 import { DispatchStep, isTuEligible } from "../features/pack/PackDispatch";
 import type { QueueOrder } from "../features/pack/PackDispatch";
-import { PackTicks } from "../features/pack/ticks";
-import type { PackLine } from "../features/pack/ticks";
+import { groupShelf, PackTicks, shelfProgress } from "../features/pack/ticks";
+import type { QueueLine, ShelfEntry } from "../features/pack/ticks";
 import { cx } from "../lib/styles";
 
 type Step = "pick" | "bag" | "send";
-
-type PackOrder = Omit<QueueOrder, "lines"> & { readonly lines: ReadonlyArray<PackLine> };
 
 const QUIET_BEFORE_RELOAD_MS = 1500;
 
@@ -45,7 +43,7 @@ const isReadyStatus = (order: QueueOrder) => order.status === "ready_to_pack";
 
 const displayPhone = (raw: string | null) => (raw === null ? "Утасгүй" : phone(raw));
 
-const productImage = (line: PackLine) => ({
+const productImage = (line: QueueLine) => ({
   image: line.images[0] ?? null,
   name: line.nameMn || line.name,
   brand: line.name,
@@ -60,94 +58,6 @@ const cutoffText = (now: Date, hour: number, minute: number) => {
   return left <= 0
     ? `TU ${label} өнгөрсөн`
     : `TU ${label} · ${Math.floor(left / 60) > 0 ? `${Math.floor(left / 60)}ц ` : ""}${left % 60}м`;
-};
-
-type ShelfEntry = {
-  readonly productId: ProductId;
-  readonly name: string;
-  readonly nameMn: string;
-  readonly count: number;
-  readonly image: string | null;
-  readonly stock: number | null;
-  readonly needed: number;
-  readonly picked: number;
-  readonly shortageFlagged: boolean;
-  readonly saving: boolean;
-  readonly failure: string | undefined;
-  readonly orders: ReadonlyArray<{
-    readonly orderId: OrderId;
-    readonly number: number;
-    readonly quantity: number;
-    readonly pickedQty: number;
-    readonly bagged: boolean;
-  }>;
-};
-
-const aggregateShelf = (orders: ReadonlyArray<PackOrder>): ReadonlyArray<ShelfEntry> => {
-  const map = new Map<
-    ProductId,
-    {
-      productId: ProductId;
-      name: string;
-      nameMn: string;
-      count: number;
-      image: string | null;
-      stock: number | null;
-      needed: number;
-      picked: number;
-      shortageFlagged: boolean;
-      saving: boolean;
-      failure: string | undefined;
-      orders: Array<{
-        orderId: OrderId;
-        number: number;
-        quantity: number;
-        pickedQty: number;
-        bagged: boolean;
-      }>;
-    }
-  >();
-
-  for (const order of orders) {
-    for (const line of order.lines) {
-      const existing = map.get(line.productId);
-      const picked = Math.min(line.pickedQty, line.quantity);
-
-      const nextOrder = {
-        orderId: order.id,
-        number: order.number,
-        quantity: line.quantity,
-        pickedQty: line.pickedQty,
-        bagged: line.bagged,
-      };
-
-      const _set = existing
-        ? (() => {
-            existing.needed += line.quantity;
-            existing.picked += picked;
-            existing.shortageFlagged = existing.shortageFlagged || line.shortageFlagged;
-            existing.saving = existing.saving || line.saving;
-            existing.failure = existing.failure ?? line.failure;
-            existing.orders.push(nextOrder);
-          })()
-        : map.set(line.productId, {
-            productId: line.productId,
-            name: line.name,
-            nameMn: line.nameMn,
-            count: line.count,
-            image: line.images[0] ?? null,
-            stock: line.stock,
-            needed: line.quantity,
-            picked,
-            shortageFlagged: line.shortageFlagged,
-            saving: line.saving,
-            failure: line.failure,
-            orders: [nextOrder],
-          });
-    }
-  }
-
-  return [...map.values()].sort((a, b) => a.nameMn.localeCompare(b.nameMn));
 };
 
 export default function PackPage() {
@@ -179,15 +89,10 @@ export default function PackPage() {
     { defer: true },
   );
 
-  const toPack = createMemo(() =>
-    queue()
-      .orders.filter(isBaggingStatus)
-      .map((order) => ({ ...order, lines: order.lines.map(ticks.line) })),
-  );
-
+  const toPack = () => queue().orders.filter(isBaggingStatus);
   const readyOrders = () => queue().orders.filter(isReadyStatus);
-  const shelf = createMemo(() => aggregateShelf(toPack()));
-  const unpickedCount = () => shelf().filter((entry) => entry.picked < entry.needed).length;
+  const shelf = createMemo(() => groupShelf(toPack()));
+  const unpickedCount = () => shelf().filter((entry) => !shelfProgress(entry, ticks).done).length;
 
   return (
     <div>
@@ -232,32 +137,15 @@ export default function PackPage() {
                 rows={shelf()}
                 orderCount={toPack().length}
                 busy={busy()}
-                onPick={(entry) =>
-                  ticks.tick(
-                    entry.orders.map((ord) => ({
-                      orderId: ord.orderId,
-                      productId: entry.productId,
-                      pickedQty: entry.picked >= entry.needed ? 0 : ord.quantity,
-                      bagged: ord.bagged,
-                    })),
-                  )
-                }
-                onShortage={(entry) => {
-                  const first = entry.orders[0];
-                  const shortageQty = Math.max(1, entry.needed - Math.max(entry.stock ?? 0, 0));
+                onShortage={({ orderId, productId, needed, stock }) => {
+                  const shortageQty = Math.max(1, needed - Math.max(stock ?? 0, 0));
 
-                  return first === undefined
-                    ? undefined
-                    : void write(
-                        ApiClient.use((api) =>
-                          api.flagPackingShortage({
-                            orderId: first.orderId,
-                            productId: entry.productId,
-                            shortageQty,
-                          }),
-                        ),
-                        () => setFailed(undefined),
-                      );
+                  void write(
+                    ApiClient.use((api) =>
+                      api.flagPackingShortage({ orderId, productId, shortageQty }),
+                    ),
+                    () => setFailed(undefined),
+                  );
                 }}
                 onNext={() => setStep("bag")}
               />
@@ -268,16 +156,6 @@ export default function PackPage() {
                 orders={toPack()}
                 busy={busy()}
                 readying={busy() ? readying() : undefined}
-                onToggleLine={(line) =>
-                  ticks.tick([
-                    {
-                      orderId: line.orderId,
-                      productId: line.productId,
-                      pickedQty: line.bagged ? line.pickedQty : line.quantity,
-                      bagged: !line.bagged,
-                    },
-                  ])
-                }
                 onReady={(orderId) => {
                   setReadying(orderId);
                   void write(
@@ -318,12 +196,15 @@ function ShelfStep(props: {
   rows: ReadonlyArray<ShelfEntry>;
   orderCount: number;
   busy: boolean;
-  onPick: (entry: ShelfEntry) => void;
   onShortage: (entry: ShelfEntry) => void;
   onNext: () => void;
 }) {
   const [confirmingShortage, setConfirmingShortage] = createSignal<ProductId>();
-  const pickedUnits = () => props.rows.reduce((sum, entry) => sum + entry.picked, 0);
+  const ticks = useContext(PackTicks);
+
+  const pickedUnits = () =>
+    props.rows.reduce((sum, entry) => sum + shelfProgress(entry, ticks).picked, 0);
+
   const totalUnits = () => props.rows.reduce((sum, entry) => sum + entry.needed, 0);
   const full = () => totalUnits() > 0 && pickedUnits() >= totalUnits();
 
@@ -368,7 +249,8 @@ function ShelfStep(props: {
         <div class="divide hair-t">
           <For each={props.rows} keyed={(entry) => entry.productId}>
             {(entry) => {
-              const done = () => entry().picked >= entry().needed;
+              const progress = createMemo(() => shelfProgress(entry(), ticks));
+              const done = () => progress().done;
 
               const short = () => {
                 const available = entry().stock;
@@ -381,18 +263,7 @@ function ShelfStep(props: {
               return (
                 <div class="px-pad py-3">
                   <div class="flex items-center gap-3">
-                    <Tile
-                      product={{
-                        image: entry().image,
-                        name: entry().nameMn || entry().name,
-                        brand: entry().name,
-                        count: entry().count,
-                      }}
-                      size={68}
-                      done={done()}
-                      framed
-                      still
-                    />
+                    <Tile product={productImage(entry())} size={68} done={done()} framed still />
                     <div class={cx("min-w-0 flex-1", done() && "opacity-55")}>
                       <div class="clamp-2 text-[15px] leading-snug font-semibold">
                         {entry().nameMn || entry().name}
@@ -404,24 +275,33 @@ function ShelfStep(props: {
                             {Math.max(entry().stock ?? 0, 0)}/{entry().needed} дутуу
                           </span>
                         </Show>
-                        <Show when={entry().shortageFlagged}>
+                        <Show when={progress().shortageFlagged}>
                           <Pill tone="owe">Мэдэгдсэн</Pill>
                         </Show>
                       </div>
                       <div class="num mt-1 truncate text-[12.5px] font-semibold text-ink-2">
                         {entry()
-                          .orders.map((ord) => `#${ord.number}`)
+                          .lines.map(({ number }) => `#${number}`)
                           .join("  ")}
                       </div>
                     </div>
                     <button
                       type="button"
-                      disabled={entry().saving}
+                      disabled={progress().saving}
                       role="checkbox"
                       aria-checked={done() ? "true" : "false"}
                       class="pickbtn"
                       data-on={done() ? "" : undefined}
-                      onClick={() => props.onPick(entry())}
+                      onClick={() =>
+                        void ticks.save(
+                          progress().lines.map(({ line, bagged }) => ({
+                            orderId: line.orderId,
+                            productId: line.productId,
+                            pickedQty: done() ? 0 : line.quantity,
+                            bagged,
+                          })),
+                        )
+                      }
                     >
                       <Show when={done()} fallback={<span class="num">×{entry().needed}</span>}>
                         <CheckIcon class="size-6" />
@@ -429,9 +309,9 @@ function ShelfStep(props: {
                     </button>
                   </div>
 
-                  <Failed text={entry().failure} />
+                  <Failed text={progress().failure} />
 
-                  <Show when={short() && !entry().shortageFlagged}>
+                  <Show when={short() && !progress().shortageFlagged}>
                     <div class="mt-2.5 flex items-center gap-2">
                       <Show
                         when={arming()}
@@ -495,13 +375,14 @@ function ShelfStep(props: {
 }
 
 function BagStep(props: {
-  orders: ReadonlyArray<PackOrder>;
+  orders: ReadonlyArray<QueueOrder>;
   busy: boolean;
   readying: OrderId | undefined;
-  onToggleLine: (line: PackLine) => void;
   onReady: (orderId: OrderId) => void;
   onNext: () => void;
 }) {
+  const ticks = useContext(PackTicks);
+
   return (
     <Show
       when={props.orders.length > 0}
@@ -526,8 +407,9 @@ function BagStep(props: {
       <div class="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start">
         <For each={props.orders} keyed={(order) => order.id}>
           {(order) => {
-            const baggedCount = () => order().lines.filter((line) => line.bagged).length;
-            const saving = () => order().lines.some((line) => line.saving);
+            const states = createMemo(() => order().lines.map(ticks.line));
+            const baggedCount = () => states().filter((line) => line.bagged).length;
+            const saving = () => states().some((line) => line.saving);
             const hasLegacyBlocker = () => order().unresolvedLegacyLines.length > 0;
 
             const allBagged = () =>
@@ -584,31 +466,44 @@ function BagStep(props: {
 
                 <div class="px-pad flex flex-wrap gap-3 py-3">
                   <For each={order().lines} keyed={(line) => line.productId}>
-                    {(line) => (
-                      <button
-                        type="button"
-                        disabled={line().saving || props.readying === order().id}
-                        aria-pressed={line().bagged ? "true" : "false"}
-                        class="flex w-[96px] flex-col items-center gap-1 text-center transition-transform duration-100 active:scale-[0.96]"
-                        onClick={() => props.onToggleLine(line())}
-                      >
-                        <Tile
-                          product={productImage(line())}
-                          size={88}
-                          quantity={line().quantity}
-                          done={line().bagged}
-                          framed
-                          still
-                        />
-                        <span class="clamp-2 text-[12px] leading-tight text-ink-2">
-                          {(line().nameMn || line().name).split(",")[0]}
-                        </span>
-                      </button>
-                    )}
+                    {(line) => {
+                      const state = createMemo(() => ticks.line(line()));
+
+                      return (
+                        <button
+                          type="button"
+                          disabled={state().saving || props.readying === order().id}
+                          aria-pressed={state().bagged ? "true" : "false"}
+                          class="flex w-[96px] flex-col items-center gap-1 text-center transition-transform duration-100 active:scale-[0.96]"
+                          onClick={() =>
+                            void ticks.save([
+                              {
+                                orderId: line().orderId,
+                                productId: line().productId,
+                                pickedQty: state().bagged ? state().pickedQty : line().quantity,
+                                bagged: !state().bagged,
+                              },
+                            ])
+                          }
+                        >
+                          <Tile
+                            product={productImage(line())}
+                            size={88}
+                            quantity={line().quantity}
+                            done={state().bagged}
+                            framed
+                            still
+                          />
+                          <span class="clamp-2 text-[12px] leading-tight text-ink-2">
+                            {(line().nameMn || line().name).split(",")[0]}
+                          </span>
+                        </button>
+                      );
+                    }}
                   </For>
                 </div>
 
-                <Failed text={order().lines.find((line) => line.failure !== undefined)?.failure} />
+                <Failed text={states().find((line) => line.failure !== undefined)?.failure} />
 
                 <footer class="hair-t px-pad flex items-center gap-2 py-2.5">
                   <span class="num text-[13.5px] font-semibold text-ink-2">

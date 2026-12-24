@@ -13,11 +13,13 @@ import {
 
 import type { QueueOrder } from "./PackDispatch";
 
-type QueueLine = QueueOrder["lines"][number];
+export type QueueLine = QueueOrder["lines"][number];
 
 type SavedTick = NonNullable<QueueLine["tick"]>;
 
 type TickKey = Pick<SetPackingTick, "orderId" | "productId">;
+
+const AFTER_PAINT_MS = 0;
 
 const keyOf = ({ orderId, productId }: TickKey) => `${orderId}:${productId}`;
 
@@ -28,7 +30,7 @@ export const createPackTicks = () => {
   const runtime = useContext(RuntimeContext);
   const [saving, setSaving] = createOptimisticStore<Record<string, SetPackingTick>>({});
   const [saved, setSaved] = createStore<Record<string, SavedTick>>({});
-  const [failures, setFailures] = createStore<Record<string, string>>({});
+  const [failures, setFailures] = createStore<Record<string, string | undefined>>({});
   const [landed, setLanded] = createSignal(0);
 
   const save = action(async function* save(ticks: ReadonlyArray<SetPackingTick>) {
@@ -44,7 +46,7 @@ export const createPackTicks = () => {
             Effect.map((exit) => ({ key: keyOf(tick), exit })),
           ),
         { concurrency: 4 },
-      ),
+      ).pipe(Effect.delay(AFTER_PAINT_MS)),
     );
 
     yield;
@@ -55,20 +57,13 @@ export const createPackTicks = () => {
     });
     setFailures((draft) => {
       for (const { key, exit } of results)
-        draft[key] = Exit.isFailure(exit) ? failureText(exit.cause) : draft[key];
+        draft[key] = Exit.isFailure(exit) ? failureText(exit.cause) : undefined;
     });
     setLanded(
       (count) =>
         count + results.filter(({ exit }) => Exit.isSuccess(exit) || !offline(exit.cause)).length,
     );
   });
-
-  const tick = (ticks: ReadonlyArray<SetPackingTick>) => {
-    setFailures((draft) => {
-      for (const entry of ticks) delete draft[keyOf(entry)];
-    });
-    void save(ticks);
-  };
 
   return {
     line: (line: QueueLine) => {
@@ -77,19 +72,50 @@ export const createPackTicks = () => {
       const shown = saving[key] ?? known;
 
       return {
-        ...line,
         pickedQty: shown?.pickedQty ?? 0,
         bagged: shown?.bagged === true,
         shortageFlagged: (known?.shortageQty ?? 0) > 0,
         saving: saving[key] !== undefined,
-        failure: failures[key],
+        failure: saving[key] === undefined ? failures[key] : undefined,
       };
     },
     landed: () => (Object.keys(saving).length === 0 ? landed() : undefined),
-    tick,
+    save,
   };
 };
 
-export type PackLine = ReturnType<ReturnType<typeof createPackTicks>["line"]>;
+type Ticks = ReturnType<typeof createPackTicks>;
 
-export const PackTicks = createContext<ReturnType<typeof createPackTicks>>();
+export const PackTicks = createContext<Ticks>();
+
+export const groupShelf = (orders: ReadonlyArray<QueueOrder>) => {
+  const wanted = orders.flatMap(({ number, lines }) => lines.map((line) => ({ number, line })));
+
+  return [...Map.groupBy(wanted, ({ line }) => line.productId).values()]
+    .map((lines) => ({
+      ...lines[0].line,
+      needed: lines.reduce((sum, { line }) => sum + line.quantity, 0),
+      lines,
+    }))
+    .sort((a, b) => a.nameMn.localeCompare(b.nameMn));
+};
+
+export type ShelfEntry = ReturnType<typeof groupShelf>[number];
+
+export const shelfProgress = (entry: ShelfEntry, ticks: Ticks) => {
+  const lines = entry.lines.map(({ line }) => ({ line, ...ticks.line(line) }));
+
+  const picked = lines.reduce(
+    (sum, { line, pickedQty }) => sum + Math.min(pickedQty, line.quantity),
+    0,
+  );
+
+  return {
+    lines,
+    picked,
+    done: picked >= entry.needed,
+    shortageFlagged: lines.some((line) => line.shortageFlagged),
+    saving: lines.some((line) => line.saving),
+    failure: lines.find((line) => line.failure !== undefined)?.failure,
+  };
+};
