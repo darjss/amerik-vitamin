@@ -3,10 +3,10 @@ import { useLocation, useNavigate } from "@solidjs/router";
 import { dynamic } from "@solidjs/web";
 import { createEffect, createSignal, Errored, lazy, Loading, Show } from "solid-js";
 
-import { catalogResultsFrame } from "../frames/catalog-frame";
-import { readCatalogFrame, shelfInput } from "../frames/reads";
+import { readCatalogFrame, readCatalogResults, shelfInput } from "../frames/reads";
 import { parseCartProductSeedJson, useCart } from "../lib/cart";
 import { hasUnpaidOrders } from "../lib/device-store";
+import { searchWords } from "../lib/search-words";
 import { sewAndHop } from "../lib/quick-add";
 import { CartBar } from "./CartBar";
 import { Header } from "./Header";
@@ -14,7 +14,7 @@ import { Button } from "../ui/Button";
 import { ShelfLoader } from "../ui/Loader";
 import { recover } from "./Crash";
 import { LazyPart, LoadProblem } from "./Problem";
-import { SEARCH_INPUT, SearchBox } from "./SearchForm";
+import { SearchForm } from "./SearchForm";
 
 const DeferredCartDrawer = lazy(() =>
   import("./CartDrawer").then((mod) => ({ default: mod.CartDrawer })),
@@ -93,10 +93,11 @@ function SearchResultsFrame(props: {
   searchQuery: string;
   onClear: () => void;
 }) {
+  const location = useLocation();
+
   const Results = dynamic(() =>
-    catalogResultsFrame({
-      activeCategorySlug: props.activeCategorySlug ?? null,
-      activeBrandSlug: props.activeBrandSlug ?? null,
+    readCatalogResults({
+      ...shelfInput(location, props.activeCategorySlug, props.activeBrandSlug),
       searchQuery: props.searchQuery,
     }),
   );
@@ -119,14 +120,14 @@ export function CatalogFrameView(props: { activeCategorySlug?: string; activeBra
   const quickAdd = useQuickAdd();
   const location = useLocation();
   const navigate = useNavigate();
-  const [query, setQuery] = createSignal(() => String(location.query.q ?? ""));
+  const query = () => String(location.query.q ?? "");
   const [searchAttempt, setSearchAttempt] = createSignal(1);
 
   const Frame = dynamic(() =>
     readCatalogFrame(shelfInput(location, props.activeCategorySlug, props.activeBrandSlug)),
   );
 
-  const activeQuery = () => (query().trim().length >= 2 ? query().trim() : "");
+  const activeQuery = () => searchWords(query());
 
   return (
     <div
@@ -147,21 +148,7 @@ export function CatalogFrameView(props: { activeCategorySlug?: string; activeBra
           )}
           search={() => (
             <div class="max-w-xl md:hidden">
-              <SearchBox>
-                <label for="store-search" class="sr-only">
-                  Бараа хайх
-                </label>
-                <input
-                  id="store-search"
-                  type="search"
-                  class={SEARCH_INPUT}
-                  value={query()}
-                  onInput={(event) => {
-                    setQuery(event.currentTarget.value);
-                  }}
-                  placeholder="Нэр, брэнд, хэмжээ"
-                />
-              </SearchBox>
+              <SearchForm field="store-search" value={query()} />
             </div>
           )}
           results={() => (
@@ -181,13 +168,7 @@ export function CatalogFrameView(props: { activeCategorySlug?: string; activeBra
                         activeCategorySlug={props.activeCategorySlug}
                         activeBrandSlug={props.activeBrandSlug}
                         searchQuery={searchQuery()}
-                        onClear={() => {
-                          setQuery("");
-
-                          return location.query.q
-                            ? navigate(location.pathname, { scroll: false })
-                            : undefined;
-                        }}
+                        onClear={() => navigate(location.pathname, { scroll: false })}
                       />
                     </Errored>
                   )}

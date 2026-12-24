@@ -3,19 +3,26 @@ import { createEffect, createSignal, For, onSettled, Show, untrack } from "solid
 
 import { searchResults } from "../frames/search-actions";
 import { useCart } from "../lib/cart";
+import { POCKET_ART, SHOP_LINKS } from "../lib/navigation";
 import { sewAndHop } from "../lib/quick-add";
+import { clearSearches, recentSearches, rememberSearch } from "../lib/recent-searches";
+import { reportSearch } from "../lib/report-search";
 import { readSearchPlace, saveSearchPlace } from "../lib/search-place";
 import { SHORTEST_SEARCH } from "../lib/search-words";
 import type { SearchResults } from "../lib/search-results";
 import { FACEBOOK_PAGE_URL } from "../lib/seo";
-import { Button, ButtonLink, TextLink } from "../ui/Button";
+import { Button, ButtonLink, TextButton, TextLink } from "../ui/Button";
 import { ChipLink } from "../ui/Form";
 import { PhotoPatch } from "../ui/Photo";
-import styles from "../ui/search.module.css";
+import { Pocket } from "../ui/Pocket";
 import { Heading } from "../ui/Text";
+import styles from "../ui/search.module.css";
+import { Art } from "./Art";
 import { StoreImage } from "./StoreImage";
 
 const PAUSE_MS = 50;
+
+const SETTLED_MS = 1500;
 
 const THREAD_END = 52;
 
@@ -25,6 +32,12 @@ const ARROWS = new Map([
   ["ArrowDown", 1],
   ["ArrowUp", -1],
 ]);
+
+const POCKETS = SHOP_LINKS.flatMap((link) => {
+  const art = POCKET_ART.get(link.href);
+
+  return art ? [{ ...link, art }] : [];
+});
 
 const answers = new Map<string, SearchResults>();
 
@@ -68,6 +81,57 @@ const focusRow = (input: HTMLInputElement, scroller: HTMLElement, step: number) 
 
   stops[Math.min(stops.length - 1, Math.max(0, at + step))]?.focus();
 };
+
+function Before(props: { onPick: (query: string) => void }) {
+  const [recent, setRecent] = createSignal(recentSearches());
+
+  return (
+    <>
+      <Show when={recent().length > 0}>
+        <div class="flex items-center justify-between">
+          <Heading size="label">Өмнө нь хайсан</Heading>
+          <TextButton
+            class="min-h-11"
+            onClick={() => {
+              clearSearches();
+              setRecent([]);
+            }}
+          >
+            Цэвэрлэх
+          </TextButton>
+        </div>
+        <div class="mb-6">
+          <For each={recent()}>
+            {(query) => (
+              <button
+                type="button"
+                data-row=""
+                class={styles.recent}
+                onClick={() => props.onPick(query)}
+              >
+                {query}
+              </button>
+            )}
+          </For>
+        </div>
+      </Show>
+      <nav class="grid grid-cols-3 gap-x-2 gap-y-3 pt-2" aria-label="Түгээмэл ангилал">
+        <For each={POCKETS} keyed={false}>
+          {(kind, index) => (
+            <Pocket href={kind().href} label={kind().label} index={index} current={false}>
+              <Art
+                name={kind().art.name}
+                width={kind().art.width}
+                height={kind().art.height}
+                eager
+              />
+            </Pocket>
+          )}
+        </For>
+      </nav>
+    </>
+  );
+}
 
 function Row(props: { row: SearchResults["rows"][number] }) {
   const cart = useCart();
@@ -115,6 +179,7 @@ export function SearchPanel(props: { input: HTMLInputElement }) {
   let scroller!: HTMLDivElement;
   let thread!: HTMLDivElement;
   let pause: ReturnType<typeof setTimeout> | undefined;
+  let settling: ReturnType<typeof setTimeout> | undefined;
 
   const load = async ({ query, turn }: typeof asked) => {
     const long = query.length >= SHORTEST_SEARCH;
@@ -132,10 +197,16 @@ export function SearchPanel(props: { input: HTMLInputElement }) {
 
   const ask = (query: string) => {
     clearTimeout(pause);
+    clearTimeout(settling);
     asked = { query, turn: asked.turn + 1 };
     thread.toggleAttribute("data-busy", query.length >= SHORTEST_SEARCH && !answers.has(query));
     saveSearchPlace({ query, top: 0 });
     void load(asked);
+  };
+
+  const settle = (query: string) => {
+    rememberSearch(query);
+    reportSearch(query);
   };
 
   const retry = () => ask(asked.query);
@@ -143,6 +214,8 @@ export function SearchPanel(props: { input: HTMLInputElement }) {
   createEffect(
     () => answer(),
     (shown) => {
+      clearTimeout(settling);
+      settling = shown?.found ? setTimeout(() => settle(shown.query), SETTLED_MS) : undefined;
       const _placed = shown?.found ? ((scroller.scrollTop = top), (top = 0)) : undefined;
     },
   );
@@ -150,6 +223,7 @@ export function SearchPanel(props: { input: HTMLInputElement }) {
   const keep = () => {
     const query = props.input.value.trim();
 
+    settle(query);
     saveSearchPlace({
       query,
       top: scroller.scrollTop,
@@ -186,6 +260,7 @@ export function SearchPanel(props: { input: HTMLInputElement }) {
 
     return () => {
       clearTimeout(pause);
+      clearTimeout(settling);
       input.removeEventListener("input", onInput);
       input.form?.removeEventListener("submit", keep, true);
       dialog?.removeEventListener("keydown", onKey);
@@ -211,7 +286,20 @@ export function SearchPanel(props: { input: HTMLInputElement }) {
           event.target instanceof Element && event.target.closest("a") ? keep() : undefined
         }
       >
-        <Show when={answer()?.query}>
+        <Show
+          when={answer()?.query}
+          fallback={
+            <Show when={answer()}>
+              <Before
+                onPick={(query) => {
+                  props.input.value = query;
+                  sew(props.input, thread);
+                  ask(query);
+                }}
+              />
+            </Show>
+          }
+        >
           {(query) => (
             <Show
               when={answer()?.found}

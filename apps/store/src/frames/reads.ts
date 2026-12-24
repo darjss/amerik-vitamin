@@ -1,7 +1,8 @@
 import { query } from "@solidjs/router";
+import type { JSX } from "@solidjs/web";
 
 import type { CatalogFrameInput } from "./catalog-frame";
-import { catalogFrame } from "./catalog-frame";
+import { catalogFrame, catalogResultsFrame } from "./catalog-frame";
 import { productDetailFrame } from "./product-detail-frame";
 import { menuShelves } from "./store-actions";
 
@@ -22,6 +23,8 @@ export const shelfInput = (
 
 export const readCatalogFrame = query(catalogFrame, "catalog-frame");
 
+export const readCatalogResults = query(catalogResultsFrame, "catalog-results");
+
 export const readMenuShelves = query(menuShelves, "menu-shelves");
 
 export const readProductFrame = query(productDetailFrame, "product-frame");
@@ -30,73 +33,48 @@ const BACK_KEEPS_MS = 300_000;
 
 const BACK_KEEPS_PAGES = 8;
 
-const seen = new Map<string, { readonly at: number; readonly reuse: () => void }>();
+type Frame = (slots: never) => JSX.Element;
+
+type FrameRead<Input> = {
+  (input: Input): Promise<Frame>;
+  keyFor: (input: Input) => string;
+};
+
+const seen = new Map<string, { readonly at: number; readonly frame: Frame }>();
 
 export const forgetFrames = () => seen.clear();
 
-const remember = (key: string, reuse: () => void) => {
-  const now = performance.now();
-
+const remember = (key: string, frame: Frame) => {
   seen.delete(key);
-  seen.set(key, { at: now, reuse });
+  seen.set(key, { at: performance.now(), frame });
 
-  const extra = seen.size - BACK_KEEPS_PAGES;
-
-  [...seen]
-    .filter(([, page], index) => index < extra || now - page.at >= BACK_KEEPS_MS)
-    .forEach(([old]) => seen.delete(old));
+  [...seen.keys()].slice(0, -BACK_KEEPS_PAGES).forEach((old) => seen.delete(old));
 };
 
-const land = <Frame>(
-  key: string,
-  back: boolean,
-  read: () => Promise<Frame>,
-  reuse: (frame: Frame) => void,
-) => {
+const land = async <Input>(read: FrameRead<Input>, input: Input, back: boolean) => {
+  const key = read.keyFor(input);
   const last = back ? seen.get(key) : undefined;
 
   return last && performance.now() - last.at < BACK_KEEPS_MS
-    ? (last.reuse(), Promise.resolve(true))
-    : read().then(
-        (frame) => {
-          remember(key, () => reuse(frame));
-
-          return true;
-        },
-        () => false,
-      );
-};
-
-const landCatalog = (input: CatalogFrameInput, back: boolean) => {
-  const key = readCatalogFrame.keyFor(input);
-
-  return land(
-    key,
-    back,
-    () => readCatalogFrame(input),
-    (frame) => query.set(key, frame),
-  );
-};
-
-const landProduct = (slug: string, back: boolean) => {
-  const key = readProductFrame.keyFor(slug);
-
-  return land(
-    key,
-    back,
-    () => readProductFrame(slug),
-    (frame) => query.set(key, frame),
-  );
+    ? query.set(key, last.frame)
+    : remember(key, await read(input));
 };
 
 export const landPage = (to: string, back: boolean) => {
   const url = new URL(to, window.location.origin);
-  const [, kind = "", slug] = url.pathname.split("/");
+  const [, kind, slug] = url.pathname.split("/");
+  const shelf = shelfInput(url, kind === "c" ? slug : undefined, kind === "b" ? slug : undefined);
+  const searchQuery = url.searchParams.get("q")?.trim();
 
-  return kind === "p"
-    ? landProduct(slug ?? "", back)
-    : landCatalog(
-        shelfInput(url, kind === "c" ? slug : undefined, kind === "b" ? slug : undefined),
-        back,
-      );
+  return Promise.all(
+    kind === "p"
+      ? [land(readProductFrame, slug ?? "", back)]
+      : [
+          land(readCatalogFrame, shelf, back),
+          ...(searchQuery ? [land(readCatalogResults, { ...shelf, searchQuery }, back)] : []),
+        ],
+  ).then(
+    () => true,
+    () => false,
+  );
 };

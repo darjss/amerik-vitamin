@@ -44,9 +44,7 @@ export type CatalogFrameInput = {
   readonly sort?: string | null;
 };
 
-export type CatalogResultsFrameInput = {
-  readonly activeCategorySlug?: string | null;
-  readonly activeBrandSlug?: string | null;
+export type CatalogResultsFrameInput = CatalogFrameInput & {
   readonly searchQuery: string;
 };
 
@@ -184,6 +182,7 @@ export async function catalogResultsFrame(input: CatalogResultsFrameInput) {
     <CatalogResults
       query={trimmed}
       products={filteredProducts}
+      elsewhere={baseProducts.length > 0}
       clearSearch={<props.clearSearch />}
     />
   );

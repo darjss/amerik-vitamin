@@ -76,6 +76,16 @@
   padding: 10px 0;
 }
 
+.recent {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  border-bottom: 2px dashed var(--color-line);
+  text-align: left;
+  font-size: 17px;
+  font-weight: 550;
+}
+
 .thread {
   position: relative;
   z-index: 2;
