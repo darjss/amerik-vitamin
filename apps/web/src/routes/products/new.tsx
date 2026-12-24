@@ -123,7 +123,7 @@ export default function NewProductPage() {
                     </button>
                   </div>
 
-                  <Failed text={failed()} />
+                  <Failed failure={failed()} />
 
                   <button
                     type="button"

@@ -26,12 +26,13 @@ import TruckIcon from "~icons/ph/truck-bold";
 import {
   ApiClient,
   digits,
-  failureText,
+  failureOfCause,
   money,
-  offline,
+  outOfReach,
   RuntimeContext,
   thousands,
 } from "@amerik/sdk";
+import type { Failure } from "@amerik/sdk";
 
 import { button, cx } from "../../lib/styles";
 import { Drawer, Pill, SaveButton, Segmented } from "../../components/Ui";
@@ -59,7 +60,7 @@ export const createHeldSteps = () => {
   const runtime = useContext(RuntimeContext);
   const [held, setHeld] = createStore<Record<OrderId, number>>({});
   const [running, setRunning] = createOptimisticStore<Record<OrderId, boolean>>({});
-  const [failures, setFailures] = createStore<Record<OrderId, string>>({});
+  const [failures, setFailures] = createStore<Record<OrderId, Failure>>({});
   const timers = new Map<OrderId, ReturnType<typeof setInterval>>();
 
   const release = (orderId: OrderId) => {
@@ -84,11 +85,11 @@ export const createHeldSteps = () => {
 
     setFailures((draft) => {
       const _updated = Exit.isFailure(exit)
-        ? (draft[orderId] = failureText(exit.cause))
+        ? (draft[orderId] = failureOfCause(exit.cause))
         : delete draft[orderId];
     });
 
-    const shouldReload = Exit.isSuccess(exit) || !offline(exit.cause);
+    const shouldReload = Exit.isSuccess(exit) || !outOfReach(exit.cause);
     yield shouldReload ? reload() : undefined;
   });
 
@@ -262,7 +263,7 @@ export function PaySheet(props: {
   balance: number;
   busy: boolean;
   onClose: () => void;
-  failed: string | undefined;
+  failed: Failure | undefined;
   onSave: (amount: number, method: ManualPayment["method"]) => void;
 }) {
   const [method, setMethod] = createSignal<ManualPayment["method"]>("cash");
@@ -303,7 +304,7 @@ export function EditSheet(props: {
   open: boolean;
   order: OrderDetail;
   busy: boolean;
-  failed: string | undefined;
+  failed: Failure | undefined;
   onClose: () => void;
   onSave: (address: string, notes: string) => void;
 }) {

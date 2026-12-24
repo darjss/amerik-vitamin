@@ -19,7 +19,9 @@ import {
 import type { Refreshable } from "solid-js";
 
 import type { ApiClient } from "./client";
-import { failureText, offline } from "./format-effect";
+import { failureOfCause } from "./failure";
+import type { Failure, KnownError } from "./failure";
+import { outOfReach } from "./format-effect";
 
 export type AppServices = ApiClient;
 
@@ -97,12 +99,12 @@ export const runEffect = <A, E>(effect: Effect.Effect<A, E, AppServices>): Async
 export const createAsync = <A, E>(effect: () => Effect.Effect<A, E, AppServices>) =>
   createMemo(() => runEffect(effect()));
 
-export const createWrite = (options: { source?: Refreshable<unknown>; fallback?: string } = {}) => {
+export const createWrite = (options: { source?: Refreshable<unknown> } = {}) => {
   const runtime = useContext(RuntimeContext);
   const [busy, setBusy] = createOptimistic(false);
-  const [failed, setFailed] = createSignal<string>();
+  const [failed, setFailed] = createSignal<Failure>();
 
-  const write = action(async function* write<A, E extends { readonly _tag: string }>(
+  const write = action(async function* write<A, E extends KnownError>(
     effect: Effect.Effect<A, E, AppServices>,
     done: (value: A) => void,
   ) {
@@ -113,10 +115,10 @@ export const createWrite = (options: { source?: Refreshable<unknown>; fallback?:
 
     const _handled = Exit.isSuccess(exit)
       ? done(exit.value)
-      : setFailed(failureText(exit.cause, options.fallback));
+      : setFailed(failureOfCause(exit.cause));
 
     const shouldRefresh =
-      options.source !== undefined && (Exit.isSuccess(exit) || !offline(exit.cause));
+      options.source !== undefined && (Exit.isSuccess(exit) || !outOfReach(exit.cause));
 
     yield shouldRefresh && options.source !== undefined ? refresh(options.source) : undefined;
   });
