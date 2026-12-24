@@ -1,6 +1,11 @@
 "use server";
 
-import { PlaceStoreOrder, PriceChanged, WaitlistSubscribeInput } from "@amerik/contracts";
+import {
+  PaymentLinkExpired,
+  PlaceStoreOrder,
+  PriceChanged,
+  WaitlistSubscribeInput,
+} from "@amerik/contracts";
 import type {
   DeliveryZone,
   Fulfillment,
@@ -191,6 +196,7 @@ export type ResolvePaymentLinkActionResult =
   | {
       readonly ok: false;
       readonly notFound: boolean;
+      readonly paidBeforeExpiry: number | undefined;
       readonly failure: StoreFailure;
     };
 
@@ -222,6 +228,10 @@ export async function resolvePaymentLinkAction(
             Predicate.isTagged("PaymentLinkNotFound"),
             Predicate.isTagged("PaymentLinkExpired"),
           ),
+        ),
+        paidBeforeExpiry: Option.match(
+          Option.filter(Cause.findErrorOption(exit.cause), Schema.is(PaymentLinkExpired)),
+          { onNone: () => undefined, onSome: ({ paid }) => paid },
         ),
         failure: describeFailure(exit.cause),
       };

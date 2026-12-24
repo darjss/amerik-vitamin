@@ -60,6 +60,21 @@ function PayView(props: {
     const _removed = paid ? cart.removeOrdered(takeOrderedLines(props.code)) : undefined;
   });
 
+  const showExpired = (paid: number) => {
+    const current = data();
+
+    setPolledData({
+      ...current,
+      order: { ...current.order, paid, balance: current.order.total - paid },
+    });
+    setPolledExpired(true);
+  };
+
+  const closeLink = (failure: StoreFailure, paid: number | undefined) =>
+    paid === 0 || (paid !== undefined && paid >= order().total)
+      ? showExpired(paid)
+      : props.onClosed(failure);
+
   const askForPayment = async (code: string) => {
     const startedAt = performance.now();
 
@@ -77,8 +92,8 @@ function PayView(props: {
         : undefined;
 
     const _closed =
-      result?.ok === false && result.failure.action.kind !== "retry"
-        ? props.onClosed(result.failure)
+      result?.ok === false && result.notFound && startedAt >= latestAnswer
+        ? ((latestAnswer = startedAt), closeLink(result.failure, result.paidBeforeExpiry))
         : undefined;
   };
 

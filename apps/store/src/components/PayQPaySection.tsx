@@ -71,26 +71,26 @@ function QPayNextStep(props: {
   const canRetry = () => props.action === "retry" || props.action === "payByTransfer";
 
   return (
-    <div class="flex flex-wrap gap-2">
+    <div class="grid gap-2 sm:grid-cols-2">
       <Show when={canRetry() && props.transfer}>
-        <Button tone="ink" class="flex-1" onClick={() => props.onUseTransfer()}>
+        <Button tone="ink" onClick={() => props.onUseTransfer()}>
           Дансаар төлөх
         </Button>
       </Show>
       <Show when={canRetry()}>
-        <Button tone="butter" class="flex-1" onClick={() => props.onRetry()}>
+        <Button tone="butter" onClick={() => props.onRetry()}>
           Дахин оролдох
         </Button>
       </Show>
       <Show when={props.action === "viewOrder"}>
-        <ButtonLink tone="ink" class="flex-1" href={props.trackingHref}>
+        <ButtonLink tone="ink" href={props.trackingHref}>
           Захиалгаа харах
         </ButtonLink>
       </Show>
       <Show
         when={props.action === "contact" || (props.action === "payByTransfer" && !props.transfer)}
       >
-        <ButtonLink tone="ink" class="flex-1" href="/contact">
+        <ButtonLink tone="ink" href="/contact">
           Бидэнд бичих
         </ButtonLink>
       </Show>
