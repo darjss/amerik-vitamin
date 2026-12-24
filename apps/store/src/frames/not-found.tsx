@@ -1,6 +1,6 @@
 import type { StoreCatalog } from "@amerik/contracts";
 import type { JSX } from "@solidjs/web";
-import { For } from "solid-js";
+import { For, Show } from "solid-js";
 
 import { Art } from "../components/Art";
 import { SearchForm } from "../components/SearchForm";
@@ -42,7 +42,7 @@ function StitchedNumber() {
 
 export function NotFoundPage(props: {
   title: string;
-  catalog: StoreCatalog;
+  catalog: StoreCatalog | undefined;
   header: JSX.Element;
   save: (slug: string) => JSX.Element;
   cartDrawer: JSX.Element;
@@ -50,7 +50,7 @@ export function NotFoundPage(props: {
   const popular = () =>
     POPULAR_SLUGS.flatMap(
       (slug) =>
-        props.catalog.products.find((product) => product.slug === slug && product.stock !== 0) ??
+        props.catalog?.products.find((product) => product.slug === slug && product.stock !== 0) ??
         [],
     ).slice(0, 4);
 
@@ -79,21 +79,23 @@ export function NotFoundPage(props: {
             )}
           </For>
         </nav>
-        <section class="mt-14">
-          <Heading>Их авдаг бараа</Heading>
-          <div class="mt-5 grid grid-cols-2 gap-x-3.5 gap-y-6.5 md:grid-cols-4 md:gap-x-6 md:gap-y-8.5">
-            <For each={popular()} keyed={(product) => product.id}>
-              {(product) => (
-                <StaticProductCard product={product()} save={props.save(product().slug)} />
-              )}
-            </For>
-          </div>
-          <ButtonLink fit href="/">
-            Нүүр хуудас
-          </ButtonLink>
-        </section>
+        <Show when={popular().length > 0}>
+          <section class="mt-14">
+            <Heading>Их авдаг бараа</Heading>
+            <div class="mt-5 grid grid-cols-2 gap-x-3.5 gap-y-6.5 md:grid-cols-4 md:gap-x-6 md:gap-y-8.5">
+              <For each={popular()} keyed={(product) => product.id}>
+                {(product) => (
+                  <StaticProductCard product={product()} save={props.save(product().slug)} />
+                )}
+              </For>
+            </div>
+            <ButtonLink fit href="/">
+              Нүүр хуудас
+            </ButtonLink>
+          </section>
+        </Show>
       </main>
-      <StaticFooter config={props.catalog.storeConfig} />
+      <StaticFooter config={props.catalog?.storeConfig} />
       {props.cartDrawer}
     </div>
   );
