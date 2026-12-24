@@ -2,8 +2,10 @@ import {
   InsufficientStock,
   InvalidOrder,
   newId,
+  OrderAlreadySettled,
   OrderEventId,
   OrderId,
+  PaymentLinkNotFound,
   type PlaceStoreOrder,
   PriceChanged,
   ProductUnavailable,
@@ -457,7 +459,7 @@ export const createQPayForLink = Effect.fn("createQPayForLink")(function* create
 ) {
   const resolved = yield* resolvePaymentLink(code, paymentSecret);
 
-  yield* Effect.fail(new QPayUnavailable()).pipe(
+  yield* Effect.fail(new OrderAlreadySettled({ orderId: resolved.order.id })).pipe(
     Effect.when(Effect.succeed(resolved.order.balance <= 0 || resolved.order.status !== "new")),
   );
 
@@ -471,9 +473,9 @@ export const createQPayForLink = Effect.fn("createQPayForLink")(function* create
   const invoice = yield* createQPayInvoice(resolved.order.id).pipe(
     Effect.provideService(QPayPort, qpay),
     Effect.catchTags({
-      OrderNotFound: () => Effect.fail(new QPayUnavailable()),
-      WrongOrderStatus: () => Effect.fail(new QPayUnavailable()),
-      NothingOwed: () => Effect.fail(new QPayUnavailable()),
+      OrderNotFound: () => Effect.fail(new PaymentLinkNotFound({ code })),
+      WrongOrderStatus: ({ orderId }) => Effect.fail(new OrderAlreadySettled({ orderId })),
+      NothingOwed: ({ orderId }) => Effect.fail(new OrderAlreadySettled({ orderId })),
     }),
   );
 

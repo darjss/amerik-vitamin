@@ -1,4 +1,11 @@
-import { newId, OrderId, PaymentLinkId, PaymentLinkNotFound } from "@amerik/contracts";
+import {
+  newId,
+  OrderId,
+  PaymentLinkExpired,
+  PaymentLinkId,
+  PaymentLinkNotFound,
+  TrackingNotFound,
+} from "@amerik/contracts";
 import { Database, dieOnDatabaseError, schema, transaction } from "@amerik/db";
 import { and, asc, desc, eq, gt, isNull, or } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
@@ -115,20 +122,21 @@ export const resolvePaymentLink = Effect.fn("resolvePaymentLink")(function* reso
   const nowDate = DateTime.toDateUtc(yield* DateTime.now);
 
   const [found] = yield* db
-    .select()
+    .select({ expiresAt: paymentLinks.expiresAt, order: orders })
     .from(paymentLinks)
+    .innerJoin(orders, eq(orders.id, paymentLinks.orderId))
     .where(
-      and(
-        eq(paymentLinks.code, nonce),
-        eq(paymentLinks.tokenHash, yield* sha256Hex(signature)),
-        or(isNull(paymentLinks.expiresAt), gt(paymentLinks.expiresAt, nowDate)),
-      ),
+      and(eq(paymentLinks.code, nonce), eq(paymentLinks.tokenHash, yield* sha256Hex(signature))),
     );
 
-  const link = yield* Effect.fromNullishOr(found).pipe(Effect.mapError(missing));
+  const { expiresAt, order } = yield* Effect.fromNullishOr(found).pipe(Effect.mapError(missing));
+  const paid = yield* paidSum(order.id);
 
-  const [[row], lines, paid, invoices, config] = yield* Effect.all([
-    db.select().from(orders).where(eq(orders.id, link.orderId)),
+  yield* expiresAt === null || expiresAt > nowDate
+    ? Effect.void
+    : Effect.fail(new PaymentLinkExpired({ paid }));
+
+  const [lines, invoices, config] = yield* Effect.all([
     db
       .select({
         productId: orderLines.productId,
@@ -139,9 +147,8 @@ export const resolvePaymentLink = Effect.fn("resolvePaymentLink")(function* reso
       })
       .from(orderLines)
       .innerJoin(products, eq(products.id, orderLines.productId))
-      .where(eq(orderLines.orderId, link.orderId))
+      .where(eq(orderLines.orderId, order.id))
       .orderBy(asc(products.name)),
-    paidSum(link.orderId),
     db
       .select({
         id: qpayInvoices.id,
@@ -149,18 +156,17 @@ export const resolvePaymentLink = Effect.fn("resolvePaymentLink")(function* reso
         createdAt: qpayInvoices.createdAt,
       })
       .from(qpayInvoices)
-      .where(eq(qpayInvoices.orderId, link.orderId))
+      .where(eq(qpayInvoices.orderId, order.id))
       .orderBy(desc(qpayInvoices.createdAt)),
     loadStoreConfig(),
   ]);
 
-  const order = yield* Effect.fromNullishOr(row).pipe(Effect.mapError(missing));
   const tracking = yield* createTrackingToken(order.id, secret);
 
   return {
     code,
     trackingToken: tracking.token,
-    expiresAt: link.expiresAt?.toISOString() ?? null,
+    expiresAt: expiresAt?.toISOString() ?? null,
     order: {
       id: order.id,
       number: order.number,
@@ -203,10 +209,14 @@ export const resolveOrderTracking = Effect.fn("resolveOrderTracking")(
             order: resolved.order,
             storeConfig: resolved.storeConfig,
           })),
+          Effect.catchTags({
+            PaymentLinkNotFound: () => Effect.fail(new TrackingNotFound()),
+            PaymentLinkExpired: () => Effect.fail(new TrackingNotFound()),
+          }),
         )
       : Effect.gen(function* resolveTracking() {
           const [rawOrderId, rawExpires, signature] = token.split(".");
-          const missing = () => new PaymentLinkNotFound({ code: token });
+          const missing = () => new TrackingNotFound();
 
           yield* Effect.succeed(
             /^[0-9a-f-]{36}\.[0-9]{10,12}\.[A-Za-z0-9_-]{43}$/u.test(token),
@@ -293,6 +303,14 @@ export const resolveOrderTracking = Effect.fn("resolveOrderTracking")(
   dieOnDatabaseError,
 );
 
+const linkNotFound = () =>
+  Effect.succeed(
+    HttpServerResponse.jsonUnsafe(
+      { ok: false, error: "not_found" },
+      { status: 404, headers: { "cache-control": PRIVATE_NO_STORE_CACHE_CONTROL } },
+    ),
+  );
+
 export const paymentLinkRoute = Effect.fn("paymentLinkRoute")(
   function* handlePaymentLink(secret: Redacted.Redacted<string>) {
     const params = yield* HttpRouter.params;
@@ -303,12 +321,5 @@ export const paymentLinkRoute = Effect.fn("paymentLinkRoute")(
       headers: { "cache-control": PRIVATE_NO_STORE_CACHE_CONTROL },
     });
   },
-  Effect.catchTag("PaymentLinkNotFound", () =>
-    Effect.succeed(
-      HttpServerResponse.jsonUnsafe(
-        { ok: false, error: "not_found" },
-        { status: 404, headers: { "cache-control": PRIVATE_NO_STORE_CACHE_CONTROL } },
-      ),
-    ),
-  ),
+  Effect.catchTags({ PaymentLinkNotFound: linkNotFound, PaymentLinkExpired: linkNotFound }),
 );

@@ -42,8 +42,11 @@ export {
   KhanCreditUnavailable,
   KhanSmsIncoming,
   NothingOwed,
+  OrderAlreadySettled,
+  PaymentLinkExpired,
   PaymentLinkNotFound,
   QPayUnavailable,
+  TrackingNotFound,
   TransferUnavailable,
 } from "./payment.ts";
 
