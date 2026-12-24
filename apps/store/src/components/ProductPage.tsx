@@ -9,24 +9,23 @@ import {
   Errored,
   For,
   isHydrating,
-  Loading,
   Show,
 } from "solid-js";
 
 import { digits, imageUrl, money } from "@amerik/sdk/format";
 
 import { trackViewContent } from "./Analytics";
-import { LazyCartDrawer, SaveButton, useQuickAdd } from "./CatalogFrameView";
+import { LazyCartDrawer, useQuickAdd } from "./CatalogFrameView";
 import { Header } from "./Header";
-import { Problem } from "./Problem";
+import { recover } from "./Crash";
+import { LoadProblem, Problem } from "./Problem";
 import { StoreImage } from "./StoreImage";
-import { readProductFrame } from "../frames/reads";
+import { forgetFrames, readProductFrame } from "../frames/reads";
 import { subscribeWaitlistAction } from "../frames/store-actions";
 import { toCartProductSeed, useCart } from "../lib/cart";
 import { bundleQuote, isValidPhone, productStockState } from "../lib/store-format";
 import { Button, ButtonLink } from "../ui/Button";
 import { Chip, Field, Input } from "../ui/Form";
-import { ProductLoader } from "../ui/Loader";
 import { Patch } from "../ui/Patch";
 import { PhotoPatch } from "../ui/Photo";
 import { Heading } from "../ui/Text";
@@ -69,7 +68,7 @@ function ProductGallery(props: { images: ReadonlyArray<string>; alt: string }) {
   };
 
   return (
-    <div class="min-w-0 lg:sticky lg:top-32 lg:self-start">
+    <div class="min-w-0 lg:sticky lg:top-20 lg:self-start">
       <div class="gingham rounded-cloth p-4 shadow-lift">
         <PhotoPatch frame="gallery">
           <span
@@ -237,15 +236,9 @@ function ProductBuyBox(props: { product: StoreProductDetail; config: StoreConfig
           selectedQty={selectedQty()}
           onSelect={setSelectedQty}
         />
-        <div class="flex items-center gap-2">
-          <Button class="flex-1 max-md:hidden" onClick={add}>
-            Сагсанд нэмэх, {money(quote().total)}
-          </Button>
-          <p class="flex items-center gap-1 text-base font-semibold">
-            <SaveButton slug={props.product.slug} />
-            Хадгалах
-          </p>
-        </div>
+        <Button class="w-full max-md:hidden" onClick={add}>
+          Сагсанд нэмэх, {money(quote().total)}
+        </Button>
         <div class="fixed inset-x-0 bottom-0 z-25 flex items-center gap-3.5 bg-canvas px-4 pt-2.5 pb-safe shadow-bar md:hidden">
           <b class="text-lg font-black leading-tight tracking-tight tabular-nums">
             {money(quote().total)}
@@ -270,23 +263,22 @@ export function ProductPage() {
 
   return (
     <div onClick={quickAdd}>
-      <Errored fallback={() => <Problem />}>
-        <Loading fallback={<ProductLoader />}>
-          <Frame
-            header={() => <Header />}
-            gallery={(slotProps) => (
-              <ProductGallery images={slotProps.images} alt={slotProps.alt} />
-            )}
-            buyBox={(slotProps) => (
-              <ProductBuyBox product={slotProps.product} config={slotProps.config} />
-            )}
-            save={(slotProps) => <SaveButton slug={slotProps.slug} />}
-            cartDrawer={(slotProps) => <LazyCartDrawer config={slotProps.config} />}
-            redirect={(slotProps) => <RedirectToSlug targetSlug={slotProps.targetSlug} />}
-            notFound={() => <Problem message="Бараа олдсонгүй." />}
-            failed={() => <Problem />}
-          />
-        </Loading>
+      <Errored fallback={(_error, retry) => <LoadProblem retry={() => recover(retry)} />}>
+        <Frame
+          header={() => <Header />}
+          gallery={(slotProps) => <ProductGallery images={slotProps.images} alt={slotProps.alt} />}
+          buyBox={(slotProps) => (
+            <ProductBuyBox product={slotProps.product} config={slotProps.config} />
+          )}
+          cartDrawer={(slotProps) => <LazyCartDrawer config={slotProps.config} />}
+          redirect={(slotProps) => <RedirectToSlug targetSlug={slotProps.targetSlug} />}
+          notFound={() => <Problem message="Бараа олдсонгүй." />}
+          failed={() => {
+            forgetFrames();
+
+            return <LoadProblem retry={() => recover(() => undefined)} />;
+          }}
+        />
       </Errored>
     </div>
   );

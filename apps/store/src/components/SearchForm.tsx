@@ -11,7 +11,12 @@ export function SearchBox(props: { children: JSX.Element }) {
 export const SEARCH_INPUT =
   "h-12 min-w-0 flex-1 px-3.5 text-md font-semibold outline-0 placeholder:text-ink-muted";
 
-export function SearchForm(props: { field: string; autofocus?: boolean }) {
+export function SearchForm(props: {
+  field: string;
+  value?: string;
+  onInput?: (text: string) => void;
+  autofocus?: boolean;
+}) {
   return (
     <form action="/c/all" role="search">
       <SearchBox>
@@ -22,6 +27,9 @@ export function SearchForm(props: { field: string; autofocus?: boolean }) {
           id={props.field}
           type="search"
           name="q"
+          autocomplete="off"
+          value={props.value}
+          onInput={(event) => props.onInput?.(event.currentTarget.value)}
           required
           minlength={2}
           autofocus={props.autofocus}
