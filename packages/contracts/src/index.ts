@@ -19,6 +19,7 @@ export {
   newId,
   OrderEventId,
   OrderId,
+  OrderKey,
   OrderNumber,
   OutboxId,
   PaymentId,
@@ -41,8 +42,11 @@ export {
   KhanCreditUnavailable,
   KhanSmsIncoming,
   NothingOwed,
+  OrderAlreadySettled,
+  PaymentLinkExpired,
   PaymentLinkNotFound,
   QPayUnavailable,
+  TrackingNotFound,
   TransferUnavailable,
 } from "./payment.ts";
 

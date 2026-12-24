@@ -9,7 +9,6 @@ import {
   Errored,
   For,
   isHydrating,
-  Loading,
   Show,
 } from "solid-js";
 
@@ -20,13 +19,12 @@ import { LazyCartDrawer, useQuickAdd } from "./CatalogFrameView";
 import { Header } from "./Header";
 import { Problem } from "./Problem";
 import { StoreImage } from "./StoreImage";
-import { readProductFrame } from "../frames/reads";
+import { forgetFrames, readProductFrame } from "../frames/reads";
 import { subscribeWaitlistAction } from "../frames/store-actions";
 import { toCartProductSeed, useCart } from "../lib/cart";
 import { bundleQuote, isValidPhone, productStockState } from "../lib/store-format";
 import { Button, ButtonLink } from "../ui/Button";
 import { Chip, Field, Input } from "../ui/Form";
-import { ProductLoader } from "../ui/Loader";
 import { Patch } from "../ui/Patch";
 import { PhotoPatch } from "../ui/Photo";
 import { Heading } from "../ui/Text";
@@ -265,21 +263,21 @@ export function ProductPage() {
   return (
     <div onClick={quickAdd}>
       <Errored fallback={() => <Problem />}>
-        <Loading fallback={<ProductLoader />}>
-          <Frame
-            header={() => <Header />}
-            gallery={(slotProps) => (
-              <ProductGallery images={slotProps.images} alt={slotProps.alt} />
-            )}
-            buyBox={(slotProps) => (
-              <ProductBuyBox product={slotProps.product} config={slotProps.config} />
-            )}
-            cartDrawer={(slotProps) => <LazyCartDrawer config={slotProps.config} />}
-            redirect={(slotProps) => <RedirectToSlug targetSlug={slotProps.targetSlug} />}
-            notFound={() => <Problem message="Бараа олдсонгүй." />}
-            failed={() => <Problem />}
-          />
-        </Loading>
+        <Frame
+          header={() => <Header />}
+          gallery={(slotProps) => <ProductGallery images={slotProps.images} alt={slotProps.alt} />}
+          buyBox={(slotProps) => (
+            <ProductBuyBox product={slotProps.product} config={slotProps.config} />
+          )}
+          cartDrawer={(slotProps) => <LazyCartDrawer config={slotProps.config} />}
+          redirect={(slotProps) => <RedirectToSlug targetSlug={slotProps.targetSlug} />}
+          notFound={() => <Problem message="Бараа олдсонгүй." />}
+          failed={() => {
+            forgetFrames();
+
+            return <Problem />;
+          }}
+        />
       </Errored>
     </div>
   );
