@@ -2,7 +2,7 @@ import type { StoreProductCard } from "@amerik/contracts";
 import { IMAGE_HOST } from "@amerik/sdk/format";
 
 import { STORE_SHARE_IMAGE } from "./seo";
-import { countText } from "./store-format";
+import { nameParts } from "./store-format";
 
 const FONT = "/share/onest-mn-800.woff2";
 
@@ -108,19 +108,6 @@ const compose = (origin: string, art: string, layers: ReadonlyArray<string>) =>
 
 const photoOf = (product: Pick<StoreProductCard, "images">) =>
   product.images.find((image) => image.startsWith(`https://${IMAGE_HOST}/`));
-
-const nameParts = (product: StoreProductCard) => {
-  const parts = product.nameMn.split(", ");
-  const at = parts.findIndex((part) => part.startsWith(`${product.count} `));
-
-  return at > 0
-    ? {
-        name: parts.slice(0, at).join(", "),
-        count: parts[at] ?? countText(product),
-        variant: parts.slice(at + 1).join(", "),
-      }
-    : { name: product.nameMn, count: countText(product), variant: "" };
-};
 
 export const productShareImage = (origin: string, product: StoreProductCard) => {
   const photo = photoOf(product);
