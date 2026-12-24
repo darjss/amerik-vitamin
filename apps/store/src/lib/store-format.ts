@@ -1,4 +1,4 @@
-import type { ProductForm, StoreConfigView } from "@amerik/contracts";
+import type { ProductForm, ResolvedPaymentLink, StoreConfigView } from "@amerik/contracts";
 
 const PHONE_PATTERN = /^[6-9]\d{7}$/u;
 
@@ -102,3 +102,6 @@ export const stockLabel = (stock: number | null) => {
         ? "Бэлэн"
         : `Бэлэн · ${stock} ш`;
 };
+
+export const isOrderPaid = (order: ResolvedPaymentLink["order"]) =>
+  order.status !== "cancelled" && (order.status !== "new" || order.balance <= 0);

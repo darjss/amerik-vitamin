@@ -9,10 +9,22 @@ import {
   useContext,
 } from "solid-js";
 
-import { trackAddToCart } from "../components/Analytics";
+import { trackAddToCart, trackInitiateCheckout } from "../components/Analytics";
+import type { JsonValue } from "./device-store";
+import {
+  hasUnpaidOrders,
+  readDevice,
+  readFiniteNumber,
+  readString,
+  toEntryMap,
+  writeDevice,
+} from "./device-store";
 import { bundleDiscountPct, bundleLineUnitPrice } from "./store-format";
+import type { OrderedLine } from "./unpaid-orders";
 
 const CART_STORAGE_KEY = "amerik.store.cart.v1";
+
+const PAID_CHECK_LIMIT_MS = 2500;
 
 const FILLED_CART_COOKIE = "amerik_cart=filled";
 
@@ -54,26 +66,6 @@ type CartState = {
   open: boolean;
 };
 
-type JsonPrimitive = string | number | boolean | null;
-
-type JsonValue = JsonPrimitive | Array<JsonValue> | { [key: string]: JsonValue };
-
-const toEntryMap = (value: JsonValue | undefined) =>
-  value !== null &&
-  value !== undefined &&
-  !Array.isArray(value) &&
-  Object.getPrototypeOf(value) === Object.prototype
-    ? new Map<string, JsonValue>(Object.entries(value))
-    : undefined;
-
-const readString = (map: Map<string, JsonValue>, key: string) => {
-  const value = map.get(key);
-
-  return value !== null && value !== undefined && value.constructor === String
-    ? (value as string)
-    : undefined;
-};
-
 const readNullableString = (map: Map<string, JsonValue>, key: string) => {
   const value = map.get(key);
 
@@ -82,12 +74,6 @@ const readNullableString = (map: Map<string, JsonValue>, key: string) => {
     : value !== undefined && value.constructor === String
       ? (value as string)
       : undefined;
-};
-
-const readFiniteNumber = (map: Map<string, JsonValue>, key: string) => {
-  const value = map.get(key);
-
-  return Number.isFinite(value) ? Number(value) : undefined;
 };
 
 const readNullableFiniteNumber = (map: Map<string, JsonValue>, key: string) => {
@@ -149,22 +135,42 @@ const decodeCartItem = (value: JsonValue | undefined): CartItem | undefined => {
     : undefined;
 };
 
-const readStoredCart = (): Array<CartItem> => {
-  try {
-    const raw = isServer ? null : window.localStorage.getItem(CART_STORAGE_KEY);
-    const parsed: JsonValue = raw ? JSON.parse(raw) : [];
+const readStoredCart = (): Array<CartItem> | undefined => {
+  const stored = readDevice(CART_STORAGE_KEY);
 
-    return Array.isArray(parsed)
-      ? parsed.flatMap((entry) => {
-          const item = decodeCartItem(entry);
+  return Array.isArray(stored)
+    ? stored.flatMap((entry) => {
+        const item = decodeCartItem(entry);
 
-          return item ? [item] : [];
-        })
-      : [];
-  } catch {
-    return [];
-  }
+        return item ? [item] : [];
+      })
+    : undefined;
 };
+
+const withoutOrdered = (items: ReadonlyArray<CartItem>, ordered: ReadonlyArray<OrderedLine>) =>
+  items.flatMap((item) => {
+    const bought = ordered.find((line) => line.productId === item.product.id)?.quantity ?? 0;
+    const quantity = item.quantity - bought;
+
+    return quantity > 0 ? [{ product: item.product, quantity }] : [];
+  });
+
+const maxQuantity = (product: CartProductSeed) =>
+  product.stock === null ? 99 : Math.max(0, product.stock);
+
+const withStored = (added: ReadonlyArray<CartItem>, stored: ReadonlyArray<CartItem>) => [
+  ...stored.map((item) => {
+    const extra = added.find((entry) => entry.product.id === item.product.id);
+
+    return extra
+      ? {
+          product: extra.product,
+          quantity: Math.min(maxQuantity(extra.product), item.quantity + extra.quantity),
+        }
+      : item;
+  }),
+  ...added.filter((item) => stored.every((entry) => entry.product.id !== item.product.id)),
+];
 
 const cookieHeader = () =>
   isServer ? (getRequestEvent()?.request.headers.get("cookie") ?? "") : document.cookie;
@@ -173,14 +179,6 @@ const expectsFilledCart = () => cookieHeader().split("; ").includes(FILLED_CART_
 
 const rememberFilledCart = (filled: boolean) => {
   document.cookie = `${FILLED_CART_COOKIE}; path=/; samesite=lax; max-age=${filled ? 31_536_000 : 0}`;
-};
-
-const writeStoredCart = (serialized: string) => {
-  try {
-    const _saved = isServer ? undefined : window.localStorage.setItem(CART_STORAGE_KEY, serialized);
-  } catch {
-    return;
-  }
 };
 
 export const createCartState = () => {
@@ -220,17 +218,74 @@ export const createCartState = () => {
       }
     },
   );
-  onSettled(() => {
-    const stored = readStoredCart();
+
+  const removeOrdered = (ordered: ReadonlyArray<OrderedLine>) => {
+    const _removed =
+      ordered.length === 0
+        ? undefined
+        : hydrated()
+          ? setState((draft) => {
+              draft.items = withoutOrdered(draft.items, ordered);
+            })
+          : writeDevice(
+              CART_STORAGE_KEY,
+              JSON.stringify(withoutOrdered(readStoredCart() ?? [], ordered)),
+            );
+  };
+
+  const dropPaidOrders = async () => {
+    const _dropped = hasUnpaidOrders()
+      ? await import("./unpaid-orders").then(({ settleUnpaidOrders }) =>
+          settleUnpaidOrders(removeOrdered),
+        )
+      : undefined;
+  };
+
+  const restoreCart = () => {
+    const stored = readStoredCart() ?? [];
 
     const _restored =
       stored.length > 0
         ? setState((draft) => {
-            draft.items = stored;
+            draft.items = withStored(draft.items, stored);
           })
         : undefined;
 
     setHydrated(true);
+  };
+
+  const followStoredCart = () => {
+    const stored = hydrated() ? readStoredCart() : undefined;
+
+    const _followed =
+      stored !== undefined && JSON.stringify(stored) !== JSON.stringify(state.items)
+        ? setState((draft) => {
+            draft.items = stored;
+          })
+        : undefined;
+  };
+
+  onSettled(() => {
+    const _restoring = hasUnpaidOrders()
+      ? void Promise.race([
+          dropPaidOrders(),
+          new Promise((resolve) => setTimeout(resolve, PAID_CHECK_LIMIT_MS)),
+        ]).then(restoreCart, restoreCart)
+      : restoreCart();
+
+    const onStorage = (event: StorageEvent) =>
+      event.key === CART_STORAGE_KEY ? followStoredCart() : undefined;
+
+    const onVisible = () =>
+      document.hidden ? undefined : (followStoredCart(), void dropPaidOrders());
+
+    window.addEventListener("storage", onStorage);
+    document.addEventListener("visibilitychange", onVisible);
+
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   });
 
   createEffect(
@@ -241,15 +296,14 @@ export const createCartState = () => {
     }),
     (next) => {
       const _saved = next.ready
-        ? (writeStoredCart(next.serialized), rememberFilledCart(next.filled))
+        ? (writeDevice(CART_STORAGE_KEY, next.serialized), rememberFilledCart(next.filled))
         : undefined;
     },
   );
 
   const addItem = (product: CartProductSeed, quantity = 1) => {
     const current = state.items.find((item) => item.product.id === product.id)?.quantity ?? 0;
-    const maxStock = product.stock === null ? 99 : Math.max(0, product.stock);
-    const nextQty = Math.min(maxStock, current + quantity);
+    const nextQty = Math.min(maxQuantity(product), current + quantity);
     const added = nextQty - current;
 
     setState((draft) => {
@@ -296,12 +350,6 @@ export const createCartState = () => {
     setQuantity(productId, 0);
   };
 
-  const clearCart = () => {
-    setState((draft) => {
-      draft.items = [];
-    });
-  };
-
   const openCart = () => {
     setState((draft) => {
       draft.open = true;
@@ -342,6 +390,14 @@ export const createCartState = () => {
     };
   };
 
+  const trackCheckout = (config: StoreConfigView | undefined) =>
+    trackInitiateCheckout({
+      items: state.items.map((item) => ({ id: item.product.id, quantity: item.quantity })),
+      value: config
+        ? totals(config).discountedSubtotal
+        : state.items.reduce((sum, item) => sum + item.product.price * item.quantity, 0),
+    });
+
   return {
     state,
     ready: hydrated,
@@ -356,7 +412,9 @@ export const createCartState = () => {
     addItem,
     setQuantity,
     removeItem,
-    clearCart,
+    removeOrdered,
+    dropPaidOrders,
+    trackCheckout,
     openCart,
     closeCart,
     totals,
