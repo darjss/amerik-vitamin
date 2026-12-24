@@ -1,12 +1,12 @@
 import type { OrderId } from "@amerik/contracts";
 import { Database, dieOnDatabaseError, notify, schema, transaction } from "@amerik/db";
-import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, or, sum } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNotNull, isNull, lte } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import type * as Redacted from "effect/Redacted";
 
 import { createPaymentLinkInTx } from "../http/payment-links";
-import { reminderHoursOpen, tugrik } from "../providers/outbox";
+import { nothingPaid, reminderHoursOpen, tugrik } from "../providers/outbox";
 import { checkQPayInvoices } from "../providers/qpay";
 import { abandonedReminderKey, cancelOrder, lockOrder, paidSum } from "./orders";
 
@@ -17,8 +17,6 @@ const ABANDONED_REMINDER_MINUTES = 30;
 const REMINDERS_PER_RUN = 10;
 
 const PREPAY_CANCEL_HOURS = 72;
-
-const nothingPaid = or(isNull(sum(payments.amount)), eq(sum(payments.amount), "0"));
 
 const awaitingPrepay = and(
   eq(orders.status, "new"),

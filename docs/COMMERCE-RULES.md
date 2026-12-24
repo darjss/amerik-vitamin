@@ -71,9 +71,9 @@ Every outbound message is written to `shop.outbox` inside the **same Postgres tr
 
 **Customer (WeSend SMS / Messenger):**
 
-- **Payment confirmed:** 1 message on the buyer's own channel with order `#` and delivery window, sent at once at any hour. Website orders get it by SMS with the signed `/order` link.
+- **Payment confirmed:** 1 message on the buyer's own channel with order `#` and delivery date, sent at once at any hour. The date comes from the payment time and the cutoff, and is left out once it has passed. Website orders get it by SMS with the signed `/order` link.
 - **Dispatched to TU / Courier:** 1 message when Mom taps `TU руу илгээх` or `Курьерт өгсөн`.
-- **Abandoned `/pay/:order`:** 1 WeSend SMS reminder at **30 min** if still unpaid, guarded by **09:00–21:30 UB quiet hours**, with the signed `/pay` link. An unsent reminder is withdrawn when the order is paid or cancelled.
+- **Abandoned `/pay/:order`:** 1 WeSend SMS reminder at **30 min** if still unpaid, guarded by **09:00–21:30 UB quiet hours**, with the signed `/pay` link. An unsent reminder is withdrawn when the order is paid or cancelled, and checked again right before sending.
 - **Restock waitlist:** auto-fires when watched SKU crosses `0 → >0` in `/arrivals`, with the product link.
 
 ## Editing an order

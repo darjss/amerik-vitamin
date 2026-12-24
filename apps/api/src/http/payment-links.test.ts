@@ -344,6 +344,34 @@ describe("payment-links", () => {
     expect((await run(resolvePaymentLink(code, secret))).order.id).toBe(placed.orderId);
   });
 
+  it("drops claimed reminders whose order is cancelled or partly paid before their turn", async () => {
+    const first = await placeWith("web", "2026-12-21T05:00:00.000Z");
+    const cancelled = await placeWith("web", "2026-12-21T05:00:01.000Z");
+    const partlyPaid = await placeWith("web", "2026-12-21T05:00:02.000Z");
+    const texts: Array<string> = [];
+
+    await run(remindAbandonedCheckouts(STORE_URL, secret));
+
+    const changeOthers = Effect.all([
+      cancelOrder(cancelled.orderId, "mom"),
+      recordPayment({ orderId: partlyPaid.orderId, amount: 1000, method: "transfer" }, "mom"),
+    ]).pipe(Effect.provideService(Database, db), Effect.orDie);
+
+    await run(
+      dispatchOutbox().pipe(
+        Effect.provideService(TelegramPort, { send: () => Effect.void }),
+        Effect.provideService(WeSendPort, {
+          sendSms: (row) =>
+            Effect.sync(() => texts.push(row.text)).pipe(Effect.andThen(changeOthers)),
+        }),
+      ),
+    );
+
+    expect(texts).toHaveLength(1);
+    expect(texts[0]).toContain(`#${first.number}`);
+    expect(await Effect.runPromise(db.select().from(outbox))).toHaveLength(1);
+  });
+
   it("reminds the newest order after more than fifty reminded ones", async () => {
     const remind = remindAbandonedCheckouts(STORE_URL, secret);
 
@@ -396,12 +424,19 @@ describe("payment-links", () => {
     const [message, token] = text.split(`${STORE_URL}/order/`);
 
     expect(rest).toEqual([]);
-    expect(message).toBe(`Amerik Vitamin: #${web.number} tulbur orloo. Unuudur hurgeltend garna. `);
+    expect(message).toBe(
+      `Amerik Vitamin: #${web.number} tulbur orloo. 12/21-nd hurgeltend garna. `,
+    );
     expect((await run(resolveOrderTracking(token, secret))).order.id).toBe(web.orderId);
 
     await pay(late, "2026-12-21T15:00:00.000Z");
     const [lateText] = await sendAll("2026-12-21T15:00:01.000Z");
-    expect(lateText).toContain(`#${late.number} tulbur orloo. Margaash hurgeltend garna. `);
+    expect(lateText).toContain(`#${late.number} tulbur orloo. 12/22-nd hurgeltend garna. `);
+
+    const delayed = await placeWith("web");
+    await pay(delayed, "2026-12-21T04:59:00.000Z");
+    const [delayedText] = await sendAll("2026-12-21T16:00:00.000Z");
+    expect(delayedText).toContain(`#${delayed.number} tulbur orloo. ${STORE_URL}/order/`);
   });
 
   it("supports storefront product lookup, slug redirects, and Mongolian-English search synonyms", async () => {

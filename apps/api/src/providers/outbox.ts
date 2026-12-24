@@ -5,7 +5,16 @@ import {
   TelegramUnavailable,
   WeSendUnavailable,
 } from "@amerik/contracts";
-import { claimOutbox, markFailed, markSent, schema } from "@amerik/db";
+import {
+  claimOutbox,
+  Database,
+  dieOnDatabaseError,
+  markFailed,
+  markSent,
+  schema,
+  withdrawUnsent,
+} from "@amerik/db";
+import { and, eq, isNull, or, sum } from "drizzle-orm";
 import * as Config from "effect/Config";
 import { TelegramPort, MetaCapiPort, WeSendPort } from "@amerik/core";
 import * as Match from "effect/Match";
@@ -116,12 +125,52 @@ const SmsRecipientPayload = Schema.Struct({
   channel: Schema.optional(Schema.String),
 });
 
-const SmsLinkTarget = Schema.Struct({
+const SmsDetails = Schema.Struct({
+  deliveryDate: Schema.optional(Schema.String.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/u))),
+  orderId: Schema.optional(OrderId),
   productSlug: Schema.optional(Schema.String),
   trackingOrderId: Schema.optional(OrderId),
 });
 
-export type SmsLinkTarget = typeof SmsLinkTarget.Type;
+export type SmsDetails = typeof SmsDetails.Type;
+
+const smsDetailsOf = (payload: typeof schema.outbox.$inferSelect.payload) =>
+  Option.getOrElse(Schema.decodeUnknownOption(SmsDetails)(payload), (): SmsDetails => ({}));
+
+export const ubDate = (now: DateTime.Utc) =>
+  DateTime.formatIsoDate(DateTime.add(now, { hours: 8 }));
+
+const deliverySentence = (deliveryDate: string | undefined, today: string) =>
+  deliveryDate === undefined || deliveryDate < today
+    ? ""
+    : `${deliveryDate.slice(5).replace("-", "/")}-nd hurgeltend garna.`;
+
+export const nothingPaid = or(
+  isNull(sum(schema.payments.amount)),
+  eq(sum(schema.payments.amount), "0"),
+);
+
+const reminderStillDue = Effect.fn("outbox.reminderStillDue")(function* reminderStillDue(
+  id: OutboxId,
+  orderId: OrderId | undefined,
+) {
+  const db = yield* Database;
+  const { orders, outbox, payments } = schema;
+
+  const due =
+    orderId === undefined
+      ? []
+      : yield* db
+          .select({ id: outbox.id })
+          .from(outbox)
+          .innerJoin(orders, eq(orders.id, orderId))
+          .leftJoin(payments, eq(payments.orderId, orders.id))
+          .where(and(eq(outbox.id, id), isNull(outbox.sentAt), eq(orders.status, "new")))
+          .groupBy(outbox.id)
+          .having(nothingPaid);
+
+  return due.length > 0;
+}, dieOnDatabaseError);
 
 const CapiPurchasePayload = Schema.Struct({
   orderId: Schema.optional(Schema.String),
@@ -304,7 +353,7 @@ export const metaCapiLayer = (config: Effect.Success<typeof metaCapiConfig>) =>
     : Layer.effect(MetaCapiPort, makeMetaCapi(config)).pipe(Layer.provide(FetchHttpClient.layer));
 
 export const dispatchOutbox = Effect.fn("dispatchOutbox")(function* dispatchOutbox(
-  smsLink: (target: SmsLinkTarget) => Effect.Effect<string> = () => Effect.succeed(""),
+  smsLink: (details: SmsDetails) => Effect.Effect<string> = () => Effect.succeed(""),
 ) {
   const telegram = yield* TelegramPort;
   const meta = yield* Effect.serviceOption(MetaCapiPort);
@@ -340,6 +389,8 @@ export const dispatchOutbox = Effect.fn("dispatchOutbox")(function* dispatchOutb
 
   const sent = yield* Effect.forEach(rows, (row) =>
     Effect.gen(function* sendRow() {
+      const details = smsDetailsOf(row.payload);
+
       const send = Match.value(row.kind).pipe(
         Match.when("capi_purchase", () =>
           Effect.fromOption(meta, () => new MetaCapiUnavailable({})).pipe(
@@ -349,13 +400,18 @@ export const dispatchOutbox = Effect.fn("dispatchOutbox")(function* dispatchOutb
         Match.whenOr(...SMS_KINDS, (kind) =>
           Effect.fromOption(sms, () => new WeSendUnavailable({})).pipe(
             Effect.flatMap((port) =>
-              Effect.flatMap(
-                Option.match(Schema.decodeUnknownOption(SmsLinkTarget)(row.payload), {
-                  onNone: () => Effect.succeed(""),
-                  onSome: smsLink,
-                }),
-                (link) => port.sendSms({ ...row, kind, text: `${row.text} ${link}`.trim() }),
-              ),
+              Effect.gen(function* sendCustomerSms() {
+                const link = yield* smsLink(details);
+
+                const delivery = deliverySentence(
+                  details.deliveryDate,
+                  ubDate(yield* DateTime.now),
+                );
+
+                const text = [row.text, delivery, link].filter((part) => part !== "").join(" ");
+
+                yield* port.sendSms({ ...row, kind, text });
+              }),
             ),
           ),
         ),
@@ -374,22 +430,28 @@ export const dispatchOutbox = Effect.fn("dispatchOutbox")(function* dispatchOutb
         Match.exhaustive,
       );
 
-      const result = yield* Effect.result(send);
+      const due =
+        row.kind !== "abandoned_pay_reminder" || (yield* reminderStillDue(row.id, details.orderId));
 
-      return yield* Result.match(result, {
-        onSuccess: () => markSent(row.id).pipe(Effect.as(true)),
-        onFailure: (error) =>
-          markFailed(row.id).pipe(
-            Effect.andThen(
-              Effect.logWarning("outbox send failed", {
-                kind: row.kind,
-                provider: error._tag,
-                status: error.status,
-              }),
+      const deliver = Effect.flatMap(
+        Effect.result(send),
+        Result.match({
+          onSuccess: () => markSent(row.id).pipe(Effect.as(true)),
+          onFailure: (error) =>
+            markFailed(row.id).pipe(
+              Effect.andThen(
+                Effect.logWarning("outbox send failed", {
+                  kind: row.kind,
+                  provider: error._tag,
+                  status: error.status,
+                }),
+              ),
+              Effect.as(false),
             ),
-            Effect.as(false),
-          ),
-      });
+        }),
+      );
+
+      return yield* due ? deliver : withdrawUnsent(row.idempotencyKey ?? "").pipe(Effect.as(false));
     }),
   );
 

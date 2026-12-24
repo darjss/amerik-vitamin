@@ -38,7 +38,7 @@ import * as Effect from "effect/Effect";
 import { findManualCredit } from "./khan-credit";
 import { loadStoreConfig } from "./store";
 import * as Option from "effect/Option";
-import { tugrik, ubMinuteOfDay } from "../providers/outbox";
+import { tugrik, ubDate, ubMinuteOfDay } from "../providers/outbox";
 
 const {
   customers,
@@ -281,13 +281,13 @@ const confirmToBuyer = Effect.fn("orders.confirmToBuyer")(function* confirmToBuy
   const db = yield* Database;
   const config = yield* loadStoreConfig();
 
-  const beforeCutoff =
-    ubMinuteOfDay(yield* DateTime.now) < config.cutoffHourUb * 60 + config.cutoffMinuteUb;
+  const paidAt = yield* DateTime.now;
+  const beforeCutoff = ubMinuteOfDay(paidAt) < config.cutoffHourUb * 60 + config.cutoffMinuteUb;
 
-  const window =
+  const deliveryDate =
     order.fulfillment === "courier"
-      ? ` ${beforeCutoff ? "Unuudur" : "Margaash"} hurgeltend garna.`
-      : "";
+      ? ubDate(beforeCutoff ? paidAt : DateTime.add(paidAt, { days: 1 }))
+      : undefined;
 
   const buyers =
     order.customerId === null
@@ -300,9 +300,9 @@ const confirmToBuyer = Effect.fn("orders.confirmToBuyer")(function* confirmToBuy
   yield* Effect.forEach(
     buyers,
     ({ phone }) =>
-      notify("wesend_sms", `Amerik Vitamin: #${order.number} tulbur orloo.${window}`, {
+      notify("wesend_sms", `Amerik Vitamin: #${order.number} tulbur orloo.`, {
         idempotencyKey: `order_paid_sms:${order.id}`,
-        payload: { phone, trackingOrderId: order.id },
+        payload: { phone, trackingOrderId: order.id, deliveryDate },
       }),
     { discard: true },
   );
