@@ -1,17 +1,44 @@
 import { createRouter, intentPreload, viewportPreload } from "@solidjs/router";
 import { fileRoutes } from "@solidjs/router/fs";
 import { pageRoutes } from "virtual:file-routes";
-import { Loading } from "solid-js";
+import { lazy, Loading } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 import { Analytics } from "./components/Analytics";
 import { CartContext, createCartState } from "./lib/cart";
+import { clientHistory, usePageTurns } from "./lib/page-turn";
 
 import "./app.css";
 
 const Router = createRouter({
   routes: fileRoutes(pageRoutes),
   preloadLinks: [intentPreload(), viewportPreload({ data: true, delay: 250 })],
+  history: clientHistory,
+  scrollRestoration: true,
 });
+
+const PageLoader = lazy(() => import("./ui/Loader").then((mod) => ({ default: mod.PageLoader })));
+
+function Page(props: { children?: JSX.Element }) {
+  const slowTurn = usePageTurns();
+
+  return (
+    <Loading
+      on={slowTurn()}
+      fallback={
+        <main class="min-h-(--room)" style={{ "--room": `${slowTurn()?.room ?? 0}px` }}>
+          <Loading fallback={null}>
+            <div class="sticky top-0">
+              <PageLoader to={slowTurn()?.to ?? ""} />
+            </div>
+          </Loading>
+        </main>
+      }
+    >
+      {props.children}
+    </Loading>
+  );
+}
 
 export default function App() {
   const cart = createCartState();
@@ -22,7 +49,7 @@ export default function App() {
         {(props) => (
           <>
             <Analytics />
-            <Loading fallback={<main />}>{props.children}</Loading>
+            <Page>{props.children}</Page>
           </>
         )}
       </Router>
