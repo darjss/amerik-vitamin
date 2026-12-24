@@ -4,7 +4,13 @@ import * as Match from "effect/Match";
 
 import type { StoreCatalog, StoreConfigView, StoreProductCard } from "@amerik/contracts";
 import { toCartProductSeed } from "../lib/cart";
-import { COLLECTION_NAMES, inCollection, NO_SUCH_SHELF, POPULAR_SLUGS } from "../lib/collections";
+import {
+  ALL_BRANDS,
+  COLLECTION_NAMES,
+  inCollection,
+  NO_SUCH_SHELF,
+  POPULAR_SLUGS,
+} from "../lib/collections";
 import { ApiClient } from "@amerik/sdk";
 import { getRequestEvent } from "@solidjs/web";
 import type { Slot } from "@solidjs/web/frames/server";
@@ -40,7 +46,6 @@ export type CatalogResultsFrameInput = {
 type CatalogFrameSlots = {
   header: Slot;
   search: Slot;
-  save: Slot<{ slug: string }>;
   help: Slot;
   results: Slot;
   cartDrawer: Slot<{ config?: StoreConfigView }>;
@@ -48,7 +53,6 @@ type CatalogFrameSlots = {
 
 type CatalogResultsFrameSlots = {
   clearSearch: Slot;
-  save: Slot<{ slug: string }>;
 };
 
 const PAGE_SIZE = 48;
@@ -90,12 +94,6 @@ const buildItemListJsonLd = (
       : { "@context": "https://schema.org", "@type": "ItemList", itemListElement },
   );
 };
-
-export async function savedProducts(slugs: readonly string[]) {
-  const catalog = await fetchStoreCatalog();
-
-  return catalog.products.filter((p) => slugs.includes(p.slug)).map(toCartProductSeed);
-}
 
 export async function finderPicks(input: {
   readonly topic: string;
@@ -162,12 +160,7 @@ export async function catalogResultsFrame(input: CatalogResultsFrameInput) {
       <div class="mt-6 grid grid-cols-2 gap-x-3.5 gap-y-6.5 md:grid-cols-4 md:gap-x-6 md:gap-y-8.5">
         <For each={filteredProducts} keyed={(product) => product.id}>
           {(product, index) => (
-            <StaticProductCard
-              save={<props.save $key={product().id} slug={product().slug} />}
-              product={product()}
-              priority={index() === 0}
-              eager={index() < 4}
-            />
+            <StaticProductCard product={product()} priority={index() === 0} eager={index() < 4} />
           )}
         </For>
       </div>
@@ -175,12 +168,29 @@ export async function catalogResultsFrame(input: CatalogResultsFrameInput) {
   );
 }
 
-const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
-  const sections = await import("./home-sections");
+const cacheWithCatalog = () => {
   const headers = getRequestEvent()?.response.headers;
 
   headers?.set("Cache-Tag", "catalog");
   headers?.set("Cache-Control", FRAME_CACHE_CONTROL);
+};
+
+const brandsFrame = async (catalog: StoreCatalog) => {
+  const { BrandsPage } = await import("./brands");
+  cacheWithCatalog();
+
+  return (props: CatalogFrameSlots) => (
+    <BrandsPage
+      catalog={catalog}
+      header={<props.header />}
+      cartDrawer={<props.cartDrawer config={catalog.storeConfig} />}
+    />
+  );
+};
+
+const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
+  const sections = await import("./home-sections");
+  cacheWithCatalog();
 
   const { HomeBand, HomeHero, HomeJourney, HomeKinds, HomeLineup, HomePairs, HomeQuestions } =
     sections;
@@ -277,12 +287,7 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
             <Heading size="display">Онцлох бараа</Heading>
             <div class="mt-6 grid grid-cols-2 gap-x-3.5 gap-y-6.5 md:grid-cols-4 md:gap-x-6 md:gap-y-8.5">
               <For each={pageProducts} keyed={(product) => product.id}>
-                {(product) => (
-                  <StaticProductCard
-                    save={<props.save $key={product().id} slug={product().slug} />}
-                    product={product()}
-                  />
-                )}
+                {(product) => <StaticProductCard product={product()} />}
               </For>
             </div>
             <ButtonLink fit href="/c/all">
@@ -355,7 +360,6 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
                   <For each={pageProducts} keyed={(product) => product.id}>
                     {(product, index) => (
                       <StaticProductCard
-                        save={<props.save $key={product().id} slug={product().slug} />}
                         product={product()}
                         priority={index() === 0}
                         eager={index() < 4}
@@ -416,7 +420,6 @@ const missingFrame = async (input: CatalogFrameInput, catalog: StoreCatalog | un
       title={title}
       catalog={catalog}
       header={<props.header />}
-      save={(slug) => <props.save $key={slug} slug={slug} />}
       cartDrawer={<props.cartDrawer config={catalog?.storeConfig} />}
     />
   );
@@ -447,9 +450,11 @@ const unmatchedFrame = async (input: CatalogFrameInput) =>
 const knownFrame = async (input: CatalogFrameInput) => {
   const catalog = await fetchStoreCatalog();
 
-  return isShelf(input, catalog)
-    ? await shelfFrame(input, catalog)
-    : await missingFrame(input, catalog);
+  return input.activeBrandSlug === ALL_BRANDS
+    ? await brandsFrame(catalog)
+    : isShelf(input, catalog)
+      ? await shelfFrame(input, catalog)
+      : await missingFrame(input, catalog);
 };
 
 export async function catalogFrame(input: CatalogFrameInput) {

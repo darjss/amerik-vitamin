@@ -44,6 +44,8 @@ cancel:  from new, paid, or ready_to_pack. Never after shipped.
 ## Payments
 
 - **Balance = order total minus the sum of its payments.** The dashboard shows it whenever it isn't zero: "owes 20,000₮" or "refund 15,000₮".
+- **Pressing order twice makes one order.** Checkout sends an `orderKey` with the order. The same key with the same details returns the first order; changed details make a new one. The key is stored only as a hash (`orders.placement_key`, unique).
+- **Nobody pays a total they did not see.** Checkout sends the total it showed as `expectedTotal`. A different total fails with `PriceChanged` and places nothing.
 - **A `new` prepay order becomes `paid` (and enters `Савлах`) when its balance reaches zero or below**, from a payment or from an edit that lowers the total.
 - **Money is recorded whatever the status.** A QPay or Khan `7435` payment that lands after 72h auto-cancel still happened. It shows on the cancelled order as a refund owed.
 - **A refund can't exceed what the order was paid.**
@@ -87,7 +89,8 @@ Every outbound message is written to `shop.outbox` inside the **same Postgres tr
 - **A product is one SKU.** "NatureBell D3+K2 240" and "NatureBell D3+K2 120" are two products, no variants table.
 - **Archive products, never delete them.** Old orders point at them.
 - **Slugs change with a 301.** Every old slug stays in `slug_history`.
-- **Search:** Postgres `pg_trgm` + `tsvector` + ported Mongolian↔English `searchSpellings` map (`магни`↔`magnesium`, `д3`↔`d3`, `омега`↔`omega`, `б12`↔`b12`), boosted by 30d sales & PostHog clicks. Zero Upstash Redis.
+- **Search:** Postgres only. Every word a customer may type is a row in `shop.search_terms` that points to one ingredient, brand, form or need. `products.topics` lists what a product is about, main ingredient first; a trigger fills it from the product name. A search keeps products that match every word, then ranks by ingredient position, amount and 30-day sales, with sold-out products last. Something we don't sell returns nothing. Need words (`элэг`, `нойр`) only pick ingredients and never appear on the site.
+- **Search score:** `apps/api/src/domain/search-eval.json` holds real customer searches with their right answers. CI fails when a search that worked stops working.
 
 ## Prices, delivery fee, and bundles
 

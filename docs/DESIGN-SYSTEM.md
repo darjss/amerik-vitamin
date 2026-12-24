@@ -27,6 +27,7 @@ The picture Facebook and Messenger show for a link is 1200x630. Home and the neu
 - `Dialog.tsx`: a native `<dialog>` from the `left` or `middle`, or as the cart's `bag` on the right.
 - `Photo.tsx`: `PhotoPatch` frames a product photo.
 - `Pocket.tsx`: a cloth pocket link with artwork or a product photo standing in it.
+- `BrandPatch.tsx`: a cloth patch link with the brand's name stitched on it, or its own unaltered logo on a cream label. Logos live in `public/brands` on one 480×168 canvas, evened out by visual weight.
 - `Bag.tsx`: `BagMouth` is the open bag with product photos standing in it, and `BagFront` is its cloth front at any size. `TiedBag.tsx` packs and ties it once. Their CSS modules load with the component, so the bag costs the first page nothing.
 - `Loader.tsx`: `ShelfLoader`, `ProductLoader` and `SewingLoader`. A loader has the size of what it replaces and shows something being sewn, never grey bars.
 

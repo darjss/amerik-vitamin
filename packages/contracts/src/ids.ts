@@ -91,6 +91,28 @@ export const MessengerIdentityId = uuidV7("MessengerIdentityId");
 
 export type MessengerIdentityId = typeof MessengerIdentityId.Type;
 
+export const OrderKey = Schema.String.check(Schema.isUUID(4)).pipe(Schema.brand("OrderKey"));
+
+export type OrderKey = typeof OrderKey.Type;
+
+export const SearchTermId = uuidV7("SearchTermId");
+
+export type SearchTermId = typeof SearchTermId.Type;
+
+export const SearchRunId = uuidV7("SearchRunId");
+
+export type SearchRunId = typeof SearchRunId.Type;
+
+export const SearchLogId = uuidV7("SearchLogId");
+
+export type SearchLogId = typeof SearchLogId.Type;
+
+export const SearchVisitorId = Schema.String.check(Schema.isUUID(4)).pipe(
+  Schema.brand("SearchVisitorId"),
+);
+
+export type SearchVisitorId = typeof SearchVisitorId.Type;
+
 export const AmazonOrderNumber = Schema.String.check(
   Schema.isPattern(/^[0-9]{3}-[0-9]{7}-[0-9]{7}$/u),
 ).pipe(Schema.brand("AmazonOrderNumber"));

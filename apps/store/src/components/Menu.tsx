@@ -3,8 +3,15 @@ import { createMemo, createSignal, Errored, For, Loading, Show } from "solid-js"
 
 import { readShelfPhotos } from "../frames/reads";
 import { useCart } from "../lib/cart";
-import { HELP_LINKS, POCKET_ART, SHOP_LINKS } from "../lib/navigation";
+import {
+  ALL_BRANDS_HREF,
+  BRAND_LINKS,
+  HELP_LINKS,
+  POCKET_ART,
+  SHOP_LINKS,
+} from "../lib/navigation";
 import { FACEBOOK_PAGE_URL } from "../lib/seo";
+import { BrandPatch } from "../ui/BrandPatch";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { Pocket, PocketPhoto } from "../ui/Pocket";
@@ -62,7 +69,9 @@ export function Menu(props: { search: boolean; close: () => void }) {
           }
         >
           <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-1 pb-6">
-            <SearchForm field="menu-search" autofocus={props.search} />
+            <Show when={props.search}>
+              <SearchForm field="menu-search" autofocus />
+            </Show>
             <nav class="mt-5 grid grid-cols-3 gap-x-2 gap-y-3" aria-label="Бараа">
               <For each={SHOP_LINKS} keyed={false}>
                 {(link, index) => (
@@ -81,6 +90,22 @@ export function Menu(props: { search: boolean; close: () => void }) {
                   </Pocket>
                 )}
               </For>
+            </nav>
+            <nav class="mt-6" aria-label="Брэнд">
+              <Heading size="label">Брэнд</Heading>
+              <div class="mt-2 grid grid-cols-2 gap-2">
+                <For each={BRAND_LINKS} keyed={false}>
+                  {(link, index) => (
+                    <BrandPatch
+                      href={link().href}
+                      name={link().label}
+                      index={index}
+                      current={location.pathname === link().href}
+                      plain={link().href === ALL_BRANDS_HREF}
+                    />
+                  )}
+                </For>
+              </div>
             </nav>
             <nav class="mt-7" aria-label="Тусламж">
               <Heading size="label">Тусламж</Heading>
@@ -103,9 +128,9 @@ export function Menu(props: { search: boolean; close: () => void }) {
               </div>
             </nav>
           </div>
-          <div class="flex items-center gap-2 bg-canvas px-4 pt-2.5 pb-safe shadow-bar">
+          <div class="bg-canvas px-4 pt-2.5 pb-safe shadow-bar">
             <Button
-              class="flex-1"
+              class="w-full"
               onClick={() => {
                 close();
                 cart.setHelpOpen(true);
@@ -113,24 +138,6 @@ export function Menu(props: { search: boolean; close: () => void }) {
             >
               <Art name="s1" width={230} height={231} eager class="-my-4 size-14" />
               Сонгоход тусална уу
-            </Button>
-            <Button
-              tone="butter"
-              aria-label={`Хадгалсан бараа, ${cart.saved().length}`}
-              onClick={() => {
-                close();
-                cart.setListOpen(true);
-              }}
-            >
-              <svg
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-                fill="currentColor"
-                class="w-6 text-thread"
-              >
-                <path d="M12 21C9 18 2 14 2 8a5.2 5.2 0 0 1 10-2 5.2 5.2 0 0 1 10 2c0 6-7 10-10 13Z" />
-              </svg>
-              {cart.saved().length}
             </Button>
           </div>
         </div>

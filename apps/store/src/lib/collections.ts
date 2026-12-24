@@ -72,6 +72,8 @@ export const inCollection = (product: StoreProductCard, slug: string) => {
 
 export const NO_SUCH_SHELF = "404";
 
+export const ALL_BRANDS = "all";
+
 const SIBLING_COLLECTIONS = [
   "vitamin-d",
   "magnesium",

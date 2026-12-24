@@ -18,6 +18,8 @@ export const FAST = "gpt-6-luna";
 
 export const WRITER = "gpt-6-sol";
 
+export const TERRA = "gpt-6.1-terra";
+
 export class ModelUnavailable extends Data.TaggedError("ModelUnavailable")<{
   readonly reason: string;
 }> {}

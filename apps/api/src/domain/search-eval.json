@@ -1,0 +1,3678 @@
+{
+  "queries": [
+    {
+      "query": "spearmint",
+      "group": "plain",
+      "split": "tune",
+      "rule": "spearmint"
+    },
+    {
+      "query": "magnesium",
+      "group": "plain",
+      "split": "tune",
+      "rule": "magnesium"
+    },
+    {
+      "query": "berberine",
+      "group": "plain",
+      "split": "tune",
+      "rule": "berberine"
+    },
+    {
+      "query": "gaba",
+      "group": "plain",
+      "split": "tune",
+      "rule": "gaba"
+    },
+    {
+      "query": "nac",
+      "group": "plain",
+      "split": "tune",
+      "rule": "\\bnac\\b"
+    },
+    {
+      "query": "omega3",
+      "group": "plain",
+      "split": "tune",
+      "rule": "omega-3|omega \\d|krill"
+    },
+    {
+      "query": "castor oil",
+      "group": "plain",
+      "split": "tune",
+      "rule": "castor"
+    },
+    {
+      "query": "mastic gum",
+      "group": "plain",
+      "split": "tune",
+      "rule": "mastic"
+    },
+    {
+      "query": "tart cherry",
+      "group": "plain",
+      "split": "tune",
+      "rule": "tart cherry"
+    },
+    {
+      "query": "probiotic",
+      "group": "plain",
+      "split": "tune",
+      "rule": "probiotic|oralbiotic"
+    },
+    {
+      "query": "copper",
+      "group": "plain",
+      "split": "tune",
+      "rule": "copper"
+    },
+    {
+      "query": "alpha lipoic acid",
+      "group": "plain",
+      "split": "tune",
+      "rule": "lipoic"
+    },
+    {
+      "query": "inositol",
+      "group": "plain",
+      "split": "tune",
+      "rule": "inositol"
+    },
+    {
+      "query": "methyl folate",
+      "group": "plain",
+      "split": "tune",
+      "rule": "folate"
+    },
+    {
+      "query": "iodine",
+      "group": "plain",
+      "split": "tune",
+      "rule": "iodine|lugol"
+    },
+    {
+      "query": "l glutamine",
+      "group": "plain",
+      "split": "tune",
+      "rule": "glutamine"
+    },
+    {
+      "query": "dhea",
+      "group": "plain",
+      "split": "tune",
+      "rule": "dhea"
+    },
+    {
+      "query": "omega",
+      "group": "plain",
+      "split": "tune",
+      "rule": "omega-3|omega \\d|krill"
+    },
+    {
+      "query": "turmeric",
+      "group": "plain",
+      "split": "tune",
+      "rule": "turmeric|curcumin"
+    },
+    {
+      "query": "melatonin",
+      "group": "plain",
+      "split": "tune",
+      "rule": "melatonin"
+    },
+    {
+      "query": "creatine",
+      "group": "plain",
+      "split": "tune",
+      "rule": "creatine"
+    },
+    {
+      "query": "omega 3",
+      "group": "plain",
+      "split": "tune",
+      "rule": "omega-3|omega \\d|krill"
+    },
+    {
+      "query": "hyaluronic acid",
+      "group": "plain",
+      "split": "tune",
+      "rule": "hyaluronic"
+    },
+    {
+      "query": "black seed oil",
+      "group": "plain",
+      "split": "tune",
+      "rule": "black seed"
+    },
+    {
+      "query": "l theanine",
+      "group": "plain",
+      "split": "tune",
+      "rule": "theanine"
+    },
+    {
+      "query": "ashwagandha",
+      "group": "plain",
+      "split": "tune",
+      "rule": "ashwagandha"
+    },
+    {
+      "query": "choline",
+      "group": "plain",
+      "split": "tune",
+      "rule": "choline|citicoline"
+    },
+    {
+      "query": "d mannose",
+      "group": "plain",
+      "split": "tune",
+      "rule": "mannose"
+    },
+    {
+      "query": "milk thistle",
+      "group": "plain",
+      "split": "tune",
+      "rule": "milk thistle|liver cleanse"
+    },
+    {
+      "query": "chromium",
+      "group": "plain",
+      "split": "tune",
+      "rule": "chromium"
+    },
+    {
+      "query": "astaxanthin",
+      "group": "plain",
+      "split": "tune",
+      "rule": "astaxanthin"
+    },
+    {
+      "query": "prenatal",
+      "group": "plain",
+      "split": "tune",
+      "rule": "prenatal"
+    },
+    {
+      "query": "taurine",
+      "group": "plain",
+      "split": "tune",
+      "rule": "taurine"
+    },
+    {
+      "query": "collagen",
+      "group": "plain",
+      "split": "tune",
+      "rule": "collagen"
+    },
+    {
+      "query": "trans-resveratrol",
+      "group": "plain",
+      "split": "tune",
+      "rule": "resveratrol"
+    },
+    {
+      "query": "tudca",
+      "group": "plain",
+      "split": "tune",
+      "rule": "tudca"
+    },
+    {
+      "query": "moringa",
+      "group": "plain",
+      "split": "tune",
+      "rule": "moringa"
+    },
+    {
+      "query": "ubiquinol",
+      "group": "plain",
+      "split": "tune",
+      "rule": "ubiquinol|coq10"
+    },
+    {
+      "query": "beta carotene",
+      "group": "plain",
+      "split": "tune",
+      "rule": "carotene"
+    },
+    {
+      "query": "akkermansia",
+      "group": "plain",
+      "split": "tune",
+      "rule": "akkermansia"
+    },
+    {
+      "query": "psyllium husk",
+      "group": "plain",
+      "split": "tune",
+      "rule": "psyllium"
+    },
+    {
+      "query": "iron",
+      "group": "plain",
+      "split": "tune",
+      "rule": "\\biron\\b"
+    },
+    {
+      "query": "biotin",
+      "group": "plain",
+      "split": "tune",
+      "rule": "biotin|hair, skin"
+    },
+    {
+      "query": "lutein",
+      "group": "plain",
+      "split": "tune",
+      "rule": "lutein|areds|eye"
+    },
+    {
+      "query": "oregano oil",
+      "group": "plain",
+      "split": "tune",
+      "rule": "oregano"
+    },
+    {
+      "query": "krill oil",
+      "group": "plain",
+      "split": "tune",
+      "rule": "krill"
+    },
+    {
+      "query": "elderberry",
+      "group": "plain",
+      "split": "tune",
+      "rule": "elderberry"
+    },
+    {
+      "query": "coq10",
+      "group": "plain",
+      "split": "tune",
+      "rule": "coq10|ubiquinol"
+    },
+    {
+      "query": "quercetin",
+      "group": "plain",
+      "split": "tune",
+      "rule": "quercetin"
+    },
+    {
+      "query": "boric acid",
+      "group": "plain",
+      "split": "tune",
+      "rule": "boric"
+    },
+    {
+      "query": "glutathione",
+      "group": "plain",
+      "split": "tune",
+      "rule": "glutathione"
+    },
+    {
+      "query": "royal jelly",
+      "group": "plain",
+      "split": "tune",
+      "rule": "royal jelly"
+    },
+    {
+      "query": "l lysine",
+      "group": "plain",
+      "split": "tune",
+      "rule": "lysine\\b(?!ate)"
+    },
+    {
+      "query": "vitex",
+      "group": "plain",
+      "split": "tune",
+      "rule": "vitex"
+    },
+    {
+      "query": "glycinate",
+      "group": "plain",
+      "split": "tune",
+      "rule": "glycinate"
+    },
+    {
+      "query": "l arginine",
+      "group": "plain",
+      "split": "tune",
+      "rule": "arginine"
+    },
+    {
+      "query": "selenium",
+      "group": "plain",
+      "split": "tune",
+      "rule": "selenium"
+    },
+    {
+      "query": "magnesium glycinate",
+      "group": "plain",
+      "split": "tune",
+      "rule": "magnesium.*glycinate"
+    },
+    {
+      "query": "zinc",
+      "group": "plain",
+      "split": "tune",
+      "rule": "zinc"
+    },
+    {
+      "query": "l carnitine",
+      "group": "plain",
+      "split": "tune",
+      "rule": "carnitine"
+    },
+    {
+      "query": "mullein",
+      "group": "plain",
+      "split": "tune",
+      "rule": "mullein"
+    },
+    {
+      "query": "selene",
+      "group": "typo",
+      "split": "tune",
+      "rule": "selenium"
+    },
+    {
+      "query": "collegen",
+      "group": "typo",
+      "split": "tune",
+      "rule": "collagen"
+    },
+    {
+      "query": "glucinate",
+      "group": "typo",
+      "split": "tune",
+      "rule": "glycinate"
+    },
+    {
+      "query": "bromelian",
+      "group": "typo",
+      "split": "tune",
+      "rule": "bromelain"
+    },
+    {
+      "query": "inozitol",
+      "group": "typo",
+      "split": "tune",
+      "rule": "inositol"
+    },
+    {
+      "query": "probiotik",
+      "group": "typo",
+      "split": "tune",
+      "rule": "probiotic|oralbiotic"
+    },
+    {
+      "query": "glucozamin",
+      "group": "typo",
+      "split": "tune",
+      "rule": "glucosamine"
+    },
+    {
+      "query": "mullien",
+      "group": "typo",
+      "split": "tune",
+      "rule": "mullein"
+    },
+    {
+      "query": "turmerik",
+      "group": "typo",
+      "split": "tune",
+      "rule": "turmeric|curcumin"
+    },
+    {
+      "query": "polate",
+      "group": "typo",
+      "split": "tune",
+      "rule": "folate"
+    },
+    {
+      "query": "bernerine",
+      "group": "typo",
+      "split": "tune",
+      "rule": "berberine"
+    },
+    {
+      "query": "tudka",
+      "group": "typo",
+      "split": "tune",
+      "rule": "tudca"
+    },
+    {
+      "query": "kreatin",
+      "group": "typo",
+      "split": "tune",
+      "rule": "creatine"
+    },
+    {
+      "query": "bioten",
+      "group": "typo",
+      "split": "tune",
+      "rule": "biotin|hair, skin"
+    },
+    {
+      "query": "ashvaganda",
+      "group": "typo",
+      "split": "tune",
+      "rule": "ashwagandha"
+    },
+    {
+      "query": "berberin",
+      "group": "typo",
+      "split": "tune",
+      "rule": "berberine"
+    },
+    {
+      "query": "gingko",
+      "group": "typo",
+      "split": "tune",
+      "rule": "ginkgo"
+    },
+    {
+      "query": "kollagen",
+      "group": "typo",
+      "split": "tune",
+      "rule": "collagen"
+    },
+    {
+      "query": "glutatione",
+      "group": "typo",
+      "split": "tune",
+      "rule": "glutathione"
+    },
+    {
+      "query": "prental",
+      "group": "typo",
+      "split": "tune",
+      "rule": "prenatal"
+    },
+    {
+      "query": "selen",
+      "group": "typo",
+      "split": "tune",
+      "rule": "selenium"
+    },
+    {
+      "query": "celenium",
+      "group": "typo",
+      "split": "tune",
+      "rule": "selenium"
+    },
+    {
+      "query": "polic acid",
+      "group": "typo",
+      "split": "tune",
+      "rule": "folate"
+    },
+    {
+      "query": "bioton",
+      "group": "typo",
+      "split": "tune",
+      "rule": "biotin|hair, skin"
+    },
+    {
+      "query": "coconat",
+      "group": "typo",
+      "split": "tune",
+      "rule": "coconut"
+    },
+    {
+      "query": "niacinamid",
+      "group": "typo",
+      "split": "tune",
+      "rule": "niacinamide"
+    },
+    {
+      "query": "omego",
+      "group": "typo",
+      "split": "tune",
+      "rule": "omega-3|omega \\d|krill"
+    },
+    {
+      "query": "turmerk",
+      "group": "typo",
+      "split": "tune",
+      "rule": "turmeric|curcumin"
+    },
+    {
+      "query": "clycinate",
+      "group": "typo",
+      "split": "tune",
+      "rule": "glycinate"
+    },
+    {
+      "query": "milk tistle",
+      "group": "typo",
+      "split": "tune",
+      "rule": "milk thistle|liver cleanse"
+    },
+    {
+      "query": "kiril",
+      "group": "typo",
+      "split": "tune",
+      "rule": "krill"
+    },
+    {
+      "query": "naturbell",
+      "group": "typo",
+      "split": "tune",
+      "rule": "naturebell"
+    },
+    {
+      "query": "ashwaganda",
+      "group": "typo",
+      "split": "tune",
+      "rule": "ashwagandha"
+    },
+    {
+      "query": "kril",
+      "group": "typo",
+      "split": "tune",
+      "rule": "krill"
+    },
+    {
+      "query": "magnisium",
+      "group": "typo",
+      "split": "tune",
+      "rule": "magnesium"
+    },
+    {
+      "query": "bitamin",
+      "group": "typo",
+      "split": "tune",
+      "rule": "vitamin"
+    },
+    {
+      "query": "inizitol",
+      "group": "typo",
+      "split": "tune",
+      "rule": "inositol"
+    },
+    {
+      "query": "witamin",
+      "group": "typo",
+      "split": "tune",
+      "rule": "vitamin"
+    },
+    {
+      "query": "uniquinol",
+      "group": "typo",
+      "split": "tune",
+      "rule": "ubiquinol|coq10"
+    },
+    {
+      "query": "mustic",
+      "group": "typo",
+      "split": "tune",
+      "rule": "mastic"
+    },
+    {
+      "query": "zink",
+      "group": "typo",
+      "split": "tune",
+      "rule": "zinc"
+    },
+    {
+      "query": "turm",
+      "group": "prefix",
+      "split": "tune",
+      "rule": "turmeric|curcumin"
+    },
+    {
+      "query": "ashwa",
+      "group": "prefix",
+      "split": "tune",
+      "rule": "ashwagandha"
+    },
+    {
+      "query": "elder",
+      "group": "prefix",
+      "split": "tune",
+      "rule": "elderberry"
+    },
+    {
+      "query": "ber",
+      "group": "prefix",
+      "split": "tune",
+      "rule": "berberine"
+    },
+    {
+      "query": "sele",
+      "group": "prefix",
+      "split": "tune",
+      "rule": "selenium"
+    },
+    {
+      "query": "ome",
+      "group": "prefix",
+      "split": "tune",
+      "rule": "omega|krill"
+    },
+    {
+      "query": "b comple",
+      "group": "prefix",
+      "split": "tune",
+      "rule": "b complex"
+    },
+    {
+      "query": "coll",
+      "group": "prefix",
+      "split": "tune",
+      "rule": "collagen"
+    },
+    {
+      "query": "magnesium gly",
+      "group": "prefix",
+      "split": "tune",
+      "rule": "magnesium.*glycinate"
+    },
+    {
+      "query": "magn",
+      "group": "prefix",
+      "split": "tune",
+      "rule": "magnesium"
+    },
+    {
+      "query": "ino",
+      "group": "prefix",
+      "split": "tune",
+      "rule": "inositol"
+    },
+    {
+      "query": "magne",
+      "group": "prefix",
+      "split": "tune",
+      "rule": "magnesium"
+    },
+    {
+      "query": "quer",
+      "group": "prefix",
+      "split": "tune",
+      "rule": "quercetin"
+    },
+    {
+      "query": "methyl",
+      "group": "prefix",
+      "split": "tune",
+      "rule": "methyl"
+    },
+    {
+      "query": "crea",
+      "group": "prefix",
+      "split": "tune",
+      "rule": "creatine"
+    },
+    {
+      "query": "натур",
+      "group": "prefix",
+      "split": "tune",
+      "rule": "naturebell|zazzee naturals|nordic naturals|natural factors"
+    },
+    {
+      "query": "mela",
+      "group": "prefix",
+      "split": "tune",
+      "rule": "melatonin"
+    },
+    {
+      "query": "berb",
+      "group": "prefix",
+      "split": "tune",
+      "rule": "berberine"
+    },
+    {
+      "query": "biot",
+      "group": "prefix",
+      "split": "tune",
+      "rule": "biotin|hair, skin"
+    },
+    {
+      "query": "kalitsi",
+      "group": "mongolian-latin",
+      "split": "tune",
+      "rule": "calcium"
+    },
+    {
+      "query": "iod",
+      "group": "mongolian-latin",
+      "split": "tune",
+      "rule": "iodine|lugol"
+    },
+    {
+      "query": "tumur",
+      "group": "mongolian-latin",
+      "split": "tune",
+      "rule": "\\biron\\b"
+    },
+    {
+      "query": "magnii",
+      "group": "mongolian-latin",
+      "split": "tune",
+      "rule": "magnesium"
+    },
+    {
+      "query": "bakteri",
+      "group": "mongolian-latin",
+      "split": "tune",
+      "rule": "probiotic|oralbiotic"
+    },
+    {
+      "query": "nuntag vitamin c",
+      "group": "mongolian-latin",
+      "split": "tune",
+      "rule": "vitamin c\\b.*powder|ascorbic acid.*powder"
+    },
+    {
+      "query": "magni",
+      "group": "mongolian-latin",
+      "split": "tune",
+      "rule": "magnesium"
+    },
+    {
+      "query": "tomor",
+      "group": "mongolian-latin",
+      "split": "tune",
+      "rule": "\\biron\\b"
+    },
+    {
+      "query": "ashigtai bakter",
+      "group": "mongolian-latin",
+      "split": "tune",
+      "rule": "probiotic|oralbiotic"
+    },
+    {
+      "query": "kali",
+      "group": "mongolian-latin",
+      "split": "tune",
+      "rule": "potassium"
+    },
+    {
+      "query": "bakter",
+      "group": "mongolian-latin",
+      "split": "tune",
+      "rule": "probiotic|oralbiotic"
+    },
+    {
+      "query": "foliin huchil",
+      "group": "mongolian-latin",
+      "split": "tune",
+      "rule": "folate"
+    },
+    {
+      "query": "shingen omega",
+      "group": "mongolian-latin",
+      "split": "tune",
+      "rule": "(omega|fish oil).*(liquid|\\bml\\b|\\boz\\b)"
+    },
+    {
+      "query": "kaltsi",
+      "group": "mongolian-latin",
+      "split": "tune",
+      "rule": "calcium"
+    },
+    {
+      "query": "tsair",
+      "group": "mongolian-latin",
+      "split": "tune",
+      "rule": "zinc"
+    },
+    {
+      "query": "tsaire",
+      "group": "mongolian-latin",
+      "split": "tune",
+      "rule": "zinc"
+    },
+    {
+      "query": "zagasnii tos",
+      "group": "mongolian-latin",
+      "split": "tune",
+      "rule": "omega-3|omega \\d|krill|fish oil"
+    },
+    {
+      "query": "натто",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "natto"
+    },
+    {
+      "query": "хром",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "chromium"
+    },
+    {
+      "query": "кальци",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "calcium"
+    },
+    {
+      "query": "мелатин",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "melatonin"
+    },
+    {
+      "query": "селен",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "selenium"
+    },
+    {
+      "query": "мульти",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "multivitamin"
+    },
+    {
+      "query": "пробиотик",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "probiotic|oralbiotic"
+    },
+    {
+      "query": "ниацинамид",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "niacinamide"
+    },
+    {
+      "query": "ниацин",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "niacin"
+    },
+    {
+      "query": "магни",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "magnesium"
+    },
+    {
+      "query": "тудко",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "tudca"
+    },
+    {
+      "query": "инозитол",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "inositol"
+    },
+    {
+      "query": "коллаген",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "collagen"
+    },
+    {
+      "query": "холин",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "choline|citicoline"
+    },
+    {
+      "query": "милк",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "milk"
+    },
+    {
+      "query": "турмерик",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "turmeric|curcumin"
+    },
+    {
+      "query": "омега",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "omega-3|omega \\d|krill"
+    },
+    {
+      "query": "цайр",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "zinc"
+    },
+    {
+      "query": "глутатион",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "glutathione"
+    },
+    {
+      "query": "крил ойл",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "krill"
+    },
+    {
+      "query": "глюкозамин",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "glucosamine"
+    },
+    {
+      "query": "берберин",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "berberine"
+    },
+    {
+      "query": "энзим",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "enzyme"
+    },
+    {
+      "query": "метилфолат",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "folate"
+    },
+    {
+      "query": "гинко",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "ginkgo"
+    },
+    {
+      "query": "иноситол",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "inositol"
+    },
+    {
+      "query": "муллейн",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "mullein"
+    },
+    {
+      "query": "йод",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "iodine|lugol"
+    },
+    {
+      "query": "коэнзим",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "coq10|ubiquinol"
+    },
+    {
+      "query": "биотин",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "biotin|hair, skin"
+    },
+    {
+      "query": "ашваганда",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "ashwagandha"
+    },
+    {
+      "query": "иод",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "iodine|lugol"
+    },
+    {
+      "query": "мелотонин",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "melatonin"
+    },
+    {
+      "query": "креатин",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "creatine"
+    },
+    {
+      "query": "омего",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "omega-3|omega \\d|krill"
+    },
+    {
+      "query": "крилл",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "krill"
+    },
+    {
+      "query": "орегано",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "oregano"
+    },
+    {
+      "query": "хондройтин",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "chondroitin"
+    },
+    {
+      "query": "глицинат",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "glycinate"
+    },
+    {
+      "query": "моринга",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "moringa"
+    },
+    {
+      "query": "тудка",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "tudca"
+    },
+    {
+      "query": "мелатонин",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "melatonin"
+    },
+    {
+      "query": "фолийн хүчил",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "folate"
+    },
+    {
+      "query": "төмөр",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "\\biron\\b"
+    },
+    {
+      "query": "д3 к2",
+      "group": "vitamin-code",
+      "split": "tune",
+      "rule": "d3.*k2"
+    },
+    {
+      "query": "vitc",
+      "group": "vitamin-code",
+      "split": "tune",
+      "rule": "vitamin c\\b"
+    },
+    {
+      "query": "a vitamin",
+      "group": "vitamin-code",
+      "split": "tune",
+      "rule": "vitamin a\\b|carotene"
+    },
+    {
+      "query": "b complex",
+      "group": "vitamin-code",
+      "split": "tune",
+      "rule": "b complex"
+    },
+    {
+      "query": "витамин е",
+      "group": "vitamin-code",
+      "split": "tune",
+      "rule": "vitamin e\\b"
+    },
+    {
+      "query": "витамин с",
+      "group": "vitamin-code",
+      "split": "tune",
+      "rule": "vitamin c\\b"
+    },
+    {
+      "query": "в3",
+      "group": "vitamin-code",
+      "split": "tune",
+      "rule": "b3|niacin"
+    },
+    {
+      "query": "c vitamin",
+      "group": "vitamin-code",
+      "split": "tune",
+      "rule": "vitamin c\\b"
+    },
+    {
+      "query": "d3 k2",
+      "group": "vitamin-code",
+      "split": "tune",
+      "rule": "d3.*k2"
+    },
+    {
+      "query": "d3k2",
+      "group": "vitamin-code",
+      "split": "tune",
+      "rule": "d3.*k2"
+    },
+    {
+      "query": "d vitamin",
+      "group": "vitamin-code",
+      "split": "tune",
+      "rule": "vitamin d3|d3"
+    },
+    {
+      "query": "витамин д",
+      "group": "vitamin-code",
+      "split": "tune",
+      "rule": "vitamin d3|d3"
+    },
+    {
+      "query": "д3к2",
+      "group": "vitamin-code",
+      "split": "tune",
+      "rule": "d3.*k2"
+    },
+    {
+      "query": "в12",
+      "group": "vitamin-code",
+      "split": "tune",
+      "rule": "b12"
+    },
+    {
+      "query": "е витамин",
+      "group": "vitamin-code",
+      "split": "tune",
+      "rule": "vitamin e\\b"
+    },
+    {
+      "query": "д3",
+      "group": "vitamin-code",
+      "split": "tune",
+      "rule": "d3"
+    },
+    {
+      "query": "vit d",
+      "group": "vitamin-code",
+      "split": "tune",
+      "rule": "vitamin d3|d3"
+    },
+    {
+      "query": "q10",
+      "group": "vitamin-code",
+      "split": "tune",
+      "rule": "coq10|ubiquinol"
+    },
+    {
+      "query": "в витамин",
+      "group": "vitamin-code",
+      "split": "tune",
+      "rule": "b complex|vitamin b|b12|niacin|thiamin"
+    },
+    {
+      "query": "vitamin e",
+      "group": "vitamin-code",
+      "split": "tune",
+      "rule": "vitamin e\\b"
+    },
+    {
+      "query": "вит д",
+      "group": "vitamin-code",
+      "split": "tune",
+      "rule": "vitamin d3|d3"
+    },
+    {
+      "query": "b12",
+      "group": "vitamin-code",
+      "split": "tune",
+      "rule": "b12"
+    },
+    {
+      "query": "к2",
+      "group": "vitamin-code",
+      "split": "tune",
+      "rule": "k2"
+    },
+    {
+      "query": "vitd",
+      "group": "vitamin-code",
+      "split": "tune",
+      "rule": "vitamin d3|d3"
+    },
+    {
+      "query": "q 10",
+      "group": "vitamin-code",
+      "split": "tune",
+      "rule": "coq10|ubiquinol"
+    },
+    {
+      "query": "vitamind",
+      "group": "vitamin-code",
+      "split": "tune",
+      "rule": "vitamin d3|d3"
+    },
+    {
+      "query": "витамин ц",
+      "group": "vitamin-code",
+      "split": "tune",
+      "rule": "vitamin c\\b"
+    },
+    {
+      "query": "b6",
+      "group": "vitamin-code",
+      "split": "tune",
+      "rule": "b6"
+    },
+    {
+      "query": "b3",
+      "group": "vitamin-code",
+      "split": "tune",
+      "rule": "b3|niacin"
+    },
+    {
+      "query": "vit c",
+      "group": "vitamin-code",
+      "split": "tune",
+      "rule": "vitamin c\\b"
+    },
+    {
+      "query": "5000d",
+      "group": "vitamin-code",
+      "split": "tune",
+      "rule": "d3.*5000 iu"
+    },
+    {
+      "query": "krill oil 2000",
+      "group": "amount",
+      "split": "tune",
+      "rule": "krill.*2000 mg"
+    },
+    {
+      "query": "d3 5000",
+      "group": "amount",
+      "split": "tune",
+      "rule": "d3.*5000 iu"
+    },
+    {
+      "query": "d10000",
+      "group": "amount",
+      "split": "tune",
+      "rule": "d3.*10000 iu"
+    },
+    {
+      "query": "magnesium glycinate 1000",
+      "group": "amount",
+      "split": "tune",
+      "rule": "magnesium glycinate.*1000 mg"
+    },
+    {
+      "query": "д3 5000",
+      "group": "amount",
+      "split": "tune",
+      "rule": "d3.*5000 iu"
+    },
+    {
+      "query": "d3 50000",
+      "group": "amount",
+      "split": "tune",
+      "rule": "d3.*50000 iu"
+    },
+    {
+      "query": "vitamin e 1000",
+      "group": "amount",
+      "split": "tune",
+      "rule": "vitamin e 1000"
+    },
+    {
+      "query": "biotin 10000",
+      "group": "amount",
+      "split": "tune",
+      "rule": "biotin.*10000"
+    },
+    {
+      "query": "selenium200",
+      "group": "amount",
+      "split": "tune",
+      "rule": "selenium.*200 mcg"
+    },
+    {
+      "query": "c1000",
+      "group": "amount",
+      "split": "tune",
+      "rule": "vitamin c\\b.*1000 mg"
+    },
+    {
+      "query": "d3 10000",
+      "group": "amount",
+      "split": "tune",
+      "rule": "d3.*10000 iu"
+    },
+    {
+      "query": "omega 3 4200",
+      "group": "amount",
+      "split": "tune",
+      "rule": "omega-3.*4200"
+    },
+    {
+      "query": "d3 k2 2000",
+      "group": "amount",
+      "split": "tune",
+      "rule": "d3.*k2.*2000 iu"
+    },
+    {
+      "query": "d3 k2 10000",
+      "group": "amount",
+      "split": "tune",
+      "rule": "d3.*k2.*10000 iu"
+    },
+    {
+      "query": "magnesium glycinate 500mg",
+      "group": "amount",
+      "split": "tune",
+      "rule": "magnesium glycinate.*500 mg"
+    },
+    {
+      "query": "b12 5000",
+      "group": "amount",
+      "split": "tune",
+      "rule": "b12.*5000"
+    },
+    {
+      "query": "nac 1000",
+      "group": "amount",
+      "split": "tune",
+      "rule": "nac.*1000 mg"
+    },
+    {
+      "query": "inositoltoi",
+      "group": "suffix",
+      "split": "tune",
+      "rule": "inositol"
+    },
+    {
+      "query": "турмерикээ",
+      "group": "suffix",
+      "split": "tune",
+      "rule": "turmeric|curcumin"
+    },
+    {
+      "query": "berberina",
+      "group": "suffix",
+      "split": "tune",
+      "rule": "berberine"
+    },
+    {
+      "query": "omegag",
+      "group": "suffix",
+      "split": "tune",
+      "rule": "omega-3|omega \\d|krill"
+    },
+    {
+      "query": "collagenii",
+      "group": "suffix",
+      "split": "tune",
+      "rule": "collagen"
+    },
+    {
+      "query": "inositoloo",
+      "group": "suffix",
+      "split": "tune",
+      "rule": "inositol"
+    },
+    {
+      "query": "төмрийн",
+      "group": "suffix",
+      "split": "tune",
+      "rule": "\\biron\\b"
+    },
+    {
+      "query": "иодыг",
+      "group": "suffix",
+      "split": "tune",
+      "rule": "iodine|lugol"
+    },
+    {
+      "query": "биотиныг",
+      "group": "suffix",
+      "split": "tune",
+      "rule": "biotin|hair, skin"
+    },
+    {
+      "query": "microgiin",
+      "group": "suffix",
+      "split": "tune",
+      "rule": "micro ingredients"
+    },
+    {
+      "query": "nutricostiin",
+      "group": "suffix",
+      "split": "tune",
+      "rule": "nutricost"
+    },
+    {
+      "query": "naturebelliin",
+      "group": "suffix",
+      "split": "tune",
+      "rule": "naturebell"
+    },
+    {
+      "query": "omegagaa",
+      "group": "suffix",
+      "split": "tune",
+      "rule": "omega-3|omega \\d|krill"
+    },
+    {
+      "query": "coconut oiltoi",
+      "group": "suffix",
+      "split": "tune",
+      "rule": "coconut oil"
+    },
+    {
+      "query": "тудкаг",
+      "group": "suffix",
+      "split": "tune",
+      "rule": "tudca"
+    },
+    {
+      "query": "омегаг",
+      "group": "suffix",
+      "split": "tune",
+      "rule": "omega-3|omega \\d|krill"
+    },
+    {
+      "query": "microingredientsiin",
+      "group": "suffix",
+      "split": "tune",
+      "rule": "micro ingredients"
+    },
+    {
+      "query": "k2toi",
+      "group": "suffix",
+      "split": "tune",
+      "rule": "k2"
+    },
+    {
+      "query": "double wood",
+      "group": "brand",
+      "split": "tune",
+      "rule": "double wood"
+    },
+    {
+      "query": "micro ingredients",
+      "group": "brand",
+      "split": "tune",
+      "rule": "micro ingredients"
+    },
+    {
+      "query": "naturebell b complex",
+      "group": "brand",
+      "split": "tune",
+      "rule": "b complex"
+    },
+    {
+      "query": "centrum",
+      "group": "brand",
+      "split": "tune",
+      "rule": "centrum"
+    },
+    {
+      "query": "nordic omega",
+      "group": "brand",
+      "split": "tune",
+      "rule": "nordic naturals&omega"
+    },
+    {
+      "query": "livewise",
+      "group": "brand",
+      "split": "tune",
+      "rule": "livewise"
+    },
+    {
+      "query": "натурвелл",
+      "group": "brand",
+      "split": "tune",
+      "rule": "naturebell"
+    },
+    {
+      "query": "nutricost",
+      "group": "brand",
+      "split": "tune",
+      "rule": "nutricost"
+    },
+    {
+      "query": "naturebell",
+      "group": "brand",
+      "split": "tune",
+      "rule": "naturebell"
+    },
+    {
+      "query": "solgar",
+      "group": "brand",
+      "split": "tune",
+      "rule": "solgar"
+    },
+    {
+      "query": "натурбелл",
+      "group": "brand",
+      "split": "tune",
+      "rule": "naturebell"
+    },
+    {
+      "query": "kirkland",
+      "group": "brand",
+      "split": "tune",
+      "rule": "kirkland"
+    },
+    {
+      "query": "micro",
+      "group": "brand",
+      "split": "tune",
+      "rule": "micro ingredients"
+    },
+    {
+      "query": "микро",
+      "group": "brand",
+      "split": "tune",
+      "rule": "micro ingredients"
+    },
+    {
+      "query": "naturebell magni",
+      "group": "brand",
+      "split": "tune",
+      "rule": "naturebell&magnesium"
+    },
+    {
+      "query": "doctors best",
+      "group": "brand",
+      "split": "tune",
+      "rule": "doctor's best"
+    },
+    {
+      "query": "jarrow",
+      "group": "brand",
+      "split": "tune",
+      "rule": "jarrow"
+    },
+    {
+      "query": "nutricost selenium",
+      "group": "brand",
+      "split": "tune",
+      "rule": "nutricost&selenium"
+    },
+    {
+      "query": "doublewood",
+      "group": "brand",
+      "split": "tune",
+      "rule": "double wood"
+    },
+    {
+      "query": "now foods",
+      "group": "brand",
+      "split": "tune",
+      "rule": "^now( foods)? ~"
+    },
+    {
+      "query": "carlson",
+      "group": "brand",
+      "split": "tune",
+      "rule": "carlson"
+    },
+    {
+      "query": "doctor best",
+      "group": "brand",
+      "split": "tune",
+      "rule": "doctor's best"
+    },
+    {
+      "query": "nature bell",
+      "group": "brand",
+      "split": "tune",
+      "rule": "naturebell"
+    },
+    {
+      "query": "nordic",
+      "group": "brand",
+      "split": "tune",
+      "rule": "nordic naturals"
+    },
+    {
+      "query": "gummy",
+      "group": "form",
+      "split": "tune",
+      "rule": "gummies"
+    },
+    {
+      "query": "nuntag",
+      "group": "form",
+      "split": "tune",
+      "rule": "powder"
+    },
+    {
+      "query": "gummies",
+      "group": "form",
+      "split": "tune",
+      "rule": "gummies"
+    },
+    {
+      "query": "powder",
+      "group": "form",
+      "split": "tune",
+      "rule": "powder"
+    },
+    {
+      "query": "jelly",
+      "group": "form",
+      "split": "tune",
+      "rule": "gummies|jelly"
+    },
+    {
+      "query": "inositol bga yu",
+      "group": "question",
+      "split": "tune",
+      "rule": "inositol"
+    },
+    {
+      "query": "d vitamin bga yu",
+      "group": "question",
+      "split": "tune",
+      "rule": "vitamin d3|d3"
+    },
+    {
+      "query": "omega bga yu",
+      "group": "question",
+      "split": "tune",
+      "rule": "omega-3|omega \\d|krill"
+    },
+    {
+      "query": "д витамин хэд вэ",
+      "group": "question",
+      "split": "tune",
+      "rule": "vitamin d3|d3"
+    },
+    {
+      "query": "elderberry bga yu",
+      "group": "question",
+      "split": "tune",
+      "rule": "elderberry"
+    },
+    {
+      "query": "omega 3 hed",
+      "group": "question",
+      "split": "tune",
+      "rule": "omega-3|omega \\d|krill"
+    },
+    {
+      "query": "tudca bga yu",
+      "group": "question",
+      "split": "tune",
+      "rule": "tudca"
+    },
+    {
+      "query": "mullein bga yu",
+      "group": "question",
+      "split": "tune",
+      "rule": "mullein"
+    },
+    {
+      "query": "biotin bga yu",
+      "group": "question",
+      "split": "tune",
+      "rule": "biotin|hair, skin"
+    },
+    {
+      "query": "omega bnuu",
+      "group": "question",
+      "split": "tune",
+      "rule": "omega-3|omega \\d|krill"
+    },
+    {
+      "query": "омега байгаа юу",
+      "group": "question",
+      "split": "tune",
+      "rule": "omega-3|omega \\d|krill"
+    },
+    {
+      "query": "nudnii vitamin",
+      "group": "need",
+      "split": "tune",
+      "rule": "lutein|zeaxanthin|areds|\\beye"
+    },
+    {
+      "query": "элэг",
+      "group": "need",
+      "split": "tune",
+      "rule": "milk thistle|liver|tudca|\\bnac\\b|artichoke"
+    },
+    {
+      "query": "нойргүйдэл",
+      "group": "need",
+      "split": "tune",
+      "rule": "melatonin|5-htp|magnesium|theanine"
+    },
+    {
+      "query": "нүдний витамин",
+      "group": "need",
+      "split": "tune",
+      "rule": "lutein|zeaxanthin|areds|\\beye"
+    },
+    {
+      "query": "usnii vitamin",
+      "group": "need",
+      "split": "tune",
+      "rule": "biotin|hair, skin|collagen|zinc"
+    },
+    {
+      "query": "noirnii",
+      "group": "need",
+      "split": "tune",
+      "rule": "melatonin|5-htp|magnesium|theanine"
+    },
+    {
+      "query": "hair skin",
+      "group": "need",
+      "split": "tune",
+      "rule": "hair, skin"
+    },
+    {
+      "query": "elegnii",
+      "group": "need",
+      "split": "tune",
+      "rule": "milk thistle|liver|tudca|\\bnac\\b|artichoke"
+    },
+    {
+      "query": "үе мөч",
+      "group": "need",
+      "split": "tune",
+      "rule": "glucosamine|collagen|omega-3|joint|turmeric"
+    },
+    {
+      "query": "үс",
+      "group": "need",
+      "split": "tune",
+      "rule": "biotin|hair, skin|collagen|zinc"
+    },
+    {
+      "query": "sleep aid",
+      "group": "need",
+      "split": "tune",
+      "rule": "melatonin|5-htp|magnesium|theanine"
+    },
+    {
+      "query": "women",
+      "group": "audience",
+      "split": "tune",
+      "rule": "women"
+    },
+    {
+      "query": "huuhdiin omega",
+      "group": "audience",
+      "split": "tune",
+      "rule": "\\bkid|child|baby|babies|toddler&omega"
+    },
+    {
+      "query": "huuhdiin",
+      "group": "audience",
+      "split": "tune",
+      "rule": "\\bkid|child|baby|babies|toddler"
+    },
+    {
+      "query": "huuhdiin vitamin",
+      "group": "audience",
+      "split": "tune",
+      "rule": "\\bkid|child|baby|babies|toddler"
+    },
+    {
+      "query": "hvvhdiin",
+      "group": "audience",
+      "split": "tune",
+      "rule": "\\bkid|child|baby|babies|toddler"
+    },
+    {
+      "query": "хүүхдийн витамин",
+      "group": "audience",
+      "split": "tune",
+      "rule": "\\bkid|child|baby|babies|toddler"
+    },
+    {
+      "query": "emegtei",
+      "group": "audience",
+      "split": "tune",
+      "rule": "women"
+    },
+    {
+      "query": "хүүхдийн",
+      "group": "audience",
+      "split": "tune",
+      "rule": "\\bkid|child|baby|babies|toddler"
+    },
+    {
+      "query": "huuhdiin d3",
+      "group": "audience",
+      "split": "tune",
+      "rule": "\\bkid|child|baby|babies|toddler&d3"
+    },
+    {
+      "query": "kids",
+      "group": "audience",
+      "split": "tune",
+      "rule": "\\bkid|child|baby|babies|toddler"
+    },
+    {
+      "query": "bairshil",
+      "group": "nothing",
+      "split": "tune",
+      "rule": "-"
+    },
+    {
+      "query": "ibuprofen",
+      "group": "nothing",
+      "split": "tune",
+      "rule": "ibuprofen"
+    },
+    {
+      "query": "hurgelt",
+      "group": "nothing",
+      "split": "tune",
+      "rule": "-"
+    },
+    {
+      "query": "sain bna uu",
+      "group": "nothing",
+      "split": "tune",
+      "rule": "-"
+    },
+    {
+      "query": "lugol",
+      "group": "nothing",
+      "split": "tune",
+      "rule": "lugol"
+    },
+    {
+      "query": "dans",
+      "group": "nothing",
+      "split": "tune",
+      "rule": "-"
+    },
+    {
+      "query": "aspirin",
+      "group": "nothing",
+      "split": "tune",
+      "rule": "aspirin"
+    },
+    {
+      "query": "storepay",
+      "group": "nothing",
+      "split": "tune",
+      "rule": "-"
+    },
+    {
+      "query": "bayarlalaa",
+      "group": "nothing",
+      "split": "tune",
+      "rule": "-"
+    },
+    {
+      "query": "аспирин",
+      "group": "nothing",
+      "split": "tune",
+      "rule": "aspirin"
+    },
+    {
+      "query": "hezee ireh",
+      "group": "nothing",
+      "split": "tune",
+      "rule": "-"
+    },
+    {
+      "query": "хүргэлт",
+      "group": "nothing",
+      "split": "tune",
+      "rule": "-"
+    },
+    {
+      "query": "mag",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "magnesium"
+    },
+    {
+      "query": "inos",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "inositol"
+    },
+    {
+      "query": "zin",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "zinc"
+    },
+    {
+      "query": "magnes",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "magnesium"
+    },
+    {
+      "query": "black",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "black"
+    },
+    {
+      "query": "myo",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "myo-inositol|myo inositol"
+    },
+    {
+      "query": "glu",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "gluc|glut"
+    },
+    {
+      "query": "creatin",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "creatine"
+    },
+    {
+      "query": "coq",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "coq10|ubiquinol"
+    },
+    {
+      "query": "berber",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "berberine"
+    },
+    {
+      "query": "sel",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "selenium"
+    },
+    {
+      "query": "colla",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "collagen"
+    },
+    {
+      "query": "tud",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "tudca"
+    },
+    {
+      "query": "milk",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "milk"
+    },
+    {
+      "query": "cal",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "calcium"
+    },
+    {
+      "query": "pro",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "probiotic|oralbiotic|protein|pro"
+    },
+    {
+      "query": "folate",
+      "group": "plain",
+      "split": "heldout",
+      "rule": "folate"
+    },
+    {
+      "query": "methylfolate",
+      "group": "plain",
+      "split": "heldout",
+      "rule": "folate"
+    },
+    {
+      "query": "multivitamin",
+      "group": "plain",
+      "split": "heldout",
+      "rule": "multivitamin"
+    },
+    {
+      "query": "fol",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "folate|folic"
+    },
+    {
+      "query": "gluco",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "gluco"
+    },
+    {
+      "query": "nordi",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "nordic"
+    },
+    {
+      "query": "alpha",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "alpha"
+    },
+    {
+      "query": "mull",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "mullein"
+    },
+    {
+      "query": "bor",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "boron|boric|borage"
+    },
+    {
+      "query": "tur",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "turmeric|curcumin|turkey"
+    },
+    {
+      "query": "husk",
+      "group": "plain",
+      "split": "heldout",
+      "rule": "husk"
+    },
+    {
+      "query": "msm",
+      "group": "plain",
+      "split": "heldout",
+      "rule": "\\bmsm\\b"
+    },
+    {
+      "query": "ubi",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "ubiquinol|coq10"
+    },
+    {
+      "query": "castor",
+      "group": "plain",
+      "split": "heldout",
+      "rule": "castor"
+    },
+    {
+      "query": "cholin",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "choline|citicoline"
+    },
+    {
+      "query": "beta",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "beta"
+    },
+    {
+      "query": "gluta",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "gluta"
+    },
+    {
+      "query": "magnesium g",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "magnesium.*glycinate"
+    },
+    {
+      "query": "curcumin",
+      "group": "plain",
+      "split": "heldout",
+      "rule": "curcumin|turmeric"
+    },
+    {
+      "query": "protein",
+      "group": "plain",
+      "split": "heldout",
+      "rule": "protein|collagen"
+    },
+    {
+      "query": "probio",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "probiotic|oralbiotic"
+    },
+    {
+      "query": "calcium",
+      "group": "plain",
+      "split": "heldout",
+      "rule": "calcium"
+    },
+    {
+      "query": "nature",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "naturebell|naturals|natural factors"
+    },
+    {
+      "query": "methyl b12",
+      "group": "plain",
+      "split": "heldout",
+      "rule": "methylcobalamin|b12"
+    },
+    {
+      "query": "Кальц",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "calcium"
+    },
+    {
+      "query": "Төмөр",
+      "group": "cyrillic",
+      "split": "heldout",
+      "rule": "\\biron\\b"
+    },
+    {
+      "query": "nutr",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "nutri"
+    },
+    {
+      "query": "boric a",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "boric"
+    },
+    {
+      "query": "psyllium",
+      "group": "plain",
+      "split": "heldout",
+      "rule": "psyllium"
+    },
+    {
+      "query": "b com",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "b complex|b-complex"
+    },
+    {
+      "query": "serra",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "serrapeptase"
+    },
+    {
+      "query": "Нойр",
+      "group": "need",
+      "split": "heldout",
+      "rule": "melatonin|5-htp|magnesium|theanine|gaba"
+    },
+    {
+      "query": "l thea",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "theanine"
+    },
+    {
+      "query": "reishi",
+      "group": "plain",
+      "split": "heldout",
+      "rule": "reishi"
+    },
+    {
+      "query": "electr",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "electrolyte"
+    },
+    {
+      "query": "sleep",
+      "group": "need",
+      "split": "heldout",
+      "rule": "melatonin|5-htp|magnesium|theanine|gaba"
+    },
+    {
+      "query": "asprin",
+      "group": "nothing",
+      "split": "heldout",
+      "rule": "aspirin"
+    },
+    {
+      "query": "chrom",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "chromium"
+    },
+    {
+      "query": "l car",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "carnitine"
+    },
+    {
+      "query": "ibu",
+      "group": "nothing",
+      "split": "heldout",
+      "rule": "ibuprofen"
+    },
+    {
+      "query": "tart",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "tart cherry"
+    },
+    {
+      "query": "milk t",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "milk thistle|liver cleanse"
+    },
+    {
+      "query": "melat",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "melatonin"
+    },
+    {
+      "query": "r ala",
+      "group": "plain",
+      "split": "heldout",
+      "rule": "r-ala|r-alpha|r alpha"
+    },
+    {
+      "query": "mastic",
+      "group": "plain",
+      "split": "heldout",
+      "rule": "mastic"
+    },
+    {
+      "query": "vitamin a",
+      "group": "vitamin-code",
+      "split": "heldout",
+      "rule": "vitamin a\\b|carotene"
+    },
+    {
+      "query": "1000 a",
+      "group": "vitamin-code",
+      "split": "tune",
+      "rule": "vitamin a\\b|carotene"
+    },
+    {
+      "query": "Уураг",
+      "group": "cyrillic",
+      "split": "heldout",
+      "rule": "protein|collagen|colostrum"
+    },
+    {
+      "query": "alpha lipoic",
+      "group": "plain",
+      "split": "heldout",
+      "rule": "lipoic"
+    },
+    {
+      "query": "d3 k",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "d3"
+    },
+    {
+      "query": "pumpkin seed oil",
+      "group": "plain",
+      "split": "heldout",
+      "rule": "pumpkin"
+    },
+    {
+      "query": "blackseed",
+      "group": "plain",
+      "split": "heldout",
+      "rule": "black seed"
+    },
+    {
+      "query": "Магни гли",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "magnesium.*glycinate"
+    },
+    {
+      "query": "d-mannose",
+      "group": "plain",
+      "split": "heldout",
+      "rule": "mannose"
+    },
+    {
+      "query": "areds 2",
+      "group": "plain",
+      "split": "heldout",
+      "rule": "areds|lutein"
+    },
+    {
+      "query": "zinc gl",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "zinc"
+    },
+    {
+      "query": "hair",
+      "group": "need",
+      "split": "heldout",
+      "rule": "biotin|hair, skin|collagen|zinc"
+    },
+    {
+      "query": "joint",
+      "group": "need",
+      "split": "heldout",
+      "rule": "glucosamine|collagen|omega-3|joint|turmeric|msm|chondroitin"
+    },
+    {
+      "query": "ribo",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "riboflavin"
+    },
+    {
+      "query": "hyal",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "hyaluronic"
+    },
+    {
+      "query": "wome",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "women"
+    },
+    {
+      "query": "doctor's",
+      "group": "brand",
+      "split": "heldout",
+      "rule": "doctor's best"
+    },
+    {
+      "query": "cranberr",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "cranberry"
+    },
+    {
+      "query": "benfo",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "benfotiamine"
+    },
+    {
+      "query": "e vit",
+      "group": "vitamin-code",
+      "split": "heldout",
+      "rule": "vitamin e\\b"
+    },
+    {
+      "query": "solg",
+      "group": "brand",
+      "split": "heldout",
+      "rule": "solgar"
+    },
+    {
+      "query": "d3+k2",
+      "group": "vitamin-code",
+      "split": "heldout",
+      "rule": "d3.*k2"
+    },
+    {
+      "query": "fish oil",
+      "group": "plain",
+      "split": "heldout",
+      "rule": "omega-3|fish oil|krill"
+    },
+    {
+      "query": "b1",
+      "group": "vitamin-code",
+      "split": "heldout",
+      "rule": "thiamine|b1\\b"
+    },
+    {
+      "query": "inostol",
+      "group": "typo",
+      "split": "heldout",
+      "rule": "inositol"
+    },
+    {
+      "query": "super enzym",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "enzyme"
+    },
+    {
+      "query": "Ашигтай",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "probiotic|oralbiotic"
+    },
+    {
+      "query": "Биот",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "biotin|hair, skin"
+    },
+    {
+      "query": "Проби",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "probiotic|oralbiotic"
+    },
+    {
+      "query": "Магни х",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "magnesium"
+    },
+    {
+      "query": "Харшил",
+      "group": "nothing",
+      "split": "heldout",
+      "rule": "allergy"
+    },
+    {
+      "query": "Өсөлт",
+      "group": "nothing",
+      "split": "heldout",
+      "rule": "growth|height"
+    },
+    {
+      "query": "хүүхдийн в",
+      "group": "audience",
+      "split": "heldout",
+      "rule": "\\bkid|child|baby|babies|toddler"
+    },
+    {
+      "query": "Хүүхдийн магни",
+      "group": "audience",
+      "split": "heldout",
+      "rule": "\\bkid|child|baby|babies|toddler"
+    },
+    {
+      "query": "milk this",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "milk thistle|liver cleanse"
+    },
+    {
+      "query": "omega-3",
+      "group": "plain",
+      "split": "heldout",
+      "rule": "omega-3|omega \\d|krill|fish oil"
+    },
+    {
+      "query": "selen 200",
+      "group": "amount",
+      "split": "heldout",
+      "rule": "selenium.*200 mcg"
+    },
+    {
+      "query": "50000 д",
+      "group": "amount",
+      "split": "heldout",
+      "rule": "d3.*50000 iu"
+    },
+    {
+      "query": "liposomal",
+      "group": "plain",
+      "split": "heldout",
+      "rule": "liposomal"
+    },
+    {
+      "query": "methylated",
+      "group": "plain",
+      "split": "heldout",
+      "rule": "methylated"
+    },
+    {
+      "query": "chlorophyll",
+      "group": "plain",
+      "split": "heldout",
+      "rule": "chlorophyll"
+    },
+    {
+      "query": "riboflavin",
+      "group": "plain",
+      "split": "heldout",
+      "rule": "riboflavin"
+    },
+    {
+      "query": "nature made",
+      "group": "brand",
+      "split": "heldout",
+      "rule": "^nature made"
+    },
+    {
+      "query": "glucosami",
+      "group": "prefix",
+      "split": "heldout",
+      "rule": "glucosamine"
+    }
+  ],
+  "products": [
+    {
+      "brand": "Carlson",
+      "name": "Kid's Super Daily D3 + K2 1,000 IU / 22.5 mcg, 360 drops, in MCT oil",
+      "category": "kids",
+      "form": "drops"
+    },
+    {
+      "brand": "Deal Supplement",
+      "name": "Zinc Selenium with Copper 50 mg, 240 capsules",
+      "category": "minerals",
+      "form": "capsule"
+    },
+    {
+      "brand": "Doctor's Best",
+      "name": "Fully Active B12 1,500 mcg, 180 capsules",
+      "category": "vitamins",
+      "form": "capsule"
+    },
+    {
+      "brand": "Doctor's Best",
+      "name": "Glucosamine Chondroitin MSM 1,500 mg / 1,200 mg / 1,000 mg, 240 capsules",
+      "category": "other",
+      "form": "capsule"
+    },
+    {
+      "brand": "Doctor's Best",
+      "name": "Glucosamine Chondroitin MSM 1,500 mg / 1,200 mg / 1,000 mg, 360 capsules",
+      "category": "other",
+      "form": "capsule"
+    },
+    {
+      "brand": "Doctor's Best",
+      "name": "Magnesium Lysinate Glycinate 200 mg, 240 tablets",
+      "category": "minerals",
+      "form": "tablet"
+    },
+    {
+      "brand": "Doctor's Best",
+      "name": "PepZin GI 75 mg, 120 capsules",
+      "category": "amino-acids",
+      "form": "capsule"
+    },
+    {
+      "brand": "Doctor's Best",
+      "name": "Pure Collagen Types 1 and 3, 200 g powder",
+      "category": "amino-acids",
+      "form": "powder"
+    },
+    {
+      "brand": "Doctor's Best",
+      "name": "Vitamin C 1,000 mg, 249 g powder",
+      "category": "vitamins",
+      "form": "powder"
+    },
+    {
+      "brand": "Doctor's Best",
+      "name": "Vitamin C 1,000 mg, 360 capsules",
+      "category": "vitamins",
+      "form": "capsule"
+    },
+    {
+      "brand": "Doctor's Best",
+      "name": "Vitamin D3 5,000 IU, 720 softgels, in extra virgin olive oil",
+      "category": "vitamins",
+      "form": "softgel"
+    },
+    {
+      "brand": "Dorado",
+      "name": "Inositol 1,000 mg, 120 capsules",
+      "category": "other",
+      "form": "capsule"
+    },
+    {
+      "brand": "Double Wood",
+      "name": "Apigenin 50 mg, 120 capsules",
+      "category": "herbal",
+      "form": "capsule"
+    },
+    {
+      "brand": "Double Wood",
+      "name": "Lumbrokinase 150 mg, 120 capsules",
+      "category": "enzymes",
+      "form": "capsule"
+    },
+    {
+      "brand": "Double Wood",
+      "name": "Magnesium Citrate 800 mg, 180 capsules",
+      "category": "minerals",
+      "form": "capsule"
+    },
+    {
+      "brand": "Double Wood",
+      "name": "Magnesium Glycinate 400 mg, 180 capsules",
+      "category": "minerals",
+      "form": "capsule"
+    },
+    {
+      "brand": "Double Wood",
+      "name": "Magnesium L-Threonate 2,000 mg, 120 capsules",
+      "category": "minerals",
+      "form": "capsule"
+    },
+    {
+      "brand": "Double Wood",
+      "name": "Magnesium Malate 1,500 mg, 420 capsules",
+      "category": "minerals",
+      "form": "capsule"
+    },
+    {
+      "brand": "Double Wood",
+      "name": "Magnesium Taurate 1,500 mg, 210 capsules",
+      "category": "minerals",
+      "form": "capsule"
+    },
+    {
+      "brand": "Double Wood",
+      "name": "Nattokinase 4,000 FU / 200 mg, 120 capsules",
+      "category": "enzymes",
+      "form": "capsule"
+    },
+    {
+      "brand": "Double Wood",
+      "name": "Quercetin with Bromelain 1,200 mg, 120 capsules",
+      "category": "herbal",
+      "form": "capsule"
+    },
+    {
+      "brand": "Double Wood",
+      "name": "Reishi Mushroom Extract 1,000 mg, 300 capsules",
+      "category": "herbal",
+      "form": "capsule"
+    },
+    {
+      "brand": "Double Wood",
+      "name": "Serrapeptase 240,000 SPU, 120 capsules",
+      "category": "enzymes",
+      "form": "capsule"
+    },
+    {
+      "brand": "Double Wood",
+      "name": "Sulforaphane Glucosinolate 20 mg, 120 capsules",
+      "category": "herbal",
+      "form": "capsule"
+    },
+    {
+      "brand": "Double Wood",
+      "name": "TUDCA 500 mg, 60 capsules",
+      "category": "other",
+      "form": "capsule"
+    },
+    {
+      "brand": "Double Wood",
+      "name": "Zinc Picolinate 50 mg, 300 capsules",
+      "category": "minerals",
+      "form": "capsule"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "5-HTP with GABA, L-Theanine and Vitamin B6 200 mg, 240 softgels, in hemp seed oil",
+      "category": "amino-acids",
+      "form": "softgel"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Alpha Lipoic Acid 600 mg, 300 softgels, in MCT oil",
+      "category": "other",
+      "form": "softgel"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Ashwagandha, 300 softgels, in MCT oil",
+      "category": "herbal",
+      "form": "softgel"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Biotin with Hyaluronic Acid 10,000 mcg, 365 softgels, in coconut oil",
+      "category": "vitamins",
+      "form": "softgel"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Black Seed Oil with Oil of Oregano 3,000 mg, 240 softgels",
+      "category": "herbal",
+      "form": "softgel"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Bovine Colostrum 1,000 mg, 227 g powder",
+      "category": "other",
+      "form": "powder"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Calcium with Vitamin D3 + K2 & Boron 1,200 mg, 300 tablets",
+      "category": "minerals",
+      "form": "tablet"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "CoQ10 100 mg, 240 softgels, in MCT oil",
+      "category": "other",
+      "form": "softgel"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "CoQ10 200 mg, 240 softgels, in MCT oil",
+      "category": "other",
+      "form": "softgel"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "DIM+ Diindolylmethane 400 mg, 240 softgels, in pumpkin seed oil",
+      "category": "herbal",
+      "form": "softgel"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Electrolytes 1,000 mg, 904 g powder, Lemon Raspberry flavor",
+      "category": "sports",
+      "form": "powder"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Evening Primrose Oil with Black Cohosh 1,300 mg, 240 softgels",
+      "category": "omega",
+      "form": "softgel"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Glucosamine Chondroitin MSM & Turmeric, 300 tablets",
+      "category": "other",
+      "form": "tablet"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Glycine 2,000 mg, 240 capsules",
+      "category": "amino-acids",
+      "form": "capsule"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Goat Milk Powder, 907 g powder",
+      "category": "other",
+      "form": "powder"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Kids Omega-3 200 mg, 240 softgels, Lemon flavor",
+      "category": "kids",
+      "form": "softgel"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "L-Theanine + Magnesium Glycinate 200 mg / 200 mg, 400 softgels, in coconut oil and MCT oil",
+      "category": "minerals",
+      "form": "softgel"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "L-Theanine 400 mg, 400 softgels, in coconut oil",
+      "category": "amino-acids",
+      "form": "softgel"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Liposomal Glutathione Complex 3,000 mg, 120 capsules",
+      "category": "other",
+      "form": "capsule"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Liposomal Vitamin C 2,500 mg, 240 capsules",
+      "category": "vitamins",
+      "form": "capsule"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Lutein Zeaxanthin 40 mg, 240 softgels",
+      "category": "other",
+      "form": "softgel"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Magnesium Citrate 400 mg / 1,000 IU / 30 mg, 240 capsules",
+      "category": "minerals",
+      "form": "capsule"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Magnesium Glycinate 1,500 mg, 240 capsules",
+      "category": "minerals",
+      "form": "capsule"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Magnesium Glycinate with Vitamin C 1,000 mg, 300 capsules",
+      "category": "minerals",
+      "form": "capsule"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Melatonin 20 mg, 400 tablets, Strawberry flavor",
+      "category": "other",
+      "form": "tablet"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Methylated B Complex Vitamins with Vitamin C, 240 capsules",
+      "category": "vitamins",
+      "form": "capsule"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Methylated Multivitamin, 240 capsules",
+      "category": "vitamins",
+      "form": "capsule"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Milk Thistle Extract 200 mg, 360 softgels, in grape seed oil",
+      "category": "herbal",
+      "form": "softgel"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Multi Collagen Peptides Complex, 240 capsules",
+      "category": "other",
+      "form": "capsule"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Myo-Inositol & D-Chiro Inositol + Vitamin C, Folate, DIM & CoQ10 2,050 mg, 240 capsules",
+      "category": "other",
+      "form": "capsule"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Niacinamide 500 mg / 1,000 mg, 400 capsules",
+      "category": "vitamins",
+      "form": "capsule"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Oil of Oregano with Black Seed Oil 6,000 mg, 300 softgels, in soybean oil",
+      "category": "herbal",
+      "form": "softgel"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Omega-3 Fish Oil 4,200 mg / 1,200 mg / 900 mg, 240 softgels, lemon flavor",
+      "category": "omega",
+      "form": "softgel"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Organic Spirulina Chlorella 2,000 mg / 2,000 mg, 720 tablets",
+      "category": "herbal",
+      "form": "tablet"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Pomegranate Juice, 454 g powder, pomegranate flavor",
+      "category": "other",
+      "form": "powder"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Selenium (L-Selenomethionine) 200 mcg, 500 softgels, in coconut oil",
+      "category": "minerals",
+      "form": "softgel"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Spirulina 3,000 mg, 720 tablets",
+      "category": "herbal",
+      "form": "tablet"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Super Enzymes, 240 capsules",
+      "category": "enzymes",
+      "form": "capsule"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Triple Magnesium Complex 400 mg, 300 capsules",
+      "category": "minerals",
+      "form": "capsule"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Turmeric Curcumin + Ginger & Black Pepper Extract, 300 softgels, in MCT oil",
+      "category": "herbal",
+      "form": "softgel"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Turmeric Curcumin 1,000 mg, 120 capsules, in MCT oil",
+      "category": "herbal",
+      "form": "capsule"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Vitamin B12 Methylcobalamin 5,000 mcg, 240 chewable tablets, strawberry flavor",
+      "category": "vitamins",
+      "form": "chewable"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Vitamin B12 Methylcobalamin 5,000 mcg, 240 tablets",
+      "category": "vitamins",
+      "form": "tablet"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Vitamin C 1,000 mg, 1000 g powder",
+      "category": "vitamins",
+      "form": "powder"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Vitamin D3 + K2 1,000 IU / 25 mcg, 300 softgels, in coconut oil",
+      "category": "vitamins",
+      "form": "softgel"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Vitamin D3 + K2 2,000 IU / 50 mcg, 300 softgels, in coconut oil",
+      "category": "vitamins",
+      "form": "softgel"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Vitamin D3 + K2 5,000 IU / 100 mcg, 120 gummies, Golden Passion Fruit flavor",
+      "category": "vitamins",
+      "form": "gummy"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Vitamin D3 + K2 5,000 IU / 100 mcg, 300 softgels, in coconut oil",
+      "category": "vitamins",
+      "form": "softgel"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Vitamin D3 + K2 5,000 IU / 100 mcg, 300 softgels, in sunflower seed oil",
+      "category": "vitamins",
+      "form": "softgel"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Vitamin D3 + K2 MK-7 10,000 IU / 200 mcg, 300 softgels, in coconut oil",
+      "category": "vitamins",
+      "form": "softgel"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Vitamin E 1,000 IU, 240 softgels",
+      "category": "vitamins",
+      "form": "softgel"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Vitamin K2 MK-7 200 mcg, 300 softgels, in coconut oil",
+      "category": "vitamins",
+      "form": "softgel"
+    },
+    {
+      "brand": "Micro Ingredients",
+      "name": "Zinc Quercetin Vitamin C Complex, 240 capsules",
+      "category": "other",
+      "form": "capsule"
+    },
+    {
+      "brand": "Natural Factors",
+      "name": "DGL Deglycyrrhizinated Licorice Root Extract 400 mg, 180 chewable tablets",
+      "category": "herbal",
+      "form": "chewable"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Alpha Lipoic Acid Complex 600 mg, 300 capsules",
+      "category": "other",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Antarctic Krill Oil 1,000 mg, 240 softgels",
+      "category": "omega",
+      "form": "softgel"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Antarctic Krill Oil 2,000 mg, 240 softgels, Vanilla flavor",
+      "category": "omega",
+      "form": "softgel"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Ashwagandha Root 500 mg, 240 capsules",
+      "category": "herbal",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Astaxanthin 24 mg, 120 softgels, in MCT oil",
+      "category": "herbal",
+      "form": "softgel"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Benfotiamine with Thiamine 300 mg / 100 mg, 240 capsules",
+      "category": "vitamins",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Berberine with Ceylon Cinnamon & Turmeric 1,500 mg, 240 capsules",
+      "category": "herbal",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Black Seed Oil with Oil of Oregano 3,000 mg, 240 softgels",
+      "category": "herbal",
+      "form": "softgel"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Bromelain 1,000 mg / 2,400 GDU, 240 capsules",
+      "category": "enzymes",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Choline with Omega-3 500 mg, 240 softgels, lemon flavor, in rice bran oil",
+      "category": "omega",
+      "form": "softgel"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Citicoline CDP Choline + Tyrosine 500 mg, 120 capsules",
+      "category": "other",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Citrus Bergamot 1,000 mg, 240 capsules",
+      "category": "herbal",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "CoQ10 with Omega-3 400 mg, 240 capsules",
+      "category": "other",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Cranberry Extract with Acerola, 240 capsules",
+      "category": "herbal",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Creatine Monohydrate 5,000 mg, 500 g powder",
+      "category": "sports",
+      "form": "powder"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "D-Mannose + Cranberry Concentrate 2,000 mg / 40 mg, 240 capsules",
+      "category": "other",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Digestive Enzymes, 240 capsules",
+      "category": "enzymes",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Dihydroberberine + Berberine HCl 500 mg, 120 capsules",
+      "category": "herbal",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Evening Primrose Oil with Black Cohosh 1,300 mg, 300 softgels",
+      "category": "herbal",
+      "form": "softgel"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Ginkgo Biloba with Panax Ginseng 500 mg / 50 mg, 300 capsules",
+      "category": "herbal",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Glucosamine Chondroitin & MSM, 240 capsules",
+      "category": "other",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Glutathione 2,000 mg, 240 capsules",
+      "category": "amino-acids",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Hair, Skin & Nails 5,000 mcg, 300 softgels, in MCT oil",
+      "category": "vitamins",
+      "form": "softgel"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Hyaluronic Acid 250 mg, 240 capsules",
+      "category": "other",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Hyaluronic Acid with Collagen & MSM 2,000 mg, 240 capsules",
+      "category": "other",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Liposomal Vitamin C 2,000 mg, 240 capsules",
+      "category": "vitamins",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Liver Cleanse, 240 capsules",
+      "category": "herbal",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Lutein + Zeaxanthin 40 mg / 1,600 mcg, 360 softgels",
+      "category": "other",
+      "form": "softgel"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Magnesium Complex 400 mg, 300 capsules",
+      "category": "minerals",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Magnesium Complex 500 mg, 300 capsules",
+      "category": "minerals",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Magnesium Glycinate 1,000 mg, 240 capsules",
+      "category": "minerals",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Magnesium Glycinate 500 mg, 240 capsules",
+      "category": "minerals",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Magnesium Taurate 1,500 mg, 240 capsules",
+      "category": "minerals",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Methylated Multivitamin, 240 capsules",
+      "category": "vitamins",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "NAC with Quercetin 1,200 mg, 240 capsules",
+      "category": "amino-acids",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Nattokinase 8,000 FU, 240 capsules",
+      "category": "enzymes",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Nattokinase with CoQ10, Bromelain, Turmeric, Ginger & Olive Leaf Extract 4,000 FU, 240 softgels, in MCT oil",
+      "category": "enzymes",
+      "form": "softgel"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Omega-3 Fish Oil 4,200 mg / 1,200 mg / 900 mg, 180 softgels, lemon flavor",
+      "category": "omega",
+      "form": "softgel"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Oregano Oil with Black Seed Oil 7,500 mg, 360 softgels",
+      "category": "herbal",
+      "form": "softgel"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Potassium Magnesium 200 mg / 200 mg, 240 capsules",
+      "category": "minerals",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "PQQ with CoQ10 40 mg / 10 mg, 240 capsules",
+      "category": "other",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Probiotics 200 billion CFU, 240 capsules",
+      "category": "other",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Psyllium Husk Fiber 2,000 mg, 360 capsules",
+      "category": "other",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Quercetin 1,000 mg, 240 capsules",
+      "category": "herbal",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "R-Alpha Lipoic Acid 1,200 mg, 90 capsules",
+      "category": "other",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Sea Moss, 240 capsules",
+      "category": "herbal",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Sport Electrolytes, 500 g powder",
+      "category": "sports",
+      "form": "powder"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Sunflower Lecithin 2,400 mg, 240 softgels, in sunflower seed oil",
+      "category": "other",
+      "form": "softgel"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Taurine 1,000 mg, 500 capsules",
+      "category": "amino-acids",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Triple Magnesium Complex 300 mg, 240 capsules",
+      "category": "minerals",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "TUDCA with Ox Bile 500 mg / 125 mg, 120 capsules",
+      "category": "other",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Turkey Tail Mushroom 15,000 mg, 240 capsules",
+      "category": "herbal",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Vitamin D3 + K2 10,000 IU / 200 mcg, 240 softgels, in coconut oil",
+      "category": "vitamins",
+      "form": "softgel"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Vitamin D3 + K2 5,000 IU / 100 mcg, 240 softgels, in coconut oil",
+      "category": "vitamins",
+      "form": "softgel"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Vitamin E 1,000 IU, 300 softgels",
+      "category": "vitamins",
+      "form": "softgel"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Women's Probiotics+, 240 capsules",
+      "category": "other",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Zinc + Quercetin Vitamin C + D3, 240 capsules",
+      "category": "vitamins",
+      "form": "capsule"
+    },
+    {
+      "brand": "Naturebell",
+      "name": "Zinc Picolinate 100 mg, 240 capsules",
+      "category": "minerals",
+      "form": "capsule"
+    },
+    {
+      "brand": "Nordic Naturals",
+      "name": "Ultimate Omega 2,840 mg, 119 mL liquid, lemon flavor",
+      "category": "omega",
+      "form": "liquid"
+    },
+    {
+      "brand": "NOW",
+      "name": "Arginine & Citrulline 500 mg / 250 mg, 120 capsules",
+      "category": "amino-acids",
+      "form": "capsule"
+    },
+    {
+      "brand": "NOW",
+      "name": "Beta Carotene 25,000 IU, 90 softgels, in olive oil",
+      "category": "vitamins",
+      "form": "softgel"
+    },
+    {
+      "brand": "NOW",
+      "name": "Chlorophyll 100 mg, 473 mL liquid, Mint flavor",
+      "category": "herbal",
+      "form": "liquid"
+    },
+    {
+      "brand": "NOW",
+      "name": "Choline & Inositol, 100 capsules",
+      "category": "vitamins",
+      "form": "capsule"
+    },
+    {
+      "brand": "NOW",
+      "name": "Glycine 1,000 mg, 100 capsules",
+      "category": "amino-acids",
+      "form": "capsule"
+    },
+    {
+      "brand": "NOW",
+      "name": "Inulin 3 g, 227 g powder",
+      "category": "other",
+      "form": "powder"
+    },
+    {
+      "brand": "NOW",
+      "name": "L-Arginine 1,000 mg, 120 tablets",
+      "category": "amino-acids",
+      "form": "tablet"
+    },
+    {
+      "brand": "NOW",
+      "name": "L-Carnitine 1,000 mg, 100 tablets",
+      "category": "amino-acids",
+      "form": "tablet"
+    },
+    {
+      "brand": "NOW",
+      "name": "Magnesium Glycinate 100 mg, 180 tablets",
+      "category": "minerals",
+      "form": "tablet"
+    },
+    {
+      "brand": "NOW",
+      "name": "Magnesium Malate 1,000 mg, 180 tablets",
+      "category": "minerals",
+      "form": "tablet"
+    },
+    {
+      "brand": "NOW",
+      "name": "Methyl Folate 1,000 mcg, 90 tablets",
+      "category": "vitamins",
+      "form": "tablet"
+    },
+    {
+      "brand": "NOW",
+      "name": "NAC (N-Acetyl Cysteine) 600 mg, 250 capsules",
+      "category": "amino-acids",
+      "form": "capsule"
+    },
+    {
+      "brand": "NOW",
+      "name": "NAC 1,000 mg, 120 tablets",
+      "category": "amino-acids",
+      "form": "tablet"
+    },
+    {
+      "brand": "NOW",
+      "name": "OralBiotic 1.5 billion CFU, 60 lozenges, Strawberry flavor",
+      "category": "other",
+      "form": "lozenge"
+    },
+    {
+      "brand": "NOW",
+      "name": "Pantethine 300 mg, 60 softgels, in rice bran oil",
+      "category": "vitamins",
+      "form": "softgel"
+    },
+    {
+      "brand": "NOW",
+      "name": "Sunflower Lecithin, 454 g powder",
+      "category": "other",
+      "form": "powder"
+    },
+    {
+      "brand": "NOW",
+      "name": "Super Enzymes, 180 tablets",
+      "category": "enzymes",
+      "form": "tablet"
+    },
+    {
+      "brand": "NOW",
+      "name": "Ubiquinol 100 mg, 120 softgels, in MCT oil",
+      "category": "other",
+      "form": "softgel"
+    },
+    {
+      "brand": "NOW",
+      "name": "Vitamin C 500 mg, 100 chewable tablets, Cherry flavor",
+      "category": "vitamins",
+      "form": "chewable"
+    },
+    {
+      "brand": "NOW",
+      "name": "Vitamin C with Bioflavonoids 1,000 mg / 100 mg, 250 capsules",
+      "category": "vitamins",
+      "form": "capsule"
+    },
+    {
+      "brand": "NOW",
+      "name": "Zinc 50 mg, 250 tablets",
+      "category": "minerals",
+      "form": "tablet"
+    },
+    {
+      "brand": "NutriBiotic",
+      "name": "Vitamin C + D3 & Zinc 1,500 mg / 5,000 IU / 40 mg, 250 capsules",
+      "category": "vitamins",
+      "form": "capsule"
+    },
+    {
+      "brand": "Nutricost",
+      "name": "Acetyl L-Carnitine 500 mg, 180 capsules",
+      "category": "amino-acids",
+      "form": "capsule"
+    },
+    {
+      "brand": "Nutricost",
+      "name": "Choline Bitartrate 650 mg, 240 capsules",
+      "category": "other",
+      "form": "capsule"
+    },
+    {
+      "brand": "Nutricost",
+      "name": "CLA (Conjugated Linoleic Acid) 2,400 mg, 240 softgels, in safflower oil",
+      "category": "omega",
+      "form": "softgel"
+    },
+    {
+      "brand": "Nutricost",
+      "name": "DIM 300 mg, 120 capsules",
+      "category": "herbal",
+      "form": "capsule"
+    },
+    {
+      "brand": "Nutricost",
+      "name": "Glucomannan Konjac Root Extract 1,800 mg, 180 capsules",
+      "category": "herbal",
+      "form": "capsule"
+    },
+    {
+      "brand": "Nutricost",
+      "name": "KSM-66 Ashwagandha Root Extract 600 mg, 60 capsules",
+      "category": "herbal",
+      "form": "capsule"
+    },
+    {
+      "brand": "Nutricost",
+      "name": "L-Lysine 1,000 mg, 240 tablets",
+      "category": "amino-acids",
+      "form": "tablet"
+    },
+    {
+      "brand": "Nutricost",
+      "name": "L-Lysine 1,000 mg, 250 capsules",
+      "category": "amino-acids",
+      "form": "capsule"
+    },
+    {
+      "brand": "Nutricost",
+      "name": "L-Proline 1,000 mg, 180 capsules",
+      "category": "amino-acids",
+      "form": "capsule"
+    },
+    {
+      "brand": "Nutricost",
+      "name": "Myo & D-Chiro Inositol 2,000 mg / 50 mg, 120 capsules",
+      "category": "other",
+      "form": "capsule"
+    },
+    {
+      "brand": "Nutricost",
+      "name": "Niacin (Vitamin B3) 500 mg, 240 capsules",
+      "category": "vitamins",
+      "form": "capsule"
+    },
+    {
+      "brand": "Nutricost",
+      "name": "Niacinamide (Vitamin B3) 500 mg, 240 capsules",
+      "category": "vitamins",
+      "form": "capsule"
+    },
+    {
+      "brand": "Nutricost",
+      "name": "Psyllium Husk 1,500 mg, 500 capsules",
+      "category": "herbal",
+      "form": "capsule"
+    },
+    {
+      "brand": "Nutricost",
+      "name": "R-Alpha Lipoic Acid 100 mg, 240 capsules",
+      "category": "other",
+      "form": "capsule"
+    },
+    {
+      "brand": "Nutricost",
+      "name": "Selenium 200 mcg, 240 capsules",
+      "category": "minerals",
+      "form": "capsule"
+    },
+    {
+      "brand": "Nutricost",
+      "name": "Vitamin B12 (Methylcobalamin) 2,000 mcg, 240 capsules",
+      "category": "vitamins",
+      "form": "capsule"
+    },
+    {
+      "brand": "Nutriflair",
+      "name": "Berberine + Ceylon Cinnamon 1,200 mg, 120 capsules",
+      "category": "herbal",
+      "form": "capsule"
+    },
+    {
+      "brand": "Sambugra",
+      "name": "TUDCA 1,100 mg, 60 capsules",
+      "category": "other",
+      "form": "capsule"
+    },
+    {
+      "brand": "Sharoaid",
+      "name": "TUDCA 1,200 mg, 60 capsules",
+      "category": "other",
+      "form": "capsule"
+    },
+    {
+      "brand": "Wholesome Story",
+      "name": "Myo & D-Chiro Inositol with MTHF Folate + Vitamin D3, 120 capsules",
+      "category": "other",
+      "form": "capsule"
+    },
+    {
+      "brand": "Wholesome Story",
+      "name": "Myo & D-Chiro Inositol with MTHF Folate + Vitamin D3, 360 capsules",
+      "category": "other",
+      "form": "capsule"
+    },
+    {
+      "brand": "Wholesome Story",
+      "name": "Myo-Inositol + D-Chiro Inositol 40:1 ratio, 360 capsules",
+      "category": "other",
+      "form": "capsule"
+    },
+    {
+      "brand": "Wholesome Story",
+      "name": "Myo-Inositol + D-Chiro Inositol, 120 capsules",
+      "category": "other",
+      "form": "capsule"
+    },
+    {
+      "brand": "Zazzee Naturals",
+      "name": "Myo-Inositol + D-Chiro Inositol + Folate + Vitamin D3 2,000 mg / 50 mg / 800 mcg, 120 capsules",
+      "category": "other",
+      "form": "capsule"
+    },
+    {
+      "brand": "Zazzee Naturals",
+      "name": "Myo-Inositol 2,000 mg, 366 g powder",
+      "category": "other",
+      "form": "powder"
+    }
+  ]
+}
