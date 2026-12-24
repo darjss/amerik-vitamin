@@ -80,13 +80,14 @@ export const LEAVING = styles.leaving;
 export function BagFront(props: {
   ref?: (element: HTMLDivElement) => void;
   slim?: boolean;
+  focusable?: boolean;
   class?: string;
   children?: JSX.Element;
 }) {
   return (
     <div
       ref={props.ref}
-      tabindex="-1"
+      tabindex={props.focusable ? "-1" : undefined}
       class={[styles.front, "outline-0", props.slim ? "[--rim:7px]" : "", props.class]}
     >
       {props.children}

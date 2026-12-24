@@ -113,6 +113,7 @@ export function CartDrawer(props: { config?: StoreConfigView }) {
             <div ref={lifted} class="contents" />
           </BagMouth>
           <BagFront
+            focusable
             ref={(element) => {
               front = element;
             }}
