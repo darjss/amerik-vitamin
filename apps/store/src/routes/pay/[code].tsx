@@ -21,9 +21,11 @@ import { Patch } from "../../ui/Patch";
 import { SewingLoader } from "../../ui/Loader";
 import { Heading } from "../../ui/Text";
 
-const POLL_INTERVAL_MS = 2000;
+const FAST_POLL_MS = 2000;
 
-const POLL_MAX_ACTIVE_MS = 60_000;
+const FAST_POLL_FOR_MS = 60_000;
+
+const SLOW_POLL_MS = 8000;
 
 const CHECK_LIMIT_MS = 8000;
 
@@ -38,9 +40,7 @@ function PayView(props: {
   const [polledData, setPolledData] = createSignal<ResolvedPaymentLink>();
   const [polledExpired, setPolledExpired] = createSignal<boolean>();
 
-  const [pollStopped, setPollStopped] = createSignal(false);
   const [pollRestart, setPollRestart] = createSignal(0);
-  const [checkingNow, setCheckingNow] = createSignal(false);
   const [unpaidAsOf, setUnpaidAsOf] = createSignal(0);
   let latestAnswer = 0;
   const cart = useCart();
@@ -51,7 +51,7 @@ function PayView(props: {
   const expired = () => polledExpired() ?? props.initialExpired;
   const settled = () => isOrderPaid(order());
   const cancelled = () => order().status === "cancelled";
-  const payable = () => !settled() && !cancelled() && !expired();
+  const payable = createMemo(() => !settled() && !cancelled() && !expired());
   const trackingHref = () => `/order/${data().trackingToken}`;
 
   createEffect(settled, (paid) => {
@@ -75,28 +75,21 @@ function PayView(props: {
         : undefined;
   };
 
-  const handleManualCheck = () => {
-    setCheckingNow(true);
-    setPollStopped(false);
+  const checkNow = () => {
     setPollRestart((value) => value + 1);
-
-    void Promise.race([
-      askForPayment(props.code),
-      new Promise((resolve) => setTimeout(resolve, CHECK_LIMIT_MS)),
-    ]).then(() => setCheckingNow(false));
+    void askForPayment(props.code);
   };
 
   createEffect(
     () => ({ code: props.code, shouldPoll: payable(), restart: pollRestart() }),
     ({ code, shouldPoll }) => {
-      let active = true;
       let askedAt = -CHECK_LIMIT_MS;
-      let activeElapsedMs = 0;
+      let fastUntil = 0;
+      let nextCheck: ReturnType<typeof setTimeout> | undefined;
 
       const checkPayment = () => {
         const now = performance.now();
-        const waiting = now - askedAt < CHECK_LIMIT_MS;
-        const skip = !active || !shouldPoll || waiting || document.hidden;
+        const skip = document.hidden || now - askedAt < CHECK_LIMIT_MS;
 
         const finish = () => {
           askedAt = askedAt === now ? -CHECK_LIMIT_MS : askedAt;
@@ -105,51 +98,42 @@ function PayView(props: {
         return skip ? undefined : ((askedAt = now), void askForPayment(code).then(finish));
       };
 
-      const stopTimer = () => {
-        const _ci = intervalId !== undefined ? clearInterval(intervalId) : undefined;
-        intervalId = undefined;
+      const scheduleCheck = () => {
+        nextCheck = setTimeout(
+          () => {
+            checkPayment();
+            scheduleCheck();
+          },
+          performance.now() < fastUntil ? FAST_POLL_MS : SLOW_POLL_MS,
+        );
       };
 
-      const onTick = () => {
-        activeElapsedMs = document.hidden ? activeElapsedMs : activeElapsedMs + POLL_INTERVAL_MS;
-        const exhausted = activeElapsedMs >= POLL_MAX_ACTIVE_MS;
-
-        return exhausted ? (stopTimer(), setPollStopped(true)) : checkPayment();
+      const startFastChecks = () => {
+        fastUntil = performance.now() + FAST_POLL_FOR_MS;
+        scheduleCheck();
       };
-
-      let intervalId: ReturnType<typeof setInterval> | undefined = shouldPoll
-        ? (setPollStopped(false), setInterval(onTick, POLL_INTERVAL_MS))
-        : undefined;
 
       const onVisibilityChange = () => {
+        clearTimeout(nextCheck);
+
         return document.hidden
           ? undefined
-          : ((activeElapsedMs = 0),
-            (askedAt = -CHECK_LIMIT_MS),
-            setPollStopped(false),
-            intervalId === undefined && shouldPoll
-              ? (intervalId = setInterval(onTick, POLL_INTERVAL_MS))
-              : undefined,
-            checkPayment());
+          : ((askedAt = -CHECK_LIMIT_MS), checkPayment(), startFastChecks());
       };
 
-      const onFocus = () => checkPayment();
+      const watch = () => {
+        document.addEventListener("visibilitychange", onVisibilityChange);
+        window.addEventListener("focus", checkPayment);
 
-      const _v = shouldPoll
-        ? document.addEventListener("visibilitychange", onVisibilityChange)
-        : undefined;
+        return document.hidden ? undefined : startFastChecks();
+      };
 
-      const _f = shouldPoll ? window.addEventListener("focus", onFocus) : undefined;
+      const _watching = shouldPoll ? watch() : undefined;
 
       return () => {
-        active = false;
-        stopTimer();
-
-        const _rv = shouldPoll
-          ? document.removeEventListener("visibilitychange", onVisibilityChange)
-          : undefined;
-
-        const _rf = shouldPoll ? window.removeEventListener("focus", onFocus) : undefined;
+        clearTimeout(nextCheck);
+        document.removeEventListener("visibilitychange", onVisibilityChange);
+        window.removeEventListener("focus", checkPayment);
       };
     },
   );
@@ -201,9 +185,7 @@ function PayView(props: {
               initialQpayInvoice={props.initialQpayInvoice}
               initialQpayError={props.initialQpayError}
               unpaidAsOf={unpaidAsOf()}
-              pollStopped={pollStopped()}
-              checkingNow={checkingNow()}
-              onCheck={handleManualCheck}
+              onCheck={checkNow}
             />
           </Show>
         </Show>

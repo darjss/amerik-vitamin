@@ -6,7 +6,6 @@ import { action, createOptimistic, createSignal, For, onSettled, Show, untrack }
 import { createQPayForLinkAction } from "../frames/store-actions";
 import type { PayMethod } from "../lib/checkout-form";
 import { rankQPayApps } from "../lib/mongolia";
-import { Button } from "../ui/Button";
 import { Patch } from "../ui/Patch";
 import { Heading } from "../ui/Text";
 import { TransferByFacebook } from "./PayMethods";
@@ -50,8 +49,6 @@ export function PayUnpaid(props: {
   initialQpayInvoice: QPayInvoiceView | undefined;
   initialQpayError: string | undefined;
   unpaidAsOf: number;
-  pollStopped: boolean;
-  checkingNow: boolean;
   onCheck: () => void;
 }) {
   const [qpayInvoice, setQpayInvoice] = createSignal(untrack(() => props.initialQpayInvoice));
@@ -239,19 +236,9 @@ export function PayUnpaid(props: {
       <Show when={first() === "qpay"}>{transfer()}</Show>
 
       <Patch pad="snug">
-        <div role="status" class="flex min-h-12 items-center justify-between gap-3">
-          <Show
-            when={props.pollStopped}
-            fallback={
-              <span>Төлбөр орохыг шалгаж байна. Орсон даруйд энэ хуудас шинэчлэгдэнэ.</span>
-            }
-          >
-            <span>Төлсөн бол дахин шалгаарай.</span>
-            <Button tone="butter" disabled={props.checkingNow} onClick={() => props.onCheck()}>
-              {props.checkingNow ? "Шалгаж байна" : "Шалгах"}
-            </Button>
-          </Show>
-        </div>
+        <p role="status" class="flex min-h-12 items-center">
+          Төлбөр орохыг шалгаж байна. Орсон даруйд энэ хуудас шинэчлэгдэнэ.
+        </p>
       </Patch>
 
       <PayTrust
