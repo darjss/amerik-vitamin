@@ -5,11 +5,10 @@ import { createSignal, For, Show } from "solid-js";
 import type { CartProductSeed } from "../lib/cart";
 import { useCart } from "../lib/cart";
 import { bundleQuote } from "../lib/store-format";
+import { BagFront, BagLines, BagMouth, BagSun, LEAVING, toBottle } from "../ui/Bag";
 import { ButtonLink } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { Heading } from "../ui/Text";
-import { Art } from "./Art";
-import { BagMouth, toBottle } from "./Bag";
 import { CartTotals } from "./CartLines";
 import { QuantityStepper } from "./QuantityStepper";
 
@@ -65,11 +64,9 @@ export function CartDrawer(props: { config?: StoreConfigView }) {
 
     const _leaving =
       copy instanceof HTMLElement
-        ? (copy.classList.add("leaving"),
+        ? (copy.classList.add(LEAVING),
           copy.removeAttribute("data-bottle"),
-          copy.addEventListener("animationend", (event) =>
-            event.animationName === "leave" ? copy.remove() : undefined,
-          ),
+          copy.addEventListener("animationend", () => copy.remove()),
           lifted.appendChild(copy))
         : undefined;
 
@@ -109,18 +106,17 @@ export function CartDrawer(props: { config?: StoreConfigView }) {
           >
             <div ref={lifted} class="contents" />
           </BagMouth>
-          <div ref={front} tabindex="-1" class="bag-front flex min-h-0 shrink flex-col outline-0">
+          <BagFront
+            ref={(element) => {
+              front = element;
+            }}
+            class="flex min-h-0 shrink flex-col"
+          >
             <Show
               when={filled()}
               fallback={
                 <div class="relative px-2 pt-6 pb-2 text-center">
-                  <Art
-                    name="s6"
-                    width={300}
-                    height={214}
-                    eager
-                    class="absolute bottom-full left-1/2 -mb-3 -ml-23 w-46 origin-bottom animate-peek"
-                  />
+                  <BagSun />
                   <Heading>Сагс хоосон байна</Heading>
                   <p class="mt-1 mb-4 text-base text-ink-muted">Сонгосон бараа чинь энд орно.</p>
                   <ButtonLink href="/c/all" onClick={close}>
@@ -129,7 +125,7 @@ export function CartDrawer(props: { config?: StoreConfigView }) {
                 </div>
               }
             >
-              <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5">
+              <BagLines>
                 <ul>
                   <For each={cart.state.items} keyed={(item) => item.product.id}>
                     {(item) => {
@@ -144,8 +140,8 @@ export function CartDrawer(props: { config?: StoreConfigView }) {
                         <li
                           data-line={item().product.id}
                           class={[
-                            "-mx-1.5 rounded-cloth border-b-2 border-dashed border-line px-1.5 py-2 transition-colors duration-300",
-                            { "bg-butter/60": picked() === item().product.id },
+                            "border-b-2 border-dashed border-line py-2 transition duration-300",
+                            { "bg-butter-soft": picked() === item().product.id },
                           ]}
                         >
                           <a
@@ -185,15 +181,15 @@ export function CartDrawer(props: { config?: StoreConfigView }) {
                     </p>
                   )}
                 </Show>
-              </div>
-              <div class="mx-1.5 space-y-2.5 border-t-2 border-dashed border-accent/50 pt-2.5">
+              </BagLines>
+              <div class="mx-1 space-y-3 border-t-2 border-dashed border-accent pt-2">
                 <Show when={summary()}>{(totals) => <CartTotals tight totals={totals()} />}</Show>
                 <ButtonLink href="/checkout" onClick={close}>
                   Захиалах
                 </ButtonLink>
               </div>
             </Show>
-          </div>
+          </BagFront>
         </div>
       )}
     </Dialog>

@@ -18,7 +18,7 @@ export function CartBar(props: { config: StoreConfigView }) {
           class="flex items-center gap-3 text-left text-xs leading-tight"
           onClick={() => cart.openCart()}
         >
-          <span data-bag="" class="-mt-7 block h-18 w-17">
+          <span data-bag="" class="-mt-7 block h-18 w-18">
             <Loading fallback={null}>
               <MiniBag items={cart.state.items} />
             </Loading>

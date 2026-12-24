@@ -9,7 +9,7 @@ The store looks like embroidered cloth: cream linen, stitched patches, felt phot
 | Colours, type sizes, weights, radius, shadows, breakpoints, animations | `@theme` in `apps/store/src/app.css`                      |
 | Cloth effects a token cannot express                                   | `@utility` in `apps/store/src/styles/fabric.css`          |
 | Scroll-pinned home scenes                                              | `apps/store/src/styles/scenes.css`                        |
-| Buttons, text, patches, forms, dialogs, photos, loaders                | `apps/store/src/ui`                                       |
+| Buttons, text, patches, forms, dialogs, photos, loaders, the bag       | `apps/store/src/ui`                                       |
 | Artwork                                                                | `apps/store/public/sewn`, drawn with `components/Art.tsx` |
 
 The default Tailwind colour, type, radius, shadow and breakpoint scales are cleared. A class outside `@theme` produces nothing and fails lint.
@@ -22,6 +22,7 @@ The default Tailwind colour, type, radius, shadow and breakpoint scales are clea
 - `Form.tsx`: `Field` wraps `Input`, `TextArea` and `Select` with a label, hint and error. `Chip`, `ChipLink`, `Choice` and `ChoiceLink` are for picking.
 - `Dialog.tsx`: a native `<dialog>` from the `left`, `right` or `middle`.
 - `Photo.tsx`: `PhotoPatch` frames a product photo.
+- `Bag.tsx`: `BagMouth` is the open bag with product photos standing in it, and `BagFront` is its cloth front at any size. `TiedBag.tsx` packs and ties it once. Their CSS modules load with the component, so the bag costs the first page nothing.
 - `Loader.tsx`: `ShelfLoader`, `ProductLoader` and `SewingLoader`. A loader has the size of what it replaces and shows something being sewn, never grey bars.
 
 ## Rules lint checks

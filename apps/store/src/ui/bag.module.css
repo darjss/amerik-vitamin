@@ -1,0 +1,131 @@
+.mouth {
+  position: relative;
+  container-type: size;
+  & .lid {
+    position: absolute;
+    bottom: -2cqw;
+    left: -7.5cqw;
+    width: 115cqw;
+    height: clamp(65cqw, 100cqh - 6px, 92cqw);
+    border: solid #0000;
+    border-width: 9.8cqw 0 55cqw;
+    border-image: url("/sewn/bag-lid.avif") 42 0 236 fill;
+  }
+}
+
+.front {
+  position: relative;
+  z-index: 2;
+  border: var(--rim, 25px) solid #0000;
+  border-image: url("/sewn/bag-front.avif") 34 round;
+  background:
+    url("/sewn/linen.avif") 0 0/140px padding-box,
+    var(--color-linen) padding-box;
+  filter: drop-shadow(0 -3px 4px #5a2d0040);
+}
+
+.bottle {
+  position: absolute;
+  bottom: calc(var(--deep) * 9cqw - 7cqw);
+  left: 50%;
+  z-index: calc(1 - var(--deep));
+  width: min(var(--w) * 1cqw, var(--w) * 1.7cqh);
+  aspect-ratio: 5 / 7;
+  translate: calc(var(--x) * 1cqw - 50%);
+  transition:
+    translate 0.4s var(--ease-spring),
+    width 0.3s var(--ease-out),
+    bottom 0.4s var(--ease-spring);
+  &.picked {
+    bottom: calc(var(--deep) * 9cqw + 1cqw);
+  }
+  & > span {
+    position: absolute;
+    inset: 0;
+    rotate: var(--tilt);
+    animation: plop 0.55s var(--ease-spring) var(--late, 0ms) backwards;
+    &:not(:last-of-type) {
+      rotate: 11deg;
+      translate: 20% -2%;
+    }
+    &:nth-last-of-type(3) {
+      rotate: -11deg;
+      translate: -20% -2%;
+    }
+  }
+  & > b {
+    animation: plop 0.55s var(--ease-spring) var(--late, 0ms) backwards;
+  }
+  &.leaving > * {
+    animation: leave 0.45s ease-in forwards;
+  }
+}
+
+@keyframes plop {
+  0% {
+    opacity: 0;
+    transform: translateY(-150%) rotate(14deg);
+  }
+  30% {
+    opacity: 1;
+  }
+}
+
+@keyframes leave {
+  30% {
+    transform: translateY(8%) scale(1.06, 0.92);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-190%) rotate(-16deg);
+  }
+}
+
+.name {
+  position: absolute;
+  inset: 8px;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.count {
+  position: absolute;
+  top: -10px;
+  left: -6px;
+  min-width: 28px;
+  padding: 0 6px;
+  border-radius: 14px;
+  background: var(--color-butter);
+  box-shadow: var(--shadow-lift);
+  font-size: 14px;
+  font-weight: 820;
+  line-height: 28px;
+  text-align: center;
+}
+
+.lines {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 6px 10px;
+  mask: linear-gradient(#000 calc(100% - 16px), #0000);
+}
+
+.sun {
+  position: absolute;
+  bottom: calc(100% - 12px);
+  left: calc(50% - 92px);
+  width: 184px;
+  animation: peek 0.6s var(--ease-spring) 0.15s backwards;
+}
+
+@keyframes peek {
+  from {
+    clip-path: inset(0 0 100%);
+    transform: translateY(96%);
+  }
+}

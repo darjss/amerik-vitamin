@@ -1,10 +1,12 @@
 import type { ProductId } from "@amerik/contracts";
-import { For, Repeat, Show } from "solid-js";
+import { createSignal, For, onSettled, Repeat, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 
 import type { CartProductSeed } from "../lib/cart";
-import { PhotoPatch } from "../ui/Photo";
-import { StoreImage } from "./StoreImage";
+import { PhotoPatch } from "./Photo";
+import { Art } from "../components/Art";
+import { StoreImage } from "../components/StoreImage";
+import styles from "./bag.module.css";
 
 export type Bottle = {
   readonly id: ProductId;
@@ -51,29 +53,67 @@ const seat = (index: number, total: number) => {
 };
 
 function BottleCard(props: { bottle: Bottle }) {
+  const [loaded, setLoaded] = createSignal(false);
+  let card!: HTMLSpanElement;
+
+  onSettled(() => {
+    const photo = card.querySelector("img");
+    const _cached = photo?.complete && photo.naturalWidth > 0 ? setLoaded(true) : undefined;
+  });
+
   return (
-    <PhotoPatch frame="sticker" class="h-full">
-      <Show
-        when={props.bottle.image}
-        fallback={
-          <span class="line-clamp-5 text-xs leading-tight font-semibold break-words">
-            {props.bottle.name}
-          </span>
-        }
-      >
-        {(src) => (
-          <StoreImage
-            src={src()}
-            alt=""
-            width={240}
-            breakpoints={PHOTO_BREAKPOINTS}
-            sizes="130px"
-            eager
-            class="h-full w-full object-contain object-bottom"
-          />
-        )}
-      </Show>
-    </PhotoPatch>
+    <span ref={card} class="block h-full">
+      <PhotoPatch frame="sticker" class="h-full">
+        <Show when={!loaded()}>
+          <span class={styles.name}>{props.bottle.name}</span>
+        </Show>
+        <Show when={props.bottle.image}>
+          {(src) => (
+            <StoreImage
+              src={src()}
+              alt=""
+              width={240}
+              breakpoints={PHOTO_BREAKPOINTS}
+              sizes="130px"
+              eager
+              class="h-full w-full object-contain object-bottom"
+              onLoad={() => setLoaded(true)}
+            />
+          )}
+        </Show>
+      </PhotoPatch>
+    </span>
+  );
+}
+
+export const LEAVING = styles.leaving;
+
+export function BagFront(props: {
+  ref?: (element: HTMLDivElement) => void;
+  slim?: boolean;
+  class?: string;
+  children?: JSX.Element;
+}) {
+  return (
+    <div
+      ref={props.ref}
+      tabindex="-1"
+      class={[styles.front, "outline-0", props.slim ? "[--rim:7px]" : "", props.class]}
+    >
+      {props.children}
+    </div>
+  );
+}
+
+export function BagLines(props: { children: JSX.Element }) {
+  return <div class={styles.lines}>{props.children}</div>;
+}
+
+export function BagSun() {
+  return (
+    <span class={styles.sun}>
+      <Art name="s6" width={300} height={214} eager />
+    </span>
   );
 }
 
@@ -101,8 +141,8 @@ export function BagMouth(props: {
   };
 
   return (
-    <div class={["bag-mouth", props.class]} aria-hidden="true" onClick={pick}>
-      <i class="lid" />
+    <div class={[styles.mouth, props.class]} aria-hidden="true" onClick={pick}>
+      <i class={styles.lid} />
       <For each={shown()} keyed={(bottle) => bottle.id}>
         {(bottle, index) => {
           const at = () => seat(index(), shown().length);
@@ -110,7 +150,7 @@ export function BagMouth(props: {
           return (
             <div
               data-bottle={bottle().id}
-              class={["bottle", { picked: props.picked === bottle().id }]}
+              class={[styles.bottle, { [styles.picked]: props.picked === bottle().id }]}
               style={{
                 "--deep": String(at().deep),
                 "--w": String(at().width),
@@ -133,11 +173,7 @@ export function BagMouth(props: {
                 when={props.copies && bottle().quantity > 1 ? bottle().quantity : undefined}
                 keyed
               >
-                {(quantity) => (
-                  <b class="absolute -top-2.5 -left-1.5 min-w-7 rounded-full bg-butter px-1.5 text-center text-sm leading-7 font-black tabular-nums shadow-lift">
-                    {quantity}
-                  </b>
-                )}
+                {(quantity) => <b class={styles.count}>{quantity}</b>}
               </Show>
             </div>
           );

@@ -6,9 +6,8 @@ import { orderPhotosAction } from "../frames/store-actions";
 import { formatCutoffTime } from "../lib/store-format";
 import { ButtonLink } from "../ui/Button";
 import { Patch } from "../ui/Patch";
+import { TiedBag } from "../ui/TiedBag";
 import { Heading } from "../ui/Text";
-import { Art } from "./Art";
-import { BagMouth } from "./Bag";
 
 type PaidLink = Pick<ResolvedPaymentLink, "order" | "storeConfig">;
 
@@ -25,7 +24,7 @@ const tiedBefore = (order: string) => {
   }
 };
 
-function TiedBag(props: { order: PaidLink["order"]; photos: ReadonlyMap<string, string | null> }) {
+function OrderBag(props: { order: PaidLink["order"]; photos: ReadonlyMap<string, string | null> }) {
   const [still, setStill] = createSignal(false);
 
   const bottles = () =>
@@ -40,40 +39,7 @@ function TiedBag(props: { order: PaidLink["order"]; photos: ReadonlyMap<string, 
     setStill(tiedBefore(String(props.order.number)));
   });
 
-  return (
-    <div class={["tying relative mx-auto h-72 w-64", { still: still() }]} aria-hidden="true">
-      <Art
-        name="cheer"
-        width={240}
-        height={228}
-        eager
-        class="cheer absolute bottom-42 left-1/2 -ml-17 w-34 origin-bottom animate-peek"
-      />
-      <img
-        src="/sewn/bag-tied.avif"
-        alt=""
-        width={449}
-        height={361}
-        class="tied absolute bottom-0 left-1/2 -ml-34 h-auto w-68 max-w-none"
-      />
-      <div class="packing absolute inset-0 flex flex-col">
-        <BagMouth class="flex-1" bottles={bottles()} copies={2} late={150} />
-        <div class="bag-front h-21" />
-      </div>
-      <svg
-        class="cinch absolute -bottom-1 -left-3 w-70 overflow-visible"
-        viewBox="0 0 200 120"
-        fill="none"
-      >
-        <path pathLength="1" d="M4 62Q100 54 196 62" />
-        <path pathLength="1" d="M100 4v114" />
-        <path
-          pathLength="1"
-          d="M100 60C62 22 34 44 58 60S92 64 100 60C138 22 166 44 142 60S108 64 100 60M100 60L78 92M100 60L122 92"
-        />
-      </svg>
-    </div>
-  );
+  return <TiedBag bottles={bottles()} still={still()} />;
 }
 
 function PackedBag(props: { order: PaidLink["order"] }) {
@@ -84,9 +50,9 @@ function PackedBag(props: { order: PaidLink["order"] }) {
   });
 
   return (
-    <Errored fallback={() => <TiedBag order={props.order} photos={new Map()} />}>
+    <Errored fallback={() => <OrderBag order={props.order} photos={new Map()} />}>
       <Loading fallback={<div class="h-72" />}>
-        <TiedBag order={props.order} photos={photos()} />
+        <OrderBag order={props.order} photos={photos()} />
       </Loading>
     </Errored>
   );

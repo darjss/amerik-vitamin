@@ -15,7 +15,7 @@ const SIDES = {
 
 const HEADERS = {
   left: "gingham items-center py-2.5 pr-2.5 pl-5",
-  bag: "pointer-events-none absolute inset-x-0 top-0 z-5 items-start p-2.5 *:pointer-events-auto",
+  bag: "absolute inset-x-0 top-0 z-2 items-start p-2.5",
   middle: "mb-3 items-start gap-3",
 } as const;
 
