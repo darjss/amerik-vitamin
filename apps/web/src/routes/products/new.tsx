@@ -1,4 +1,4 @@
-import { AmazonSource, DraftId, PhotoSource } from "@amerik/contracts";
+import { AmazonSource, DraftId, DraftState, PhotoSource } from "@amerik/contracts";
 import type { CatalogOptions, DraftSource } from "@amerik/contracts";
 import { useSearchParams } from "@solidjs/router";
 import * as Effect from "effect/Effect";
@@ -149,6 +149,8 @@ export default function NewProductPage() {
   );
 }
 
+const LOST_DRAFT = DraftState.members[2].make({ reason: "failed" });
+
 function DraftRun(props: { id: DraftId; options: CatalogOptions }) {
   const [, setParams] = useSearchParams<{ draft?: string }>();
 
@@ -161,6 +163,7 @@ function DraftRun(props: { id: DraftId; options: CatalogOptions }) {
           schedule: Schedule.spaced("2 seconds"),
           until: (current) => !Predicate.isTagged(current, "running"),
         }),
+        Effect.catchTag("DraftNotFound", () => Effect.succeed(LOST_DRAFT)),
       ),
     );
   });

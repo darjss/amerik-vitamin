@@ -1,7 +1,16 @@
 import type { QPayInvoiceView, ResolvedPaymentLink } from "@amerik/contracts";
 import { money } from "@amerik/sdk/format";
 import { useLocation } from "@solidjs/router";
-import { action, createOptimistic, createSignal, For, onSettled, Show, untrack } from "solid-js";
+import {
+  action,
+  createEffect,
+  createOptimistic,
+  createSignal,
+  For,
+  onSettled,
+  Show,
+  untrack,
+} from "solid-js";
 
 import { createQPayForLinkAction } from "../frames/store-actions";
 import type { PayMethod } from "../lib/checkout-form";
@@ -20,6 +29,8 @@ const APP_OPEN_WAIT_MS = 8000;
 const RETURN_CHECK_MS = 10_000;
 
 const FRESH_ANSWER_MS = 5000;
+
+const ANSWER_HOLDS_MS = 15_000;
 
 const HANDOFF_KEY = "amerik.bank-app.v1";
 
@@ -101,6 +112,24 @@ export function PayUnpaid(props: {
 
   const checkOutcome = () =>
     props.unpaidAsOf > performance.now() - FRESH_ANSWER_MS ? "unpaid" : "unknown";
+
+  const turnNotice = (from: HandoffState["status"], status: "unpaid" | "unknown") =>
+    setHandoff((current) =>
+      current.status !== "idle" && current.status === from
+        ? { status, bank: current.bank }
+        : current,
+    );
+
+  createEffect(
+    () => props.unpaidAsOf,
+    (answeredAt) => {
+      const holdsFor = answeredAt + ANSWER_HOLDS_MS - performance.now();
+      const _recovered = holdsFor > 0 ? turnNotice("unknown", "unpaid") : undefined;
+      const expiry = setTimeout(() => turnNotice("unpaid", "unknown"), holdsFor);
+
+      return () => clearTimeout(expiry);
+    },
+  );
 
   const openBank = (bank: string) => {
     saveHandoff(props.code, bank);

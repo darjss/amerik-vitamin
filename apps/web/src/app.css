@@ -1,5 +1,6 @@
 @import "@ui-sdk/core/layer.css";
 @import "tailwindcss";
+@source "../../../packages/ui/src";
 
 @theme inline {
   --color-bg: var(--bg);
