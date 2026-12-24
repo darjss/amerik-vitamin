@@ -35,6 +35,8 @@ export type DraftInput = {
 
 const retried = { retries: { limit: 3, delay: "10 seconds", backoff: "exponential" } } as const;
 
+const retriedOnce = { retries: { limit: 1, delay: "10 seconds" } } as const;
+
 const Bottle = Schema.Struct({
   brand: Schema.String,
   product: Schema.String,
@@ -584,7 +586,7 @@ export class ProductDraftWorkflow extends Cloudflare.Workflow<ProductDraftWorkfl
           amazon: ({ url }) => Firecrawl.use((it) => it.amazonPage(url)),
           photo: () => (bottle === null ? Effect.succeed(null) : findOnAmazon(bottle)),
         }),
-        retried,
+        retriedOnce,
       );
 
       yield* page === null && bottle === null

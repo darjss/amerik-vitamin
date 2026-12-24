@@ -105,8 +105,10 @@ const asinOf = (url: string) => /\/(?:dp|gp\/product)\/([A-Z0-9]{10})/u.exec(url
 const isRobotCheck = (url: string, data: typeof PageData.Type | undefined) =>
   (data?.product ?? null) === null &&
   data?.metadata?.statusCode !== 404 &&
-  (asinOf(url) !== undefined ||
-    /\/(?:checkpoint|errors\/validateCaptcha)/u.test(data?.metadata?.url ?? ""));
+  [url, data?.metadata?.url ?? ""].some(
+    (address) =>
+      asinOf(address) !== undefined || /\/(?:checkpoint|errors\/validateCaptcha)/u.test(address),
+  );
 
 const gallery = (urls: ReadonlyArray<string>) => {
   const large = urls.filter((url) => url.includes("_SL1500_"));
