@@ -215,6 +215,7 @@ export default ApiWorker.make(
     const fetch = (yield* routes.pipe(
       Layer.provide(HttpServer.layerServices),
       HttpRouter.toHttpEffect,
+      Effect.provideService(HttpRouter.RouterConfig, { maxParamLength: 500 }),
     )).pipe(Effect.provide(Layer.mergeAll(services, edgeCache, runtime)));
 
     return { fetch };
