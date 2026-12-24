@@ -1,4 +1,5 @@
 import type { StoreCatalog, StoreProductCard } from "@amerik/contracts";
+import { thousands } from "@amerik/sdk/format";
 import * as Match from "effect/Match";
 
 import type { PocketArt } from "./navigation";
@@ -296,7 +297,7 @@ export const GOALS: ReadonlyArray<Shelf> = [
   },
 ];
 
-export const MAGNESIUM_TYPES: ReadonlyArray<Shelf> = [
+const MAGNESIUM_TYPES: ReadonlyArray<Shelf> = [
   {
     slug: "magnesium-glycinate",
     name: "Магнийн глицинат",
@@ -335,32 +336,18 @@ export const MAGNESIUM_TYPES: ReadonlyArray<Shelf> = [
   },
 ];
 
-const D3_STRENGTHS: ReadonlyArray<Shelf> = [
-  {
-    slug: "vitamin-d-1000",
-    name: "Д3 1,000 IU",
-    line: "Нэг удаагийн хэмжээнд 1,000 IU.",
-    iu: 1_000,
-  },
-  {
-    slug: "vitamin-d-2000",
-    name: "Д3 2,000 IU",
-    line: "Нэг удаагийн хэмжээнд 2,000 IU.",
-    iu: 2_000,
-  },
-  {
-    slug: "vitamin-d-5000",
-    name: "Д3 5,000 IU",
-    line: "Нэг удаагийн хэмжээнд 5,000 IU.",
-    iu: 5_000,
-  },
-  {
-    slug: "vitamin-d-10000",
-    name: "Д3 10,000 IU",
-    line: "Нэг удаагийн хэмжээнд 10,000 IU. Өндөр хэмжээ тул эмчээсээ асуугаарай.",
-    iu: 10_000,
-  },
-];
+const D3_STRENGTHS = [1_000, 2_000, 5_000, 10_000].map((iu) => {
+  const dose = `${thousands(iu)} IU`;
+  const warning = iu >= 10_000 ? " Өндөр хэмжээ тул эмчээсээ асуугаарай." : "";
+
+  return {
+    slug: `vitamin-d-${iu}`,
+    name: `Д3 ${dose}`,
+    label: dose,
+    line: `Нэг удаагийн хэмжээнд ${dose}.${warning}`,
+    iu,
+  };
+});
 
 const OMEGA_KINDS: ReadonlyArray<Shelf> = [
   {
@@ -392,10 +379,7 @@ export const TYPE_ROWS = [
   {
     shelves: ["vitamin-d"],
     types: [
-      { slug: "vitamin-d-1000", label: "1,000 IU" },
-      { slug: "vitamin-d-2000", label: "2,000 IU" },
-      { slug: "vitamin-d-5000", label: "5,000 IU" },
-      { slug: "vitamin-d-10000", label: "10,000 IU" },
+      ...D3_STRENGTHS.map(({ slug, label }) => ({ slug, label })),
       { slug: "kids-immunity", label: "Хүүхдийн" },
     ],
   },
@@ -407,14 +391,11 @@ export const TYPE_ROWS = [
       { slug: "kids-omega", label: "Хүүхдийн" },
     ],
   },
-] as const;
+];
 
-export const RULED_SHELVES = new Map(
-  [...GOALS, ...MAGNESIUM_TYPES, ...D3_STRENGTHS, ...OMEGA_KINDS].map((shelf) => [
-    shelf.slug,
-    shelf,
-  ]),
-);
+const RULED: ReadonlyArray<Shelf> = [...GOALS, ...MAGNESIUM_TYPES, ...D3_STRENGTHS, ...OMEGA_KINDS];
+
+export const RULED_SHELVES = new Map(RULED.map((shelf) => [shelf.slug, shelf]));
 
 export const SHELF_SORTS = [
   { sort: undefined, label: "Онцлох нь" },
@@ -449,7 +430,7 @@ export const sortShelf = (products: ReadonlyArray<StoreProductCard>, sort: Shelf
   );
 
 export const COLLECTION_NAMES = new Map([
-  ...[...RULED_SHELVES.values()].map((shelf) => [shelf.slug, shelf.name] as const),
+  ...RULED.map((shelf) => [shelf.slug, shelf.name] as const),
   ["all", "Бүх бараа"],
   ["adult", "Насанд хүрэгчдэд"],
   ["daily", "Витамин"],

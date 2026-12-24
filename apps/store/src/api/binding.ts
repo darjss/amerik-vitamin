@@ -23,13 +23,14 @@ const rewriteToApiUrl = (input: RequestInfo | URL, apiUrl: string): RequestInfo 
       : target(input);
 };
 
-const devApiUrl = () => {
+export const devApiUrl = () => {
   const candidate: unknown = import.meta.env.DEV ? import.meta.env.VITE_API_URL : undefined;
 
   return Predicate.isString(candidate) && candidate.length > 0 ? candidate : undefined;
 };
 
-const loadWorkerEnv = async (): Promise<Cloudflare.Env> => (await import("cloudflare:workers")).env;
+export const loadWorkerEnv = async (): Promise<Cloudflare.Env> =>
+  (await import("cloudflare:workers")).env;
 
 export const fetchApi: typeof globalThis.fetch = async (input, init) => {
   const localDevUrl = devApiUrl();

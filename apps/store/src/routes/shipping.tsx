@@ -1,4 +1,5 @@
 import { InfoPage } from "../components/InfoPage";
+import type { StoreConfigView } from "@amerik/contracts";
 import { money } from "@amerik/sdk/format";
 import { For } from "solid-js";
 
@@ -6,19 +7,19 @@ import { formatCutoffTime } from "../lib/store-format";
 import { Patch } from "../ui/Patch";
 import { Heading } from "../ui/Text";
 
-const buildDeliveryItems = (deliveryFeeText: string, cutoffText: string) =>
+const buildDeliveryItems = (config: StoreConfigView) =>
   [
     {
       title: "Улаанбаатар хот",
-      desc: `Улаанбаатар хотын бүх дүүрэгт хүргэлт хийнэ. Стандарт хүргэлтийн хураамж ${deliveryFeeText}.`,
+      desc: `Улаанбаатар хотын бүх дүүрэгт хүргэлт хийнэ. Стандарт хүргэлтийн хураамж ${money(config.deliveryFee)}.`,
     },
     {
       title: "Хөдөө орон нутаг",
-      desc: `Аймаг, сумдад Замын Унаа-аар илгээдэг. Хүргэлтийн хураамж ${deliveryFeeText} бөгөөд Замын Унаа тээврийн зардлыг хүлээн авагч хариуцна.`,
+      desc: `Аймаг, сумдад Замын Унаа-аар илгээдэг. Хүргэлтийн хураамж ${money(config.deliveryFee)} бөгөөд Замын Унаа тээврийн зардлыг хүлээн авагч хариуцна.`,
     },
     {
       title: "Хүргэлтийн хугацаа",
-      desc: `Захиалгыг өдөр бүр ${cutoffText} цагаас хойш хүргэнэ. ${cutoffText} цагаас өмнөх захиалгыг өдөрт нь, хойно өгсөн захиалгыг маргааш хүргэнэ.`,
+      desc: `Захиалгыг өдөр бүр ${formatCutoffTime(config)} цагаас хойш хүргэнэ. ${formatCutoffTime(config)} цагаас өмнөх захиалгыг өдөрт нь, хойно өгсөн захиалгыг маргааш хүргэнэ.`,
     },
   ] as const;
 
@@ -27,7 +28,6 @@ export default function ShippingPage() {
     <InfoPage
       title="Хүргэлтийн мэдээлэл"
       lead="Зөвхөн Монгол улсын дотоодод хүргэлт хийнэ"
-      seoTitle="Хүргэлтийн мэдээлэл | Amerik Vitamin"
       seoDescription={(config) =>
         `Amerik Vitamin - хүргэлтийн бүс, ${money(config.deliveryFee)} хүргэлтийн хураамж, хөдөө рүү хүргэлт. Зөвхөн Монгол улсын дотоодод.`
       }
@@ -47,10 +47,7 @@ export default function ShippingPage() {
           </Patch>
 
           <Patch pad="none" rows class="overflow-hidden">
-            <For
-              each={buildDeliveryItems(money(config.deliveryFee), formatCutoffTime(config))}
-              keyed={(item) => item.title}
-            >
+            <For each={buildDeliveryItems(config)} keyed={(item) => item.title}>
               {(item) => (
                 <div class="p-5">
                   <Heading size="label">{item().title}</Heading>

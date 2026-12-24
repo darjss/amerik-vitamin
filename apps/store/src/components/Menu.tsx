@@ -48,7 +48,7 @@ function PocketFill(props: { art: PocketArt | undefined; photo: string | undefin
         </Show>
       }
     >
-      {(art) => <Art name={art().name} width={art().width} height={art().height} eager />}
+      {(art) => <Art {...art()} eager />}
     </Show>
   );
 }

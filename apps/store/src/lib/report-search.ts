@@ -1,5 +1,5 @@
 import { logSearch } from "../frames/search-actions";
-import { readDevice, writeDevice } from "./device-store";
+import { asText, readDevice, writeDevice } from "./device-store";
 import { SHORTEST_SEARCH } from "./search-words";
 
 const SEARCHER_KEY = "amerik.searcher.v1";
@@ -17,8 +17,7 @@ const report = async (query: string) => {
 };
 
 const searcherId = () => {
-  const known = readDevice(SEARCHER_KEY);
-  const id = known?.constructor === String ? String(known) : crypto.randomUUID();
+  const id = asText(readDevice(SEARCHER_KEY)) ?? crypto.randomUUID();
 
   writeDevice(SEARCHER_KEY, JSON.stringify(id));
 

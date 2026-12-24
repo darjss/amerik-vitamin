@@ -1,8 +1,7 @@
 import { InfoPage } from "../components/InfoPage";
 import { For } from "solid-js";
 
-import { FACEBOOK_PAGE_URL } from "../lib/seo";
-import { TextLink } from "../ui/Button";
+import { FacebookLink, TextLink } from "../ui/Button";
 import { Patch } from "../ui/Patch";
 import { Heading } from "../ui/Text";
 
@@ -17,7 +16,6 @@ export default function ReturnsRefundsPage() {
     <InfoPage
       title="Буцаалт ба Буцаан олголт"
       lead="Бид бараа буцаалт хүлээн авдаггүй"
-      seoTitle="Буцаалт ба Буцаан олголт | Amerik Vitamin"
       seoDescription={() =>
         "Amerik Vitamin-ийн бараа буцаалт, буцаан олголтын бодлого. Бид бараа буцаалт хүлээн авдаггүй."
       }
@@ -54,10 +52,8 @@ export default function ReturnsRefundsPage() {
             <p class="mt-2 text-base leading-relaxed text-ink-muted">
               Бид <strong class="text-ink">буцаан олголт хийдэггүй</strong>. Төлбөр төлсний дараа
               захиалгыг цуцлах боломжгүй. Хэрэв бүтээгдэхүүний чанартай холбоотой асуудал гарвал{" "}
-              <TextLink href={FACEBOOK_PAGE_URL} target="_blank" rel="noopener noreferrer">
-                Facebook хуудсаар
-              </TextLink>{" "}
-              бидэнтэй холбогдож шийдвэрлүүлэх боломжтой.
+              <FacebookLink>Facebook хуудсаар</FacebookLink> бидэнтэй холбогдож шийдвэрлүүлэх
+              боломжтой.
             </p>
           </Patch>
         </div>

@@ -90,9 +90,7 @@ export function SearchDoor(props: { ref: (onKnock: (event: Event) => void) => vo
     <>
       <div class="fixed top-0">
         <input
-          ref={(element) => {
-            keyboard = element;
-          }}
+          ref={keyboard}
           type="search"
           class="sr-only text-md"
           tabindex={-1}

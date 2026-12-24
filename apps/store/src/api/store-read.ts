@@ -4,11 +4,12 @@ import { getRequestEvent } from "@solidjs/web";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { SchemaBinary } from "effect/encoding";
 import type { RpcClientError } from "effect/rpc/RpcClientError";
 
+import { FRAME_CACHE_CONTROL } from "../lib/seo";
+import { devApiUrl, loadWorkerEnv } from "./binding";
 import { runServerEffect, runServerExit } from "./server-rpc";
 
 class StoreBinaryFetchError extends Data.TaggedError("StoreBinaryFetchError")<{
@@ -26,15 +27,9 @@ const normalizeBase = (url: string) => url.replace(/\/+$/u, "");
 const nonEmptyString = (value: string | undefined): string | undefined =>
   value !== undefined && value.length > 0 ? value : undefined;
 
-const devApiUrl = () => {
-  const candidate: unknown = import.meta.env.DEV ? import.meta.env.VITE_API_URL : undefined;
+type FetchSource = "edge" | "binding" | "rpc";
 
-  return Predicate.isString(candidate) && candidate.length > 0 ? candidate : undefined;
-};
-
-const loadWorkerEnv = async (): Promise<Cloudflare.Env> => (await import("cloudflare:workers")).env;
-
-const recordApiFetchTiming = (durationMs: number, source: "edge" | "binding" | "rpc") => {
+const recordApiFetchTiming = (durationMs: number, source: FetchSource) => {
   const event = getRequestEvent();
   const entry = `api-fetch;dur=${durationMs.toFixed(1)};desc=${source}`;
   const current = event?.response.headers.get("Server-Timing");
@@ -42,6 +37,17 @@ const recordApiFetchTiming = (durationMs: number, source: "edge" | "binding" | "
   const _applied = event
     ? event.response.headers.set("Server-Timing", current ? `${current}, ${entry}` : entry)
     : undefined;
+};
+
+const startTiming = () => {
+  const start = performance.now();
+
+  return (source: FetchSource) =>
+    <A>(answer: A) => {
+      recordApiFetchTiming(performance.now() - start, source);
+
+      return answer;
+    };
 };
 
 const fetchWithAccept = (url: string, fetcher: typeof globalThis.fetch) =>
@@ -62,32 +68,28 @@ const tryEdgeFetch = async (publicBase: string, path: string): Promise<Response 
     },
   );
 
-const fetchStoreResponse = async (
-  path: string,
-): Promise<{ readonly response: Response; readonly source: "edge" | "binding" } | undefined> => {
+const fetchStoreResponse = async (path: string) => {
   const localUrl = devApiUrl();
 
   return import.meta.env.DEV
     ? localUrl !== undefined
       ? {
           response: await fetchWithAccept(`${normalizeBase(localUrl)}${path}`, globalThis.fetch),
-          source: "edge",
+          source: "edge" as const,
         }
       : undefined
-    : await loadWorkerEnv().then(async (env) => {
-        const publicBase = nonEmptyString(env.API_PUBLIC_URL) ?? nonEmptyString(env.API_URL);
+    : await loadWorkerEnv().then(async ({ API, API_PUBLIC_URL, API_URL }) => {
+        const publicBase = nonEmptyString(API_PUBLIC_URL) ?? nonEmptyString(API_URL);
 
         const edgeResponse =
           publicBase !== undefined ? await tryEdgeFetch(publicBase, path) : undefined;
 
         return edgeResponse !== undefined
           ? { response: edgeResponse, source: "edge" as const }
-          : env.API !== undefined
+          : API !== undefined
             ? {
                 response: await fetchWithAccept(`http://api${path}`, (input, init) =>
-                  env.API !== undefined
-                    ? env.API.fetch(input, init)
-                    : Promise.reject(new TypeError("API service binding is not configured")),
+                  API.fetch(input, init),
                 ),
                 source: "binding" as const,
               }
@@ -105,24 +107,30 @@ const decodeBinaryResponse = async <A>(
 };
 
 export const fetchStoreCatalog = async (): Promise<StoreCatalog> => {
-  const start = performance.now();
+  const timed = startTiming();
   const fetched = await fetchStoreResponse("/store/catalog.bin");
 
   return fetched === undefined
-    ? await runServerEffect(ApiClient.use((api) => api.listStoreCatalog())).then((catalog) => {
-        recordApiFetchTiming(performance.now() - start, "rpc");
-
-        return catalog;
-      })
+    ? await runServerEffect(ApiClient.use((api) => api.listStoreCatalog())).then(timed("rpc"))
     : fetched.response.status === 200
-      ? await decodeBinaryResponse(fetched.response, catalogBinaryCodec).then((catalog) => {
-          recordApiFetchTiming(performance.now() - start, fetched.source);
-
-          return catalog;
-        })
+      ? await decodeBinaryResponse(fetched.response, catalogBinaryCodec).then(timed(fetched.source))
       : await Promise.reject(
           new Error(`Store catalog binary fetch failed with status ${fetched.response.status}`),
         );
+};
+
+export const fetchCatalogIfUp = (warning: string, details: { readonly slug?: string } = {}) =>
+  fetchStoreCatalog().catch((error) => {
+    console.warn(warning, { ...details, error });
+
+    return undefined;
+  });
+
+export const cacheFrame = (tags: string) => {
+  const headers = getRequestEvent()?.response.headers;
+
+  headers?.set("Cache-Tag", tags);
+  headers?.set("Cache-Control", FRAME_CACHE_CONTROL);
 };
 
 export const fetchStoreProduct = async (
@@ -130,24 +138,18 @@ export const fetchStoreProduct = async (
 ): Promise<
   Exit.Exit<StoreProductLookup, StoreProductNotFound | RpcClientError | StoreBinaryFetchError>
 > => {
-  const start = performance.now();
+  const timed = startTiming();
   const fetched = await fetchStoreResponse(`/store/products/${encodeURIComponent(slug)}.bin`);
 
   return fetched === undefined
-    ? await runServerExit(ApiClient.use((api) => api.getStoreProduct({ slug }))).then((exit) => {
-        recordApiFetchTiming(performance.now() - start, "rpc");
-
-        return exit;
-      })
-    : fetched.response.status === 404
-      ? (recordApiFetchTiming(performance.now() - start, fetched.source),
-        Exit.fail(new StoreProductNotFound({ slug })))
-      : fetched.response.status === 200
-        ? await decodeBinaryResponse(fetched.response, productBinaryCodec).then((detail) => {
-            recordApiFetchTiming(performance.now() - start, fetched.source);
-
-            return Exit.succeed(detail);
-          })
-        : (recordApiFetchTiming(performance.now() - start, fetched.source),
-          Exit.fail(new StoreBinaryFetchError({ status: fetched.response.status })));
+    ? await runServerExit(ApiClient.use((api) => api.getStoreProduct({ slug }))).then(timed("rpc"))
+    : timed(fetched.source)(
+        fetched.response.status === 200
+          ? Exit.succeed(await decodeBinaryResponse(fetched.response, productBinaryCodec))
+          : Exit.fail(
+              fetched.response.status === 404
+                ? new StoreProductNotFound({ slug })
+                : new StoreBinaryFetchError({ status: fetched.response.status }),
+            ),
+      );
 };

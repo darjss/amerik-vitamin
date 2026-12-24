@@ -1,17 +1,11 @@
-import { readDevice, writeDevice } from "./device-store";
+import { asText, readDevice, readList, writeDevice } from "./device-store";
 import { SHORTEST_SEARCH } from "./search-words";
 
 const RECENT_KEY = "amerik.searches.v1";
 
 const KEPT = 6;
 
-export const recentSearches = () => {
-  const stored = readDevice(RECENT_KEY);
-
-  return Array.isArray(stored)
-    ? stored.flatMap((entry) => (entry?.constructor === String ? [String(entry)] : []))
-    : [];
-};
+export const recentSearches = () => readList(readDevice(RECENT_KEY), asText);
 
 export const rememberSearch = (query: string) =>
   query.length < SHORTEST_SEARCH

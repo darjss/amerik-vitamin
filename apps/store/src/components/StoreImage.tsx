@@ -14,49 +14,32 @@ export function StoreImage(props: {
 }) {
   const [fallbackMode, setFallbackMode] = createSignal(false);
 
-  const image = () =>
-    props.src === undefined
-      ? undefined
-      : fallbackMode()
-        ? {
-            src: props.src,
-            srcset: undefined,
-            sizes: props.sizes,
-            width: props.width,
-            height: props.width,
-            loading: props.priority || props.eager ? ("eager" as const) : ("lazy" as const),
-            decoding: "async" as const,
-            fetchpriority: props.priority ? ("high" as const) : undefined,
-          }
-        : responsiveImageProps({
-            src: props.src,
-            width: props.width,
-            sizes: props.sizes,
-            breakpoints: props.breakpoints,
-            priority: props.priority,
-            eager: props.eager,
-          });
+  const image = (src: string) => {
+    const attrs = responsiveImageProps({
+      src,
+      width: props.width,
+      sizes: props.sizes,
+      breakpoints: props.breakpoints,
+      priority: props.priority,
+      eager: props.eager,
+    });
+
+    return fallbackMode() ? { ...attrs, src, srcset: undefined } : attrs;
+  };
 
   return (
     <Show
-      when={image()}
+      when={props.src}
       fallback={
         <div class="flex h-full w-full items-center justify-center bg-surface text-sm text-ink-muted">
           Зураггүй
         </div>
       }
     >
-      {(attrs) => (
+      {(src) => (
         <img
-          src={attrs().src}
-          srcset={attrs().srcset}
-          sizes={attrs().sizes}
+          {...image(src())}
           alt={props.alt}
-          width={attrs().width}
-          height={attrs().height}
-          loading={attrs().loading}
-          fetchpriority={attrs().fetchpriority}
-          decoding={attrs().decoding}
           onLoad={() => props.onLoad?.()}
           onError={() => {
             setFallbackMode(true);

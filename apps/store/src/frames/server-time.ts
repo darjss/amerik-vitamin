@@ -15,11 +15,9 @@ export const isBeforeCutoffNow = (config: CutoffConfig): boolean => {
 };
 
 export const isIsoExpiredNow = (expiresAt: string | null) =>
-  Effect.map(DateTime.now, (now) => {
-    const parsed = expiresAt === null ? Option.none() : DateTime.make(expiresAt);
-
-    return Option.match(parsed, {
-      onNone: () => false,
-      onSome: (deadline) => DateTime.isLessThanOrEqualTo(deadline, now),
-    });
-  });
+  Effect.map(DateTime.now, (now) =>
+    Option.exists(
+      Option.flatMap(Option.fromNullOr(expiresAt), DateTime.make),
+      DateTime.isLessThanOrEqualTo(now),
+    ),
+  );

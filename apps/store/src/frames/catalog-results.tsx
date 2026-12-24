@@ -1,12 +1,11 @@
 import type { StoreProductCard } from "@amerik/contracts";
 import type { JSX } from "@solidjs/web";
-import { For, Show } from "solid-js";
+import { Show } from "solid-js";
 
 import { missingStrength } from "../lib/search-results";
-import { FACEBOOK_PAGE_URL } from "../lib/seo";
-import { TextLink } from "../ui/Button";
+import { FacebookLink, TextLink } from "../ui/Button";
 import { Patch } from "../ui/Patch";
-import { StaticProductCard } from "./frame-helpers";
+import { ProductGrid } from "./frame-helpers";
 
 export function CatalogResults(props: {
   query: string;
@@ -26,11 +25,7 @@ export function CatalogResults(props: {
           </p>
           <Show
             when={props.found.length > 0}
-            fallback={
-              <TextLink href={FACEBOOK_PAGE_URL} target="_blank" rel="noopener noreferrer">
-                Facebook-ээр асуух
-              </TextLink>
-            }
+            fallback={<FacebookLink>Facebook-ээр асуух</FacebookLink>}
           >
             <TextLink href={`/c/all?q=${encodeURIComponent(props.query)}`}>
               Бүх бараанаас харах
@@ -45,13 +40,7 @@ export function CatalogResults(props: {
           <p class="mt-6 text-md font-bold">{strength()} тунтай нь манайд алга. Бусад тун:</p>
         )}
       </Show>
-      <div class="mt-6 grid grid-cols-2 gap-x-3.5 gap-y-6.5 md:grid-cols-4 md:gap-x-6 md:gap-y-8.5">
-        <For each={props.products} keyed={(product) => product.id}>
-          {(product, index) => (
-            <StaticProductCard product={product()} priority={index() === 0} eager={index() < 4} />
-          )}
-        </For>
-      </div>
+      <ProductGrid first class="mt-6" products={props.products} />
     </Show>
   );
 }

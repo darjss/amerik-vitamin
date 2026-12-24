@@ -80,7 +80,7 @@ export const isWritten = (text: string) => !UNWRITTEN.test(text.trim());
 
 export const writtenAmount = (text: string | null) => (text && /\d/u.test(text) ? text : undefined);
 
-export const bundleDiscountPct = (quantity: number, config: StoreConfigView) =>
+const bundleDiscountPct = (quantity: number, config: StoreConfigView) =>
   quantity >= 3 ? config.bundle3DiscountPct : quantity === 2 ? config.bundle2DiscountPct : 0;
 
 export const bundleLineUnitPrice = (
@@ -96,11 +96,9 @@ export const bundleLineUnitPrice = (
 export const bundleQuote = (unitPrice: number, quantity: number, config: StoreConfigView) => {
   const full = unitPrice * quantity;
   const discountPct = bundleDiscountPct(quantity, config);
-  const discountedUnit = bundleLineUnitPrice(unitPrice, quantity, config);
-  const total = discountedUnit * quantity;
-  const saved = full - total;
+  const total = bundleLineUnitPrice(unitPrice, quantity, config) * quantity;
 
-  return { full, total, saved, discountPct, unitPrice: discountedUnit };
+  return { full, total, saved: full - total, discountPct };
 };
 
 export type CutoffConfig = {

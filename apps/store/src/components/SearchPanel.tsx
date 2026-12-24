@@ -10,8 +10,7 @@ import { reportSearch } from "../lib/report-search";
 import { readSearchPlace, saveSearchPlace } from "../lib/search-place";
 import { SHORTEST_SEARCH } from "../lib/search-words";
 import type { SearchResults } from "../lib/search-results";
-import { FACEBOOK_PAGE_URL } from "../lib/seo";
-import { Button, ButtonLink, TextButton, TextLink } from "../ui/Button";
+import { Button, ButtonLink, FacebookLink, TextButton } from "../ui/Button";
 import { Chip, ChipLink } from "../ui/Form";
 import { PhotoPatch } from "../ui/Photo";
 import { Pocket } from "../ui/Pocket";
@@ -139,12 +138,7 @@ function Before(props: { onPick: (query: string) => void }) {
         <For each={POCKETS} keyed={false}>
           {(kind, index) => (
             <Pocket href={kind().href} label={kind().label} index={index} current={false}>
-              <Art
-                name={kind().art.name}
-                width={kind().art.width}
-                height={kind().art.height}
-                eager
-              />
+              <Art {...kind().art} eager />
             </Pocket>
           )}
         </For>
@@ -297,16 +291,12 @@ export function SearchPanel(props: { input: HTMLInputElement }) {
   return (
     <>
       <div
-        ref={(element) => {
-          thread = element;
-        }}
+        ref={thread}
         class={styles.thread}
         data-lost={answer()?.found?.total === 0 ? "true" : undefined}
       />
       <div
-        ref={(element) => {
-          scroller = element;
-        }}
+        ref={scroller}
         class={styles.scroller}
         onClick={(event) =>
           event.target instanceof Element && event.target.closest("a") ? keep() : undefined
@@ -350,9 +340,7 @@ export function SearchPanel(props: { input: HTMLInputElement }) {
                       <Heading as="h2" class="mb-2">
                         «{query()}» манайд алга.
                       </Heading>
-                      <TextLink href={FACEBOOK_PAGE_URL} target="_blank" rel="noopener noreferrer">
-                        Facebook-ээр асуух
-                      </TextLink>
+                      <FacebookLink>Facebook-ээр асуух</FacebookLink>
                     </div>
                   }
                 >

@@ -63,16 +63,13 @@ function UnpaidNotice() {
   );
 }
 
-const parseSeedAttribute = (raw: string | null) =>
-  raw ? parseCartProductSeedJson(raw) : undefined;
-
 export const useQuickAdd = () => {
   const cart = useCart();
 
   return (event: MouseEvent) => {
     const origin = event.target instanceof Element ? event.target : undefined;
     const adder = origin?.closest<HTMLButtonElement>("[data-cart-seed]");
-    const seed = adder ? parseSeedAttribute(adder.getAttribute("data-cart-seed")) : undefined;
+    const seed = parseCartProductSeedJson(adder?.dataset.cartSeed ?? "");
 
     return adder && seed ? (cart.addItem(seed, 1), sewAndHop(adder)) : undefined;
   };

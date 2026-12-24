@@ -2,8 +2,7 @@ import type { JSX } from "@solidjs/web";
 import { Show } from "solid-js";
 
 import type { PayMethod } from "../lib/checkout-form";
-import { FACEBOOK_PAGE_URL } from "../lib/seo";
-import { TextLink } from "../ui/Button";
+import { FacebookLink } from "../ui/Button";
 
 function MethodCard(props: {
   method: PayMethod;
@@ -34,11 +33,7 @@ function MethodCard(props: {
 export function TransferByFacebook() {
   return (
     <p class="text-base">
-      Дансаар шилжүүлэх бол{" "}
-      <TextLink href={FACEBOOK_PAGE_URL} target="_blank" rel="noopener noreferrer">
-        Facebook-ээр
-      </TextLink>{" "}
-      дансаа аваарай.
+      Дансаар шилжүүлэх бол <FacebookLink>Facebook-ээр</FacebookLink> дансаа аваарай.
     </p>
   );
 }
@@ -59,7 +54,7 @@ export function PayMethods(props: {
       >
         Банкны апп шууд нээгдэнэ. QR код бас бий.
       </MethodCard>
-      <Show when={props.transfer}>
+      <Show when={props.transfer} fallback={<TransferByFacebook />}>
         <MethodCard
           method="transfer"
           checked={props.method === "transfer"}
@@ -69,9 +64,6 @@ export function PayMethods(props: {
         >
           Хаан банкны данс. Аль ч банкнаас шилжүүлж болно.
         </MethodCard>
-      </Show>
-      <Show when={!props.transfer}>
-        <TransferByFacebook />
       </Show>
     </div>
   );

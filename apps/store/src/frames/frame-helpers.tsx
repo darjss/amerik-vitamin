@@ -1,14 +1,11 @@
-import type { StoreConfigView, StoreProductCard } from "@amerik/contracts";
+import type { StoreProductCard } from "@amerik/contracts";
 import { money, responsiveImageProps } from "@amerik/sdk/format";
 
 import { getRequestEvent } from "@solidjs/web";
-import type { JSX } from "@solidjs/web";
-
-import { Show } from "solid-js";
+import { For, Show } from "solid-js";
 
 import { toCartProductSeed } from "../lib/cart";
 import { REDIRECT_CACHE_CONTROL } from "../lib/seo";
-import { Footer } from "../components/Footer";
 import { Blossom } from "../ui/Blossom";
 import { ButtonLink } from "../ui/Button";
 import { scrap } from "../ui/Form";
@@ -40,7 +37,6 @@ export function StaticBottleImage(props: {
   thumb?: boolean;
   priority?: boolean;
   eager?: boolean;
-  class?: string;
 }) {
   return (
     <Show
@@ -72,7 +68,7 @@ export function StaticBottleImage(props: {
             loading={attrs.loading}
             fetchpriority={attrs.fetchpriority}
             decoding={attrs.decoding}
-            class={props.class ?? "h-full w-full object-contain"}
+            class="h-full w-full object-contain"
           />
         );
       }}
@@ -80,11 +76,10 @@ export function StaticBottleImage(props: {
   );
 }
 
-export function StaticProductCard(props: {
+function StaticProductCard(props: {
   product: StoreProductCard;
   priority?: boolean;
   eager?: boolean;
-  children?: JSX.Element;
 }) {
   const stockState = () => productStockState(props.product.stock);
   const outOfStock = () => stockState() === "out";
@@ -155,16 +150,14 @@ export function StaticProductCard(props: {
               </ButtonLink>
             }
           >
-            {props.children ?? (
-              <button
-                type="button"
-                data-cart-seed={JSON.stringify(toCartProductSeed(props.product))}
-                class="sew-button"
-                aria-label={`Сагсанд нэмэх · ${props.product.nameMn}`}
-              >
-                +
-              </button>
-            )}
+            <button
+              type="button"
+              data-cart-seed={JSON.stringify(toCartProductSeed(props.product))}
+              class="sew-button"
+              aria-label={`Сагсанд нэмэх · ${props.product.nameMn}`}
+            >
+              +
+            </button>
           </Show>
         </div>
       </div>
@@ -172,6 +165,27 @@ export function StaticProductCard(props: {
   );
 }
 
-export function StaticFooter(props: { config?: StoreConfigView }) {
-  return <Footer config={props.config} />;
+export function ProductGrid(props: {
+  products: ReadonlyArray<StoreProductCard>;
+  first?: boolean;
+  class?: string;
+}) {
+  return (
+    <div
+      class={[
+        "grid grid-cols-2 gap-x-3.5 gap-y-6.5 md:grid-cols-4 md:gap-x-6 md:gap-y-8.5",
+        props.class,
+      ]}
+    >
+      <For each={props.products} keyed={(product) => product.id}>
+        {(product, index) => (
+          <StaticProductCard
+            product={product()}
+            priority={props.first && index() === 0}
+            eager={props.first && index() < 4}
+          />
+        )}
+      </For>
+    </div>
+  );
 }

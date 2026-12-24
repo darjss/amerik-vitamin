@@ -1,6 +1,4 @@
-export type CopyMethod = "clipboard" | "execCommand" | "manual";
-
-const execCommandCopy = (text: string): CopyMethod => {
+const execCommandCopy = (text: string) => {
   const textarea = document.createElement("textarea");
   textarea.value = text;
   textarea.setAttribute("readonly", "");
@@ -13,19 +11,19 @@ const execCommandCopy = (text: string): CopyMethod => {
     textarea.select();
     textarea.setSelectionRange(0, text.length);
 
-    return document.execCommand("copy") ? "execCommand" : "manual";
+    return document.execCommand("copy");
   } catch {
-    return "manual";
+    return false;
   } finally {
     textarea.remove();
   }
 };
 
-export const copyTextWithFallback = async (text: string): Promise<CopyMethod> => {
+export const copyText = async (text: string) => {
   try {
-    const clipboard = navigator.clipboard;
+    await navigator.clipboard.writeText(text);
 
-    return clipboard ? (await clipboard.writeText(text), "clipboard") : execCommandCopy(text);
+    return true;
   } catch {
     return execCommandCopy(text);
   }

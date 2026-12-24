@@ -16,7 +16,7 @@ function SewnSwatch(props: { index: number; class?: string }) {
         <rect class="swatch-thread" pathLength="100" />
       </svg>
       <i class="swatch-needle" aria-hidden="true" />
-      <Blossom kind={props.index * 3 + 2} place="middle" motion="pop" />
+      <Blossom kind={props.index * 3 + 2} pop />
     </div>
   );
 }
@@ -103,7 +103,7 @@ export function SewingLoader() {
                 "--late": `${index * 220}ms`,
               }}
             >
-              <Blossom kind={spot().kind} place="middle" motion="pop" />
+              <Blossom kind={spot().kind} pop />
             </span>
           )}
         </For>

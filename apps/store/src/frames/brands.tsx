@@ -2,12 +2,12 @@ import type { StoreCatalog } from "@amerik/contracts";
 import type { JSX } from "@solidjs/web";
 import { For } from "solid-js";
 
+import { Footer } from "../components/Footer";
 import { SeoHead } from "../components/SeoHead";
 import { ALL_BRANDS_HREF } from "../lib/navigation";
 import { BrandPatch } from "../ui/BrandPatch";
 import { Crumbs } from "../ui/Crumbs";
 import { Heading } from "../ui/Text";
-import { StaticFooter } from "./frame-helpers";
 
 const TITLE = "Бүх брэнд";
 
@@ -52,7 +52,7 @@ export function BrandsPage(props: {
           </For>
         </nav>
       </main>
-      <StaticFooter config={props.catalog.storeConfig} />
+      <Footer config={props.catalog.storeConfig} />
       {props.cartDrawer}
     </div>
   );

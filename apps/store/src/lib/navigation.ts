@@ -41,30 +41,20 @@ export const HELP_LINKS = [
   { href: "/contact", label: "Холбоо барих" },
 ] as const;
 
-export const KIND_LINKS = [
-  { href: "/c/magnesium", label: "Магни", art: "p2", width: 132, height: 122 },
-  { href: "/c/omega", label: "Омега-3", art: "p1", width: 132, height: 83 },
-  { href: "/c/vitamin-d", label: "Д3 + К2", art: "p3", width: 132, height: 122 },
-  { href: "/c/vitamin-c", label: "С аминдэм", art: "p4", width: 132, height: 129 },
-  { href: "/c/sports", label: "Спорт", art: "p5", width: 132, height: 188 },
-] as const;
-
-const ALL_KIND = {
-  href: "/c/all",
-  label: "Бүх бараа",
-  art: "s6",
-  width: 300,
-  height: 214,
-} as const;
-
 export type PocketArt = { readonly name: string; readonly width: number; readonly height: number };
 
-export const POCKET_ART: ReadonlyMap<string, PocketArt> = new Map(
-  [...KIND_LINKS, ALL_KIND].map(({ href, art, width, height }) => [
-    href,
-    { name: art, width, height },
-  ]),
-);
+export const KIND_LINKS = [
+  { href: "/c/magnesium", label: "Магни", art: { name: "p2", width: 132, height: 122 } },
+  { href: "/c/omega", label: "Омега-3", art: { name: "p1", width: 132, height: 83 } },
+  { href: "/c/vitamin-d", label: "Д3 + К2", art: { name: "p3", width: 132, height: 122 } },
+  { href: "/c/vitamin-c", label: "С аминдэм", art: { name: "p4", width: 132, height: 129 } },
+  { href: "/c/sports", label: "Спорт", art: { name: "p5", width: 132, height: 188 } },
+];
+
+export const POCKET_ART: ReadonlyMap<string, PocketArt> = new Map([
+  ...KIND_LINKS.map(({ href, art }) => [href, art] as const),
+  ["/c/all", { name: "s6", width: 300, height: 214 }],
+]);
 
 export const PAY_LOGOS = [
   { src: "/banks/khaan.webp", name: "Хаан банк" },

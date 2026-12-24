@@ -1,9 +1,3 @@
-import type { APIEvent } from "filesystem-routing/api";
+import { redirectOldShelf } from "../../../../lib/seo";
 
-import { redirect301 } from "../../../../lib/seo";
-
-export const GET = (event: APIEvent) => {
-  const slug = (event.params?.slug ?? "").replace(/\/+$/u, "").trim();
-
-  return redirect301(slug.length > 0 ? `/c/${encodeURIComponent(slug)}` : "/");
-};
+export const GET = redirectOldShelf("c");
