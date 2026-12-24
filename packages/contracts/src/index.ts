@@ -19,6 +19,7 @@ export {
   newId,
   OrderEventId,
   OrderId,
+  OrderKey,
   OrderNumber,
   OutboxId,
   PaymentId,

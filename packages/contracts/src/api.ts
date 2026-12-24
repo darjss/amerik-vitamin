@@ -99,6 +99,7 @@ import {
   InsufficientStock,
   PlaceStoreOrder,
   PlaceStoreOrderResult,
+  PriceChanged,
   QPayInvoiceView,
   ResolvedOrderTracking,
   ResolvedPaymentLink,
@@ -300,7 +301,7 @@ export class Api extends RpcGroup.make(
   Rpc.make("placeStoreOrder", {
     payload: PlaceStoreOrder,
     success: PlaceStoreOrderResult,
-    error: Schema.Union([InvalidOrder, ProductUnavailable, InsufficientStock]),
+    error: Schema.Union([InvalidOrder, ProductUnavailable, InsufficientStock, PriceChanged]),
   }),
   Rpc.make("resolvePaymentLink", {
     payload: { code: Schema.String },

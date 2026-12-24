@@ -1,4 +1,12 @@
-import { BrandId, CategoryId, Phone, ProductId, QPayInvoiceId } from "@amerik/contracts";
+import {
+  BrandId,
+  CategoryId,
+  OrderKey,
+  Phone,
+  PriceChanged,
+  ProductId,
+  QPayInvoiceId,
+} from "@amerik/contracts";
 import { Database, schema } from "@amerik/db";
 import { testDatabase } from "@amerik/db/testing";
 import { RuntimeContext } from "alchemy";
@@ -66,22 +74,7 @@ describe("payment-links", () => {
   let magProductId: ProductId;
   let config: typeof schema.storeConfig.$inferSelect;
 
-  const run = <A, E>(
-    effect: Effect.Effect<A, E, Database>,
-    isoTime: string = FIXED_ISO,
-  ): Promise<A> =>
-    Effect.runPromise(
-      Effect.gen(function* runAt() {
-        yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe(isoTime)));
-
-        return yield* effect;
-      }).pipe(Effect.provide(Layer.mergeAll(Layer.succeed(Database, db), TestClock.layer()))),
-    );
-
-  const runExit = <A, E>(
-    effect: Effect.Effect<A, E, Database>,
-    isoTime: string = FIXED_ISO,
-  ): Promise<Exit.Exit<A, E>> =>
+  const runExit = <A, E>(effect: Effect.Effect<A, E, Database>, isoTime: string = FIXED_ISO) =>
     Effect.runPromiseExit(
       Effect.gen(function* runAt() {
         yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe(isoTime)));
@@ -89,6 +82,9 @@ describe("payment-links", () => {
         return yield* effect;
       }).pipe(Effect.provide(Layer.mergeAll(Layer.succeed(Database, db), TestClock.layer()))),
     );
+
+  const run = async <A, E>(effect: Effect.Effect<A, E, Database>, isoTime?: string) =>
+    Effect.runPromise(await runExit(effect, isoTime));
 
   beforeAll(async () => {
     scope = await Effect.runPromise(Scope.make());
@@ -181,19 +177,24 @@ describe("payment-links", () => {
     await Effect.runPromise(Scope.close(scope, Exit.void));
   });
 
-  it("creates a link, reuses existing non-expired link, and resolves order + storeConfig", async () => {
-    const placed = await run(
-      placeOrder(
-        {
-          source: "web",
-          terms: "prepay",
-          fulfillment: "courier",
-          deliveryFee: config.deliveryFee,
-          lines: [{ productId, quantity: 1 }],
-        },
-        "store",
-      ),
+  const orderFrom = (source: "web" | "messenger_bot") =>
+    placeOrder(
+      {
+        source,
+        terms: "prepay",
+        fulfillment: "courier",
+        deliveryFee: config.deliveryFee,
+        phone: Phone.make("99112233"),
+        lines: [{ productId, quantity: 1 }],
+      },
+      "store",
     );
+
+  const placeWith = (source: "web" | "messenger_bot", isoTime?: string) =>
+    run(orderFrom(source), isoTime);
+
+  it("creates a link, reuses existing non-expired link, and resolves order + storeConfig", async () => {
+    const placed = await placeWith("web");
 
     await Effect.runPromise(
       db.insert(qpayInvoices).values({
@@ -221,24 +222,55 @@ describe("payment-links", () => {
     const unknownExit = await runExit(resolvePaymentLink("does-not-exist", secret));
     expect(Exit.isFailure(unknownExit)).toBe(true);
 
-    const placed = await run(
-      placeOrder(
-        {
-          source: "web",
-          terms: "prepay",
-          fulfillment: "courier",
-          deliveryFee: config.deliveryFee,
-          lines: [{ productId, quantity: 1 }],
-        },
-        "store",
-      ),
-    );
+    const placed = await placeWith("web");
 
     const { code: expiredCode } = await run(createPaymentLink(placed.orderId, secret));
     const wrongKey = await runExit(resolvePaymentLink(expiredCode, Redacted.make("wrong-key")));
     expect(Exit.isFailure(wrongKey)).toBe(true);
     const expiredExit = await runExit(resolvePaymentLink(expiredCode, secret), AFTER_EXPIRY_ISO);
     expect(Exit.isFailure(expiredExit)).toBe(true);
+  });
+
+  it("places one order per order key and never at a total the buyer did not see", async () => {
+    const input = {
+      phone: Phone.make("99112235"),
+      fulfillment: "pickup" as const,
+      lines: [{ productId, quantity: 1 }] as const,
+      orderKey: OrderKey.make("3f2b8c52-7a0e-4d0f-9f5e-0c2c5a1d7e11"),
+      expectedTotal: 45000,
+    };
+
+    const setProduct = (values: { price?: number; stock?: number }) =>
+      Effect.runPromise(db.update(products).set(values).where(eq(products.id, productId)));
+
+    const [first, racing] = await Promise.all([
+      run(placeStoreOrder(input, secret)),
+      run(placeStoreOrder(input, secret)),
+    ]);
+
+    expect(racing.orderId).toBe(first.orderId);
+
+    await setProduct({ price: 46000, stock: 0 });
+    const repeated = await run(placeStoreOrder(input, secret));
+    await setProduct({ stock: 10 });
+    const changed = await runExit(placeStoreOrder({ ...input, name: "Бат" }, secret));
+    await setProduct({ price: 45000 });
+
+    expect(repeated.orderId).toBe(first.orderId);
+    expect(repeated.paymentCode).toBe(first.paymentCode);
+    expect(repeated.total).toBe(45000);
+    expect(repeated.discountTotal).toBeUndefined();
+    expect(Exit.findErrorOption(changed)).toEqual(Option.some(new PriceChanged({ total: 46000 })));
+    expect(await Effect.runPromise(db.select().from(orders))).toHaveLength(1);
+
+    const edited = await run(placeStoreOrder({ ...input, name: "Бат" }, secret));
+    expect(edited.orderId).not.toBe(first.orderId);
+
+    const withoutKey = { ...input, orderKey: undefined, expectedTotal: undefined };
+    await run(placeStoreOrder(withoutKey, secret));
+    await run(placeStoreOrder(withoutKey, secret));
+    expect(await Effect.runPromise(db.select().from(orders))).toHaveLength(4);
+    expect(await Effect.runPromise(db.select().from(orderLines))).toHaveLength(4);
   });
 
   it("places storefront orders with bundle discounts, delivery fee, payment link, and zero telegram outbox", async () => {
@@ -283,22 +315,6 @@ describe("payment-links", () => {
   });
 
   const STORE_URL = "https://beta.amerikvitamin.mn";
-
-  const placeWith = (source: "web" | "messenger_bot", isoTime: string = FIXED_ISO) =>
-    run(
-      placeOrder(
-        {
-          source,
-          terms: "prepay",
-          fulfillment: "courier",
-          deliveryFee: config.deliveryFee,
-          phone: Phone.make("99112233"),
-          lines: [{ productId, quantity: 1 }],
-        },
-        "store",
-      ),
-      isoTime,
-    );
 
   const sendAll = async (isoTime: string) => {
     const texts: Array<string> = [];
@@ -375,24 +391,7 @@ describe("payment-links", () => {
   it("reminds the newest order after more than fifty reminded ones", async () => {
     const remind = remindAbandonedCheckouts(STORE_URL, secret);
 
-    await run(
-      Effect.forEach(
-        Array.from({ length: 51 }),
-        () =>
-          placeOrder(
-            {
-              source: "web",
-              terms: "prepay",
-              fulfillment: "courier",
-              deliveryFee: config.deliveryFee,
-              phone: Phone.make("99112233"),
-              lines: [{ productId, quantity: 1 }],
-            },
-            "store",
-          ),
-        { discard: true },
-      ),
-    );
+    await run(Effect.repeat(orderFrom("web"), { times: 50 }));
     await run(Effect.repeat(remind, { times: 5 }), "2026-12-21T07:00:00.000Z");
     expect(await Effect.runPromise(db.select().from(outbox))).toHaveLength(51);
 
