@@ -81,6 +81,10 @@ describe("real order ledger parity on Postgres", () => {
           );
 
           const { orderId, number } = placed;
+          yield* db
+            .update(orders)
+            .set({ adMatch: { ipAddress: "203.0.113.7", userAgent: "parity" } })
+            .where(eq(orders.id, orderId));
           const expectedMoves: Array<{ change: number; reason: string }> = [];
 
           const step = (command: LedgerCommand) => {
@@ -156,7 +160,12 @@ describe("real order ledger parity on Postgres", () => {
               stock: state.stock.get(productId),
               moves: expectedMoves,
               paid: orderPaidTotal(state, orderId),
-              messages: expected?.capiEmitted ? ["capi_purchase", "order_paid"] : [],
+              messages: [
+                ...(expected?.capiEmitted && expected.status !== "cancelled"
+                  ? ["capi_purchase"]
+                  : []),
+                ...(expected?.capiEmitted ? ["order_paid"] : []),
+              ],
             });
             expect(
               money

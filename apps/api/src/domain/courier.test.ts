@@ -214,7 +214,7 @@ describe("local /courier COD handoff and cash collection", () => {
     );
   });
 
-  it("collectCourierCash records cash payment, delivers order, and writes order_paid + capi_purchase outbox rows", async () => {
+  it("collectCourierCash records cash payment, delivers order, and writes order_paid but no website purchase for Meta", async () => {
     const productId = await createProduct("courier-cash-1", 5, 60_000);
     const order = await createCodOrder(productId, 1, 60_000);
 
@@ -292,14 +292,7 @@ describe("local /courier COD handoff and cash collection", () => {
         .where(eq(outbox.idempotencyKey, `capi_purchase:${order.orderId}`)),
     );
 
-    expect(capiOutbox).toHaveLength(1);
-    expect(capiOutbox[0]?.kind).toBe("capi_purchase");
-    expect(capiOutbox[0]?.payload).toEqual({
-      orderId: order.orderId,
-      orderNumber: order.orderNumber,
-      value: order.total,
-      currency: "MNT",
-    });
+    expect(capiOutbox).toHaveLength(0);
 
     const deliveredEvents = await Effect.runPromise(
       db

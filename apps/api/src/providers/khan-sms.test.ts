@@ -220,6 +220,9 @@ describe("khan-sms, heartbeat, outbox dispatcher, and v2.2 order rules", () => {
       ),
     );
 
+    const adMatch = { ipAddress: "203.0.113.7", userAgent: "Safari", fbp: "fb.1.1.2" };
+    await Effect.runPromise(db.update(orders).set({ adMatch }));
+
     const rawSms = `Dans: 500300${config.khanAccount} Orlogo: +117,000.00 Utga: zahialga ${placed.number}`;
     const first = await run(ingestKhanSms({ rawSms, happenedAt: FIXED_ISO }));
     expect(first.status).toBe("matched");
@@ -235,11 +238,11 @@ describe("khan-sms, heartbeat, outbox dispatcher, and v2.2 order rules", () => {
     expect(orderPayments[0]?.amount).toBe(placed.total);
 
     const outboxRows = await Effect.runPromise(db.select().from(outbox));
-    expect(outboxRows.map((row) => row.kind).toSorted()).toEqual([
-      "capi_purchase",
-      "order_paid",
-      "wesend_sms",
-    ]);
+    const kinds = outboxRows.map((row) => row.kind).toSorted();
+    expect(kinds).toEqual(["capi_purchase", "order_paid", "wesend_sms"]);
+    expect(outboxRows.map((row) => row.payload)).toContainEqual(
+      expect.objectContaining({ adMatch }),
+    );
 
     await run(markShipped(placed.orderId, "mom"));
 
@@ -563,7 +566,7 @@ describe("khan-sms, heartbeat, outbox dispatcher, and v2.2 order rules", () => {
     const unconfigured = Layer.mergeAll(
       Layer.succeed(TelegramPort, { send: () => Effect.void }),
       wesendLayer({ apiKey: Redacted.make("") }),
-      metaCapiLayer({ pixelId: "", accessToken: Redacted.make("") }),
+      metaCapiLayer({ pixelId: "1", apiKey: Redacted.make("") }, "https://beta.amerikvitamin.mn"),
     );
 
     await run(
