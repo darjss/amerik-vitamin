@@ -45,7 +45,7 @@ This file holds only what no tool can check. When you see the same mistake twice
 
 ## Parallel work
 
-- At most 3 agents at once, each in its own worktree under `~/dev/scratchpad/amerik-vitamin`, committing after every green step.
+- Give each building agent its own worktree under `~/dev/scratchpad/amerik-vitamin`, committing after every green step.
 - In a shared checkout never `rm`, `git clean`, `git stash` or check out another branch.
 - Deploy only from the main checkout, after build and plan review. Never from a worktree.
 
