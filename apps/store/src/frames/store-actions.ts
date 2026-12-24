@@ -8,7 +8,6 @@ import {
 } from "@amerik/contracts";
 import type {
   DeliveryZone,
-  Fulfillment,
   PlaceStoreOrderResult,
   ProductId,
   QPayInvoiceView,
@@ -107,7 +106,6 @@ export type PlaceStoreOrderActionInput = {
   readonly expectedTotal: number;
   readonly phone: string;
   readonly name?: string | null;
-  readonly fulfillment: Fulfillment;
   readonly address?: string | null;
   readonly notes?: string | null;
   readonly deliveryZone?: DeliveryZone | null;
@@ -156,7 +154,7 @@ export async function placeStoreOrderAction(
     expectedTotal: input.expectedTotal,
     phone: input.phone,
     name: input.name ?? undefined,
-    fulfillment: input.fulfillment,
+    fulfillment: "courier",
     address: input.address ?? undefined,
     notes: input.notes ?? undefined,
     deliveryZone: input.deliveryZone ?? undefined,
@@ -239,7 +237,7 @@ export async function resolvePaymentLinkAction(
       };
 }
 
-export type UnpaidOrderCheckInput = Pick<PlaceStoreOrderActionInput, "fulfillment" | "lines"> & {
+export type UnpaidOrderCheckInput = Pick<PlaceStoreOrderActionInput, "lines"> & {
   readonly code: string;
 };
 
@@ -250,12 +248,11 @@ export async function isUnpaidOrderCurrentAction(input: UnpaidOrderCheckInput): 
   ]);
 
   const config = catalog.storeConfig;
-  const deliveryFee = input.fulfillment === "pickup" ? 0 : config.deliveryFee;
 
   const wouldOrderTheSame = (order: ResolvedPaymentLink["order"]) =>
     order.status === "new" &&
-    order.fulfillment === input.fulfillment &&
-    order.deliveryFee === deliveryFee &&
+    order.fulfillment === "courier" &&
+    order.deliveryFee === config.deliveryFee &&
     order.lines.length === input.lines.length &&
     input.lines.every(({ productId, quantity }) => {
       const product = catalog.products.find((entry) => entry.id === productId);

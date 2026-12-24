@@ -1,4 +1,4 @@
-import type { Fulfillment, ProductId, StoreConfigView } from "@amerik/contracts";
+import type { ProductId, StoreConfigView } from "@amerik/contracts";
 import { getRequestEvent, isServer } from "@solidjs/web";
 import {
   createContext,
@@ -344,7 +344,7 @@ export const createCartState = () => {
     });
   };
 
-  const totals = (config: StoreConfigView, fulfillment: Fulfillment = "courier") => {
+  const totals = (config: StoreConfigView) => {
     const totalBottles = state.items.reduce((sum, item) => sum + item.quantity, 0);
     const subtotal = state.items.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
 
@@ -358,7 +358,7 @@ export const createCartState = () => {
 
     const maxLineQty = state.items.reduce((max, item) => Math.max(max, item.quantity), 0);
     const discountPct = bundleDiscountPct(maxLineQty, config);
-    const deliveryFee = totalBottles > 0 && fulfillment !== "pickup" ? config.deliveryFee : 0;
+    const deliveryFee = totalBottles > 0 ? config.deliveryFee : 0;
     const grandTotal = discountedSubtotal + deliveryFee;
 
     return {

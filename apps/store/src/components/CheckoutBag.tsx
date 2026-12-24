@@ -12,7 +12,6 @@ import { StoreImage } from "./StoreImage";
 export function CheckoutBag(props: {
   config: StoreConfigView;
   totals: ReturnType<CartApi["totals"]>;
-  deliveryLabel: string;
 }) {
   const cart = useCart();
   let bag!: HTMLDetailsElement;
@@ -46,7 +45,7 @@ export function CheckoutBag(props: {
         </summary>
         <div class="px-5 pb-5">
           <CartLines config={props.config} />
-          <CartTotals totals={props.totals} deliveryLabel={props.deliveryLabel} />
+          <CartTotals totals={props.totals} />
         </div>
       </details>
     </Patch>
