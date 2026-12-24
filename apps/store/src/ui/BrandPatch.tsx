@@ -41,7 +41,12 @@ export function BrandPatch(props: {
             height="168"
             loading="lazy"
             decoding="async"
-            class="w-full rounded-cloth border border-dashed border-ink-muted/60 bg-surface p-1"
+            class={[
+              "w-full rounded-cloth border bg-surface p-1",
+              props.current
+                ? "border-ink outline-2 outline-ink"
+                : "border-dashed border-ink-muted/60",
+            ]}
           />
         )}
       </Show>
