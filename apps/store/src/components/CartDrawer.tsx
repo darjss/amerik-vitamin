@@ -38,6 +38,8 @@ const BUMP = [
   { transform: "none" },
 ];
 
+const MOUTH = ["31dvh", "31dvh", "27dvh", "21dvh"] as const;
+
 const isCalm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const play = (element: Element | null | undefined, frames: Keyframe[], delay = 0) =>
@@ -96,9 +98,13 @@ export function CartDrawer(props: { config?: StoreConfigView }) {
   return (
     <Dialog side="bag" title="Таны сагс" open={cart.state.open} onClose={() => cart.closeCart()}>
       {(close) => (
-        <div ref={bag} class="flex min-h-0 flex-1 flex-col px-2 pb-2">
+        <div
+          ref={bag}
+          class="flex min-h-0 flex-1 flex-col px-2 pb-2"
+          style={{ "--mouth": MOUTH[Math.min(cart.state.items.length, 3)] }}
+        >
           <BagMouth
-            class="-mx-2 min-h-[31dvh] flex-1"
+            class="-mx-2 min-h-(--mouth) flex-1"
             bottles={cart.state.items.map(toBottle)}
             copies={cart.state.items.length > 4 ? 2 : 3}
             picked={picked()}
@@ -140,34 +146,32 @@ export function CartDrawer(props: { config?: StoreConfigView }) {
                         <li
                           data-line={item().product.id}
                           class={[
-                            "border-b-2 border-dashed border-line py-2 transition duration-300",
+                            "flex items-center gap-2 border-b-2 border-dashed border-line py-2 transition duration-300",
                             { "bg-butter-soft": picked() === item().product.id },
                           ]}
                         >
-                          <a
-                            href={`/p/${item().product.slug}`}
-                            onClick={close}
-                            class="line-clamp-2 text-base leading-snug font-semibold"
-                          >
-                            {item().product.nameMn}
-                          </a>
-                          <div class="mt-1 flex items-center justify-between gap-2">
-                            <QuantityStepper
-                              name={item().product.nameMn}
-                              quantity={item().quantity}
-                              onChange={(quantity) =>
-                                change(item().product, item().quantity, quantity)
-                              }
-                            />
-                            <div class="text-right leading-tight tabular-nums">
-                              <b class="text-md">{money(quote()?.total ?? full())}</b>
-                              <Show when={(quote()?.saved ?? 0) > 0}>
-                                <div class="text-xs text-ink-muted">
-                                  <s>{money(full())}</s> −{quote()?.discountPct}%
-                                </div>
-                              </Show>
-                            </div>
+                          <div class="min-w-0 flex-1 leading-snug">
+                            <a
+                              href={`/p/${item().product.slug}`}
+                              onClick={close}
+                              class="line-clamp-2 text-base leading-snug font-semibold"
+                            >
+                              {item().product.nameMn}
+                            </a>
+                            <b class="tabular-nums">{money(quote()?.total ?? full())}</b>
+                            <Show when={(quote()?.saved ?? 0) > 0}>
+                              <span class="ml-1.5 text-xs text-ink-muted tabular-nums">
+                                −{quote()?.discountPct}%
+                              </span>
+                            </Show>
                           </div>
+                          <QuantityStepper
+                            name={item().product.nameMn}
+                            quantity={item().quantity}
+                            onChange={(quantity) =>
+                              change(item().product, item().quantity, quantity)
+                            }
+                          />
                         </li>
                       );
                     }}

@@ -4,8 +4,11 @@ import type { StoreCatalog, StoreConfigView, StoreProductDetail } from "@amerik/
 import { money } from "@amerik/sdk/format";
 import { getRequestEvent } from "@solidjs/web";
 import type { Slot } from "@solidjs/web/frames/server";
+import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
 import * as Match from "effect/Match";
+import * as Option from "effect/Option";
+import * as Predicate from "effect/Predicate";
 import { For, Show } from "solid-js";
 
 import { fetchStoreCatalog, fetchStoreProduct } from "../api/store-read";
@@ -24,6 +27,7 @@ type ProductDetailFrameSlots = {
   cartDrawer: Slot<{ config: StoreConfigView }>;
   redirect: Slot<{ targetSlug: string }>;
   notFound: Slot;
+  failed: Slot;
 };
 
 const buildProductJsonLd = (product: StoreProductDetail) =>
@@ -66,10 +70,24 @@ const missingProduct = async (catalog: StoreCatalog | undefined) => {
   );
 };
 
+const failedProduct = (slug: string, cause: Cause.Cause<unknown>) => {
+  console.error("Product page failed", { slug, cause: Cause.pretty(cause) });
+  applyResponseStatus(503);
+  getRequestEvent()?.response.headers.set("Cache-Control", "no-store");
+
+  return (props: ProductDetailFrameSlots) => <props.failed />;
+};
+
+const isMissing = Exit.match({
+  onFailure: (cause: Cause.Cause<unknown>) =>
+    Option.exists(Cause.findErrorOption(cause), Predicate.isTagged("StoreProductNotFound")),
+  onSuccess: () => false,
+});
+
 export async function productDetailFrame(slug: string) {
   const [sections, exit, catalog] = await Promise.all([
     import("./product-sections"),
-    fetchStoreProduct(slug),
+    fetchStoreProduct(slug).catch((error) => Exit.die(error)),
     fetchStoreCatalog().catch((error) => {
       console.warn("Product page rendered without catalog siblings", { slug, error });
 
@@ -89,7 +107,9 @@ export async function productDetailFrame(slug: string) {
   } = sections;
 
   return Exit.isFailure(exit)
-    ? await missingProduct(catalog)
+    ? isMissing(exit)
+      ? await missingProduct(catalog)
+      : failedProduct(slug, exit.cause)
     : Match.value(exit.value).pipe(
         Match.tag("Redirect", (r) => {
           applyResponseStatus(301, `/p/${r.targetSlug}`);

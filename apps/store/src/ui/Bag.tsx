@@ -1,5 +1,5 @@
 import type { ProductId } from "@amerik/contracts";
-import { createSignal, For, onSettled, Repeat, Show } from "solid-js";
+import { For, Repeat, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 
 import type { CartProductSeed } from "../lib/cart";
@@ -53,36 +53,25 @@ const seat = (index: number, total: number) => {
 };
 
 function BottleCard(props: { bottle: Bottle }) {
-  const [loaded, setLoaded] = createSignal(false);
-  let card!: HTMLSpanElement;
-
-  onSettled(() => {
-    const photo = card.querySelector("img");
-    const _cached = photo?.complete && photo.naturalWidth > 0 ? setLoaded(true) : undefined;
-  });
-
   return (
-    <span ref={card} class="block h-full">
-      <PhotoPatch frame="sticker" class="h-full">
-        <Show when={!loaded()}>
-          <span class={styles.name}>{props.bottle.name}</span>
-        </Show>
-        <Show when={props.bottle.image}>
-          {(src) => (
-            <StoreImage
-              src={src()}
-              alt=""
-              width={240}
-              breakpoints={PHOTO_BREAKPOINTS}
-              sizes="130px"
-              eager
-              class="h-full w-full object-contain object-bottom"
-              onLoad={() => setLoaded(true)}
-            />
-          )}
-        </Show>
-      </PhotoPatch>
-    </span>
+    <PhotoPatch frame="sticker" class="h-full">
+      <Show
+        when={props.bottle.image}
+        fallback={<span class={styles.initial}>{props.bottle.name.slice(0, 1)}</span>}
+      >
+        {(src) => (
+          <StoreImage
+            src={src()}
+            alt=""
+            width={240}
+            breakpoints={PHOTO_BREAKPOINTS}
+            sizes="130px"
+            eager
+            class="h-full w-full object-contain object-bottom"
+          />
+        )}
+      </Show>
+    </PhotoPatch>
   );
 }
 
