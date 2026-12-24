@@ -1,12 +1,11 @@
 import type { Role } from "@amerik/contracts";
-import { ApiClient, RuntimeContext } from "@amerik/sdk";
+import { Button } from "@amerik/ui";
+import { ApiClient, createWrite } from "@amerik/sdk";
 import { useLocation } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import { createContext, createSignal, For, onSettled, Show, useContext } from "solid-js";
 import BellIcon from "~icons/ph/bell";
 import BellFillIcon from "~icons/ph/bell-fill";
-import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
 import ChartLineUpIcon from "~icons/ph/chart-line-up";
 import ChartLineUpFillIcon from "~icons/ph/chart-line-up-fill";
 import ClipboardListIcon from "~icons/ph/clipboard-text";
@@ -223,22 +222,17 @@ export function BottomTabBar() {
 }
 
 export function AppShell(props: { children: JSX.Element }) {
-  const runtime = useContext(RuntimeContext);
   const [role, setRole] = createSignal<Role>("packer");
   const [menuOpen, setMenuOpen] = createSignal(false);
+  const { write, busy, failed } = createWrite();
 
-  onSettled(() => {
-    const fiber = runtime.runFork(
-      ApiClient.use((api) => api.me()).pipe(
-        Effect.tap(({ role: nextRole }) => Effect.sync(() => setRole(nextRole))),
-        Effect.catchCause(() => Effect.void),
-      ),
+  const loadRole = () =>
+    void write(
+      ApiClient.use((api) => api.me()),
+      ({ role: nextRole }) => setRole(nextRole),
     );
 
-    return () => {
-      Effect.runFork(Fiber.interrupt(fiber));
-    };
-  });
+  onSettled(loadRole);
 
   return (
     <RoleContext value={role}>
@@ -246,6 +240,16 @@ export function AppShell(props: { children: JSX.Element }) {
         <div class="min-h-dvh">
           <Sidebar />
           <main class="min-w-0 px-3 pt-0 pb-[calc(env(safe-area-inset-bottom)+5.75rem)] lg:ml-[236px] lg:px-8 lg:pt-7 lg:pb-12">
+            <Show when={failed()?.action === "retry"}>
+              <div role="alert" class="note my-3 items-center">
+                <span class="min-w-0 flex-1">
+                  Таны эрхийг шалгаж чадсангүй. Зарим цэс харагдахгүй байж болно.
+                </span>
+                <Button disabled={busy()} onClick={loadRole}>
+                  Дахин шалгах
+                </Button>
+              </div>
+            </Show>
             {props.children}
           </main>
           <BottomTabBar />

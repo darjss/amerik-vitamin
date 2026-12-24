@@ -1,8 +1,11 @@
-import { Unauthorized } from "@amerik/contracts";
-import { Badge, Button, cx, Drawer, EmptyState, Problem as SharedProblem } from "@amerik/ui";
+import { Badge, Button, buttonClasses, cx, Drawer, EmptyState } from "@amerik/ui";
 import type { BadgeTone } from "@amerik/ui";
+import { Failure } from "@amerik/sdk";
+import { useLocation } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
-import { createEffect, createSignal, createUniqueId, For, Show } from "solid-js";
+import { createEffect, createSignal, createUniqueId, For, Match, Show, Switch } from "solid-js";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import WarningIcon from "~icons/ph/warning-circle-fill";
 
 export type Icon = (props: JSX.SvgSVGAttributes<SVGSVGElement>) => JSX.Element;
@@ -62,23 +65,39 @@ export function Segmented<T extends string>(props: {
   );
 }
 
-export function Failed(props: { text: string | undefined }) {
+export function Failed(props: { failure: Failure | undefined; start?: boolean }) {
   return (
-    <Show when={props.text}>
-      {(text) => <p class="pb-2.5 text-center text-[13.5px] font-medium text-bad">{text()}</p>}
+    <Show when={props.failure}>
+      {(failure) => (
+        <p
+          role="alert"
+          class={cx(
+            "text-[13.5px] font-medium text-bad",
+            props.start ? "mt-1.5" : "pb-2.5 text-center",
+          )}
+        >
+          {failure().text}
+          <Show when={failure().action === "login"}>
+            {" "}
+            <a href="/login" target="_blank" class="font-semibold underline underline-offset-2">
+              Нэвтрэх
+            </a>
+          </Show>
+        </p>
+      )}
     </Show>
   );
 }
 
 export function SaveButton(props: {
-  failed: string | undefined;
+  failed: Failure | undefined;
   disabled: boolean;
   onClick: () => void;
   children: JSX.Element;
 }) {
   return (
     <>
-      <Failed text={props.failed} />
+      <Failed failure={props.failed} />
       <Button variant="primary" wide disabled={props.disabled} onClick={() => props.onClick()}>
         {props.children}
       </Button>
@@ -106,8 +125,55 @@ export const createCopied = () => {
   return { copied, copy };
 };
 
-export function Problem(props: { error: unknown }) {
-  return <SharedProblem unauthorized={props.error instanceof Unauthorized} />;
+const LOAD_FAILURE: Failure = {
+  text: "Ачаалж чадсангүй. Дахин оролдоно уу.",
+  action: "retry",
+};
+
+const failureOfPage = Option.liftPredicate(Schema.is(Schema.Struct({ failure: Failure })));
+
+const reloadPage = () => window.location.reload();
+
+export function Problem(props: { error: unknown; retry?: () => void }) {
+  const location = useLocation();
+  const [offline, setOffline] = createSignal(false);
+
+  const failure = () =>
+    Option.match(failureOfPage(props.error), {
+      onNone: () => LOAD_FAILURE,
+      onSome: (thrown) => thrown.failure,
+    });
+
+  const retry = () => {
+    setOffline(!navigator.onLine);
+    const _reload = navigator.onLine ? (props.retry ?? reloadPage)() : undefined;
+  };
+
+  return (
+    <div role="alert" class="card m-4 grid gap-3.5 p-5">
+      <p>{offline() ? "Интернэт алга. Холболтоо шалгаад дахин оролдоно уу." : failure().text}</p>
+      <Switch>
+        <Match when={failure().action === "login"}>
+          <a
+            href={`/login?next=${encodeURIComponent(location.pathname + location.search)}`}
+            class={buttonClasses({ variant: "primary" })}
+          >
+            Нэвтрэх
+          </a>
+        </Match>
+        <Match when={failure().action === "back"}>
+          <a href="/" class={buttonClasses({})}>
+            Нүүр рүү буцах
+          </a>
+        </Match>
+        <Match when={failure().action === "retry"}>
+          <Button variant="primary" onClick={retry}>
+            Дахин оролдох
+          </Button>
+        </Match>
+      </Switch>
+    </div>
+  );
 }
 
 export function Dock(props: { children: JSX.Element }) {

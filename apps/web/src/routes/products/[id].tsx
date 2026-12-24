@@ -2,6 +2,7 @@ import { ProductId, stockLevel } from "@amerik/contracts";
 import type { ProductDetail, ProductLabel, StockMove } from "@amerik/contracts";
 import { useLocation, useParams } from "@solidjs/router";
 import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { createMemo, createSignal, Errored, For, Loading, Show, useContext } from "solid-js";
@@ -15,6 +16,7 @@ import BagIcon from "~icons/ph/shopping-bag-open";
 import TagIcon from "~icons/ph/tag";
 
 import { ApiClient, createWrite, money, responsiveImageProps, runEffect, when } from "@amerik/sdk";
+import type { Failure } from "@amerik/sdk";
 
 import { NavBar } from "../../components/Bars";
 import { Zoom } from "../../components/Photos";
@@ -60,9 +62,13 @@ export default function ProductPage() {
   };
 
   const product = createMemo(() => {
-    const id = productId();
+    const id = params.id;
 
-    return runEffect(ApiClient.use((api) => api.getProduct({ productId: id })));
+    return runEffect(
+      Schema.decodeUnknownEffect(ProductId)(id).pipe(
+        Effect.flatMap((known) => ApiClient.use((api) => api.getProduct({ productId: known }))),
+      ),
+    );
   });
 
   const options = createMemo(() => runEffect(ApiClient.use((api) => api.catalogOptions())));
@@ -519,7 +525,7 @@ function MenuSheet(props: {
   open: boolean;
   product: ProductDetail;
   busy: boolean;
-  failed: string | undefined;
+  failed: Failure | undefined;
   onClose: () => void;
   onEdit: () => void;
   onArchive: (archived: boolean) => void;
@@ -555,7 +561,7 @@ function MenuSheet(props: {
           </SaveButton>
         }
       >
-        <Failed text={props.failed} />
+        <Failed failure={props.failed} />
         <div class="card overflow-hidden">
           <button
             type="button"
