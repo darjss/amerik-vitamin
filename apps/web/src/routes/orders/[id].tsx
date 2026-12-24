@@ -64,7 +64,7 @@ export default function OrderPage() {
   const reads = useContext(Reads);
   const order = reads.order.createRead(() => [params.id]);
   const now = createMemo(() => runEffect(DateTime.nowAsDate));
-  const { failure } = useContext(HeldSteps);
+  const { failure, forgetFailure } = useContext(HeldSteps);
   const [sheet, setSheet] = createSignal<SheetKind>();
   const [payLink, setPayLink] = createSignal<string>();
   const { write, busy, failed, setFailed } = createWrite({ source: order });
@@ -151,13 +151,13 @@ export default function OrderPage() {
                   onArrived={() =>
                     void write(
                       ApiClient.use((api) => api.markShipped({ orderId: orderId() })),
-                      close,
+                      () => forgetFailure(orderId()),
                     )
                   }
                   onMissing={() =>
                     void write(
                       ApiClient.use((api) => api.releaseTuDispatch({ orderId: orderId() })),
-                      close,
+                      () => forgetFailure(orderId()),
                     )
                   }
                 />

@@ -97,6 +97,12 @@ export const createHeldSteps = () => {
     });
   };
 
+  const forgetFailure = (orderId: OrderId) => {
+    setFailures((draft) => {
+      delete draft[orderId];
+    });
+  };
+
   const take = action(async function* take(
     orderId: OrderId,
     step: Step,
@@ -120,9 +126,7 @@ export const createHeldSteps = () => {
   });
 
   const hold = (orderId: OrderId, step: Step, reload: () => Promise<void>) => {
-    setFailures((draft) => {
-      delete draft[orderId];
-    });
+    forgetFailure(orderId);
     setHeld((draft) => {
       draft[orderId] = HOLD_SECONDS;
     });
@@ -146,6 +150,7 @@ export const createHeldSteps = () => {
     secondsLeft: (orderId: OrderId) => held[orderId],
     running: (orderId: OrderId) => running[orderId] === true,
     failure: (orderId: OrderId) => failures[orderId],
+    forgetFailure,
     hold,
     release,
   };
