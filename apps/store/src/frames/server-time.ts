@@ -53,6 +53,7 @@ export const serverFailureText = (
             : "Төлбөрийн хугацаа дууссан.",
         ),
         Match.tag("OrderAlreadySettled", () => "Энэ захиалгад төлөх зүйл алга."),
+        Match.tag("WrongOrderStatus", () => "Энэ захиалгыг QPay-ээр төлөх боломжгүй болсон."),
         Match.tag("TrackingNotFound", () => "Захиалгын холбоос хүчингүй байна."),
         Match.tag(
           "QPayUnavailable",

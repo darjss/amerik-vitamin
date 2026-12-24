@@ -10,6 +10,7 @@ import {
   ProductId,
   QPayInvoiceId,
   TrackingNotFound,
+  WrongOrderStatus,
 } from "@amerik/contracts";
 import { Database, schema } from "@amerik/db";
 import { testDatabase } from "@amerik/db/testing";
@@ -262,6 +263,13 @@ describe("payment-links", () => {
     );
     expect(await failureOf(createQPayForLink(expiredCode, secret))).toEqual(
       new OrderAlreadySettled({ orderId: placed.orderId }),
+    );
+
+    const cancelled = await placeWith("web");
+    const { code: cancelledCode } = await run(createPaymentLink(cancelled.orderId, secret));
+    await run(cancelOrder(cancelled.orderId, "mom"));
+    expect(await failureOf(createQPayForLink(cancelledCode, secret))).toEqual(
+      new WrongOrderStatus({ orderId: cancelled.orderId, status: "cancelled" }),
     );
   });
 

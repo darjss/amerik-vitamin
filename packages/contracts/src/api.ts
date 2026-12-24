@@ -323,6 +323,7 @@ export class Api extends RpcGroup.make(
       PaymentLinkNotFound,
       PaymentLinkExpired,
       OrderAlreadySettled,
+      WrongOrderStatus,
       QPayUnavailable,
     ]),
   }),
