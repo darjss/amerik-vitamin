@@ -2,11 +2,8 @@ import {
   KhanCreditSummary,
   PaymentLinkView,
   KhanCreditUnavailable,
-  OrderAlreadySettled,
-  PaymentLinkExpired,
   PaymentLinkNotFound,
   QPayUnavailable,
-  TrackingNotFound,
 } from "./payment.ts";
 import {
   StoreConfigView,
@@ -309,22 +306,17 @@ export class Api extends RpcGroup.make(
   Rpc.make("resolvePaymentLink", {
     payload: { code: Schema.String },
     success: ResolvedPaymentLink,
-    error: Schema.Union([PaymentLinkNotFound, PaymentLinkExpired]),
+    error: PaymentLinkNotFound,
   }),
   Rpc.make("resolveOrderTracking", {
     payload: { token: Schema.String },
     success: ResolvedOrderTracking,
-    error: TrackingNotFound,
+    error: PaymentLinkNotFound,
   }),
   Rpc.make("createQPayForLink", {
     payload: { code: Schema.String },
     success: QPayInvoiceView,
-    error: Schema.Union([
-      PaymentLinkNotFound,
-      PaymentLinkExpired,
-      OrderAlreadySettled,
-      QPayUnavailable,
-    ]),
+    error: Schema.Union([PaymentLinkNotFound, QPayUnavailable]),
   }),
   Rpc.make("health", {
     error: DatabaseUnavailable,
