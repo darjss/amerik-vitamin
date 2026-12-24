@@ -6,6 +6,7 @@ import { createEffect, createSignal, Errored, lazy, Loading, Show } from "solid-
 import { catalogResultsFrame } from "../frames/catalog-frame";
 import { readCatalogFrame, shelfInput } from "../frames/reads";
 import { parseCartProductSeedJson, useCart } from "../lib/cart";
+import { hasUnpaidOrders } from "../lib/device-store";
 import { sewAndHop } from "../lib/quick-add";
 import { CartBar } from "./CartBar";
 import { Header } from "./Header";
@@ -40,6 +41,24 @@ export function LazyCartDrawer(props: { config?: StoreConfigView }) {
       >
         <DeferredCartDrawer config={props.config} />
       </LazyPart>
+    </Show>
+  );
+}
+
+const UnpaidPatch = lazy(() =>
+  import("./UnpaidPatch").then((mod) => ({ default: mod.UnpaidPatch })),
+);
+
+function UnpaidNotice() {
+  const cart = useCart();
+
+  return (
+    <Show when={cart.ready() && hasUnpaidOrders()}>
+      <Errored fallback={() => null}>
+        <Loading fallback={null}>
+          <UnpaidPatch />
+        </Loading>
+      </Errored>
     </Show>
   );
 }
@@ -120,6 +139,7 @@ export function CatalogFrameView(props: { activeCategorySlug?: string; activeBra
       <Errored fallback={(_error, retry) => <LoadProblem retry={() => recover(retry)} />}>
         <Frame
           header={() => <Header />}
+          unpaid={() => <UnpaidNotice />}
           help={() => (
             <Button class="w-full" onClick={() => cart.setHelpOpen(true)}>
               Сонгоход тусална уу

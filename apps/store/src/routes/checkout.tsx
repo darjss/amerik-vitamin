@@ -165,7 +165,12 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
     const result = canReuse ? { ok: true as const, code: unpaid.code } : await placeNew();
 
     const _remembered = result.ok
-      ? (rememberUnpaidOrder({ code: result.code, fingerprint, lines: ordered }),
+      ? (rememberUnpaidOrder({
+          code: result.code,
+          due: shown.total,
+          fingerprint,
+          lines: ordered,
+        }),
         rememberDelivery(sent),
         forgetOrderKey())
       : undefined;

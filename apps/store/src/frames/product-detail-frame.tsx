@@ -14,7 +14,7 @@ import { For, Show } from "solid-js";
 import { fetchStoreCatalog, fetchStoreProduct } from "../api/store-read";
 import { SeoHead } from "../components/SeoHead";
 import { FRAME_CACHE_CONTROL, SITE_ORIGIN } from "../lib/seo";
-import { closestInStock } from "../lib/relatives";
+import { closestInStock, relativesOf } from "../lib/relatives";
 import { productShareImage } from "../lib/share-image";
 import { countText, formText, nameParts, productStockState, stockLabel } from "../lib/store-format";
 import { applyResponseStatus, StaticFooter, StaticProductCard } from "./frame-helpers";
@@ -85,9 +85,10 @@ const isMissing = Exit.match({
 });
 
 export async function productDetailFrame(slug: string) {
-  const [sections, { SoldOutTop }, exit, catalog] = await Promise.all([
+  const [sections, { SoldOutTop }, { WhichOne }, exit, catalog] = await Promise.all([
     import("./product-sections"),
     import("./sold-out"),
+    import("./which-one"),
     fetchStoreProduct(slug).catch((error) => Exit.die(error)),
     fetchStoreCatalog().catch((error) => {
       console.warn("Product page rendered without catalog siblings", { slug, error });
@@ -96,16 +97,7 @@ export async function productDetailFrame(slug: string) {
     }),
   ]);
 
-  const {
-    DeliveryBox,
-    Description,
-    KeyFacts,
-    LabelFacts,
-    LabelNotes,
-    SiblingTable,
-    siblingsOf,
-    Specs,
-  } = sections;
+  const { DeliveryBox, Description, KeyFacts, LabelFacts, LabelNotes, Specs } = sections;
 
   return Exit.isFailure(exit)
     ? isMissing(exit)
@@ -131,8 +123,8 @@ export async function productDetailFrame(slug: string) {
           const match =
             stockState === "out" ? closestInStock(product, catalog?.products ?? []) : undefined;
 
-          const siblings = siblingsOf(product, catalog?.products ?? []);
-          const compared = new Set(siblings.rows.map((row) => row.id));
+          const relatives = relativesOf(product, catalog?.products ?? []);
+          const compared = new Set(relatives.map((row) => row.id));
 
           const more = (catalog?.products ?? [])
             .filter(
@@ -230,11 +222,7 @@ export async function productDetailFrame(slug: string) {
                   )}
                 </Show>
 
-                <SiblingTable
-                  product={product}
-                  rows={siblings.rows}
-                  collection={siblings.collection}
-                />
+                <WhichOne product={product} rows={relatives} />
 
                 <div class="mt-14 grid items-start gap-5 lg:grid-cols-2">
                   <Show when={product.description}>
