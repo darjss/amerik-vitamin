@@ -91,6 +91,10 @@ export const MessengerIdentityId = uuidV7("MessengerIdentityId");
 
 export type MessengerIdentityId = typeof MessengerIdentityId.Type;
 
+export const OrderKey = Schema.String.check(Schema.isUUID(4)).pipe(Schema.brand("OrderKey"));
+
+export type OrderKey = typeof OrderKey.Type;
+
 export const AmazonOrderNumber = Schema.String.check(
   Schema.isPattern(/^[0-9]{3}-[0-9]{7}-[0-9]{7}$/u),
 ).pipe(Schema.brand("AmazonOrderNumber"));

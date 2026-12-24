@@ -7,6 +7,7 @@ import {
   PaymentLinkId,
   QPayInvoiceId,
 } from "./ids.ts";
+import { Tugrik } from "./order.ts";
 
 export const AssignTransfer = Schema.Struct({
   transferId: BankTransactionId,
@@ -41,6 +42,21 @@ export class PaymentLinkNotFound extends Schema.TaggedError<
   PaymentLinkNotFound,
   { readonly brand: unique symbol }
 >()("PaymentLinkNotFound", { code: Schema.String }) {}
+
+export class PaymentLinkExpired extends Schema.TaggedError<
+  PaymentLinkExpired,
+  { readonly brand: unique symbol }
+>()("PaymentLinkExpired", { paid: Tugrik }) {}
+
+export class OrderAlreadySettled extends Schema.TaggedError<
+  OrderAlreadySettled,
+  { readonly brand: unique symbol }
+>()("OrderAlreadySettled", { orderId: OrderId }) {}
+
+export class TrackingNotFound extends Schema.TaggedError<
+  TrackingNotFound,
+  { readonly brand: unique symbol }
+>()("TrackingNotFound", {}) {}
 
 export const KhanSmsIncoming = Schema.Struct({
   rawSms: Schema.NonEmptyString,

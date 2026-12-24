@@ -142,60 +142,58 @@ export function CatalogFrameView(props: { activeCategorySlug?: string; activeBra
       }}
     >
       <Errored fallback={() => <Problem />}>
-        <Loading fallback={<ShelfLoader />}>
-          <Frame
-            header={() => <Header />}
-            save={(slot) => <SaveButton slug={slot.slug} />}
-            help={() => (
-              <Button class="w-full" onClick={() => cart.setHelpOpen(true)}>
-                Сонгоход тусална уу
-              </Button>
-            )}
-            search={() => (
-              <div class="max-w-xl md:hidden">
-                <SearchBox>
-                  <label for="store-search" class="sr-only">
-                    Бараа хайх
-                  </label>
-                  <input
-                    id="store-search"
-                    type="search"
-                    class={SEARCH_INPUT}
-                    value={query()}
-                    onInput={(event) => {
-                      setQuery(event.currentTarget.value);
-                    }}
-                    placeholder="Нэр, брэнд, хэмжээ"
-                  />
-                </SearchBox>
-              </div>
-            )}
-            results={() => (
-              <Show when={activeQuery()}>
-                {(searchQuery) => (
-                  <SearchResultsFrame
-                    activeCategorySlug={props.activeCategorySlug}
-                    activeBrandSlug={props.activeBrandSlug}
-                    searchQuery={searchQuery()}
-                    onClear={() => {
-                      setQuery("");
+        <Frame
+          header={() => <Header />}
+          save={(slot) => <SaveButton slug={slot.slug} />}
+          help={() => (
+            <Button class="w-full" onClick={() => cart.setHelpOpen(true)}>
+              Сонгоход тусална уу
+            </Button>
+          )}
+          search={() => (
+            <div class="max-w-xl md:hidden">
+              <SearchBox>
+                <label for="store-search" class="sr-only">
+                  Бараа хайх
+                </label>
+                <input
+                  id="store-search"
+                  type="search"
+                  class={SEARCH_INPUT}
+                  value={query()}
+                  onInput={(event) => {
+                    setQuery(event.currentTarget.value);
+                  }}
+                  placeholder="Нэр, брэнд, хэмжээ"
+                />
+              </SearchBox>
+            </div>
+          )}
+          results={() => (
+            <Show when={activeQuery()}>
+              {(searchQuery) => (
+                <SearchResultsFrame
+                  activeCategorySlug={props.activeCategorySlug}
+                  activeBrandSlug={props.activeBrandSlug}
+                  searchQuery={searchQuery()}
+                  onClear={() => {
+                    setQuery("");
 
-                      return location.query.q
-                        ? navigate(location.pathname, { scroll: false })
-                        : undefined;
-                    }}
-                  />
-                )}
-              </Show>
-            )}
-            cartDrawer={(slotProps) => (
-              <>
-                <Show when={slotProps.config}>{(config) => <CartBar config={config()} />}</Show>
-                <LazyCartDrawer config={slotProps.config} />
-              </>
-            )}
-          />
-        </Loading>
+                    return location.query.q
+                      ? navigate(location.pathname, { scroll: false })
+                      : undefined;
+                  }}
+                />
+              )}
+            </Show>
+          )}
+          cartDrawer={(slotProps) => (
+            <>
+              <Show when={slotProps.config}>{(config) => <CartBar config={config()} />}</Show>
+              <LazyCartDrawer config={slotProps.config} />
+            </>
+          )}
+        />
       </Errored>
     </div>
   );
