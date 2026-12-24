@@ -1,5 +1,5 @@
 import type { QPayInvoiceView } from "@amerik/contracts";
-import { createSignal, For, onSettled, Show } from "solid-js";
+import { createEffect, createSignal, For, onSettled, Show } from "solid-js";
 
 import type { RankedBankApp } from "../lib/mongolia";
 import { Button, ButtonLink } from "../ui/Button";
@@ -37,6 +37,29 @@ function BankBadge(props: { app: RankedBankApp }) {
   );
 }
 
+function BankGrid(props: {
+  apps: ReadonlyArray<RankedBankApp>;
+  onBankTap: (bankLabel: string) => void;
+}) {
+  return (
+    <div class="my-3 grid grid-cols-3 gap-2">
+      <For each={props.apps} keyed={(app) => app.link}>
+        {(app) => (
+          <a
+            href={app().link}
+            data-bank={app().label}
+            onClick={() => props.onBankTap(app().label)}
+            class="stitched flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-cloth bg-canvas px-2.5 py-2.5 text-center text-sm leading-tight font-semibold outline-ink/25 transition-transform duration-200 ease-spring active:scale-95"
+          >
+            <BankBadge app={app()} />
+            {app().label}
+          </a>
+        )}
+      </For>
+    </div>
+  );
+}
+
 export type HandoffState =
   | { readonly status: "idle" }
   | {
@@ -69,6 +92,7 @@ export function PayQPaySection(props: {
   onUseTransfer: () => void;
 }) {
   let qrFold: HTMLDetailsElement | undefined;
+  let notice!: HTMLDivElement;
 
   const bankWhen = (...statuses: ReadonlyArray<HandoffState["status"]>) =>
     props.handoff.status !== "idle" && statuses.includes(props.handoff.status)
@@ -76,6 +100,14 @@ export function PayQPaySection(props: {
       : undefined;
 
   const stuckBank = () => bankWhen("failed", "unpaid");
+
+  createEffect(
+    () => bankWhen("checking", "unpaid", "failed"),
+    (bank) => {
+      const _shown = bank ? notice.scrollIntoView({ block: "nearest" }) : undefined;
+    },
+  );
+
   const mainApp = () => props.rankedApps[0];
   const frontApps = () => props.rankedApps.slice(1, FRONT_BANKS);
   const otherApps = () => props.rankedApps.slice(FRONT_BANKS);
@@ -98,7 +130,7 @@ export function PayQPaySection(props: {
         </Show>
       </div>
 
-      <div role="status">
+      <div ref={notice} role="status" class="scroll-mt-24">
         <Show when={bankWhen("opening", "away")}>
           {(bank) => (
             <p class="mt-3 rounded-cloth bg-butter-soft p-4 text-md">
@@ -195,42 +227,14 @@ export function PayQPaySection(props: {
                 </ButtonLink>
               )}
             </Show>
-            <div class="mt-3 grid grid-cols-3 gap-2">
-              <For each={frontApps()} keyed={(app) => app.link}>
-                {(app) => (
-                  <a
-                    href={app().link}
-                    data-bank={app().label}
-                    onClick={() => props.onBankTap(app().label)}
-                    class="stitched flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-cloth bg-canvas px-1 py-2 text-center text-sm leading-tight font-semibold outline-ink/25 transition-transform duration-200 ease-spring active:scale-95"
-                  >
-                    <BankBadge app={app()} />
-                    {app().label}
-                  </a>
-                )}
-              </For>
-            </div>
+            <BankGrid apps={frontApps()} onBankTap={props.onBankTap} />
             <Show when={otherApps().length > 0}>
               <details class="mt-3 border-t-2 border-dashed border-line">
                 <summary class={FOLD}>
                   <span>Бусад банк ({otherApps().length})</span>
                   <span aria-hidden="true">▾</span>
                 </summary>
-                <div class="grid grid-cols-2 gap-2 pb-3">
-                  <For each={otherApps()} keyed={(app) => app.link}>
-                    {(app) => (
-                      <a
-                        href={app().link}
-                        data-bank={app().label}
-                        onClick={() => props.onBankTap(app().label)}
-                        class="flex min-h-12 items-center gap-2 rounded-cloth border border-line bg-canvas px-2 py-2 text-base font-semibold"
-                      >
-                        <BankBadge app={app()} />
-                        <span class="min-w-0 flex-1 truncate">{app().label}</span>
-                      </a>
-                    )}
-                  </For>
-                </div>
+                <BankGrid apps={otherApps()} onBankTap={props.onBankTap} />
               </details>
             </Show>
 

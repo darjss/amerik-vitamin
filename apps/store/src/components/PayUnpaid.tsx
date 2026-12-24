@@ -21,31 +21,26 @@ const RETURN_CHECK_MS = 10_000;
 
 const HANDOFF_KEY = "amerik.bank-app.v1";
 
-const readHandoff = (code: string) => {
+const withSession = <A,>(use: (storage: Storage) => A) => {
   try {
-    const [savedCode, bank] = (window.sessionStorage.getItem(HANDOFF_KEY) ?? "").split("|");
-
-    return savedCode === code ? bank : undefined;
+    return use(window.sessionStorage);
   } catch {
     return undefined;
   }
 };
 
-const saveHandoff = (code: string, bank: string) => {
-  try {
-    window.sessionStorage.setItem(HANDOFF_KEY, `${code}|${bank}`);
-  } catch {
-    return;
-  }
+const readHandoff = (code: string) => {
+  const [savedCode, bank] = (withSession((storage) => storage.getItem(HANDOFF_KEY)) ?? "").split(
+    "|",
+  );
+
+  return savedCode === code ? bank : undefined;
 };
 
-const clearHandoff = () => {
-  try {
-    window.sessionStorage.removeItem(HANDOFF_KEY);
-  } catch {
-    return;
-  }
-};
+const saveHandoff = (code: string, bank: string) =>
+  withSession((storage) => storage.setItem(HANDOFF_KEY, `${code}|${bank}`));
+
+const clearHandoff = () => withSession((storage) => storage.removeItem(HANDOFF_KEY));
 
 export function PayUnpaid(props: {
   code: string;
