@@ -191,16 +191,3 @@ export const liveSearchTerms = Effect.fn("liveSearchTerms")(function* liveSearch
     )
     .orderBy(asc(searchTerms.rank), asc(searchTerms.spelling));
 }, dieOnDatabaseError);
-
-export const refreshProductTopics = Effect.fn("refreshProductTopics")(
-  function* refreshProductTopics() {
-    const db = yield* Database;
-    const fresh = sql`shop.product_topics(${products.name})`;
-
-    yield* db
-      .update(products)
-      .set({ topics: fresh })
-      .where(sql`${products.topics} IS DISTINCT FROM ${fresh}`);
-  },
-  dieOnDatabaseError,
-);

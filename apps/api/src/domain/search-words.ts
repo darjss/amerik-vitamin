@@ -5,7 +5,6 @@ import {
   dieOnDatabaseError,
   liveSearchTerms,
   notify,
-  refreshProductTopics,
   schema,
   transaction,
   wordsNobodyUnderstood,
@@ -102,7 +101,6 @@ const saveDecisions = Effect.fn("saveDecisions")(function* saveDecisions(
   );
 
   yield* db.insert(searchTerms).values(rows);
-  yield* refreshProductTopics();
 }, transaction);
 
 const unansweredWords = Effect.fn("unansweredWords")(function* unansweredWords(since: Date) {

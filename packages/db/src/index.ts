@@ -17,7 +17,7 @@ export * as schema from "./schema.ts";
 
 export { askedButNotSold, wordsNobodyUnderstood } from "./search-demand.ts";
 
-export { findProducts, liveSearchTerms, refreshProductTopics } from "./search.ts";
+export { findProducts, liveSearchTerms } from "./search.ts";
 
 export type { SearchGroup } from "./search.ts";
 

@@ -1,5 +1,5 @@
 import type { SearchRunId } from "@amerik/contracts";
-import { Database, refreshProductTopics, schema, transaction } from "@amerik/db";
+import { Database, schema, transaction } from "@amerik/db";
 import { and, eq } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 
@@ -15,8 +15,6 @@ export const undoSearchWords = Effect.fn("undoSearchWords")(function* undoSearch
     .set({ status: "undone" })
     .where(and(eq(searchTerms.runId, runId), eq(searchTerms.status, "live")))
     .returning({ word: searchTerms.word });
-
-  yield* refreshProductTopics();
 
   return undone.length;
 }, transaction);
