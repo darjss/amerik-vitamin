@@ -3,8 +3,15 @@ import { createMemo, createSignal, Errored, For, Loading, Show } from "solid-js"
 
 import { readShelfPhotos } from "../frames/reads";
 import { useCart } from "../lib/cart";
-import { HELP_LINKS, POCKET_ART, SHOP_LINKS } from "../lib/navigation";
+import {
+  ALL_BRANDS_HREF,
+  BRAND_LINKS,
+  HELP_LINKS,
+  POCKET_ART,
+  SHOP_LINKS,
+} from "../lib/navigation";
 import { FACEBOOK_PAGE_URL } from "../lib/seo";
+import { BrandPatch } from "../ui/BrandPatch";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { Pocket, PocketPhoto } from "../ui/Pocket";
@@ -83,6 +90,22 @@ export function Menu(props: { search: boolean; close: () => void }) {
                   </Pocket>
                 )}
               </For>
+            </nav>
+            <nav class="mt-6" aria-label="Брэнд">
+              <Heading size="label">Брэнд</Heading>
+              <div class="mt-2 grid grid-cols-3 gap-2">
+                <For each={BRAND_LINKS} keyed={false}>
+                  {(link, index) => (
+                    <BrandPatch
+                      href={link().href}
+                      name={link().label}
+                      index={index}
+                      current={location.pathname === link().href}
+                      plain={link().href === ALL_BRANDS_HREF}
+                    />
+                  )}
+                </For>
+              </div>
             </nav>
             <nav class="mt-7" aria-label="Тусламж">
               <Heading size="label">Тусламж</Heading>
