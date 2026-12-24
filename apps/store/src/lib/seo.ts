@@ -2,7 +2,14 @@ export const SITE_ORIGIN = "https://amerikvitamin.mn";
 
 export const SITE_NAME = "Amerik Vitamin";
 
-export const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/logo.png`;
+export const STORE_SHARE_IMAGE = "/share/store-1.jpg";
+
+export const HOME_SHARE_IMAGE = "/share/home-1.jpg";
+
+export const PRIVATE_SHARE_TEXT = "АНУ-аас импортлосон витамин, эрдэс бодис.";
+
+export const withoutSiteName = (title: string) =>
+  title.replace(/\s+[—|]\s+Amerik Vitamin(?=$|\s)/u, "");
 
 export const FACEBOOK_PAGE_URL = "https://www.facebook.com/profile.php?id=100057596651892";
 
