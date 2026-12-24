@@ -38,7 +38,7 @@ export const statusText: Record<OrderStatus, string> = {
 
 export const sourceText: Record<OrderSource, string> = {
   messenger_bot: "Messenger бот",
-  messenger_human: "Чат",
+  messenger_human: "Messenger",
   web: "Вэб",
   brand_site: "Брэнд сайт",
   phone: "Утас",

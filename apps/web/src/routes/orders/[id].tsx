@@ -314,7 +314,11 @@ function Customer(props: { order: OrderDetail; onEdit: () => void }) {
 }
 
 function Lines(props: { order: OrderDetail }) {
-  const pieceCount = () => props.order.lines.reduce((total, line) => total + line.quantity, 0);
+  const pieceCount = () =>
+    [...props.order.lines, ...props.order.unlinkedLines].reduce(
+      (total, line) => total + line.quantity,
+      0,
+    );
 
   return (
     <section>
@@ -335,6 +339,21 @@ function Lines(props: { order: OrderDetail }) {
               </div>
               <b class="num text-[15px] font-bold whitespace-nowrap">
                 {money(line().unitPrice * line().quantity)}
+              </b>
+            </div>
+          )}
+        </For>
+        <For each={props.order.unlinkedLines}>
+          {(line) => (
+            <div class="flex items-center gap-3 px-4 py-3">
+              <div class="min-w-0 flex-1">
+                <b class="clamp-2 block text-[15px] font-semibold">{line.name}</b>
+                <span class="num block text-[13px] text-ink-3">
+                  {line.quantity} × {money(line.unitPrice)} · хуучин дэлгүүрийн нэр
+                </span>
+              </div>
+              <b class="num text-[15px] font-bold whitespace-nowrap">
+                {money(line.unitPrice * line.quantity)}
               </b>
             </div>
           )}

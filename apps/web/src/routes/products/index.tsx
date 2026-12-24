@@ -1,33 +1,33 @@
-import { LOW_STOCK } from "@amerik/contracts";
-import type { ProductId, ProductRow } from "@amerik/contracts";
+import { LOW_STOCK, ProductSort } from "@amerik/contracts";
+import type { BrowseProducts, ProductId, ProductRow } from "@amerik/contracts";
 import { useSearchParams } from "@solidjs/router";
-import * as Match from "effect/Match";
-import {
-  createMemo,
-  createOptimistic,
-  createSignal,
-  Errored,
-  For,
-  Loading,
-  Show,
-  useContext,
-} from "solid-js";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+import { createOptimistic, createSignal, Errored, For, Loading, Show, useContext } from "solid-js";
 import ChevronRightIcon from "~icons/ph/caret-right-bold";
-import SearchIcon from "~icons/ph/magnifying-glass";
+import CoinsIcon from "~icons/ph/coins";
 import MinusIcon from "~icons/ph/minus-bold";
 import PlusIcon from "~icons/ph/plus-bold";
+import TrendIcon from "~icons/ph/trend-up";
 
-import { ApiClient, createWrite, matches, money } from "@amerik/sdk";
+import { ApiClient, createWrite, money } from "@amerik/sdk";
 
+import { KeepPlace } from "../../components/KeepPlace";
 import { Tile } from "../../components/Photos";
 import { PageHead, useIsOwner } from "../../components/Shell";
 import { ListSkeleton } from "../../components/Skeletons";
-import { EmptyState, Failed, Problem } from "../../components/Ui";
+import { EmptyState, Failed, Problem, Tag } from "../../components/Ui";
+import {
+  LoadMore,
+  ProductFilters,
+  ProductSearch,
+  PRODUCTS_PER_LOAD,
+} from "../../features/products/ProductBrowse";
 import { marginLabel, PRICE_STEP } from "../../features/products/ProductsView";
+import { formIcon } from "../../lib/icons";
 import { preloadWith, Reads } from "../../lib/reads";
 import { cx } from "../../lib/styles";
-
-export const route = { preload: preloadWith((reads) => reads.products.preload()) };
+import { formText } from "../../lib/words";
 
 const views = [
   { key: "attention", label: "Анхаарах" },
@@ -36,55 +36,51 @@ const views = [
   { key: "archived", label: "Архив" },
 ] as const;
 
-type View = (typeof views)[number]["key"];
+type ListParams = {
+  view?: string;
+  q?: string;
+  brand?: string;
+  category?: string;
+  sort?: string;
+  shown?: string;
+};
 
-const isAttention = (product: ProductRow) =>
-  product.archivedAt === null && product.stock !== null && product.stock <= LOW_STOCK;
+const listInput = (params: ListParams): BrowseProducts => ({
+  view: views.find((candidate) => candidate.key === params.view)?.key ?? "attention",
+  query: params.q?.slice(0, 100) || undefined,
+  brand: params.brand || undefined,
+  category: params.category || undefined,
+  sort: Option.getOrUndefined(Schema.decodeUnknownOption(ProductSort)(params.sort)),
+  limit: Math.min(5000, Math.max(PRODUCTS_PER_LOAD, Math.trunc(Number(params.shown)) || 0)),
+});
 
-const inView = (view: View, product: ProductRow) =>
-  Match.value(view).pipe(
-    Match.when("archived", () => product.archivedAt !== null),
-    Match.when("attention", () => isAttention(product)),
-    Match.when("top", () => product.archivedAt === null && product.sold30 > 0),
-    Match.orElse(() => product.archivedAt === null),
-  );
+export const route = {
+  preload: preloadWith((reads, { location }) => {
+    reads.productList.preload(listInput(location.query));
+    reads.catalogOptions.preload();
+  }),
+};
 
 export default function Products() {
   const isOwner = useIsOwner();
   const reads = useContext(Reads);
-  const products = reads.products.createRead(() => []);
-  const [params, setParams] = useSearchParams<{ view?: string; q?: string }>();
-  const { write, busy, failed, setFailed } = createWrite({ source: products });
+  const [params, setParams] = useSearchParams<ListParams>();
+  const input = () => listInput(params);
+  const list = reads.productList.createRead(() => [input()]);
+  const options = reads.catalogOptions.createRead(() => []);
+  const { write, busy, failed, setFailed } = createWrite({ source: list });
   const [pendingId, setPendingId] = createOptimistic<ProductId | undefined>(undefined);
 
-  const view = () => views.find((candidate) => candidate.key === params.view)?.key ?? "attention";
-  const query = () => params.q ?? "";
+  const filter = (change: ListParams) =>
+    setParams({ ...change, shown: undefined }, { replace: true });
 
-  const searched = createMemo(() => products().filter((product) => matches(product, query())));
+  const viewHref = (view: string) => {
+    const kept = Object.entries({ view, brand: params.brand, category: params.category });
 
-  const counts = createMemo(() => ({
-    attention: searched().filter((product) => inView("attention", product)).length,
-    top: searched().filter((product) => inView("top", product)).length,
-    all: searched().filter((product) => inView("all", product)).length,
-    archived: searched().filter((product) => inView("archived", product)).length,
-  }));
-
-  const shown = createMemo(() => {
-    const current = view();
-
-    const list =
-      query().trim().length > 0
-        ? searched()
-        : searched().filter((product) => inView(current, product));
-
-    return Match.value(current).pipe(
-      Match.when("top", () => [...list].sort((a, b) => b.sold30 - a.sold30)),
-      Match.when("attention", () =>
-        [...list].sort((a, b) => (a.stock ?? 0) - (b.stock ?? 0) || b.sold30 - a.sold30),
-      ),
-      Match.orElse(() => list),
-    );
-  });
+    return `/products?${new URLSearchParams(
+      kept.flatMap(([key, value]) => (value ? [[key, value]] : [])),
+    )}`;
+  };
 
   const adjustStock = (product: ProductRow, delta: number) => {
     const next = Math.max(0, (product.stock ?? 0) + delta);
@@ -143,32 +139,34 @@ export default function Products() {
             <For each={views}>
               {(candidate) => (
                 <a
-                  href={
-                    candidate.key === "attention" ? "/products" : `/products?view=${candidate.key}`
-                  }
+                  href={viewHref(candidate.key)}
                   role="tab"
                   class="chip"
-                  aria-pressed={view() === candidate.key && !query() ? "true" : "false"}
+                  aria-pressed={input().view === candidate.key && !input().query ? "true" : "false"}
                 >
                   {candidate.label}
                   <Loading fallback={null}>
-                    <span class="chip-n">{counts()[candidate.key]}</span>
+                    <span class="chip-n">{list().counts[candidate.key]}</span>
                   </Loading>
                 </a>
               )}
             </For>
           </div>
-          <label class="field max-w-xl">
-            <SearchIcon class="size-4 flex-none text-ink-3" />
-            <input
-              type="search"
-              placeholder="Нэр эсвэл брэнд хайх…"
-              value={query()}
-              onInput={(event) =>
-                setParams({ q: event.currentTarget.value || undefined }, { replace: true })
-              }
+          <div class="max-w-xl space-y-1.5">
+            <ProductSearch
+              query={params.q ?? ""}
+              onQuery={(query) => filter({ q: query || undefined })}
             />
-          </label>
+            <ProductFilters
+              options={options()}
+              brand={params.brand}
+              category={params.category}
+              sort={params.sort}
+              onBrand={(brand) => filter({ brand })}
+              onCategory={(category) => filter({ category })}
+              onSort={(sort) => filter({ sort })}
+            />
+          </div>
         </div>
       </PageHead>
 
@@ -177,7 +175,7 @@ export default function Products() {
           <div class="enter lg:max-w-[1040px]">
             <Failed failure={failed()} />
             <Show
-              when={shown().length > 0}
+              when={list().products.length > 0}
               fallback={
                 <div class="card">
                   <EmptyState title="Бараа олдсонгүй" />
@@ -185,13 +183,13 @@ export default function Products() {
               }
             >
               <div class="card divide overflow-hidden">
-                <For each={shown()} keyed={(product) => product.id}>
+                <For each={list().products} keyed={(product) => product.id}>
                   {(product) => (
                     <CardRow
                       product={product()}
                       isOwner={isOwner()}
                       busy={busy() && pendingId() === product().id}
-                      locked={reads.products.isOld(products())}
+                      locked={reads.productList.isOld(list())}
                       onStock={(delta) => adjustStock(product(), delta)}
                       onPrice={(delta) => adjustPrice(product(), delta)}
                       onToggleArchive={() => toggleArchive(product())}
@@ -199,6 +197,14 @@ export default function Products() {
                   )}
                 </For>
               </div>
+              <KeepPlace />
+              <LoadMore
+                shown={list().products.length}
+                total={list().total}
+                onMore={(shown) =>
+                  setParams({ shown: String(shown + PRODUCTS_PER_LOAD) }, { replace: true })
+                }
+              />
             </Show>
           </div>
         </Loading>
@@ -237,14 +243,19 @@ function CardRow(props: {
             >
               {props.product.nameMn}
             </a>
-            <div class="num mt-0.5 flex flex-wrap items-center gap-x-2 text-[12.5px] text-ink-3">
-              <span>{props.product.brand}</span>
-              <span class="sep">{props.product.count} ш</span>
-              <span class="sep">сард {props.product.sold30}</span>
-              <span class="sep">
-                ашиг{" "}
-                <b class="text-ink-2">{marginLabel(props.product.price, props.product.cost)}</b>
-              </span>
+            <div class="mt-0.5 text-[12.5px] text-ink-3">{props.product.brand}</div>
+            <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+              <Tag icon={formIcon[props.product.form]} label={formText[props.product.form]}>
+                {props.product.count} ш
+              </Tag>
+              <Show when={props.product.sold30 > 0}>
+                <Tag icon={TrendIcon}>сард {props.product.sold30}</Tag>
+              </Show>
+              <Show when={props.product.cost !== null}>
+                <Tag icon={CoinsIcon}>
+                  ашиг {marginLabel(props.product.price, props.product.cost)}
+                </Tag>
+              </Show>
             </div>
           </div>
         </div>

@@ -16,7 +16,10 @@ import "@fontsource-variable/onest/wght.css";
 import "@fontsource-variable/unbounded/wght.css";
 import "./app.css";
 
-const Router = createRouter({ routes: fileRoutes(pageRoutes), preloadLinks: intentPreload() });
+const Router = createRouter({
+  routes: fileRoutes(pageRoutes),
+  preloadLinks: intentPreload(),
+});
 
 function Layout(props: { children: JSX.Element }) {
   const location = useLocation();

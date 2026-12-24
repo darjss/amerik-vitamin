@@ -7,6 +7,7 @@ import { sold30Since } from "./sold30";
 export const searchWithIndex = Effect.fn("searchWithIndex")(function* searchWithIndex(
   index: ReturnType<typeof indexSearchTerms>,
   query: string,
+  limit?: number,
 ) {
   const reading = readSearch(index, query);
   const searchesAll = query.trim() === "";
@@ -21,6 +22,7 @@ export const searchWithIndex = Effect.fn("searchWithIndex")(function* searchWith
           groups: reading.groups,
           amounts: reading.amounts,
           since: yield* sold30Since(),
+          limit,
         });
 
   const [best] = rows;
@@ -42,8 +44,9 @@ export const searchWithIndex = Effect.fn("searchWithIndex")(function* searchWith
 
 export const findStoreProducts = Effect.fn("findStoreProducts")(function* findStoreProducts(
   query: string,
+  limit?: number,
 ) {
   const terms = yield* liveSearchTerms(firstSearchLetters(query));
 
-  return yield* searchWithIndex(indexSearchTerms(terms), query);
+  return yield* searchWithIndex(indexSearchTerms(terms), query, limit);
 });

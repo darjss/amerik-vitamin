@@ -16,6 +16,7 @@ import {
   Show,
   useContext,
 } from "solid-js";
+import BagIcon from "~icons/ph/bag";
 import BankIcon from "~icons/ph/bank-bold";
 import LinkIcon from "~icons/ph/link-bold";
 import SearchIcon from "~icons/ph/magnifying-glass";
@@ -33,14 +34,19 @@ import {
   runEffect,
 } from "@amerik/sdk";
 
+import { KeepPlace } from "../../components/KeepPlace";
 import { Tile } from "../../components/Photos";
 import { PageHead, useIsOwner } from "../../components/Shell";
 import { ListSkeleton } from "../../components/Skeletons";
-import { Drawer, EmptyState, Failed, Pill, Problem } from "../../components/Ui";
+import { Drawer, EmptyState, Failed, Pill, Problem, Tag } from "../../components/Ui";
 import { HeldSteps, nextStep, payment, StepButton } from "../../features/orders/OrdersView";
+import { LoadMore } from "../../features/products/ProductBrowse";
 import { preloadWith, Reads } from "../../lib/reads";
 import { cx } from "../../lib/styles";
-import { statusText } from "../../lib/words";
+import { sourceIcon } from "../../lib/icons";
+import { sourceText, statusText } from "../../lib/words";
+
+const ORDERS_PER_LOAD = 50;
 
 const views = [
   { key: "to_ship", label: "Илгээх", count: "toShip", input: { queue: "to_ship" } },
@@ -52,6 +58,18 @@ const views = [
   },
   { key: "shipped", label: "Замд", count: "shipped", input: { status: "shipped" } },
   { key: "all", label: "Бүгд", count: undefined, input: {} },
+  {
+    key: "delivered",
+    label: statusText.delivered,
+    count: undefined,
+    input: { status: "delivered" },
+  },
+  {
+    key: "cancelled",
+    label: statusText.cancelled,
+    count: undefined,
+    input: { status: "cancelled" },
+  },
   { key: "khan", label: "Холбогдоогүй", count: undefined, input: { queue: "awaiting_payment" } },
 ] satisfies ReadonlyArray<{
   key: string;
@@ -76,8 +94,12 @@ const searchOf = (query: string): ListOrders | undefined => {
 
 const viewOf = (key: string | undefined) => views.find((view) => view.key === key) ?? views[0];
 
-const filterOf = ({ q, view }: { q?: string; view?: string }): ListOrders =>
-  searchOf(q ?? "") ?? viewOf(view).input;
+type ListParams = { q?: string; view?: string; shown?: string };
+
+const filterOf = ({ q, view, shown }: ListParams) => ({
+  ...(searchOf(q ?? "") ?? viewOf(view).input),
+  limit: Math.min(5000, Math.max(ORDERS_PER_LOAD, Math.trunc(Number(shown)) || 0)),
+});
 
 export const route = {
   preload: preloadWith((reads, { location }) => {
@@ -94,7 +116,7 @@ const waitingDays = (order: Pick<OrderSummary, "status" | "terms" | "createdAt">
 };
 
 export default function Orders() {
-  const [params, setParams] = useSearchParams<{ view?: string; q?: string }>();
+  const [params, setParams] = useSearchParams<ListParams>();
   const view = () => viewOf(params.view);
   const isKhan = () => view().key === "khan";
   const input = createMemo(() => filterOf(params));
@@ -136,7 +158,10 @@ export default function Orders() {
               placeholder="Утас эсвэл дугаар"
               value={params.q ?? ""}
               onInput={(event) =>
-                setParams({ q: event.currentTarget.value || undefined }, { replace: true })
+                setParams(
+                  { q: event.currentTarget.value || undefined, shown: undefined },
+                  { replace: true },
+                )
               }
             />
           </label>
@@ -175,7 +200,7 @@ export default function Orders() {
           <div
             class={cx(
               "enter lg:max-w-[920px] transition-opacity duration-200",
-              isPending(() => orders()) && "opacity-60",
+              isPending(() => orders()) && params.shown === undefined && "opacity-60",
             )}
           >
             <Show
@@ -225,6 +250,14 @@ export default function Orders() {
                         </section>
                       )}
                     </For>
+                    <KeepPlace />
+                    <LoadMore
+                      shown={orders().length}
+                      total={orders().length < input().limit ? orders().length : Infinity}
+                      onMore={(shown) =>
+                        setParams({ shown: String(shown + ORDERS_PER_LOAD) }, { replace: true })
+                      }
+                    />
                   </Show>
                 </>
               }
@@ -399,7 +432,11 @@ function Row(props: {
       <Show
         when={held()}
         fallback={
-          <div class="mt-0.5 flex items-center gap-1.5 text-[13.5px] text-ink-2">
+          <div class="mt-1 flex items-center gap-1.5 text-[13.5px] text-ink-2">
+            <Tag icon={sourceIcon[props.order.source]}>{sourceText[props.order.source]}</Tag>
+            <Show when={props.order.fulfillment === "pickup"}>
+              <Tag icon={BagIcon}>Ирж авах</Tag>
+            </Show>
             <Show when={payment(props.order)}>
               {(paid) => (
                 <>
@@ -441,6 +478,13 @@ function Row(props: {
                 still
                 framed
               />
+            )}
+          </For>
+          <For each={props.order.unlinkedLines}>
+            {(line) => (
+              <span class="clamp-2 w-full text-[13px] text-ink-2">
+                {line.quantity} × {line.name}
+              </span>
             )}
           </For>
         </div>

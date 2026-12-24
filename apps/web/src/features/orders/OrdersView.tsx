@@ -42,7 +42,7 @@ export const nextStep = (order: { status: OrderStatus; terms: PaymentTerms }) =>
   order.status === "paid" ||
   order.status === "ready_to_pack" ||
   (order.status === "new" && order.terms === "cod")
-    ? { step: "ship" as const, label: "TU-д өгөх" }
+    ? { step: "ship" as const, label: order.terms === "cod" ? "Курьерт өгөх" : "TU-д өгөх" }
     : order.status === "shipped"
       ? { step: "deliver" as const, label: "Хүргэгдсэн" }
       : undefined;
@@ -211,7 +211,8 @@ export function Money(props: { order: Pick<OrderSummary, "terms" | "paid" | "bal
 
 const stages = (order: OrderDetail) => {
   const placed = { label: "Захиалсан", done: true };
-  const paid = { label: "Төлсөн", done: order.paid > 0 && order.balance <= 0 };
+  const isPaid = order.paid > 0 && order.balance <= 0;
+  const paid = { label: isPaid ? "Төлсөн" : "Төлбөр", done: isPaid };
 
   const shipped = {
     label: "Илгээсэн",

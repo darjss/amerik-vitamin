@@ -58,6 +58,7 @@ import {
   setPrice,
   updateProduct,
 } from "../domain/products";
+import { browseProducts } from "../domain/product-list";
 import { countStock, receiveStock } from "../domain/stock";
 import { closeBatch, getBatch, listBatches, receiveBatch } from "../domain/supply";
 
@@ -100,6 +101,7 @@ export const domainServices = (secret: Redacted.Redacted<string>) =>
           CatalogService,
           CatalogService.of({
             listProducts: () => listProducts().pipe(provide),
+            browseProducts: (input) => browseProducts(input).pipe(provide),
             getProduct: (input) => getProduct(input.productId).pipe(provide),
             setPrice: (input) => setPrice(input).pipe(provide),
             createProduct: (input, actor) => createProduct(input, actor).pipe(provide),
@@ -225,6 +227,8 @@ export const ApiHandlers = Api.toLayer({
     ),
   listProducts: (input) =>
     withActor((actor) => CatalogService.use((service) => service.listProducts(input, actor))),
+  browseProducts: (input) =>
+    withActor((actor) => CatalogService.use((service) => service.browseProducts(input, actor))),
   getProduct: (input) =>
     withActor((actor) => CatalogService.use((service) => service.getProduct(input, actor))),
   setPrice: (input) =>

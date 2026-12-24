@@ -119,7 +119,7 @@ export const ListOrders = Schema.Struct({
   phone: Schema.optional(Schema.String.check(Schema.isPattern(/^[0-9]{3,8}$/u))),
   number: Schema.optional(OrderNumber),
   limit: Schema.optional(
-    Schema.Int.check(Schema.isGreaterThan(0), Schema.isLessThanOrEqualTo(500)),
+    Schema.Int.check(Schema.isGreaterThan(0), Schema.isLessThanOrEqualTo(5000)),
   ),
   offset: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
 });
@@ -138,6 +138,14 @@ export const OrderLineView = Schema.Struct({
 
 export type OrderLineView = typeof OrderLineView.Type;
 
+export const UnlinkedLine = Schema.Struct({
+  name: Schema.String,
+  quantity: Schema.Int,
+  unitPrice: Schema.Int,
+});
+
+export type UnlinkedLine = typeof UnlinkedLine.Type;
+
 export const OrderSummary = Schema.Struct({
   id: OrderId,
   number: OrderNumber,
@@ -152,6 +160,7 @@ export const OrderSummary = Schema.Struct({
   address: Schema.NullOr(Schema.String),
   notes: Schema.NullOr(Schema.String),
   lines: Schema.Array(OrderLineView),
+  unlinkedLines: Schema.Array(UnlinkedLine),
   createdAt: Schema.Date,
 });
 
