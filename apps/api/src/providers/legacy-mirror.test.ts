@@ -76,7 +76,7 @@ const SETUP_LEGACY_SCHEMA_STATEMENTS = [
     price integer,
     deleted_at timestamp without time zone
   )`,
-  `CREATE TABLE public.ecom_vit_khaan_consumed_transaction (
+  `CREATE TABLE public.ecom_vit_khan_bank_credit (
     id integer PRIMARY KEY,
     payment_number text NOT NULL,
     fingerprint text NOT NULL
@@ -110,7 +110,7 @@ const SEED_LEGACY_DATA_STATEMENTS = [
     (2002, 1001, 21000, 'transfer', NULL, 'PAY-1001-B', 'success', '2026-12-01 06:04:00', '2026-12-01 06:05:00', NULL),
     (2003, 1001, 51000, 'qpay', 'qpay-inv-failed', 'PAY-1001-FAIL', 'failed', '2026-12-01 06:01:00', '2026-12-01 06:01:00', NULL),
     (2004, 1001, 51000, 'qpay', 'qpay-inv-deleted', 'PAY-1001-DEL', 'success', '2026-12-01 06:00:30', '2026-12-01 06:00:30', '2026-12-01 06:10:00')`,
-  `INSERT INTO public.ecom_vit_khaan_consumed_transaction (id, payment_number, fingerprint) VALUES
+  `INSERT INTO public.ecom_vit_khan_bank_credit (id, payment_number, fingerprint) VALUES
     (4001, 'PAY-1001-B', 'khan-fp-1001-b')`,
 ];
 

@@ -1,15 +1,10 @@
 import {
   CustomerId,
-  Fulfillment,
   LegacyOrderLineId,
   newId,
   OrderEventId,
   OrderId,
-  OrderSource,
-  OrderStatus,
   PaymentId,
-  PaymentMethod,
-  PaymentTerms,
 } from "@amerik/contracts";
 import type { ProductId } from "@amerik/contracts";
 import { Database, dieOnDatabaseError, schema, transaction } from "@amerik/db";
@@ -20,15 +15,20 @@ import * as Equal from "effect/Equal";
 import * as Schema from "effect/Schema";
 
 import {
-  LEGACY_LINE_AGG_SQL,
-  LEGACY_ORDER_AGG_SQL,
-  LEGACY_PAYMENT_AGG_SQL,
+  LegacyCustomer,
+  legacyLineAggSql,
+  LegacyOrder,
+  LegacyOrderLine,
+  LegacyPayment,
+  legacyOrderAggSql,
+  legacyPaymentAggSql,
   SELECT_CUSTOMERS_SQL,
-  SELECT_LINES_SQL,
-  SELECT_ORDERS_SQL,
-  SELECT_PAYMENTS_SQL,
+  selectLinesSql,
+  selectOrdersSql,
+  selectPaymentsSql,
   SHOP_LINE_AGG_SQL,
 } from "./legacy-sql.ts";
+import type { LegacyScope } from "./legacy-sql.ts";
 
 const {
   customers,
@@ -42,49 +42,6 @@ const {
 } = schema;
 
 const DEFAULT_ACTOR = "ops-legacy-verify";
-
-const LegacyCustomer = Schema.Struct({
-  legacyId: Schema.Int,
-  phone: Schema.NullOr(Schema.String),
-  address: Schema.NullOr(Schema.String),
-  createdAt: Schema.Date,
-});
-
-const LegacyOrder = Schema.Struct({
-  legacyId: Schema.Int,
-  legacyNumber: Schema.String,
-  customerLegacyId: Schema.NullOr(Schema.Int),
-  customerPhone: Schema.NullOr(Schema.String),
-  legacyStatus: Schema.String,
-  status: OrderStatus,
-  terms: PaymentTerms,
-  source: OrderSource,
-  fulfillment: Fulfillment,
-  address: Schema.NullOr(Schema.String),
-  notes: Schema.NullOr(Schema.String),
-  deliveryFee: Schema.Int,
-  total: Schema.Int,
-  createdAt: Schema.Date,
-  changedAt: Schema.Date,
-});
-
-const LegacyPayment = Schema.Struct({
-  legacyId: Schema.Int,
-  legacyNumber: Schema.String,
-  orderLegacyId: Schema.Int,
-  amount: Schema.Int,
-  method: PaymentMethod,
-  providerRef: Schema.NullOr(Schema.String),
-  createdAt: Schema.Date,
-});
-
-const LegacyOrderLine = Schema.Struct({
-  orderLegacyId: Schema.Int,
-  legacyOrderNumber: Schema.String,
-  legacySlug: Schema.String,
-  quantity: Schema.Int,
-  unitPrice: Schema.Int,
-});
 
 const AggregateTotal = Schema.Struct({
   rows: Schema.Int,
@@ -146,12 +103,14 @@ export interface LegacyImportSummary {
 const decodeRows = <S extends Schema.Top>(schemaDef: S) =>
   Schema.decodeUnknownEffect(Schema.Array(schemaDef));
 
-const readLegacySnapshot = Effect.fn("Ops.readLegacySnapshot")(function* readLegacySnapshot() {
+const readLegacySnapshot = Effect.fn("Ops.readLegacySnapshot")(function* readLegacySnapshot(
+  scope: LegacyScope,
+) {
   const db = yield* Database;
   const rawCustomers = yield* db.$client.unsafe(SELECT_CUSTOMERS_SQL);
-  const rawOrders = yield* db.$client.unsafe(SELECT_ORDERS_SQL);
-  const rawPayments = yield* db.$client.unsafe(SELECT_PAYMENTS_SQL);
-  const rawLines = yield* db.$client.unsafe(SELECT_LINES_SQL);
+  const rawOrders = yield* db.$client.unsafe(selectOrdersSql(scope));
+  const rawPayments = yield* db.$client.unsafe(selectPaymentsSql(scope));
+  const rawLines = yield* db.$client.unsafe(selectLinesSql(scope));
 
   return {
     customers: yield* decodeRows(LegacyCustomer)(rawCustomers),
@@ -161,128 +120,144 @@ const readLegacySnapshot = Effect.fn("Ops.readLegacySnapshot")(function* readLeg
   };
 });
 
-export const verifyLegacyParity = Effect.fn("Ops.verifyLegacyParity")(
-  function* verifyLegacyParity() {
-    const db = yield* Database;
+export const verifyLegacyParity = Effect.fn("Ops.verifyLegacyParity")(function* verifyLegacyParity(
+  scope: LegacyScope,
+) {
+  const db = yield* Database;
 
-    const legacyOrdersAgg = (yield* db.$client
-      .unsafe(LEGACY_ORDER_AGG_SQL)
-      .pipe(Effect.flatMap(decodeRows(AggregateTotal))))[0] ?? { rows: 0, amount: 0 };
+  const legacyOrdersAgg = (yield* db.$client
+    .unsafe(legacyOrderAggSql(scope))
+    .pipe(Effect.flatMap(decodeRows(AggregateTotal))))[0] ?? { rows: 0, amount: 0 };
 
-    const legacyPaymentsAgg = (yield* db.$client
-      .unsafe(LEGACY_PAYMENT_AGG_SQL)
-      .pipe(Effect.flatMap(decodeRows(AggregateTotal))))[0] ?? { rows: 0, amount: 0 };
+  const legacyPaymentsAgg = (yield* db.$client
+    .unsafe(legacyPaymentAggSql(scope))
+    .pipe(Effect.flatMap(decodeRows(AggregateTotal))))[0] ?? { rows: 0, amount: 0 };
 
-    const legacyLinesAgg = (yield* db.$client
-      .unsafe(LEGACY_LINE_AGG_SQL)
-      .pipe(Effect.flatMap(decodeRows(AggregateLineTotal))))[0] ?? {
-      rows: 0,
-      qty: 0,
-      subtotal: 0,
-    };
+  const legacyLinesAgg = (yield* db.$client
+    .unsafe(legacyLineAggSql(scope))
+    .pipe(Effect.flatMap(decodeRows(AggregateLineTotal))))[0] ?? {
+    rows: 0,
+    qty: 0,
+    subtotal: 0,
+  };
 
-    const shopLinesAgg = (yield* db.$client
-      .unsafe(SHOP_LINE_AGG_SQL)
-      .pipe(Effect.flatMap(decodeRows(AggregateLineTotal))))[0] ?? {
-      rows: 0,
-      qty: 0,
-      subtotal: 0,
-    };
+  const shopLinesAgg = (yield* db.$client
+    .unsafe(SHOP_LINE_AGG_SQL)
+    .pipe(Effect.flatMap(decodeRows(AggregateLineTotal))))[0] ?? {
+    rows: 0,
+    qty: 0,
+    subtotal: 0,
+  };
 
-    const [shopOrdersAgg] = yield* db
-      .select({
-        rows: count(),
-        amount: sum(orders.total).mapWith(Number),
-      })
-      .from(orders)
-      .where(isNotNull(orders.legacyId));
+  const [shopOrdersAgg] = yield* db
+    .select({
+      rows: count(),
+      amount: sum(orders.total).mapWith(Number),
+    })
+    .from(orders)
+    .where(isNotNull(orders.legacyId));
 
-    const [shopPaymentsAgg] = yield* db
-      .select({
-        rows: count(),
-        amount: sum(payments.amount).mapWith(Number),
-      })
-      .from(payments)
-      .where(isNotNull(payments.legacyId));
+  const [shopPaymentsAgg] = yield* db
+    .select({
+      rows: count(),
+      amount: sum(payments.amount).mapWith(Number),
+    })
+    .from(payments)
+    .where(isNotNull(payments.legacyId));
 
-    const [resolvedAgg] = yield* db
-      .select({ rows: count() })
-      .from(legacyOrderLines)
-      .where(isNotNull(legacyOrderLines.productId));
+  const [resolvedAgg] = yield* db
+    .select({ rows: count() })
+    .from(legacyOrderLines)
+    .where(isNotNull(legacyOrderLines.productId));
 
-    const [unresolvedAgg] = yield* db
-      .select({ rows: count() })
-      .from(legacyOrderLines)
-      .where(isNull(legacyOrderLines.productId));
+  const [unresolvedAgg] = yield* db
+    .select({ rows: count() })
+    .from(legacyOrderLines)
+    .where(isNull(legacyOrderLines.productId));
 
-    const shopOrderCount = shopOrdersAgg?.rows ?? 0;
+  const shopOrderCount = shopOrdersAgg?.rows ?? 0;
 
-    const shopOrderTotal = Number.isNaN(shopOrdersAgg?.amount ?? 0)
-      ? 0
-      : (shopOrdersAgg?.amount ?? 0);
+  const shopOrderTotal = Number.isNaN(shopOrdersAgg?.amount ?? 0)
+    ? 0
+    : (shopOrdersAgg?.amount ?? 0);
 
-    const shopPaymentCount = shopPaymentsAgg?.rows ?? 0;
+  const shopPaymentCount = shopPaymentsAgg?.rows ?? 0;
 
-    const shopPaymentTotal = Number.isNaN(shopPaymentsAgg?.amount ?? 0)
-      ? 0
-      : (shopPaymentsAgg?.amount ?? 0);
+  const shopPaymentTotal = Number.isNaN(shopPaymentsAgg?.amount ?? 0)
+    ? 0
+    : (shopPaymentsAgg?.amount ?? 0);
 
-    const ordersParity: EntityParity = {
-      legacyCount: legacyOrdersAgg.rows,
-      shopCount: shopOrderCount,
-      countDiff: shopOrderCount - legacyOrdersAgg.rows,
-      legacyTotal: legacyOrdersAgg.amount,
-      shopTotal: shopOrderTotal,
-      totalDiff: shopOrderTotal - legacyOrdersAgg.amount,
-      ok: shopOrderCount === legacyOrdersAgg.rows && shopOrderTotal === legacyOrdersAgg.amount,
-    };
+  const ordersParity: EntityParity = {
+    legacyCount: legacyOrdersAgg.rows,
+    shopCount: shopOrderCount,
+    countDiff: shopOrderCount - legacyOrdersAgg.rows,
+    legacyTotal: legacyOrdersAgg.amount,
+    shopTotal: shopOrderTotal,
+    totalDiff: shopOrderTotal - legacyOrdersAgg.amount,
+    ok: shopOrderCount === legacyOrdersAgg.rows && shopOrderTotal === legacyOrdersAgg.amount,
+  };
 
-    const paymentsParity: EntityParity = {
-      legacyCount: legacyPaymentsAgg.rows,
-      shopCount: shopPaymentCount,
-      countDiff: shopPaymentCount - legacyPaymentsAgg.rows,
-      legacyTotal: legacyPaymentsAgg.amount,
-      shopTotal: shopPaymentTotal,
-      totalDiff: shopPaymentTotal - legacyPaymentsAgg.amount,
-      ok:
-        shopPaymentCount === legacyPaymentsAgg.rows &&
-        shopPaymentTotal === legacyPaymentsAgg.amount,
-    };
+  const paymentsParity: EntityParity = {
+    legacyCount: legacyPaymentsAgg.rows,
+    shopCount: shopPaymentCount,
+    countDiff: shopPaymentCount - legacyPaymentsAgg.rows,
+    legacyTotal: legacyPaymentsAgg.amount,
+    shopTotal: shopPaymentTotal,
+    totalDiff: shopPaymentTotal - legacyPaymentsAgg.amount,
+    ok:
+      shopPaymentCount === legacyPaymentsAgg.rows && shopPaymentTotal === legacyPaymentsAgg.amount,
+  };
 
-    const legacyOrderLinesParity: LineParity = {
-      legacyCount: legacyLinesAgg.rows,
-      shopCount: shopLinesAgg.rows,
-      countDiff: shopLinesAgg.rows - legacyLinesAgg.rows,
-      legacyQty: legacyLinesAgg.qty,
-      shopQty: shopLinesAgg.qty,
-      qtyDiff: shopLinesAgg.qty - legacyLinesAgg.qty,
-      legacySubtotal: legacyLinesAgg.subtotal,
-      shopSubtotal: shopLinesAgg.subtotal,
-      subtotalDiff: shopLinesAgg.subtotal - legacyLinesAgg.subtotal,
-      resolvedLines: resolvedAgg?.rows ?? 0,
-      unresolvedLines: unresolvedAgg?.rows ?? 0,
-      ok:
-        shopLinesAgg.rows === legacyLinesAgg.rows &&
-        shopLinesAgg.qty === legacyLinesAgg.qty &&
-        shopLinesAgg.subtotal === legacyLinesAgg.subtotal,
-    };
+  const legacyOrderLinesParity: LineParity = {
+    legacyCount: legacyLinesAgg.rows,
+    shopCount: shopLinesAgg.rows,
+    countDiff: shopLinesAgg.rows - legacyLinesAgg.rows,
+    legacyQty: legacyLinesAgg.qty,
+    shopQty: shopLinesAgg.qty,
+    qtyDiff: shopLinesAgg.qty - legacyLinesAgg.qty,
+    legacySubtotal: legacyLinesAgg.subtotal,
+    shopSubtotal: shopLinesAgg.subtotal,
+    subtotalDiff: shopLinesAgg.subtotal - legacyLinesAgg.subtotal,
+    resolvedLines: resolvedAgg?.rows ?? 0,
+    unresolvedLines: unresolvedAgg?.rows ?? 0,
+    ok:
+      shopLinesAgg.rows === legacyLinesAgg.rows &&
+      shopLinesAgg.qty === legacyLinesAgg.qty &&
+      shopLinesAgg.subtotal === legacyLinesAgg.subtotal,
+  };
 
-    const report: LegacyParityReport = {
-      ok: ordersParity.ok && paymentsParity.ok && legacyOrderLinesParity.ok,
-      orders: ordersParity,
-      payments: paymentsParity,
-      legacyOrderLines: legacyOrderLinesParity,
-    };
+  const report: LegacyParityReport = {
+    ok: ordersParity.ok && paymentsParity.ok && legacyOrderLinesParity.ok,
+    orders: ordersParity,
+    payments: paymentsParity,
+    legacyOrderLines: legacyOrderLinesParity,
+  };
 
-    return report;
-  },
-  dieOnDatabaseError,
-);
+  return report;
+}, dieOnDatabaseError);
 
 const importCustomers = Effect.fn("Ops.importCustomers")(function* importCustomers(
   legacyCustomers: ReadonlyArray<typeof LegacyCustomer.Type>,
 ) {
   const db = yield* Database;
+
+  const legacyIdByPhone = new Map(
+    legacyCustomers.flatMap(({ phone, legacyId }) =>
+      phone === null ? [] : [[phone, legacyId] as const],
+    ),
+  );
+
+  const alreadyShoppingHere = yield* db
+    .select({ id: customers.id, phone: customers.phone })
+    .from(customers)
+    .where(and(isNull(customers.legacyId), inArray(customers.phone, [...legacyIdByPhone.keys()])));
+
+  yield* Effect.forEach(alreadyShoppingHere, ({ id, phone }) =>
+    db
+      .update(customers)
+      .set({ legacyId: legacyIdByPhone.get(phone ?? "") })
+      .where(eq(customers.id, id)),
+  );
 
   const existingRows = yield* db
     .select({
@@ -651,8 +626,8 @@ const importLegacyLines = Effect.fn("Ops.importLegacyLines")(function* importLeg
 });
 
 const importAndVerifyLegacySnapshotWorkflow = Effect.fn("Ops.importAndVerifyLegacySnapshot")(
-  function* importAndVerifyLegacySnapshotWorkflow(actor: string = DEFAULT_ACTOR) {
-    const legacy = yield* readLegacySnapshot();
+  function* importAndVerifyLegacySnapshotWorkflow(actor: string, scope: LegacyScope) {
+    const legacy = yield* readLegacySnapshot(scope);
 
     const importSummary = yield* transaction(
       Effect.gen(function* runLegacyImport() {
@@ -686,11 +661,13 @@ const importAndVerifyLegacySnapshotWorkflow = Effect.fn("Ops.importAndVerifyLega
       }),
     );
 
-    const parity = yield* verifyLegacyParity();
+    const parity = yield* verifyLegacyParity(scope);
 
     return { importSummary, parity };
   },
 );
 
-export const importAndVerifyLegacySnapshot = (actor: string = DEFAULT_ACTOR) =>
-  importAndVerifyLegacySnapshotWorkflow(actor).pipe(dieOnDatabaseError);
+export const importAndVerifyLegacySnapshot = (
+  actor: string = DEFAULT_ACTOR,
+  scope: LegacyScope = "all",
+) => importAndVerifyLegacySnapshotWorkflow(actor, scope).pipe(dieOnDatabaseError);
