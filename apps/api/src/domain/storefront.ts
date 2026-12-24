@@ -389,13 +389,11 @@ export const placeStoreOrder = Effect.fn("placeStoreOrder")(function* placeStore
     Effect.catchTag("OrderNotFound", Effect.die),
   );
 
-  const tracking = yield* createTrackingToken(orderId, paymentSecret);
-
   return {
     ...placed,
     ...order,
     paymentCode: link.code,
-    trackingToken: tracking.token,
+    trackingToken: yield* createTrackingToken(orderId, paymentSecret),
     expiresAt: link.expiresAt?.toISOString() ?? null,
   };
 }, transaction);

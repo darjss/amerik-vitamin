@@ -46,19 +46,27 @@ const INTERNAL_ORIGIN = "https://api.internal";
 
 const HIT_STATUSES = new Set(["hit", "stale", "updating", "revalidated"]);
 
+interface StoreCodec<A> {
+  readonly binary: Schema.Codec<A, Uint8Array<ArrayBuffer>>;
+  readonly json: Schema.Codec<A, string>;
+}
+
+const catalogCodec: StoreCodec<StoreCatalog> = {
+  binary: SchemaBinary.toCodec(StoreCatalog),
+  json: Schema.fromJsonString(StoreCatalog),
+};
+
+const productCodec: StoreCodec<StoreProductLookup> = {
+  binary: SchemaBinary.toCodec(StoreProductLookup),
+  json: Schema.fromJsonString(StoreProductLookup),
+};
+
 const StoreSearchResults = Schema.Array(StoreProductCard);
 
-const catalogBinaryCodec = SchemaBinary.toCodec(StoreCatalog);
-
-const productBinaryCodec = SchemaBinary.toCodec(StoreProductLookup);
-
-const searchBinaryCodec = SchemaBinary.toCodec(StoreSearchResults);
-
-const catalogJsonCodec = Schema.fromJsonString(StoreCatalog);
-
-const productJsonCodec = Schema.fromJsonString(StoreProductLookup);
-
-const searchJsonCodec = Schema.fromJsonString(StoreSearchResults);
+const searchCodec: StoreCodec<typeof StoreSearchResults.Type> = {
+  binary: SchemaBinary.toCodec(StoreSearchResults),
+  json: Schema.fromJsonString(StoreSearchResults),
+};
 
 const sanitizeTagValue = (value: string) =>
   encodeURIComponent(value.trim().toLowerCase()).slice(0, 200);
@@ -126,47 +134,33 @@ export const withServerTiming = Effect.fn("withServerTiming")(function* withServ
 
 const encodeStoreResponse = Effect.fn("encodeStoreResponse")(function* encodeStoreResponse<A>(
   value: A,
-  binaryCodec: Schema.Codec<A, Uint8Array<ArrayBuffer>>,
-  jsonCodec: Schema.Codec<A, string>,
+  codec: StoreCodec<A>,
   tags: ReadonlyArray<string>,
   forceBinary = false,
 ) {
   const request = yield* HttpServerRequest.HttpServerRequest;
   const wantsBinary = forceBinary || isSchemaBinaryHeader(request.headers.accept);
 
-  const headers = forceBinary
-    ? {
-        "cache-control": CATALOG_CACHE_CONTROL,
-        "cache-tag": tags.join(","),
-      }
-    : {
-        "cache-control": CATALOG_CACHE_CONTROL,
-        "cache-tag": tags.join(","),
-        vary: "Accept",
-      };
+  const cacheHeaders = {
+    "cache-control": CATALOG_CACHE_CONTROL,
+    "cache-tag": tags.join(","),
+  };
+
+  const headers = forceBinary ? cacheHeaders : { ...cacheHeaders, vary: "Accept" };
 
   return wantsBinary
     ? HttpServerResponse.uint8Array(
-        yield* Schema.encodeEffect(binaryCodec)(value).pipe(Effect.orDie),
-        {
-          contentType: SCHEMA_BINARY_CONTENT_TYPE,
-          headers,
-        },
+        yield* Schema.encodeEffect(codec.binary)(value).pipe(Effect.orDie),
+        { contentType: SCHEMA_BINARY_CONTENT_TYPE, headers },
       )
-    : HttpServerResponse.text(yield* Schema.encodeEffect(jsonCodec)(value).pipe(Effect.orDie), {
+    : HttpServerResponse.text(yield* Schema.encodeEffect(codec.json)(value).pipe(Effect.orDie), {
         contentType: "application/json; charset=utf-8",
         headers,
       });
 });
 
 export const encodeCatalogResponse = (catalog: StoreCatalog, forceBinary = false) =>
-  encodeStoreResponse(
-    catalog,
-    catalogBinaryCodec,
-    catalogJsonCodec,
-    [CATALOG_CACHE_TAG],
-    forceBinary,
-  );
+  encodeStoreResponse(catalog, catalogCodec, [CATALOG_CACHE_TAG], forceBinary);
 
 export const encodeProductResponse = (
   slug: string,
@@ -175,23 +169,19 @@ export const encodeProductResponse = (
 ) =>
   encodeStoreResponse(
     detail,
-    productBinaryCodec,
-    productJsonCodec,
-    Match.valueTags(detail, {
-      Product: ({ product }) =>
-        product.slug !== slug
-          ? [CATALOG_CACHE_TAG, productCacheTag(slug), productCacheTag(product.slug)]
-          : [CATALOG_CACHE_TAG, productCacheTag(slug)],
-      Redirect: () => [CATALOG_CACHE_TAG, productCacheTag(slug)],
-    }),
+    productCodec,
+    catalogTagsFor([
+      slug,
+      ...Match.valueTags(detail, {
+        Product: ({ product }) => [product.slug],
+        Redirect: () => [],
+      }),
+    ]),
     forceBinary,
   );
 
 export const encodeSearchResponse = (results: ReadonlyArray<StoreProductCard>) =>
-  encodeStoreResponse(results, searchBinaryCodec, searchJsonCodec, [
-    CATALOG_CACHE_TAG,
-    SEARCH_CACHE_TAG,
-  ]);
+  encodeStoreResponse(results, searchCodec, [CATALOG_CACHE_TAG, SEARCH_CACHE_TAG]);
 
 export interface EdgeCacheService {
   readonly getCatalog: <E, R>(
@@ -220,16 +210,6 @@ export const purgeCatalogCache = (slugs?: ReadonlyArray<string>) =>
     ),
   );
 
-const decodeLoopbackPayload = <A>(
-  contentType: string | undefined,
-  bytes: Uint8Array,
-  binaryCodec: Schema.Codec<A, Uint8Array<ArrayBuffer>>,
-  jsonCodec: Schema.Codec<A, string>,
-) =>
-  isSchemaBinaryHeader(contentType)
-    ? Schema.decodeEffect(binaryCodec)(new Uint8Array(bytes))
-    : Schema.decodeEffect(jsonCodec)(new TextDecoder().decode(bytes));
-
 export interface WorkersLoopbackAdapter {
   readonly fetch: (request: HttpClientRequest.HttpClientRequest) => Effect.Effect<
     {
@@ -245,58 +225,45 @@ export interface WorkersLoopbackAdapter {
 export const makeLoopbackEdgeCache = (adapter: WorkersLoopbackAdapter): EdgeCacheService => {
   const fetchCached = <A, E, R>(
     path: string,
-    binaryCodec: Schema.Codec<A, Uint8Array<ArrayBuffer>>,
-    jsonCodec: Schema.Codec<A, string>,
+    codec: StoreCodec<A>,
     load: () => Effect.Effect<A, E, R>,
-    onNotFound?: () => Effect.Effect<never, E>,
+    onNotFound: () => Effect.Effect<A, E, R> = load,
   ): Effect.Effect<A, E, R> =>
     Effect.gen(function* readThrough() {
       const request = HttpClientRequest.get(`${INTERNAL_ORIGIN}${path}`).pipe(
         HttpClientRequest.setHeader("accept", SCHEMA_BINARY_CONTENT_TYPE),
       );
 
+      const missed = (fallback: () => Effect.Effect<A, E, R>) =>
+        Effect.andThen(recordCacheOutcome("MISS"), Effect.suspend(fallback));
+
       const response = yield* Effect.option(adapter.fetch(request));
 
       return yield* Option.match(response, {
-        onNone: () =>
-          Effect.gen(function* fallback() {
-            yield* recordCacheOutcome("MISS");
-
-            return yield* load();
-          }),
-        onSome: (res) =>
-          res.status === 404 && onNotFound !== undefined
-            ? Effect.gen(function* notFound() {
-                yield* recordCacheOutcome("MISS");
-
-                return yield* onNotFound();
-              })
-            : res.status === 200
-              ? decodeLoopbackPayload(
-                  res.headers["content-type"],
-                  res.bytes,
-                  binaryCodec,
-                  jsonCodec,
-                ).pipe(
-                  Effect.tap(() =>
-                    recordCacheOutcome(cacheOutcomeFromHeader(res.headers["cf-cache-status"])),
-                  ),
-                  Effect.catchCause(() => recordCacheOutcome("MISS").pipe(Effect.andThen(load()))),
-                )
-              : recordCacheOutcome("MISS").pipe(Effect.andThen(load())),
+        onNone: () => missed(load),
+        onSome: ({ status, headers, bytes }) =>
+          status === 200
+            ? (isSchemaBinaryHeader(headers["content-type"])
+                ? Schema.decodeEffect(codec.binary)(new Uint8Array(bytes))
+                : Schema.decodeEffect(codec.json)(new TextDecoder().decode(bytes))
+              ).pipe(
+                Effect.tap(() =>
+                  recordCacheOutcome(cacheOutcomeFromHeader(headers["cf-cache-status"])),
+                ),
+                Effect.catchCause(() => missed(load)),
+              )
+            : missed(status === 404 ? onNotFound : load),
       });
     });
 
   return {
-    getCatalog: (load) =>
-      fetchCached(STORE_CATALOG_PATH, catalogBinaryCodec, catalogJsonCodec, load),
+    getCatalog: (load) => fetchCached(STORE_CATALOG_PATH, catalogCodec, load),
     getProduct: (slug, load) =>
-      fetchCached(storeProductPath(slug), productBinaryCodec, productJsonCodec, load, () =>
+      fetchCached(storeProductPath(slug), productCodec, load, () =>
         Effect.fail(new StoreProductNotFound({ slug })),
       ),
-    searchProducts: (query, load) =>
-      fetchCached(storeSearchPath(query), searchBinaryCodec, searchJsonCodec, load),
-    purgeCatalog: (slugs) => adapter.purge([...catalogTagsFor(slugs)]),
+    searchProducts: (query, load) => fetchCached(storeSearchPath(query), searchCodec, load),
+    purgeCatalog: (slugs) => adapter.purge(catalogTagsFor(slugs)),
   };
 };
 
@@ -386,87 +353,56 @@ export const cloudflareEdgeCacheLayer = (
     }),
   );
 
-export interface MemoryWorkersCacheEntry {
-  readonly bytes: Uint8Array<ArrayBuffer>;
-  readonly tags: ReadonlySet<string>;
-}
-
 export const makeMemoryEdgeCache = () => {
-  const entries = new Map<string, MemoryWorkersCacheEntry>();
+  const entries = new Map<
+    string,
+    { readonly bytes: Uint8Array<ArrayBuffer>; readonly tags: ReadonlyArray<string> }
+  >();
+
   const purgeHistory: Array<ReadonlyArray<string>> = [];
   let hits = 0;
-  let misses = 0;
 
   const readOrFill = <A, E, R>(
     key: string,
     tags: ReadonlyArray<string>,
-    binaryCodec: Schema.Codec<A, Uint8Array<ArrayBuffer>>,
+    codec: StoreCodec<A>,
     load: () => Effect.Effect<A, E, R>,
   ): Effect.Effect<A, E, R> =>
-    Effect.gen(function* readMemory() {
-      const existing = entries.get(key);
+    Option.match(Option.fromNullishOr(entries.get(key)), {
+      onSome: (cached) =>
+        Effect.gen(function* hit() {
+          hits += 1;
+          yield* recordCacheOutcome("HIT");
 
-      return yield* Option.match(Option.fromNullishOr(existing), {
-        onSome: (cached) =>
-          Effect.gen(function* hit() {
-            hits += 1;
-            yield* recordCacheOutcome("HIT");
+          return yield* Schema.decodeEffect(codec.binary)(cached.bytes).pipe(Effect.orDie);
+        }),
+      onNone: () =>
+        Effect.gen(function* miss() {
+          yield* recordCacheOutcome("MISS");
+          const value = yield* load();
+          const encoded = yield* Schema.encodeEffect(codec.binary)(value).pipe(Effect.orDie);
+          entries.set(key, { bytes: new Uint8Array(encoded), tags });
 
-            return yield* Schema.decodeEffect(binaryCodec)(cached.bytes).pipe(Effect.orDie);
-          }),
-        onNone: () =>
-          Effect.gen(function* miss() {
-            misses += 1;
-            yield* recordCacheOutcome("MISS");
-            const value = yield* load();
-            const encoded = yield* Schema.encodeEffect(binaryCodec)(value).pipe(Effect.orDie);
-
-            entries.set(key, {
-              bytes: new Uint8Array(encoded),
-              tags: new Set(tags.map((tag) => tag.toLowerCase())),
-            });
-
-            return value;
-          }),
-      });
+          return value;
+        }),
     });
 
-  const service: EdgeCacheService = {
-    getCatalog: (load) =>
-      readOrFill(STORE_CATALOG_PATH, [CATALOG_CACHE_TAG], catalogBinaryCodec, load),
+  const layer = Layer.succeed(EdgeCache, {
+    getCatalog: (load) => readOrFill(STORE_CATALOG_PATH, [CATALOG_CACHE_TAG], catalogCodec, load),
     getProduct: (slug, load) =>
-      readOrFill(
-        storeProductPath(slug),
-        [CATALOG_CACHE_TAG, productCacheTag(slug)],
-        productBinaryCodec,
-        load,
-      ),
+      readOrFill(storeProductPath(slug), catalogTagsFor([slug]), productCodec, load),
     searchProducts: (query, load) =>
-      readOrFill(
-        storeSearchPath(query),
-        [CATALOG_CACHE_TAG, SEARCH_CACHE_TAG],
-        searchBinaryCodec,
-        load,
-      ),
+      readOrFill(storeSearchPath(query), [CATALOG_CACHE_TAG, SEARCH_CACHE_TAG], searchCodec, load),
     purgeCatalog: (slugs) =>
       Effect.sync(() => {
-        const tags = catalogTagsFor(slugs);
-        const normalized = new Set(tags.map((tag) => tag.toLowerCase()));
-        purgeHistory.push(tags);
+        const purged = catalogTagsFor(slugs);
+        purgeHistory.push(purged);
 
-        for (const [key, entry] of entries) {
-          const matched = [...entry.tags].some((tag) => normalized.has(tag));
-
-          const _deleted = matched ? entries.delete(key) : false;
+        for (const [key, { tags }] of entries) {
+          const _deleted = tags.some((tag) => purged.includes(tag)) && entries.delete(key);
         }
       }),
-  };
+  });
 
-  return {
-    service,
-    layer: Layer.succeed(EdgeCache, service),
-    stats: () => ({ hits, misses, size: entries.size }),
-    purgeHistory: () => purgeHistory,
-    entries: () => entries,
-  };
+  return { layer, hits: () => hits, purgeHistory };
 };

@@ -528,7 +528,7 @@ describe("edge-cache, binary RPC, and storefront perf", () => {
             Redirect: () => -1,
           }),
         ).toBe(7);
-        expect(memoryCache.purgeHistory().length >= 3 && memoryCache.stats().hits >= 2).toBe(true);
+        expect(memoryCache.purgeHistory.length >= 3 && memoryCache.hits() >= 2).toBe(true);
       } finally {
         await Effect.runPromise(Scope.close(clientScope, Exit.void));
       }
