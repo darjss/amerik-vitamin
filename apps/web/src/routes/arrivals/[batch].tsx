@@ -1,5 +1,5 @@
 import { Day } from "@amerik/contracts";
-import type { BatchProduct, ProductId, ReceiveBatch, ShopProduct } from "@amerik/contracts";
+import type { BatchProduct as Line, ReceiveBatch, SetPrice, ShopProduct } from "@amerik/contracts";
 import { useLocation, useParams, useSearchParams } from "@solidjs/router";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -29,8 +29,6 @@ import { Drawer, EmptyState, Failed, Pill, Problem, SaveButton } from "../../com
 import { Stepper } from "../../features/products/ProductsView";
 import { button, cx } from "../../lib/styles";
 
-type Line = BatchProduct;
-
 type PricedLine = Line & { product: ShopProduct };
 
 type ReceiveInput = {
@@ -39,8 +37,6 @@ type ReceiveInput = {
   quarantinedQty?: number;
   weightGrams?: number;
 };
-
-type PriceChange = { productId: ProductId; price: number };
 
 const keyOf = (line: Line) => line.product?.id ?? line.asin;
 
@@ -59,11 +55,13 @@ export default function BatchPage() {
   const [query] = useSearchParams<{ view?: string }>();
   const day = () => Schema.decodeUnknownSync(Day)(params.batch);
 
-  const batch = createMemo(() => {
-    const from = day();
-
-    return runEffect(ApiClient.use((api) => api.getBatch({ batch: from })));
-  });
+  const batch = createMemo(() =>
+    runEffect(
+      Schema.decodeUnknownEffect(Day)(params.batch).pipe(
+        Effect.flatMap((known) => ApiClient.use((api) => api.getBatch({ batch: known }))),
+      ),
+    ),
+  );
 
   const { write, busy, failed, setFailed } = createWrite({ source: batch });
   const [writing, setWriting] = createSignal<string>();
@@ -105,13 +103,12 @@ export default function BatchPage() {
 
   const receive = (line: PricedLine, input: ReceiveInput) => {
     setWriting(keyOf(line));
-    const expiryDate = input.expiryDate?.trim();
 
     const payload = {
       productId: line.product.id,
       batch: day(),
       received: input.count,
-      expiryDate: expiryDate !== undefined && expiryDate.length > 0 ? expiryDate : undefined,
+      expiryDate: input.expiryDate?.trim() || undefined,
       quarantinedQty: (input.quarantinedQty ?? 0) > 0 ? input.quarantinedQty : undefined,
       weightGrams: (input.weightGrams ?? 0) > 0 ? input.weightGrams : undefined,
       fxRate: parseFxRate(),
@@ -534,7 +531,7 @@ function PricesSheet(props: {
   busy: boolean;
   failed: Failure | undefined;
   onClose: () => void;
-  onSave: (changes: ReadonlyArray<PriceChange>) => void;
+  onSave: (changes: ReadonlyArray<SetPrice>) => void;
 }) {
   return (
     <Drawer
@@ -554,9 +551,9 @@ function PriceList(props: {
   lines: ReadonlyArray<PricedLine>;
   busy: boolean;
   failed: Failure | undefined;
-  onSave: (changes: ReadonlyArray<PriceChange>) => void;
+  onSave: (changes: ReadonlyArray<SetPrice>) => void;
 }) {
-  const [prices, setPrices] = createStore<Record<ProductId, number>>(
+  const [prices, setPrices] = createStore<Record<SetPrice["productId"], number>>(
     untrack(() =>
       Object.fromEntries(props.lines.map((line) => [line.product.id, line.product.price])),
     ),
