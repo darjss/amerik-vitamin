@@ -69,22 +69,20 @@ export function KeyFacts(props: { product: StoreProductDetail }) {
 
   const rows = () =>
     [
-      { label: "Савандаа", value: countText(props.product) },
-      { label: "Хүрэх хугацаа", value: amounts().days ? `${amounts().days} хоног` : null },
-      {
-        label: "Өдрийн зардал",
-        value: amounts().perDay === undefined ? null : money(amounts().perDay ?? 0),
-      },
-      { label: "Нэг удаагийн хэмжээнд", value: props.product.potency },
+      { label: "хүрнэ", value: amounts().days ? `${amounts().days} хоног` : null },
+      { label: "өдөрт", value: amounts().perDay ? money(amounts().perDay ?? 0) : null },
+      { label: "савандаа", value: countText(props.product) },
     ].flatMap((row) => (row.value ? [{ label: row.label, value: row.value }] : []));
 
   return (
-    <dl class="grid grid-cols-2 gap-2.5">
+    <dl class="flex gap-2">
       <For each={rows()} keyed={false}>
         {(row, index) => (
-          <div class={["weave rounded-cloth px-4 py-3", scrap(index)]}>
+          <div class={["weave flex-1 rounded-cloth px-3 py-2.5", scrap(index)]}>
+            <dd class="text-lg leading-tight font-black tracking-tight whitespace-nowrap">
+              {row().value}
+            </dd>
             <dt class="text-sm text-ink-muted">{row().label}</dt>
-            <dd class="text-lg leading-tight font-black tracking-tight">{row().value}</dd>
           </div>
         )}
       </For>
