@@ -4,7 +4,7 @@ import { For, Show } from "solid-js";
 
 import { siblingCollection } from "../lib/collections";
 import { familyOf, ingredientOf } from "../lib/relatives";
-import { nameParts, strengthText, supply } from "../lib/store-format";
+import { formText, nameParts, strengthText, supply } from "../lib/store-format";
 import { TextLink } from "../ui/Button";
 import { Patch } from "../ui/Patch";
 import { PhotoPatch } from "../ui/Photo";
@@ -12,17 +12,18 @@ import { Heading } from "../ui/Text";
 import { StaticBottleImage } from "./frame-helpers";
 
 const HOW_TO_READ = new Map([
-  [
-    "Magnesium Glycinate",
-    "Саван дээрх том тоо нь ихэвчлэн нэгдлийн жин. Доторх цэвэр магни нь түүнээс бага.",
-  ],
   ["Vitamin D3 + K2", "Д аминдэмийн шинжилгээний хариу байвал эмчийн хэлсэн тунгаар аваарай."],
-  ["Omega-3 Fish Oil", "Гурван тоотой бол эхнийх нь тосны жин, дараагийн хоёр нь EPA, DHA."],
+  [
+    "Omega-3 Fish Oil",
+    "Омега-3-ын хэмжээгээр нь эрэмбэлсэн. Гурван тоотой бол эхнийх нь тосны жин, дараагийн хоёр нь EPA, DHA.",
+  ],
 ]);
 
 function Relative(props: { product: StoreProductCard; row: StoreProductCard; twin: boolean }) {
   const amounts = () => supply(props.row);
   const title = () => nameParts(props.row);
+  const form = () => formText[props.row.form];
+  const countNamesForm = () => title().count.toLowerCase().includes(form().toLowerCase());
   const here = () => props.row.id === props.product.id;
 
   const heading = () =>
@@ -42,7 +43,12 @@ function Relative(props: { product: StoreProductCard; row: StoreProductCard; twi
       <span class="min-w-0 flex-1">
         <b class="block text-md font-black leading-tight tracking-tight">{heading()}</b>
         <span class="block text-sm leading-snug text-ink-muted">
-          {[props.row.brandName, title().count, props.twin ? title().variant : ""]
+          {[
+            props.row.brandName,
+            title().count,
+            countNamesForm() ? "" : form(),
+            props.twin ? title().variant : "",
+          ]
             .filter(Boolean)
             .join(", ")}
         </span>

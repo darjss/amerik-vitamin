@@ -76,29 +76,20 @@ export const closestInStock = (
 
 const FAMILIES = new Map([
   ["Vitamin D3", "Vitamin D3 + K2"],
-  ["Magnesium Lysinate Glycinate", "Magnesium Glycinate"],
-  ["Magnesium Glycinate with Vitamin C", "Magnesium Glycinate"],
-  ["Triple Magnesium Complex", "Magnesium Complex"],
   ["Liposomal Vitamin C", "Vitamin C"],
   ["Vitamin C with Bioflavonoids", "Vitamin C"],
   ["Ultimate Omega", "Omega-3 Fish Oil"],
   ["Zinc", "Zinc Picolinate"],
   ["Fully Active B12", "Vitamin B12 Methylcobalamin"],
-  ["Psyllium Husk Fiber", "Psyllium Husk"],
   ["DIM+ Diindolylmethane", "DIM"],
   ["TUDCA with Ox Bile", "TUDCA"],
   ["NAC (N-Acetyl Cysteine)", "NAC"],
   ["NAC with Quercetin", "NAC"],
-  ["Liposomal Glutathione Complex", "Glutathione"],
-  ["Alpha Lipoic Acid", "R-Alpha Lipoic Acid"],
   ["Glucosamine Chondroitin MSM & Turmeric", "Glucosamine Chondroitin MSM"],
   ["Turmeric Curcumin + Ginger & Black Pepper Extract", "Turmeric Curcumin"],
   ["Ashwagandha Root", "Ashwagandha"],
   ["KSM-66 Ashwagandha Root Extract", "Ashwagandha"],
   ["Berberine with Ceylon Cinnamon & Turmeric", "Berberine + Ceylon Cinnamon"],
-  ["Dihydroberberine + Berberine HCl", "Berberine + Ceylon Cinnamon"],
-  ["Oil of Oregano with Black Seed Oil", "Black Seed Oil with Oil of Oregano"],
-  ["Oregano Oil with Black Seed Oil", "Black Seed Oil with Oil of Oregano"],
   ["Myo & D-Chiro Inositol", "Myo-Inositol + D-Chiro Inositol"],
   ["Myo & D-Chiro Inositol with MTHF Folate + Vitamin D3", "Myo-Inositol + D-Chiro Inositol"],
   ["Myo-Inositol + D-Chiro Inositol + Folate + Vitamin D3", "Myo-Inositol + D-Chiro Inositol"],
@@ -110,9 +101,29 @@ export const familyOf = (product: StoreProductCard) => {
   return FAMILIES.get(ingredient) ?? ingredient;
 };
 
+const STRENGTH_MEANINGS_DIFFER = new Set([
+  "Magnesium Glycinate",
+  "Magnesium Citrate",
+  "Magnesium Complex",
+  "Triple Magnesium Complex",
+  "Glycine",
+]);
+
 const MAX_ROWS = 6;
 
-const firstAmount = (product: StoreProductCard) => strengths(product)[0]?.amount || 0;
+const mainStrength = (product: StoreProductCard) => {
+  const [first, ...others] = strengths(product);
+  const statesOilWeight = familyOf(product) === "Omega-3 Fish Oil" && others.length === 2;
+
+  return {
+    unit: first?.unit ?? "",
+    amount: statesOilWeight
+      ? others.reduce((total, part) => total + part.amount, 0)
+      : first?.amount || 0,
+  };
+};
+
+const mainAmount = (product: StoreProductCard) => mainStrength(product).amount;
 
 export const relativesOf = (
   product: StoreProductCard,
@@ -122,7 +133,9 @@ export const relativesOf = (
     (other) =>
       other.id !== product.id &&
       productStockState(other.stock) !== "out" &&
-      familyOf(other) === familyOf(product),
+      !STRENGTH_MEANINGS_DIFFER.has(familyOf(product)) &&
+      familyOf(other) === familyOf(product) &&
+      mainStrength(other).unit === mainStrength(product).unit,
   );
 
   const sameStrength = (a: StoreProductCard, b: StoreProductCard) =>
@@ -132,8 +145,8 @@ export const relativesOf = (
     product,
     ...family.toSorted(
       (a, b) =>
-        Math.abs(firstAmount(a) - firstAmount(product)) -
-          Math.abs(firstAmount(b) - firstAmount(product)) || a.price - b.price,
+        Math.abs(mainAmount(a) - mainAmount(product)) -
+          Math.abs(mainAmount(b) - mainAmount(product)) || a.price - b.price,
     ),
   ];
 
@@ -145,5 +158,5 @@ export const relativesOf = (
   return nearest
     .toSorted((a, b) => turn(a) - turn(b))
     .slice(0, MAX_ROWS)
-    .toSorted((a, b) => firstAmount(a) - firstAmount(b) || a.price - b.price);
+    .toSorted((a, b) => mainAmount(a) - mainAmount(b) || a.price - b.price);
 };
