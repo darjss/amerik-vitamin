@@ -4,6 +4,7 @@ import * as Match from "effect/Match";
 
 import type { StoreCatalog, StoreConfigView, StoreProductCard } from "@amerik/contracts";
 import { toCartProductSeed } from "../lib/cart";
+import type { ShelfSort } from "../lib/collections";
 import {
   ALL_BRANDS,
   COLLECTION_NAMES,
@@ -11,6 +12,9 @@ import {
   NO_SUCH_SHELF,
   POPULAR_SLUGS,
   RULED_SHELVES,
+  SHELF_SORTS,
+  sortShelf,
+  TYPE_ROWS,
 } from "../lib/collections";
 import { ApiClient } from "@amerik/sdk";
 import { getRequestEvent } from "@solidjs/web";
@@ -36,6 +40,7 @@ export type CatalogFrameInput = {
   readonly activeCategorySlug?: string | null;
   readonly activeBrandSlug?: string | null;
   readonly page?: number;
+  readonly sort?: string | null;
 };
 
 export type CatalogResultsFrameInput = {
@@ -59,7 +64,34 @@ type CatalogResultsFrameSlots = {
 
 const PAGE_SIZE = 48;
 
-const pageHref = (path: string, page: number) => (page > 1 ? `${path}?page=${page}` : path);
+const pageHref = (path: string, page: number, sort?: ShelfSort) => {
+  const asked = [sort ? `sort=${sort}` : [], page > 1 ? `page=${page}` : []].flat();
+
+  return asked.length > 0 ? `${path}?${asked.join("&")}` : path;
+};
+
+function SortChoices(props: { path: string; sort: ShelfSort }) {
+  return (
+    <nav class="flex gap-3.5 text-sm font-semibold" aria-label="Эрэмбэ">
+      <For each={SHELF_SORTS} keyed={false}>
+        {(choice) => (
+          <a
+            href={pageHref(props.path, 1, choice().sort)}
+            class={[
+              "py-2",
+              choice().sort === props.sort
+                ? "text-accent underline decoration-dashed decoration-2 underline-offset-4"
+                : "",
+            ]}
+            aria-current={choice().sort === props.sort ? "page" : undefined}
+          >
+            {choice().label}
+          </a>
+        )}
+      </For>
+    </nav>
+  );
+}
 
 const filterProducts = (
   products: ReadonlyArray<StoreProductCard>,
@@ -198,6 +230,7 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
     sections;
 
   const home = !input.activeCategorySlug && !input.activeBrandSlug;
+  const sort = SHELF_SORTS.find((choice) => choice.sort === input.sort)?.sort;
   const slug = input.activeCategorySlug?.replace(/-budget$/u, "");
   const collection = COLLECTION_NAMES.get(slug ?? "");
   const shelfLine = RULED_SHELVES.get(slug ?? "")?.line;
@@ -207,11 +240,39 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
 
   const filteredProducts = home
     ? sections.homeShelf(catalog.products)
-    : filterProducts(catalog.products, input.activeCategorySlug, input.activeBrandSlug);
+    : sortShelf(
+        filterProducts(catalog.products, input.activeCategorySlug, input.activeBrandSlug),
+        sort,
+      );
 
   const pageCount = Math.max(1, Math.ceil(filteredProducts.length / PAGE_SIZE));
   const page = Math.min(Math.max(1, Math.trunc(input.page ?? 1) || 1), pageCount);
   const pageProducts = filteredProducts.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  const cap = input.activeCategorySlug?.endsWith("-budget") ? "-budget" : "";
+  const capText = cap ? ", 100,000₮ хүртэл" : "";
+
+  const typeRow = TYPE_ROWS.find((row) =>
+    [...row.shelves, ...row.types.map((type) => type.slug)].some((shelf) => shelf === slug),
+  );
+
+  const parentShelf = typeRow?.shelves[0];
+
+  const parentName =
+    COLLECTION_NAMES.get(parentShelf ?? "") ??
+    catalog.categories.find((category) => category.slug === parentShelf)?.name;
+
+  const chips = typeRow
+    ? [
+        { slug: parentShelf ?? "", label: "Бүгд" },
+        ...typeRow.types.filter(
+          (type) => filterProducts(catalog.products, `${type.slug}${cap}`, null).length > 0,
+        ),
+      ]
+    : [
+        { slug: "all", label: "Бүгд" },
+        ...catalog.categories.map((category) => ({ slug: category.slug, label: category.name })),
+      ];
 
   const matchedCategory = input.activeCategorySlug
     ? catalog.categories.find((cat) => cat.slug === slug)
@@ -231,7 +292,7 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
 
   const baseTitle =
     collection || matchedCategory || matchedBrand
-      ? `${heading} — Amerik Vitamin`
+      ? `${heading}${capText} — Amerik Vitamin`
       : "Amerik Vitamin — АНУ-аас импортлосон витамин, эрдэс бодис";
 
   const seoTitle = page > 1 ? `${baseTitle} · ${page}-р хуудас` : baseTitle;
@@ -309,31 +370,47 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
         </Show>
         <Show when={!home}>
           <section id="shelf" class="mx-auto max-w-shell px-4 pt-5">
-            <Crumbs links={[{ href: "/", label: "Нүүр" }]} current={heading} />
+            <Crumbs
+              links={[
+                { href: "/", label: "Нүүр" },
+                ...(parentShelf && parentName && parentShelf !== slug
+                  ? [{ href: `/c/${parentShelf}${cap}`, label: parentName }]
+                  : []),
+              ]}
+              current={heading}
+            />
             <Heading as="h1" size="display" class="mt-2">
               {heading}
             </Heading>
             <Show when={shelfLine}>
               <p class="mt-1 text-md font-medium">{shelfLine}</p>
             </Show>
-            <p class="mt-1 text-ink-muted" data-initial-catalog="true">
-              {filteredProducts.length} бараа
-              {input.activeCategorySlug?.endsWith("-budget") ? ", 100,000₮ хүртэл" : ""}
-            </p>
+            <div
+              class="mt-1 flex items-center justify-between gap-3 text-ink-muted"
+              data-initial-catalog="true"
+            >
+              <span>
+                {filteredProducts.length} бараа
+                {capText}
+              </span>
+              <Show when={filteredProducts.length > 2}>
+                <SortChoices path={canonicalPath} sort={sort} />
+              </Show>
+            </div>
             <div class="mt-4">
               <props.search />
             </div>
             <nav
               class="no-scrollbar mt-3 flex gap-2 overflow-x-auto px-0.5 py-2.5"
-              aria-label="Ангилал"
+              aria-label={typeRow ? "Төрөл" : "Ангилал"}
             >
-              <ChipLink href="/c/all" current={slug === "all"}>
-                Бүгд
-              </ChipLink>
-              <For each={catalog.categories} keyed={(cat) => cat.id}>
-                {(cat) => (
-                  <ChipLink href={`/c/${cat().slug}`} current={slug === cat().slug}>
-                    {cat().name}
+              <For each={chips} keyed={(chip) => chip.slug}>
+                {(chip) => (
+                  <ChipLink
+                    href={pageHref(`/c/${chip().slug}${cap}`, 1, sort)}
+                    current={slug === chip().slug}
+                  >
+                    {chip().label}
                   </ChipLink>
                 )}
               </For>
@@ -384,7 +461,10 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
                   aria-label="Хуудаслалт"
                 >
                   <Show when={page > 1}>
-                    <ButtonLink rel="prev" href={`${pageHref(canonicalPath, page - 1)}#shelf`}>
+                    <ButtonLink
+                      rel="prev"
+                      href={`${pageHref(canonicalPath, page - 1, sort)}#shelf`}
+                    >
                       Өмнөх
                     </ButtonLink>
                   </Show>
@@ -392,7 +472,10 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
                     {page} / {pageCount}
                   </span>
                   <Show when={page < pageCount}>
-                    <ButtonLink rel="next" href={`${pageHref(canonicalPath, page + 1)}#shelf`}>
+                    <ButtonLink
+                      rel="next"
+                      href={`${pageHref(canonicalPath, page + 1, sort)}#shelf`}
+                    >
                       Дараах
                     </ButtonLink>
                   </Show>

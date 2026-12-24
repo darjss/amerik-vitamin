@@ -1,6 +1,10 @@
 import type { StoreCatalog, StoreProductCard } from "@amerik/contracts";
 import * as Match from "effect/Match";
 
+import type { PocketArt } from "./navigation";
+import { strengths } from "./relatives";
+import { productStockState, supply } from "./store-format";
+
 const d3 = "naturebell-vitamin-d3-k2-5-000-iu-100-mcg-240-softgels-in-coconut-oil";
 
 const double = "naturebell-vitamin-d3-k2-10-000-iu-200-mcg-240-softgels-in-coconut-oil";
@@ -23,14 +27,13 @@ export const POPULAR_SLUGS = [
   "micro-ingredients-liposomal-vitamin-c-2-500-mg-240-capsules",
 ] as const;
 
-type ShelfArt = { readonly name: string; readonly width: number; readonly height: number };
-
 type Shelf = {
   readonly slug: string;
   readonly name: string;
   readonly line: string;
   readonly members?: RegExp;
-  readonly art?: ShelfArt;
+  readonly iu?: number;
+  readonly art?: PocketArt;
 };
 
 export const GOALS: ReadonlyArray<Shelf> = [
@@ -151,9 +154,118 @@ export const MAGNESIUM_TYPES: ReadonlyArray<Shelf> = [
   },
 ];
 
+const D3_STRENGTHS: ReadonlyArray<Shelf> = [
+  {
+    slug: "vitamin-d-1000",
+    name: "Д3 1,000 IU",
+    line: "Нэг удаагийн хэмжээнд 1,000 IU.",
+    iu: 1_000,
+  },
+  {
+    slug: "vitamin-d-2000",
+    name: "Д3 2,000 IU",
+    line: "Нэг удаагийн хэмжээнд 2,000 IU.",
+    iu: 2_000,
+  },
+  {
+    slug: "vitamin-d-5000",
+    name: "Д3 5,000 IU",
+    line: "Нэг удаагийн хэмжээнд 5,000 IU.",
+    iu: 5_000,
+  },
+  {
+    slug: "vitamin-d-10000",
+    name: "Д3 10,000 IU",
+    line: "Нэг удаагийн хэмжээнд 10,000 IU. Өндөр хэмжээ тул эмчээсээ асуугаарай.",
+    iu: 10_000,
+  },
+];
+
+const OMEGA_KINDS: ReadonlyArray<Shelf> = [
+  {
+    slug: "omega-fish",
+    name: "Загасны тос",
+    line: "Загаснаас гаргасан омега-3.",
+    members: /^(?:omega-3-fish-oil|ultimate-omega)-/u,
+  },
+  {
+    slug: "omega-krill",
+    name: "Криллийн тос",
+    line: "Далайн жижиг хавч криллээс гаргасан омега-3.",
+    members: /krill/u,
+  },
+];
+
+export const TYPE_ROWS = [
+  {
+    shelves: ["magnesium"],
+    types: [
+      { slug: "magnesium-glycinate", label: "Глицинат" },
+      { slug: "magnesium-citrate", label: "Цитрат" },
+      { slug: "magnesium-complex", label: "Комплекс" },
+      { slug: "magnesium-taurate", label: "Таурат" },
+      { slug: "magnesium-malate", label: "Малат" },
+      { slug: "magnesium-l-threonate", label: "L-треонат" },
+    ],
+  },
+  {
+    shelves: ["vitamin-d"],
+    types: [
+      { slug: "vitamin-d-1000", label: "1,000 IU" },
+      { slug: "vitamin-d-2000", label: "2,000 IU" },
+      { slug: "vitamin-d-5000", label: "5,000 IU" },
+      { slug: "vitamin-d-10000", label: "10,000 IU" },
+      { slug: "kids-immunity", label: "Хүүхдийн" },
+    ],
+  },
+  {
+    shelves: ["omega", "omega-3"],
+    types: [
+      { slug: "omega-fish", label: "Загас" },
+      { slug: "omega-krill", label: "Крилл" },
+      { slug: "kids-omega", label: "Хүүхдийн" },
+    ],
+  },
+] as const;
+
 export const RULED_SHELVES = new Map(
-  [...GOALS, ...MAGNESIUM_TYPES].map((shelf) => [shelf.slug, shelf]),
+  [...GOALS, ...MAGNESIUM_TYPES, ...D3_STRENGTHS, ...OMEGA_KINDS].map((shelf) => [
+    shelf.slug,
+    shelf,
+  ]),
 );
+
+export const SHELF_SORTS = [
+  { sort: undefined, label: "Онцлох нь" },
+  { sort: "day", label: "Өдрийн үнээр" },
+  { sort: "price", label: "Хямд нь" },
+] as const;
+
+export type ShelfSort = (typeof SHELF_SORTS)[number]["sort"];
+
+const POPULARITY: ReadonlyMap<string, number> = new Map(
+  POPULAR_SLUGS.map((slug, index) => [slug, index]),
+);
+
+const popularity = (product: StoreProductCard) =>
+  POPULARITY.get(product.slug) ?? POPULAR_SLUGS.length;
+
+const sortValue = (product: StoreProductCard, sort: ShelfSort) =>
+  Match.value(sort).pipe(
+    Match.when("price", () => product.price),
+    Match.when("day", () => supply(product).perDay ?? Number.MAX_SAFE_INTEGER),
+    Match.orElse(() => -product.sold30),
+  );
+
+const soldOut = (product: StoreProductCard) => Number(productStockState(product.stock) === "out");
+
+export const sortShelf = (products: ReadonlyArray<StoreProductCard>, sort: ShelfSort) =>
+  products.toSorted(
+    (a, b) =>
+      soldOut(a) - soldOut(b) ||
+      sortValue(a, sort) - sortValue(b, sort) ||
+      popularity(a) - popularity(b),
+  );
 
 export const COLLECTION_NAMES = new Map([
   ...[...RULED_SHELVES.values()].map((shelf) => [shelf.slug, shelf.name] as const),
@@ -174,7 +286,10 @@ export const COLLECTION_NAMES = new Map([
   ["omega-pair", "Омега-3: загас ба крилл"],
 ]);
 
-export const inCollection = (product: StoreProductCard, slug: string) => {
+const lineKey = (product: StoreProductCard) =>
+  `${product.line.toLowerCase().replaceAll(/[^a-z0-9]+/gu, "-")}-`;
+
+export const inCollection = (product: StoreProductCard, slug: string): boolean => {
   const kids = product.categorySlug === "kids";
   const line = product.slug.slice(product.brandSlug.length + 1);
 
@@ -195,12 +310,25 @@ export const inCollection = (product: StoreProductCard, slug: string) => {
     Match.when("pack", () => product.slug === d3 || product.slug === pouch),
     Match.when("omega-pair", () => product.slug === fish || product.slug === krill),
     Match.orElse(() => {
-      const members = RULED_SHELVES.get(slug)?.members;
+      const { members, iu } = RULED_SHELVES.get(slug) ?? {};
 
-      return members ? !kids && members.test(line) : product.categorySlug === slug;
+      return iu
+        ? inCollection(product, "vitamin-d") &&
+            strengths(product).some((entry) => entry.unit === "iu" && entry.amount === iu)
+        : members
+          ? !kids && members.test(lineKey(product))
+          : product.categorySlug === slug;
     }),
   );
 };
+
+const GOAL_NEEDS_PRODUCTS = 3;
+
+export const filledGoals = (products: ReadonlyArray<StoreProductCard>) =>
+  GOALS.filter(
+    (goal) =>
+      products.filter((product) => inCollection(product, goal.slug)).length >= GOAL_NEEDS_PRODUCTS,
+  );
 
 const HELPER_SHELVES = new Set(["adult", "d3-pair", "pack", "omega-pair"]);
 
