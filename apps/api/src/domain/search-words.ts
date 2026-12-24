@@ -10,7 +10,7 @@ import {
   transaction,
   wordsNobodyUnderstood,
 } from "@amerik/db";
-import { and, eq, inArray } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import * as Config from "effect/Config";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -19,6 +19,7 @@ import * as Schema from "effect/Schema";
 import { ubDate } from "../providers/outbox";
 import { Model, TERRA } from "../providers/model";
 import { type SearchTerm, spellSearchWord } from "./search-reader";
+import { undoSearchWords } from "./search-undo";
 import searchEval from "./search-eval.json" with { type: "json" };
 import {
   groupsThatDropped,
@@ -78,22 +79,6 @@ type Learned = {
   readonly terms: ReadonlyArray<SearchTerm>;
   readonly before: ReadonlyArray<SearchVerdict>;
 };
-
-export const undoSearchWords = Effect.fn("undoSearchWords")(function* undoSearchWords(
-  runId: SearchRunId,
-) {
-  const db = yield* Database;
-
-  const undone = yield* db
-    .update(searchTerms)
-    .set({ status: "undone" })
-    .where(and(eq(searchTerms.runId, runId), eq(searchTerms.status, "live")))
-    .returning({ word: searchTerms.word });
-
-  yield* refreshProductTopics();
-
-  return undone.length;
-}, transaction);
 
 const saveDecisions = Effect.fn("saveDecisions")(function* saveDecisions(
   runId: SearchRunId,

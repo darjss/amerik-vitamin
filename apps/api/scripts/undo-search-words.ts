@@ -6,7 +6,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 
-import { undoSearchWords } from "../src/domain/search-words.ts";
+import { undoSearchWords } from "../src/domain/search-undo.ts";
 
 const run = Effect.fn("UndoSearchWords.run")(function* run(input: string | undefined) {
   const runId = yield* Schema.decodeUnknownEffect(SearchRunId)(input);
