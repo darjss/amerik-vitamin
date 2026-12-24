@@ -23,10 +23,12 @@ import * as Scope from "effect/Scope";
 import { TestClock } from "effect/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
+import { markDelivered, markShipped } from "../domain/orders.ts";
 import {
   classifyDeliveryZone,
   dispatchTuBatch,
   handleTuWebhook,
+  releaseTuDispatch,
   stripAuPrefix,
   tuLayer,
   verifyTuWebhookSignature,
@@ -429,6 +431,29 @@ describe("TU Delivery v3.2", () => {
     );
 
     expect(order.status).toBe("shipped");
+
+    const unanswered = [first.orderId] as const;
+
+    const statuses = () =>
+      Effect.runPromise(
+        db
+          .select({ status: deliveryDispatches.status })
+          .from(deliveryDispatches)
+          .where(eq(deliveryDispatches.orderId, first.orderId))
+          .orderBy(deliveryDispatches.status),
+      ).then((rows) => rows.map((row) => row.status));
+
+    await Effect.runPromise(releaseTuDispatch(first.orderId).pipe(Effect.provide(dbLayer)));
+    await Effect.runPromise(
+      dispatchTuBatch(unanswered, "mom").pipe(Effect.provide(Layer.merge(dbLayer, client))),
+    );
+    expect(await statuses()).toEqual(["cancelled", "pending"]);
+
+    await Effect.runPromise(markShipped(first.orderId, "mom").pipe(Effect.provide(dbLayer)));
+    expect(await statuses()).toEqual(["cancelled", "dispatched"]);
+
+    await Effect.runPromise(markDelivered(first.orderId, "mom").pipe(Effect.provide(dbLayer)));
+    expect(await statuses()).toEqual(["cancelled", "delivered"]);
   });
 
   it("confirms once when the delivered webhook beats the HTTP response", async () => {

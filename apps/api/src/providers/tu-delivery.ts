@@ -472,6 +472,34 @@ export const dispatchTuBatch = Effect.fn("tu.dispatchBatch")(function* dispatchT
   );
 });
 
+export const releaseTuDispatch = Effect.fn("tu.releaseDispatch")(function* releaseTuDispatch(
+  orderId: OrderId,
+) {
+  const db = yield* Database;
+  const order = yield* lockOrder(orderId);
+
+  const [pending] = yield* db
+    .select()
+    .from(deliveryDispatches)
+    .where(
+      and(
+        eq(deliveryDispatches.orderId, orderId),
+        eq(deliveryDispatches.provider, "tu_delivery"),
+        eq(deliveryDispatches.status, "pending"),
+      ),
+    )
+    .for("update");
+
+  const { id, fingerprint } = yield* Effect.fromNullishOr(pending).pipe(
+    Effect.mapError(() => new WrongOrderStatus({ orderId, status: order.status })),
+  );
+
+  yield* db
+    .update(deliveryDispatches)
+    .set({ status: "cancelled", fingerprint: `${fingerprint}|${id}` })
+    .where(eq(deliveryDispatches.id, id));
+}, transaction);
+
 const progress = [
   "pending",
   "dispatched",

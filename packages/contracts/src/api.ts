@@ -165,6 +165,7 @@ const Dashboard = RpcGroup.make(
       IncompletePackingLines,
     ]),
   }),
+  Rpc.make("releaseTuDispatch", { payload: OrderAction, error: OrderWrite }),
   Rpc.make("handoffToCourier", {
     payload: BatchOrders,
     success: Schema.Array(CourierHandoff),

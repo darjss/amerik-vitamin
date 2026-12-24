@@ -30,7 +30,7 @@ import {
   transaction,
   withdrawUnsent,
 } from "@amerik/db";
-import { and, eq, inArray, isNotNull, isNull, like, sum } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, like, ne, sum } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
@@ -563,7 +563,13 @@ export const markShipped = Effect.fn("markShipped")(function* markShipped(
   orderId: OrderId,
   actor: string,
 ) {
+  const db = yield* Database;
   const order = yield* lockOrder(orderId);
+
+  yield* db
+    .update(deliveryDispatches)
+    .set({ status: "dispatched", dispatchedAt: yield* now })
+    .where(and(eq(deliveryDispatches.orderId, orderId), eq(deliveryDispatches.status, "pending")));
   yield* ensureMutable(order);
   yield* Effect.fail(new WrongOrderStatus({ orderId, status: order.status })).pipe(
     Effect.when(Effect.succeed(order.status === "new" && order.terms !== "cod")),
@@ -577,12 +583,19 @@ export const markDelivered = Effect.fn("markDelivered")(function* markDelivered(
   orderId: OrderId,
   actor: string,
 ) {
+  const db = yield* Database;
   yield* lockOrder(orderId).pipe(
     Effect.filterOrFail(
       (order) => order.status === "shipped",
       (order) => new WrongOrderStatus({ orderId, status: order.status }),
     ),
   );
+  yield* db
+    .update(deliveryDispatches)
+    .set({ status: "delivered", deliveredAt: yield* now })
+    .where(
+      and(eq(deliveryDispatches.orderId, orderId), ne(deliveryDispatches.status, "cancelled")),
+    );
   yield* setStatus(orderId, "delivered", actor);
 }, transaction);
 

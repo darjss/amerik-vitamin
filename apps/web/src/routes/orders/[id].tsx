@@ -143,6 +143,26 @@ export default function OrderPage() {
                 </div>
               </Show>
 
+              <Show when={order().tuUnanswered}>
+                <TuUnanswered
+                  number={order().number}
+                  busy={locked()}
+                  failed={failed()}
+                  onArrived={() =>
+                    void write(
+                      ApiClient.use((api) => api.markShipped({ orderId: orderId() })),
+                      close,
+                    )
+                  }
+                  onMissing={() =>
+                    void write(
+                      ApiClient.use((api) => api.releaseTuDispatch({ orderId: orderId() })),
+                      close,
+                    )
+                  }
+                />
+              </Show>
+
               <Customer order={order()} onEdit={() => open("edit")} />
               <Lines order={order()} />
               <Payment
@@ -158,7 +178,12 @@ export default function OrderPage() {
               />
             </div>
 
-            <Show when={nextStep(order()) !== undefined || failure(order().id) !== undefined}>
+            <Show
+              when={
+                !order().tuUnanswered &&
+                (nextStep(order()) !== undefined || failure(order().id) !== undefined)
+              }
+            >
               <Dock>
                 <Failed failure={failure(order().id)} />
                 <StepButton order={order()} locked={locked()} reload={reload} wide />
@@ -175,7 +200,7 @@ export default function OrderPage() {
                 >
                   Хаяг, тэмдэглэл засах
                 </button>
-                <Show when={nextStep(order())?.step === "send_tu"}>
+                <Show when={nextStep(order())?.step === "send_tu" && !order().tuUnanswered}>
                   <button
                     type="button"
                     disabled={locked()}
@@ -189,19 +214,6 @@ export default function OrderPage() {
                   >
                     <WalkIcon class="size-4" />
                     Өөрсдөө аваачиж өгөх
-                  </button>
-                  <button
-                    type="button"
-                    disabled={locked()}
-                    onClick={() =>
-                      void write(
-                        ApiClient.use((api) => api.markShipped({ orderId: orderId() })),
-                        close,
-                      )
-                    }
-                    class={button({ wide: true })}
-                  >
-                    Илгээсэн гэж тэмдэглэх
                   </button>
                 </Show>
                 <Failed failure={failed()} />
@@ -256,6 +268,42 @@ export default function OrderPage() {
         </Loading>
       </Errored>
     </div>
+  );
+}
+
+function TuUnanswered(props: {
+  number: number;
+  busy: boolean;
+  failed: Failure | undefined;
+  onArrived: () => void;
+  onMissing: () => void;
+}) {
+  return (
+    <section class="card pad" aria-label="TU хариу өгөөгүй">
+      <h2 class="h-sec">TU хариу өгөөгүй</h2>
+      <p class="mt-1 text-[14px] text-ink-2">
+        TU-ийн системээс <b class="num">AU-{props.number}</b> захиалгыг хайна уу. Орсон уу?
+      </p>
+      <div class="mt-3 grid grid-cols-2 gap-2.5">
+        <button
+          type="button"
+          disabled={props.busy}
+          onClick={() => props.onArrived()}
+          class={button({ tone: "primary", wide: true })}
+        >
+          Орсон
+        </button>
+        <button
+          type="button"
+          disabled={props.busy}
+          onClick={() => props.onMissing()}
+          class={button({ wide: true })}
+        >
+          Ороогүй
+        </button>
+      </div>
+      <Failed failure={props.failed} />
+    </section>
   );
 }
 

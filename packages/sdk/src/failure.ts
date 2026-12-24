@@ -75,9 +75,7 @@ export const failureOf = (error: KnownError): Failure =>
     OrderUnpaidForTu: ({ orderNumber, owed }) =>
       say(`#${orderNumber}: ${money(owed)} төлөгдөөгүй байна. Эхлээд төлбөрөө бүртгэнэ үү.`),
     TuDeliveryUnavailable: () =>
-      say(
-        "TU хариу өгсөнгүй. Захиалга орсон эсэхийг TU-ийн системээс шалгана уу. Орсон бол захиалгын цэснээс «Илгээсэн гэж тэмдэглэх» дарна.",
-      ),
+      say("TU хариу өгсөнгүй. Захиалгыг нээгээд TU-д орсон эсэхийг сонгоно уу."),
     TuZoneNotConfigured: () => say("TU хүргэлтийн бүсийн дугаар тохируулаагүй байна."),
   });
 
