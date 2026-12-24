@@ -1,0 +1,102 @@
+.tying {
+  position: relative;
+  width: 256px;
+  height: 288px;
+  margin: 0 auto;
+  &:not(.ready) * {
+    animation-play-state: paused;
+  }
+  & .packing {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    & > :last-child {
+      height: 84px;
+    }
+    opacity: 0;
+    transform-origin: 50% 100%;
+    animation: pack 1.9s ease-in both;
+  }
+  & .tied {
+    position: absolute;
+    bottom: 0;
+    left: -8px;
+    width: 272px;
+    max-width: none;
+    height: auto;
+    animation: thump 0.45s var(--ease-spring) 1.9s backwards;
+  }
+  & .cheer {
+    position: absolute;
+    bottom: 168px;
+    left: 60px;
+    width: 136px;
+    animation: peek 0.6s var(--ease-spring) 2.2s backwards;
+  }
+  & .cinch {
+    position: absolute;
+    bottom: -4px;
+    left: -12px;
+    width: 280px;
+    overflow: visible;
+  }
+  & .cinch path {
+    stroke: var(--color-thread);
+    stroke-width: 4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 1;
+    opacity: 0;
+    animation: cinch 0.65s ease-in-out 1.25s;
+  }
+  &.still * {
+    animation: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    & * {
+      animation: none !important;
+    }
+  }
+}
+
+@keyframes pack {
+  0%,
+  66% {
+    opacity: 1;
+    transform: none;
+  }
+  99% {
+    opacity: 1;
+    transform: scaleY(0.74);
+  }
+}
+
+@keyframes thump {
+  0% {
+    opacity: 0;
+    transform: scale(1.12, 0.8);
+  }
+  1% {
+    opacity: 1;
+  }
+}
+
+@keyframes cinch {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 1;
+  }
+  85%,
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes peek {
+  from {
+    clip-path: inset(0 0 100%);
+    transform: translateY(96%);
+  }
+}

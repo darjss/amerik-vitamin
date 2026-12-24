@@ -73,9 +73,10 @@ export function CartTotals(props: {
     readonly grandTotal: number;
   };
   deliveryLabel?: string;
+  tight?: boolean;
 }) {
   return (
-    <dl class="space-y-2 text-base tabular-nums">
+    <dl class={["text-base tabular-nums", props.tight ? "space-y-1" : "space-y-2"]}>
       <div class="flex justify-between">
         <dt>Бараа</dt>
         <dd>{money(props.totals.subtotal)}</dd>

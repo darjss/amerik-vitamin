@@ -128,4 +128,5 @@ Every outbound message is written to `shop.outbox` inside the **same Postgres tr
 
 - **Cancel orders, never delete them.**
 - **Bot and models go through `@amerik/core` services** (same contract as Admin v5). The bot creates `new` orders; it never records a payment and never moves stock directly.
-- **No health claims.** No "official" or "authorized" wording until authorization exists.
+- **Benefit wording is allowed:** say what an ingredient is for, such as sleep, heart or immunity, when the label or a recognised source supports it. Never say a product cures or treats a disease or replaces medicine.
+- **"Official" (албан ёсны) wording is allowed on the store.** Owner decision, December 2026. Permit and registration numbers appear only once they exist.

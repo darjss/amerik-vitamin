@@ -6,7 +6,7 @@ The site was pulled from Search Console and the Facebook page went quiet while r
 
 - [ ] Mom is off manual duty: the bot is live, payments confirm themselves, dispatch is automatic, and the dashboard replaced the notebook. **Marketing never turns on before this.**
 - [ ] Stock counted, and the opening inventory date is set.
-- [ ] Wording approved: "official" or "authorized" only if the authorization allows it, registration or permit numbers on product pages, no health claims.
+- [ ] Wording follows [COMMERCE-RULES.md](COMMERCE-RULES.md#hard-lines), with registration or permit numbers on product pages once they exist.
 - [x] Delivery fee locked at flat 7,000₮ on all UB and aimag (_замын унаа_) deliveries; no free delivery threshold. Stored in `shop.store_config`.
 - [ ] The server components gate passed on a deployed Worker (see STACK.md).
 
