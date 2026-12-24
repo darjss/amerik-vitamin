@@ -274,17 +274,16 @@ const findOnAmazon = (bottle: Bottle) =>
 
       return result === undefined
         ? Effect.succeed(Option.none())
-        : firecrawl
-            .amazonPage(`https://www.amazon.com/dp/${result.asin}`)
-            .pipe(
-              Effect.flatMap((page) =>
-                page === null
-                  ? Effect.succeed(Option.none())
-                  : model
-                      .json(Same, samePrompt(wanted, page))
-                      .pipe(Effect.map(({ same }) => (same ? Option.some(page) : Option.none()))),
-              ),
-            );
+        : firecrawl.amazonPage(`https://www.amazon.com/dp/${result.asin}`).pipe(
+            Effect.catchTag("AmazonBlocked", () => Effect.succeed(null)),
+            Effect.flatMap((page) =>
+              page === null
+                ? Effect.succeed(Option.none())
+                : model
+                    .json(Same, samePrompt(wanted, page))
+                    .pipe(Effect.map(({ same }) => (same ? Option.some(page) : Option.none()))),
+            ),
+          );
     }).pipe(Effect.map(Option.getOrNull));
   });
 
