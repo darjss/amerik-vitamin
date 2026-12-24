@@ -1,0 +1,23 @@
+::view-transition-group(*) {
+  animation-duration: 0.28s;
+  animation-timing-function: cubic-bezier(0.35, 0.1, 0.2, 1);
+}
+
+::view-transition-old(root) {
+  animation-duration: 0.18s;
+}
+
+::view-transition-group(page-header),
+::view-transition-group(page-bar) {
+  z-index: 1;
+}
+
+::view-transition-old(page-header):not(:only-child),
+::view-transition-old(page-bar):not(:only-child) {
+  display: none;
+}
+
+::view-transition-new(page-header):not(:only-child),
+::view-transition-new(page-bar):not(:only-child) {
+  animation: none;
+}

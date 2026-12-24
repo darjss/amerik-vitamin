@@ -9,12 +9,15 @@ const FRAME_PAGE = /^\/($|[?]|[cbp]\/)/u;
 type Turn = {
   readonly to: string;
   readonly back: boolean;
+  readonly link?: HTMLAnchorElement;
   readonly go: () => void;
 };
 
 type SlowTurn = { readonly to: string; readonly room: number };
 
 let showSlow: ((turn: SlowTurn) => void) | undefined;
+
+let motion: typeof import("./page-motion") | undefined;
 
 let current: Turn | undefined;
 
@@ -46,7 +49,9 @@ const start = async (turn: Turn) => {
 
   const ready = await pageReady(turn);
 
-  const go = () => {
+  const from = shown;
+
+  const swap = () => {
     const _slow = ready ? undefined : showSlow?.({ to: turn.to, room: rooms.get(turn.to) ?? 0 });
 
     current = undefined;
@@ -54,12 +59,15 @@ const start = async (turn: Turn) => {
     turn.go();
   };
 
-  return current === turn ? go() : undefined;
+  const go = () => (current === turn ? swap() : undefined);
+
+  return ready && motion && current === turn ? motion.play({ ...turn, from, go }) : go();
 };
 
 const listenForTaps = () => {
   useBeforeLeave((event) => {
-    const url = tapped ? new URL(tapped.href) : undefined;
+    const link = tapped;
+    const url = link ? new URL(link.href) : undefined;
 
     tapped = undefined;
 
@@ -68,16 +76,27 @@ const listenForTaps = () => {
         ? (event.preventDefault(),
           current?.to === pathOf(url)
             ? undefined
-            : void start({ to: pathOf(url), back: false, go: () => event.retry(true) }))
+            : void start({ to: pathOf(url), back: false, link, go: () => event.retry(true) }))
         : (current = undefined);
   });
 };
+
+const loadMotion = () =>
+  import("./page-motion").then(
+    (loaded) => {
+      motion = loaded;
+
+      return true;
+    },
+    () => false,
+  );
 
 export const usePageTurns = () => {
   const [slowTurn, setSlowTurn] = createSignal<SlowTurn>();
 
   onSettled(() => {
     showSlow = setSlowTurn;
+    void loadMotion();
   });
 
   const _listening = import.meta.env.SSR ? undefined : listenForTaps();
