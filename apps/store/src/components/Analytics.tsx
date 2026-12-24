@@ -417,16 +417,11 @@ const scheduleDeferred = (callback: () => void) => {
   const _catchUp = activeBeforeHydration ? trigger() : undefined;
 };
 
-export const report = (step: FailedStep, tag: FailedTag) => {
-  const key = posthogKey();
-
-  return key && isCurrentRoutePrivate()
-    ? void import("../lib/report-failure").then(
-        ({ reportFailure }) => reportFailure(key, posthogHost(), step, tag),
-        console.warn,
-      )
-    : undefined;
-};
+export const report = (step: FailedStep, tag: FailedTag) =>
+  void import("../lib/report-failure").then(
+    ({ reportFailure }) => reportFailure(posthogKey(), posthogHost(), step, tag),
+    console.warn,
+  );
 
 const reportUncaught = () => report("script", "Uncaught");
 
@@ -436,11 +431,6 @@ export function Analytics() {
   onSettled(() => {
     window.addEventListener("error", reportUncaught);
     window.addEventListener("unhandledrejection", reportUncaught);
-
-    return () => {
-      window.removeEventListener("error", reportUncaught);
-      window.removeEventListener("unhandledrejection", reportUncaught);
-    };
   });
 
   let lastTrackedPath = "";

@@ -8,7 +8,12 @@ export type FailedTag = StoreFailure["tag"] | "Crash" | "Uncaught";
 
 const reported = new Set<string>();
 
-export const reportFailure = (key: string, host: string, step: FailedStep, tag: FailedTag) => {
+export const reportFailure = (
+  key: string | undefined,
+  host: string,
+  step: FailedStep,
+  tag: FailedTag,
+) => {
   const page = window.location.pathname.split("/")[1];
   const screen = PRIVATE_SCREENS.find((name) => name === page);
   const failure = `${screen} ${step} ${tag}`;
@@ -31,5 +36,5 @@ export const reportFailure = (key: string, host: string, step: FailedStep, tag: 
     }).catch((error) => console.warn("The error report was not sent", error));
   };
 
-  return screen === undefined || reported.has(failure) ? undefined : send();
+  return key && screen && !reported.has(failure) ? send() : undefined;
 };
