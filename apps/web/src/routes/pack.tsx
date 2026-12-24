@@ -5,6 +5,7 @@ import {
   createEffect,
   createMemo,
   createSignal,
+  createStore,
   Errored,
   For,
   Loading,
@@ -89,8 +90,20 @@ export default function PackPage() {
     { defer: true },
   );
 
-  const toPack = () => queue().orders.filter(isBaggingStatus);
-  const readyOrders = () => queue().orders.filter(isReadyStatus);
+  const [moved, setMoved] = createStore<Partial<Record<OrderId, "ready_to_pack" | "shipped">>>({});
+
+  const move = (status: "ready_to_pack" | "shipped", orderIds: ReadonlyArray<OrderId>) => {
+    setMoved((draft) => {
+      for (const orderId of orderIds) draft[orderId] = status;
+    });
+  };
+
+  const orders = createMemo(() =>
+    queue().orders.map((order) => ({ ...order, status: moved[order.id] ?? order.status })),
+  );
+
+  const toPack = () => orders().filter(isBaggingStatus);
+  const readyOrders = () => orders().filter(isReadyStatus);
   const shelf = createMemo(() => groupShelf(toPack()));
   const unpickedCount = () => shelf().filter((entry) => !shelfProgress(entry, ticks).done).length;
 
@@ -160,7 +173,7 @@ export default function PackPage() {
                   setReadying(orderId);
                   void write(
                     ApiClient.use((api) => api.markOrderReadyToPack({ orderId })),
-                    () => setFailed(undefined),
+                    () => move("ready_to_pack", [orderId]),
                   );
                 }}
                 onNext={() => setStep("send")}
@@ -174,13 +187,19 @@ export default function PackPage() {
                 onDispatchTu={(orderIds) =>
                   void write(
                     ApiClient.use((api) => api.dispatchTuBatch({ orderIds })),
-                    () => setFailed(undefined),
+                    (results) =>
+                      move(
+                        "shipped",
+                        results.flatMap(({ orderId, status }) =>
+                          status === "pending" || status === "cancelled" ? [] : [orderId],
+                        ),
+                      ),
                   )
                 }
                 onHandoffCourier={(orderIds) =>
                   void write(
                     ApiClient.use((api) => api.handoffToCourier({ orderIds })),
-                    () => setFailed(undefined),
+                    () => move("shipped", orderIds),
                   )
                 }
               />
