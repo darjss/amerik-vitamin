@@ -40,6 +40,9 @@ const BULK_UNITS = new Map<ProductForm, string>([
 export const countText = (product: Pick<SupplyInput, "form" | "count">) =>
   `${product.count} ${BULK_UNITS.get(product.form) ?? "ш"}`;
 
+export const strengthText = (potency: string) =>
+  potency.replaceAll("mcg", "мкг").replaceAll("mg", "мг");
+
 export const nameParts = (product: Pick<StoreProductCard, "nameMn" | "form" | "count">) => {
   const parts = product.nameMn.split(", ");
   const at = parts.findIndex((part) => part.startsWith(`${product.count} `));
