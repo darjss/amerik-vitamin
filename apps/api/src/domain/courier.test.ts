@@ -205,13 +205,11 @@ describe("local /courier COD handoff and cash collection", () => {
     expect(dispatches).toHaveLength(1);
     expect(dispatches[0]?.getMoney).toBe(order.total);
 
-    const [sms] = await Effect.runPromise(
+    const texts = await Effect.runPromise(
       db.select().from(outbox).where(eq(outbox.kind, "order_dispatched")),
     );
 
-    expect(sms?.text).toBe(
-      `Amerik Vitamin: Zahialga #${order.orderNumber} hurgeltend garlaa. Kuriert tuluh dun: ${order.total.toLocaleString("en-US")}₮.`,
-    );
+    expect(texts).toHaveLength(0);
   });
 
   it("collectCourierCash records cash payment, delivers order, and writes order_paid + capi_purchase outbox rows", async () => {

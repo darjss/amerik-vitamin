@@ -52,7 +52,7 @@ Every failure recorded here happened in production on `vit-store`. Before portin
 - **What broke:** Retries created duplicate dispatches and `AU-`-prefixed order IDs failed to match webhook callbacks.
 - **Why:** Unverified webhook payloads, missing idempotency keys, and inconsistent ID formatting across retries.
 - **Preventing invariants:**
-  - Keep `getMoney: 0` **permanently** on TU dispatches (TU drivers never collect cash; COD is Messenger + local `/courier` only).
+  - Keep `getMoney: 0` **permanently** on TU dispatches (TU drivers never collect cash; unpaid Messenger orders are settled by bank transfer to the shop).
   - Strip the `AU-` prefix consistently.
   - Verify Dalai v3.2 HMAC signatures within a 5-minute window.
   - Resolve all three delivery zones (GREEN, YELLOW, RED) plus aimag cargo (_замын унаа_).
@@ -102,7 +102,7 @@ Every failure recorded here happened in production on `vit-store`. Before portin
 - **What broke:** The shop simultaneously quoted `10:30`, `12:00`, or just `"today"` across storefront, bot, and admin.
 - **Why:** Store operational constants were hardcoded in multiple files.
 - **Preventing invariants:**
-  - Store the `13:00` Ulaanbaatar cutoff, flat `7,000₮` delivery fee, and `7435` bank account in a single `shop.store_config` row.
+  - Store the `11:00` Ulaanbaatar cutoff, flat `7,000₮` delivery fee, and `7435` bank account in a single `shop.store_config` row.
   - Lint rule `amerik/no-hardcoded-store-config` rejects hardcoded fee, cutoff, and account literals in UI and API code.
 
 ## Scar 11 — Meta missed 85% of purchases
@@ -111,7 +111,7 @@ Every failure recorded here happened in production on `vit-store`. Before portin
 - **Why:** Khan bank transfers bypassed the client-side purchase event path.
 - **Preventing invariants:**
   - `PaymentService.confirm` writes `capi.purchase` to `shop.outbox` inside the **same Postgres transaction** whenever an order's balance clears.
-  - Covers all three confirmation paths equally: QPay, Khan `7435` SMS, and COD cash collections recorded via `/courier`.
+  - Covers all three confirmation paths equally: QPay, Khan `7435` SMS, and payments recorded by hand.
   - Verified in Scenario `01`.
 
 ## Scar 12 — Postgres refused connections (`53300`)

@@ -19,8 +19,19 @@ import {
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
-const { brands, customers, legacyOrderLines, orderEvents, orderLines, orders, payments, products } =
-  schema;
+import { unansweredByTu } from "./orders";
+
+const {
+  brands,
+  customers,
+  deliveryDispatches,
+  legacyOrderLines,
+  orderEvents,
+  orderLines,
+  orders,
+  payments,
+  products,
+} = schema;
 
 const summary = {
   id: orders.id,
@@ -156,7 +167,7 @@ export const listOrders = Effect.fn("listOrders")(function* listOrders(input: Li
 export const getOrder = Effect.fn("getOrder")(function* getOrder(orderId: OrderId) {
   const db = yield* Database;
 
-  const [[found], lines, unlinked, paid, events] = yield* Effect.all([
+  const [[found], lines, unlinked, paid, events, unanswered] = yield* Effect.all([
     db
       .select({
         ...summary,
@@ -192,6 +203,10 @@ export const getOrder = Effect.fn("getOrder")(function* getOrder(orderId: OrderI
       .from(orderEvents)
       .where(eq(orderEvents.orderId, orderId))
       .orderBy(asc(orderEvents.createdAt)),
+    db
+      .select({ id: deliveryDispatches.id })
+      .from(deliveryDispatches)
+      .where(yield* unansweredByTu(orderId)),
   ]).pipe(dieOnDatabaseError);
 
   const order = yield* Effect.fromNullishOr(found).pipe(
@@ -212,6 +227,7 @@ export const getOrder = Effect.fn("getOrder")(function* getOrder(orderId: OrderI
     lines: lines.get(orderId) ?? [],
     unlinkedLines: unlinked.get(orderId) ?? [],
     payments: paid,
+    tuUnanswered: unanswered.length > 0,
     customerOrders: history?.orders ?? 0,
 
     events,
@@ -252,7 +268,11 @@ export const home = Effect.fn("home")(function* home() {
       .from(orders)
       .leftJoin(payments, eq(payments.orderId, orders.id))
       .where(
-        and(eq(orders.terms, "cod"), inArray(orders.status, ["new", "ready_to_pack", "shipped"])),
+        and(
+          eq(orders.terms, "cod"),
+          inArray(orders.status, ["shipped", "delivered"]),
+          isNull(orders.legacyId),
+        ),
       )
       .groupBy(orders.id),
     db

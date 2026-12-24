@@ -74,10 +74,8 @@ export const failureOf = (error: KnownError): Failure =>
     InvalidCourierCashAmount: () => say("Мөнгөн дүн буруу байна. Дүнгээ шалгана уу."),
     OrderUnpaidForTu: ({ orderNumber, owed }) =>
       say(`#${orderNumber}: ${money(owed)} төлөгдөөгүй байна. Эхлээд төлбөрөө бүртгэнэ үү.`),
-    CodOrderNotAllowedForTu: ({ orderNumber }) =>
-      say(`#${orderNumber}: бэлнээр төлөх захиалгыг TU-ээр явуулахгүй. Курьерт өгнө үү.`),
     TuDeliveryUnavailable: () =>
-      say("TU хүргэлт хариу өгсөнгүй. Түр хүлээгээд дахин оролдоно уу.", "retry"),
+      say("TU хариу өгсөнгүй. Захиалгыг нээгээд TU-д орсон эсэхийг сонгоно уу."),
     TuZoneNotConfigured: () => say("TU хүргэлтийн бүсийн дугаар тохируулаагүй байна."),
   });
 

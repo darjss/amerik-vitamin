@@ -17,7 +17,7 @@ import {
   setPackingTick,
   flagPackingShortage,
 } from "../domain/packing";
-import { dispatchTuBatch } from "../providers/tu-delivery";
+import { dispatchTuBatch, releaseTuDispatch } from "../providers/tu-delivery";
 import { listUnmatchedKhanCredits, assignKhanCredit } from "../providers/khan-sms";
 import { createPaymentLink, resolveOrderTracking, resolvePaymentLink } from "./payment-links";
 import { loadStoreConfig, subscribeRestockWaitlist } from "../domain/store";
@@ -128,6 +128,7 @@ export const domainServices = (secret: Redacted.Redacted<string>) =>
                 provide,
                 Effect.provideService(TuDeliveryPort, tu),
               ),
+            releaseTuDispatch: (input) => releaseTuDispatch(input.orderId).pipe(provide),
             handoffToCourier: (input, actor) =>
               handoffToCourier(input.orderIds, actor).pipe(provide),
             collectCourierCash: (input, actor) => collectCourierCash(input, actor).pipe(provide),
@@ -273,6 +274,8 @@ export const ApiHandlers = Api.toLayer({
     withActor((actor) => PaymentService.use((service) => service.createPaymentLink(input, actor))),
   dispatchTuBatch: (input) =>
     withActor((actor) => DeliveryService.use((service) => service.dispatchTuBatch(input, actor))),
+  releaseTuDispatch: (input) =>
+    withActor((actor) => DeliveryService.use((service) => service.releaseTuDispatch(input, actor))),
   handoffToCourier: (input) =>
     withActor((actor) => DeliveryService.use((service) => service.handoffToCourier(input, actor))),
   collectCourierCash: (input) =>

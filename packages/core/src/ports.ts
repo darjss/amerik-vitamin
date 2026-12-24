@@ -206,7 +206,7 @@ export type SupplyServicePort = DomainMethods<
 >;
 
 export type DeliveryServicePort = DomainMethods<
-  "dispatchTuBatch" | "handoffToCourier" | "collectCourierCash"
+  "dispatchTuBatch" | "releaseTuDispatch" | "handoffToCourier" | "collectCourierCash"
 >;
 
 export interface QPayPortApi {

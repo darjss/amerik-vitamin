@@ -14,11 +14,11 @@ import {
   Show,
   useContext,
 } from "solid-js";
-import BanknoteIcon from "~icons/ph/money-bold";
 import CheckIcon from "~icons/ph/check-bold";
 import CheckCircleIcon from "~icons/ph/check-circle-fill";
 import CopyIcon from "~icons/ph/copy-bold";
 import LinkIcon from "~icons/ph/link-bold";
+import WalkIcon from "~icons/ph/person-simple-walk-bold";
 import PhoneIcon from "~icons/ph/phone-fill";
 import WarningIcon from "~icons/ph/warning-circle-fill";
 
@@ -64,7 +64,7 @@ export default function OrderPage() {
   const reads = useContext(Reads);
   const order = reads.order.createRead(() => [params.id]);
   const now = createMemo(() => runEffect(DateTime.nowAsDate));
-  const { failure } = useContext(HeldSteps);
+  const { failure, forgetFailure } = useContext(HeldSteps);
   const [sheet, setSheet] = createSignal<SheetKind>();
   const [payLink, setPayLink] = createSignal<string>();
   const { write, busy, failed, setFailed } = createWrite({ source: order });
@@ -113,17 +113,6 @@ export default function OrderPage() {
     );
   };
 
-  const collectCash = () => {
-    const current = order();
-
-    void write(
-      ApiClient.use((api) =>
-        api.collectCourierCash({ orderId: current.id, amount: current.balance }),
-      ),
-      () => undefined,
-    );
-  };
-
   return (
     <div class="lg:max-w-[760px]">
       <Errored fallback={(error) => <Problem error={error()} />}>
@@ -154,6 +143,26 @@ export default function OrderPage() {
                 </div>
               </Show>
 
+              <Show when={order().tuUnanswered}>
+                <TuUnanswered
+                  number={order().number}
+                  busy={locked()}
+                  failed={failed()}
+                  onArrived={() =>
+                    void write(
+                      ApiClient.use((api) => api.markShipped({ orderId: orderId() })),
+                      () => forgetFailure(orderId()),
+                    )
+                  }
+                  onMissing={() =>
+                    void write(
+                      ApiClient.use((api) => api.releaseTuDispatch({ orderId: orderId() })),
+                      () => forgetFailure(orderId()),
+                    )
+                  }
+                />
+              </Show>
+
               <Customer order={order()} onEdit={() => open("edit")} />
               <Lines order={order()} />
               <Payment
@@ -164,13 +173,17 @@ export default function OrderPage() {
                 payLink={payLink()}
                 linkCopied={linkCopied()}
                 onPay={() => open("pay")}
-                onCollectCash={collectCash}
                 onCreateLink={makePaymentLink}
                 onCopyLink={(url) => void copyLink(url)}
               />
             </div>
 
-            <Show when={nextStep(order()) !== undefined || failure(order().id) !== undefined}>
+            <Show
+              when={
+                !order().tuUnanswered &&
+                (nextStep(order()) !== undefined || failure(order().id) !== undefined)
+              }
+            >
               <Dock>
                 <Failed failure={failure(order().id)} />
                 <StepButton order={order()} locked={locked()} reload={reload} wide />
@@ -187,6 +200,23 @@ export default function OrderPage() {
                 >
                   Хаяг, тэмдэглэл засах
                 </button>
+                <Show when={nextStep(order())?.step === "send_tu" && !order().tuUnanswered}>
+                  <button
+                    type="button"
+                    disabled={locked()}
+                    onClick={() =>
+                      void write(
+                        ApiClient.use((api) => api.handoffToCourier({ orderIds: [orderId()] })),
+                        close,
+                      )
+                    }
+                    class={button({ wide: true })}
+                  >
+                    <WalkIcon class="size-4" />
+                    Өөрсдөө аваачиж өгөх
+                  </button>
+                </Show>
+                <Failed failure={failed()} />
                 <Show when={isOwner() && editable(order())}>
                   <button
                     type="button"
@@ -238,6 +268,42 @@ export default function OrderPage() {
         </Loading>
       </Errored>
     </div>
+  );
+}
+
+function TuUnanswered(props: {
+  number: number;
+  busy: boolean;
+  failed: Failure | undefined;
+  onArrived: () => void;
+  onMissing: () => void;
+}) {
+  return (
+    <section class="card pad" aria-label="TU хариу өгөөгүй">
+      <h2 class="h-sec">TU хариу өгөөгүй</h2>
+      <p class="mt-1 text-[14px] text-ink-2">
+        TU-ийн системээс <b class="num">AU-{props.number}</b> захиалгыг хайна уу. Орсон уу?
+      </p>
+      <div class="mt-3 grid grid-cols-2 gap-2.5">
+        <button
+          type="button"
+          disabled={props.busy}
+          onClick={() => props.onArrived()}
+          class={button({ tone: "primary", wide: true })}
+        >
+          Орсон
+        </button>
+        <button
+          type="button"
+          disabled={props.busy}
+          onClick={() => props.onMissing()}
+          class={button({ wide: true })}
+        >
+          Ороогүй
+        </button>
+      </div>
+      <Failed failure={props.failed} />
+    </section>
   );
 }
 
@@ -382,7 +448,6 @@ function Payment(props: {
   payLink: string | undefined;
   linkCopied: "copied" | "failed" | undefined;
   onPay: () => void;
-  onCollectCash: () => void;
   onCreateLink: () => void;
   onCopyLink: (url: string) => void;
 }) {
@@ -408,7 +473,7 @@ function Payment(props: {
           <Show when={owing(props.order)}>
             <div class="flex items-center gap-3 px-4 py-3 font-semibold text-bad">
               <span class="flex-1">
-                {props.order.terms === "cod" ? "Хүргэлтээр авах" : "Төлбөр хүлээж"}
+                {props.order.terms === "cod" ? "Дараа төлнө" : "Төлбөр хүлээж"}
               </span>
               <b class="num font-bold">{money(props.order.balance)}</b>
             </div>
@@ -419,17 +484,6 @@ function Payment(props: {
           <div class="mt-2.5 space-y-2">
             <Failed failure={props.failed} />
             <div class="flex flex-wrap gap-2">
-              <Show when={props.order.terms === "cod"}>
-                <button
-                  type="button"
-                  disabled={props.busy}
-                  onClick={() => props.onCollectCash()}
-                  class={cx(button({ tone: "ok" }), "flex-1")}
-                >
-                  <BanknoteIcon class="size-4" />
-                  Бэлэн мөнгө авсан
-                </button>
-              </Show>
               <button
                 type="button"
                 disabled={props.busy}

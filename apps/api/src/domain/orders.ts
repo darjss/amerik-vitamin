@@ -15,7 +15,6 @@ import type {
   EditOrder,
   OrderEventData,
   OrderEventType,
-  OrderNumber,
   OrderSource,
   OrderStatus,
   PlaceOrder,
@@ -31,7 +30,7 @@ import {
   transaction,
   withdrawUnsent,
 } from "@amerik/db";
-import { and, eq, inArray, isNotNull, isNull, like, sum } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, like, lt, ne, or, sum } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
@@ -121,6 +120,21 @@ export const lockOrder = Effect.fn("lockOrder")(function* lockOrder(orderId: Ord
 });
 
 type LockedOrder = typeof orders.$inferSelect;
+
+const LONGEST_TU_BATCH = { minutes: 10 };
+
+export const unansweredByTu = Effect.fn("orders.unansweredByTu")(function* unansweredByTu(
+  orderId: OrderId,
+) {
+  const batchIsOver = DateTime.toDateUtc(DateTime.subtract(yield* DateTime.now, LONGEST_TU_BATCH));
+
+  return and(
+    eq(deliveryDispatches.orderId, orderId),
+    eq(deliveryDispatches.provider, "tu_delivery"),
+    eq(deliveryDispatches.status, "pending"),
+    or(isNotNull(deliveryDispatches.dispatchedAt), lt(deliveryDispatches.createdAt, batchIsOver)),
+  );
+});
 
 export const ensureMutable = Effect.fn("orders.ensureMutable")(function* ensureMutable(
   order: LockedOrder,
@@ -560,15 +574,17 @@ export const recordPayment = Effect.fn("recordPayment")(function* recordPayment(
   return { paymentId, status };
 }, transaction);
 
-export const dispatchedText = (orderNumber: OrderNumber) =>
-  `Amerik Vitamin: Zahialga #${orderNumber} hurgeltend garlaa.`;
-
 export const markShipped = Effect.fn("markShipped")(function* markShipped(
   orderId: OrderId,
   actor: string,
 ) {
   const db = yield* Database;
   const order = yield* lockOrder(orderId);
+
+  yield* db
+    .update(deliveryDispatches)
+    .set({ status: "dispatched", dispatchedAt: yield* now })
+    .where(and(eq(deliveryDispatches.orderId, orderId), eq(deliveryDispatches.status, "pending")));
   yield* ensureMutable(order);
   yield* Effect.fail(new WrongOrderStatus({ orderId, status: order.status })).pipe(
     Effect.when(Effect.succeed(order.status === "new" && order.terms !== "cod")),
@@ -576,37 +592,25 @@ export const markShipped = Effect.fn("markShipped")(function* markShipped(
   yield* requirePackingLines(orderId);
   yield* deductOrderStockOnce(order, actor);
   yield* setStatus(orderId, "shipped", actor);
-
-  const [customer] =
-    order.customerId === null
-      ? []
-      : yield* db
-          .select({ phone: customers.phone })
-          .from(customers)
-          .where(eq(customers.id, order.customerId))
-          .limit(1);
-
-  yield* notify("order_dispatched", dispatchedText(order.number), {
-    idempotencyKey: `order_dispatched:${orderId}`,
-    payload: {
-      orderId,
-      orderNumber: order.number,
-      phone: customer?.phone ?? null,
-      provider: "manual",
-    },
-  });
 }, transaction);
 
 export const markDelivered = Effect.fn("markDelivered")(function* markDelivered(
   orderId: OrderId,
   actor: string,
 ) {
+  const db = yield* Database;
   yield* lockOrder(orderId).pipe(
     Effect.filterOrFail(
       (order) => order.status === "shipped",
       (order) => new WrongOrderStatus({ orderId, status: order.status }),
     ),
   );
+  yield* db
+    .update(deliveryDispatches)
+    .set({ status: "delivered", deliveredAt: yield* now })
+    .where(
+      and(eq(deliveryDispatches.orderId, orderId), ne(deliveryDispatches.status, "cancelled")),
+    );
   yield* setStatus(orderId, "delivered", actor);
 }, transaction);
 

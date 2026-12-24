@@ -160,7 +160,7 @@ export default function Home() {
                       {money(home().codToCollect)}
                     </div>
                     <div class="num mt-0.5 text-[13px] text-ink-2">
-                      {home().codOrders} COD илгээмжээс авах
+                      {home().codOrders} илгээсэн захиалга төлөөгүй
                     </div>
                   </div>
                   <div class="border-l border-line pl-4">

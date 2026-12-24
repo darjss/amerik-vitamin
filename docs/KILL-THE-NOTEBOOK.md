@@ -30,7 +30,7 @@ The biggest win is no input at all.
 - Bot orders from Messenger land in the DB on their own.
 - Web and brand-site orders land on their own.
 - QPay and Khan `7435` SMS credits (`POST /khan-sms`, `sha256` dedupe) mark themselves paid.
-- The TU Delivery v3.2 webhook marks Website prepay parcels delivered (`getMoney: 0`); local `/courier` handles Messenger COD cash collections (`Бэлэн мөнгө авсан`).
+- The TU Delivery v3.2 webhook marks parcels from every channel delivered (`getMoney: 0`). Unpaid Messenger orders keep their balance until the customer's transfer arrives.
 - Stock moves when an order enters `Савлах` (`ready_to_pack`) — for both prepay and COD — and on every `/arrivals` receipt.
 
 Once the bot is live, the share of orders she writes by hand drops from 100% toward zero. **Track that number.** It's the real progress bar for this project.

@@ -59,9 +59,9 @@ _Estimate: ~0.5 agent-day_
 _Estimate: ~2 agent-days_
 
 - **PR-05:** Replace `4145` poller with `POST /khan-sms` for account `7435` (SQL `sha256` dedupe, strict 1-order auto-match, 2h forwarding-iPhone heartbeat 09:00–22:00 UB). Store signed `/pay/:order` links in Postgres. Write `capi.purchase` and WeSend SMS rows into `shop.outbox` in the same transaction.
-- **PR-06:** TU Delivery v3.2 integration (`getMoney: 0` permanently, strip `AU-` prefix, Dalai v3.2 HMAC within 5 min, GREEN/YELLOW/RED zones + aimag cargo, unique `(order_id, fingerprint)` dispatch key) + separate local `/courier` handoff for Messenger COD orders.
+- **PR-06:** TU Delivery v3.2 integration (`getMoney: 0` permanently, strip `AU-` prefix, Dalai v3.2 HMAC within 5 min, GREEN/YELLOW/RED zones + aimag cargo, unique `(order_id, fingerprint)` dispatch key) for every channel, plus a handoff for nearby orders the admin walks over.
 - **PR-07:** Temporary 2-minute mirror copying live Messenger and site orders from `public.ecom_vit_order` to `shop.orders` so Mom packs in `/pack` before either sales channel moves.
-- **PR-08:** Ship mobile-first **Admin v5** on Solid 2 + `@ui-sdk/solid` + Tailwind v4 (deleting `@pandacss/*`), defaulting to `Нарлаг цөцгий` with 5 switchable schemes. 3-step packing (`1 · Авах` → `2 · Уутлах` → `3 · Илгээх`), 13:00 UB countdown, `2/4` shortage display, 2-tap `Тавиур дээр алга` alert, Postgres-persisted packing ticks.
+- **PR-08:** Ship mobile-first **Admin v5** on Solid 2 + `@ui-sdk/solid` + Tailwind v4 (deleting `@pandacss/*`), defaulting to `Нарлаг цөцгий` with 5 switchable schemes. 3-step packing (`1 · Авах` → `2 · Уутлах` → `3 · Илгээх`), 11:00 UB countdown, `2/4` shortage display, 2-tap `Тавиур дээр алга` alert, Postgres-persisted packing ticks.
 
 > **Exit Gate 1:** A ₮1 test via the iPhone Shortcut returns `200 OK`. Live matched transfers reach `to_ship`. Scenarios 01 and 04 pass. Mom packs for **two full days** without a single paper notebook entry.
 
@@ -114,7 +114,7 @@ Every decision below is **owner-locked**. Downstream PRs and parallel agents tre
 
 | #   | Area                              | Locked Rule                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | --- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 01  | **COD stock deduction timing**    | Deduct when order enters `Савлах` (`ready_to_pack`), **NOT** on `shipped`. Prevents two buyers claiming the last bottle before the 13:00 dispatch cutoff.                                                                                                                                                                                                                                                                      |
+| 01  | **COD stock deduction timing**    | Deduct when order enters `Савлах` (`ready_to_pack`), **NOT** on `shipped`. Prevents two buyers claiming the last bottle before the 11:00 dispatch cutoff.                                                                                                                                                                                                                                                                      |
 | 02  | **Delivery fee (UB & aimag)**     | **Flat `7,000₮` on ALL deliveries** — both Ulaanbaatar and aimag (aimag parcels go to _замын унаа_). **No free delivery** threshold.                                                                                                                                                                                                                                                                                           |
 | 03  | **Telegram order notifications**  | **ON** via `shop.outbox` for: Website paid orders, Messenger order creation (once items + address + phone captured), payment confirmations, unmatched Khan `7435` SMS, oversold stock (`stock < 0` crossing once), bot handoff/cancel/refund, forwarding iPhone silent `>2h` (09:00–22:00 UB), Mom packing shortage (`Тавиур дээр алга`), and 08:00 UB daily digest. **Silenced ONLY** for unpaid website abandoned checkouts. |
 | 04  | **Restock waitlist**              | Auto-send via transactional `shop.outbox` when `/arrivals` moves a watched SKU `0 → >0` (idempotent per restock event).                                                                                                                                                                                                                                                                                                        |
@@ -122,10 +122,10 @@ Every decision below is **owner-locked**. Downstream PRs and parallel agents tre
 | 06  | **Storefront checkout**           | **100% guest checkout** + signed `/pay/:order` and `/order/:token` links. No buyer accounts, no OTP SMS cost.                                                                                                                                                                                                                                                                                                                  |
 | 07  | **Formal verification in CI**     | **Drop `@informalsystems/quint`.** Verify state invariants with 1,000 `fast-check` command sequences on real Postgres 17 + `bombadil` + Playwright.                                                                                                                                                                                                                                                                            |
 | 08  | **Product search**                | Postgres `pg_trgm` + `tsvector` + ported Mongolian↔English `searchSpellings` map (`магни`↔`magnesium`, `д3`↔`d3`, `омега`↔`omega`, `б12`↔`b12`) boosted by 30d sales/clicks. Deletes Upstash Redis Search completely.                                                                                                                                                                                                          |
-| 09  | **Channel & COD split**           | **Website (`Сайт`)** = 100% prepay (QPay + Khan `7435` SMS) → **TU Delivery (`getMoney: 0`)**. **Messenger** = COD default (`Бэлнээр · Курьер`, optional Khan transfer) → local `/courier`, **NEVER TU**. Cash reconciliation via `Бэлэн мөнгө авсан`.                                                                                                                                                                         |
+| 09  | **Channel & COD split**           | **Website (`Сайт`)** = 100% prepay (QPay + Khan `7435` SMS) → **TU Delivery (`getMoney: 0`)**. **Messenger** = pay later by bank transfer (`terms: cod`) → **TU Delivery (`getMoney: 0`)** even while unpaid. The admin may walk nearby orders over instead.                                                                                                                                                                   |
 | 10  | **Khan `7435` SMS matching**      | Delete `4145` poller (`khaan-client`). iPhone Shortcut → `POST /khan-sms`, SQL `sha256` dedupe, strict unambiguous 1-order auto-match (exact balance + standalone order `#` or 8-digit phone, 14d before / 10m after), else `Холбогдоогүй` + Telegram alert. Late SMS attaches to Mom's manual payment without double-counting.                                                                                                |
 | 11  | **Auto-cancel & refunds**         | Unpaid prepay `new` auto-cancels at **72h** (stock untouched). COD never auto-cancels. Late payment after cancel records money + manual refund owed. Editable until `shipped`; cancelling `paid` returns stock + manual refund (`Буцаасан`).                                                                                                                                                                                   |
-| 12  | **Packing & TU batch**            | 3-step mobile-first flow (`1 · Авах` → `2 · Уутлах` → `3 · Илгээх` 1-tap TU batch + separate COD courier handoff). **Postgres-persisted packing ticks** (`no-localstorage-ops-state` lint rule).                                                                                                                                                                                                                               |
+| 12  | **Packing & TU batch**            | 3-step mobile-first flow (`1 · Авах` → `2 · Уутлах` → `3 · Илгээх` 1-tap TU batch + orders the admin walks over). **Postgres-persisted packing ticks** (`no-localstorage-ops-state` lint rule).                                                                                                                                                                                                                                |
 | 13  | **Direct-from-card products**     | All 328 SKUs with smart views (`Анхаарах`, `Их зарагддаг`, `Бүгд 328`), inline `- / N / +` stock stepper, inline `±5,000₮` price + live margin `%`, 1-tap active toggle. Saving product **never** overwrites stock.                                                                                                                                                                                                            |
 | 14  | **Admin roles & auth**            | Better Auth Google OAuth allowlist (`apps/api/src/auth.ts`), unified 5-tab mobile-first Admin v5 for both `owner` and `packer` (Mom); destructive/config actions gated to `owner`. Vite dev-only session cookie locally (never a Worker login bypass).                                                                                                                                                                         |
 | 15  | **Pricing, cost & bundles**       | Integer `₮`, landed cost frozen at receipt `(USD + weight-shared shipping) × FX`, unknown legacy cost = `null` (never `0`), `priceFromAmazon` rounded to `5,000₮` steps. Storefront bundles: 2-bottle `8% off`, 3-month `12% off`.                                                                                                                                                                                             |
@@ -151,23 +151,23 @@ Every decision below is **owner-locked**. Downstream PRs and parallel agents tre
 
 - _Fallback:_ Bank deep link fails in FB WebView → Copy `7435` right below. Unpaid at 30 min → 1 WeSend nudge (09:00–21:30 UB). Unpaid at 72h → auto-cancel (stock untouched). Late transfer records refund owed.
 
-### 2. Messenger COD Buyer (`Messenger` · COD default · `/courier`)
+### 2. Messenger COD Buyer (`Messenger` · pays by transfer · TU)
 
 1. **Ask (DM):** Customer sends text or bottle screenshot on Facebook Messenger (`vit-store-messenger` DO thread).
 2. **Quote (Bot):** Reads live stock & price over Service Binding, quotes bottle total + flat `7,000₮` delivery.
 3. **Book (COD):** Once items + address + phone agree, bot creates `new` COD order (or optional Khan transfer) with `source: messenger_bot`.
-4. **Hand off (Courier):** Appears in Mom's `Савлах` tagged `Курьер · бэлнээр` — strictly separated from TU batch.
-5. **Settle (Cash):** Driver collects cash and returns it → Mom/Owner taps `Бэлэн мөнгө авсан` (`payment: cash`, balance `0₮`).
+4. **Hand off (TU):** Appears in Mom's `Савлах` with the amount still owed and goes out in the same TU batch (`getMoney: 0`), unless she chooses to walk it over.
+5. **Settle (transfer):** The customer transfers to the shop's Khan account → matched from the bank SMS, or recorded with `Мөнгө бүртгэх` (balance `0₮`).
 
 - _Fallback:_ Ambiguous bottle photo, cancel request, or angry customer → bot pauses immediately and pings Telegram. `BACKEND_MODE=legacy` rolls back in 5 seconds without losing DO state.
 
 ### 3. Mom on iPhone (Admin v5 · 390 px · Postgres ticks)
 
-1. **Open (10:00):** Checks Home & `Савлах`, 13:00 UB TU countdown, outstanding bags, and any unmatched Khan SMS.
+1. **Open (09:00):** Checks Home & `Савлах`, 11:00 UB TU countdown, outstanding bags, and any unmatched Khan SMS.
 2. **Pick (`1 · Авах`):** Walks shelves once with aggregated SKU totals, large `#FFFFFF` bottle photos, and order codes. Ticks saved in Postgres.
 3. **Bag (`2 · Уутлах`):** Taps each bottle photo into the bag, checks highlighted delivery note, hits `Уут бэлэн` (undoable, synced with iPad).
 4. **TU (`3 · Илгээх`):** Reviews district summary, unticks holdbacks, taps `TU руу N илгээх` (TU v3.2, `getMoney: 0`).
-5. **COD (Courier):** Sees total cash to collect, taps `Курьерт өгсөн` → buyer gets dispatch ping.
+5. **Nearby:** Marks the bags she will walk over with `Өөрсдөө` and hands them over herself.
 
 - _Fallback:_ Only 2 bottles for 4 orders → Mom taps `Тавиур дээр алга` → Telegram alerts Owner; remaining 2 bags pause cleanly until `/arrivals` restocks them.
 
@@ -199,7 +199,7 @@ Every outbound message is written to `shop.outbox` inside the same Postgres tran
 | Messenger order created           | Telegram · Admin    | **Always fires** once Messenger captures items + address + phone and books the order (COD or transfer).                      |
 | Unpaid website abandoned checkout | Telegram · Admin    | **Silenced** — never spams Telegram for unpaid website starts.                                                               |
 | Payment confirmed                 | Buyer's own channel | 1 confirmation (WeSend SMS for Website, Messenger reply for Messenger) with order `#` and delivery window.                   |
-| Dispatched to TU / Courier        | Buyer's own channel | 1 dispatch notice when Mom taps `TU руу илгээх` or `Курьерт өгсөн`.                                                          |
+| Dispatched to TU                  | None from us        | TU tells the customer itself.                                                                                                |
 | Abandoned `/pay/:order`           | WeSend SMS          | 1 reminder at **30 min** if still unpaid; guarded by **09:00–21:30 UB quiet hours**.                                         |
 | Restock waitlist                  | WeSend / Messenger  | **Auto-fires** when watched SKU crosses `0 → >0` in `/arrivals` (idempotent per restock).                                    |
 
@@ -211,10 +211,10 @@ Every outbound message is written to `shop.outbox` inside the same Postgres tran
 | ------------ | ---------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | 08:00        | Owner · Telegram | Reads 1 morning digest (revenue, margin, carry-over parcels, low-stock fast movers, Meta spend).                                 |
 | All day      | Website buyer    | 1-screen guest prepay checkout → `/pay/:order` (QPay or Khan `7435`) → auto-confirms into Mom's `Савлах`.                        |
-| All day      | Messenger buyer  | Bot quotes & creates `new` order via `@amerik/core` (COD default · `/courier`, optional Khan transfer) → enters Mom's `Савлах`.  |
-| 10:00–12:50  | Mom · iPhone     | Admin v5 `Савлах`: `1 · Авах` (SKU shelf totals) → `2 · Уутлах` (bagging ticks synced in Postgres).                              |
-| 13:00 cutoff | Mom · iPhone     | `3 · Илгээх`: 1-tap `TU руу N захиалга илгээх` (prepay Website, `getMoney: 0`) + separate `Курьерт өгсөн` (Messenger COD).       |
-| Evening      | TU & Courier     | TU webhook marks `delivered`. Local courier returns COD cash → Mom/Owner taps `Бэлэн мөнгө авсан`.                               |
+| All day      | Messenger buyer  | Bot quotes & creates `new` order via `@amerik/core` (pays later by transfer) → enters Mom's `Савлах`.                            |
+| 09:00–10:50  | Mom · iPhone     | Admin v5 `Савлах`: `1 · Авах` (SKU shelf totals) → `2 · Уутлах` (bagging ticks synced in Postgres).                              |
+| 11:00 cutoff | Mom · iPhone     | `3 · Илгээх`: 1-tap `TU руу N захиалга илгээх` (every channel, `getMoney: 0`), minus the bags she walks over.                    |
+| Evening      | TU               | TU webhook marks `delivered`. Unpaid orders wait for the customer's transfer.                                                    |
 | Arrival day  | Mom & Owner      | `/arrivals` batch count → adjust `5,000₮`-step prices → `Нөөцөд нэмэх` updates stock, freezes landed cost, fires waitlist pings. |
 
 ---
@@ -225,7 +225,7 @@ All 5 scenarios run in CI without sleeps or wall-clock time (`TestClock` + `Defe
 
 | #      | Scenario             | What Must Pass                                                                                                                                                                                                   |
 | ------ | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **01** | API on Postgres 17   | Replay Khan `7435` credits, QPay callbacks, and TU retries. Verify balance, stock log, courier charge (`getMoney: 0`), COD collection via `/courier`, and `capi.purchase` in `shop.outbox`.                      |
+| **01** | API on Postgres 17   | Replay Khan `7435` credits, QPay callbacks, and TU retries. Verify balance, stock log, courier charge (`getMoney: 0`), payment after delivery, and `capi.purchase` in `shop.outbox`.                             |
 | **02** | Legacy SQL import    | Compare counts and totals in `₮` separately for `orders` and `payments`. Import twice and confirm zero drift.                                                                                                    |
 | **03** | Messenger simulation | Replay 145 eval cases with recorded model/HTTP responses, controlled clock, zero live network. Verify pauses, private notes, stale taps, prices, and duplicate orders.                                           |
 | **04** | Mom's PWA at 390 px  | Carry a paid order across midnight, reload after picking, flag a shortage (`Тавиур дээр алга`), and dispatch a TU batch once. Assert zero horizontal overflow.                                                   |

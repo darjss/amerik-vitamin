@@ -18,14 +18,16 @@ import CheckIcon from "~icons/ph/check-bold";
 import ShoppingBagIcon from "~icons/ph/shopping-bag-open-bold";
 import WarningIcon from "~icons/ph/warning-circle-fill";
 
-import { ApiClient, createWrite, money, phone, runEffect } from "@amerik/sdk";
+import { TuDeliveryUnavailable } from "@amerik/contracts";
+import { ApiClient, createWrite, failureOf, money, phone, runEffect } from "@amerik/sdk";
 import { ProgressBar, Tab, TabList, Tabs } from "@amerik/ui";
 
 import { Tile } from "../components/Photos";
 import { PageHead } from "../components/Shell";
 import { ListSkeleton } from "../components/Skeletons";
 import { EmptyState, Failed, Pill, Problem } from "../components/Ui";
-import { DispatchStep, isTuEligible } from "../features/pack/PackDispatch";
+import { reachedTu } from "../features/orders/OrdersView";
+import { DispatchStep } from "../features/pack/PackDispatch";
 import type { QueueOrder } from "../features/pack/PackDispatch";
 import { groupShelf, PackTicks, shelfProgress } from "../features/pack/ticks";
 import type { QueueLine, ShelfEntry } from "../features/pack/ticks";
@@ -52,6 +54,8 @@ const productImage = (line: QueueLine) => ({
   brand: line.name,
   count: line.count,
 });
+
+const tuDidNotAnswer = failureOf(new TuDeliveryUnavailable());
 
 const cutoffText = (now: Date, hour: number, minute: number) => {
   const parts = DateTime.toParts(DateTime.makeZonedUnsafe(now, { timeZone: UB_ZONE }));
@@ -182,16 +186,18 @@ export default function PackPage() {
                 onDispatchTu={(orderIds) =>
                   void write(
                     ApiClient.use((api) => api.dispatchTuBatch({ orderIds })),
-                    (results) =>
+                    (results) => {
+                      const sent = results.filter(reachedTu);
+
                       move(
                         "shipped",
-                        results.flatMap(({ orderId, status }) =>
-                          status === "pending" || status === "cancelled" ? [] : [orderId],
-                        ),
-                      ),
+                        sent.map(({ orderId }) => orderId),
+                      );
+                      setFailed(sent.length < results.length ? tuDidNotAnswer : undefined);
+                    },
                   )
                 }
-                onHandoffCourier={(orderIds) =>
+                onHandOver={(orderIds) =>
                   void write(
                     ApiClient.use((api) => api.handoffToCourier({ orderIds })),
                     () => move("shipped", orderIds),
@@ -229,7 +235,7 @@ function ShelfStep(props: {
         <div class="card">
           <EmptyState
             title="Савлах бараа алга"
-            note="Төлбөр батлагдсан болон COD захиалга энд автоматаар гарна."
+            note="Төлсөн болон дараа төлөх захиалга энд өөрөө гарна."
           >
             <button type="button" class="btn btn-quiet btn-sm mt-2" onClick={() => props.onNext()}>
               Илгээх рүү
@@ -402,7 +408,7 @@ function BagStep(props: {
       when={props.orders.length > 0}
       fallback={
         <div class="card">
-          <EmptyState title="Бүх захиалга ууталсан" note="TU багц ба курьерийн уутаа илгээнэ үү.">
+          <EmptyState title="Бүх захиалга ууталсан" note="Одоо TU руу илгээнэ үү.">
             <button
               type="button"
               class="btn btn-primary btn-sm mt-2"
@@ -445,11 +451,8 @@ function BagStep(props: {
                       {order().deliveryZone ?? order().aimagName ?? "УБ"}
                     </span>
                     <span class="ml-auto">
-                      <Show
-                        when={isTuEligible(order())}
-                        fallback={<Pill tone="accent">Курьер · бэлнээр</Pill>}
-                      >
-                        <Pill tone="ok">ТУ · төлсөн</Pill>
+                      <Show when={order().balance > 0} fallback={<Pill tone="ok">Төлсөн</Pill>}>
+                        <Pill tone="wait">{money(order().balance)} үлдсэн</Pill>
                       </Show>
                     </span>
                   </div>

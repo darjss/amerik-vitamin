@@ -6,7 +6,7 @@ import {
   type OrderId,
   type CollectCourierCash,
 } from "@amerik/contracts";
-import { Database, notify, schema, transaction } from "@amerik/db";
+import { Database, schema, transaction } from "@amerik/db";
 import { and, eq } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -14,7 +14,6 @@ import * as Option from "effect/Option";
 import { sha256Hex } from "../http/crypto";
 import {
   deductOrderStockOnce,
-  dispatchedText,
   ensureMutable,
   lockOrder,
   owed,
@@ -22,7 +21,6 @@ import {
   requirePackingLines,
   setStatus,
 } from "./orders";
-import { tugrik } from "../providers/outbox";
 
 const { customers, deliveryDispatches, payments } = schema;
 
@@ -94,22 +92,6 @@ export const handoffToCourier = Effect.fn("courier.handoff")(function* handoffTo
               dispatchedAt: now,
             });
             yield* setStatus(orderId, "shipped", actor);
-            yield* notify(
-              "order_dispatched",
-              getMoney > 0
-                ? `${dispatchedText(order.number)} Kuriert tuluh dun: ${tugrik(getMoney)}.`
-                : dispatchedText(order.number),
-              {
-                idempotencyKey: `order_dispatched:${orderId}:${fingerprint}`,
-                payload: {
-                  orderId,
-                  orderNumber: order.number,
-                  phone: phone === "" ? null : phone,
-                  provider: "local_courier",
-                  getMoney,
-                },
-              },
-            );
 
             return { orderId, dispatchId, getMoney, idempotent: false };
           }),

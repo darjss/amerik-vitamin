@@ -1,12 +1,17 @@
+import { TuDeliveryUnavailable } from "@amerik/contracts";
 import type {
+  Fulfillment,
   ManualPayment,
   OrderDetail,
   OrderId,
   OrderStatus,
   OrderSummary,
   PaymentTerms,
+  TuDispatchResult,
 } from "@amerik/contracts";
+import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Match from "effect/Match";
 import {
   action,
   createContext,
@@ -38,20 +43,41 @@ import { button, cx } from "../../lib/styles";
 import { Drawer, Pill, SaveButton, Segmented } from "../../components/Ui";
 import { methodText } from "../../lib/words";
 
-export const nextStep = (order: { status: OrderStatus; terms: PaymentTerms }) =>
+export const nextStep = (order: {
+  status: OrderStatus;
+  terms: PaymentTerms;
+  fulfillment: Fulfillment;
+}) =>
   order.status === "paid" ||
   order.status === "ready_to_pack" ||
   (order.status === "new" && order.terms === "cod")
-    ? { step: "ship" as const, label: order.terms === "cod" ? "Курьерт өгөх" : "TU-д өгөх" }
+    ? order.fulfillment === "courier"
+      ? { step: "send_tu" as const, label: "TU-д өгөх" }
+      : { step: "ship" as const, label: "Өгсөн" }
     : order.status === "shipped"
       ? { step: "deliver" as const, label: "Хүргэгдсэн" }
       : undefined;
 
 export type Step = NonNullable<ReturnType<typeof nextStep>>["step"];
 
-export const advance = (orderId: OrderId, step: Step) =>
-  ApiClient.use((api) =>
-    step === "ship" ? api.markShipped({ orderId }) : api.markDelivered({ orderId }),
+export const reachedTu = (result: TuDispatchResult) =>
+  result.status !== "pending" && result.status !== "cancelled";
+
+const sendToTu = (orderId: OrderId) =>
+  ApiClient.use((api) => api.dispatchTuBatch({ orderIds: [orderId] })).pipe(
+    Effect.filterOrFail(
+      (results) => results.every(reachedTu),
+      () => new TuDeliveryUnavailable(),
+    ),
+    Effect.asVoid,
+  );
+
+const advance = (orderId: OrderId, step: Step) =>
+  Match.value(step).pipe(
+    Match.when("send_tu", () => sendToTu(orderId)),
+    Match.when("ship", () => ApiClient.use((api) => api.markShipped({ orderId }))),
+    Match.when("deliver", () => ApiClient.use((api) => api.markDelivered({ orderId }))),
+    Match.exhaustive,
   );
 
 const HOLD_SECONDS = 5;
@@ -67,6 +93,12 @@ export const createHeldSteps = () => {
     clearInterval(timers.get(orderId));
     timers.delete(orderId);
     setHeld((draft) => {
+      delete draft[orderId];
+    });
+  };
+
+  const forgetFailure = (orderId: OrderId) => {
+    setFailures((draft) => {
       delete draft[orderId];
     });
   };
@@ -94,9 +126,7 @@ export const createHeldSteps = () => {
   });
 
   const hold = (orderId: OrderId, step: Step, reload: () => Promise<void>) => {
-    setFailures((draft) => {
-      delete draft[orderId];
-    });
+    forgetFailure(orderId);
     setHeld((draft) => {
       draft[orderId] = HOLD_SECONDS;
     });
@@ -120,6 +150,7 @@ export const createHeldSteps = () => {
     secondsLeft: (orderId: OrderId) => held[orderId],
     running: (orderId: OrderId) => running[orderId] === true,
     failure: (orderId: OrderId) => failures[orderId],
+    forgetFailure,
     hold,
     release,
   };
@@ -128,7 +159,7 @@ export const createHeldSteps = () => {
 export const HeldSteps = createContext<ReturnType<typeof createHeldSteps>>();
 
 export function StepButton(props: {
-  order: Pick<OrderSummary, "id" | "status" | "terms">;
+  order: Pick<OrderSummary, "id" | "status" | "terms" | "fulfillment">;
   reload: () => Promise<void>;
   locked: boolean;
   size?: "sm";
@@ -151,7 +182,7 @@ export function StepButton(props: {
               )}
               onClick={() => hold(props.order.id, next().step, props.reload)}
             >
-              <Show when={next().step === "ship"} fallback={<CheckIcon class="size-4" />}>
+              <Show when={next().step !== "deliver"} fallback={<CheckIcon class="size-4" />}>
                 <TruckIcon class="size-4" />
               </Show>
               {next().label}
@@ -186,7 +217,7 @@ export const payment = (order: Pick<OrderSummary, "status" | "terms" | "balance"
     : order.balance <= 0
       ? { text: "Төлсөн", tone: "ok" as const }
       : order.terms === "cod"
-        ? { text: "Хүргэлтээр", tone: "wait" as const }
+        ? { text: "Дараа төлнө", tone: "wait" as const }
         : { text: "Төлөөгүй", tone: "owe" as const };
 
 export function Money(props: { order: Pick<OrderSummary, "terms" | "paid" | "balance"> }) {

@@ -13,14 +13,15 @@ cancel:  from new, paid, or ready_to_pack. Never after shipped.
 - **new**: placed. Stock hasn't moved.
 - **paid**: money covers the total (prepay orders). Ready to pack (`Савлах`).
 - **ready_to_pack (`Савлах`)**: queued in Mom's packing flow. Stock has moved for both prepay and COD orders.
-- **shipped**: handed to TU Delivery (`getMoney: 0`, Website prepay only) or local `/courier` (Messenger COD / manual COD), or picked up.
-- **delivered**: the TU Delivery v3.2 webhook (for Website prepay) or courier settlement (for COD) marks it delivered. Pickup and walk-in orders go straight from shipped to delivered.
+- **shipped**: handed to TU Delivery (`getMoney: 0`, every channel, paid or not), walked over by the shop itself (`Өөрсдөө өгөх`), or picked up.
+- **delivered**: the TU Delivery v3.2 webhook marks it delivered, or a person does. An unpaid order can be delivered and still owe money. Pickup and walk-in orders go straight from shipped to delivered.
 - **cancelled**: didn't happen.
 
 **Channel & payment terms split:**
 
 - **Website (`Сайт`)** = **100% prepay only** (QPay + Khan `7435` SMS) → shipped via **TU Delivery (`getMoney: 0`)**. TU drivers never collect cash.
-- **Messenger** = **COD by default** (`Бэлнээр · Курьер`, optional Khan transfer) → shipped via **local `/courier`**, **never TU**. Cash reconciliation is recorded via `Бэлэн мөнгө авсан`.
+- **Messenger** = **pay later by default** (stored as `terms: cod`) → shipped via **TU Delivery (`getMoney: 0`)** even while unpaid. The customer transfers the money to the shop, and the order keeps its balance until the transfer is matched or recorded.
+- **Nearby orders:** there is no separate courier. The admin may choose to walk an order over (`Өөрсдөө өгөх`); it never goes to TU.
 - **Manual / phone / walk-in orders** can be COD or prepay.
 
 **Checkout:** **100% guest checkout** on the storefront with signed `/pay/:order` and `/order/:token` links. No buyer accounts, no OTP login.
@@ -31,7 +32,7 @@ cancel:  from new, paid, or ready_to_pack. Never after shipped.
 
 ## Stock
 
-- **Stock deducts when an order enters `Савлах` (`ready_to_pack`)**, for both prepay (on payment confirmation) and COD (when queued to pack) — **never** delayed until `shipped`. This prevents two buyers from claiming the last bottle before the 13:00 UB dispatch cutoff.
+- **Stock deducts when an order enters `Савлах` (`ready_to_pack`)**, for both prepay (on payment confirmation) and COD (when queued to pack) — **never** delayed until `shipped`. This prevents two buyers from claiming the last bottle before the 11:00 UB dispatch cutoff.
 - **Stock goes back up when a `paid` or `ready_to_pack` order is cancelled** (once stock has moved).
 - **Stock goes up when a shipment is received in `/arrivals`.**
 - **Counts are corrected by hand with a reason.** Opening counts in `/count` are corrections too.
@@ -74,7 +75,7 @@ Every outbound message is written to `shop.outbox` inside the **same Postgres tr
 **Customer (WeSend SMS / Messenger):**
 
 - **Payment confirmed:** 1 message on the buyer's own channel with order `#` and delivery date, sent at once at any hour. The date comes from the payment time and the cutoff, and is left out once it has passed. Website orders get it by SMS with the signed `/order` link.
-- **Dispatched to TU / Courier:** 1 message when Mom taps `TU руу илгээх` or `Курьерт өгсөн`.
+- **Dispatched:** nothing from us. TU tells the customer itself.
 - **Abandoned `/pay/:order`:** 1 WeSend SMS reminder at **30 min** if still unpaid, guarded by **09:00–21:30 UB quiet hours**, with the signed `/pay` link. An unsent reminder is withdrawn when the order is paid or cancelled, and checked again right before sending.
 - **Restock waitlist:** auto-fires when watched SKU crosses `0 → >0` in `/arrivals`, with the product link.
 
@@ -96,7 +97,7 @@ Every outbound message is written to `shop.outbox` inside the **same Postgres tr
 
 - **Prices are whole integers in `₮`.** Supplier prices are integers in USD cents, with the FX rate stored on the supplier order.
 - **Delivery fee:** **flat `7,000₮` on ALL deliveries** — both Ulaanbaatar and aimag (aimag parcels go to _замын унаа_). **No free delivery threshold.** Read from `shop.store_config` (never hardcoded).
-- **Cutoff time:** `13:00` Ulaanbaatar time, read from `shop.store_config`.
+- **Cutoff time:** `11:00` Ulaanbaatar time, read from `shop.store_config`.
 - **Storefront bundles:** 2 bottles **`8% off`**, 3-month supply **`12% off`**.
 - **A line keeps the price it was ordered at.** Changing a product's price later never touches old orders.
 - **Line prices are editable on manual orders.**

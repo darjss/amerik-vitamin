@@ -27,7 +27,6 @@ import {
   TuDispatchResult,
   TuDeliveryUnavailable,
   TuZoneNotConfigured,
-  CodOrderNotAllowedForTu,
   OrderUnpaidForTu,
 } from "./delivery.ts";
 import * as Schema from "effect/Schema";
@@ -163,10 +162,10 @@ const Dashboard = RpcGroup.make(
       TuDeliveryUnavailable,
       TuZoneNotConfigured,
       OrderUnpaidForTu,
-      CodOrderNotAllowedForTu,
       IncompletePackingLines,
     ]),
   }),
+  Rpc.make("releaseTuDispatch", { payload: OrderAction, error: OrderWrite }),
   Rpc.make("handoffToCourier", {
     payload: BatchOrders,
     success: Schema.Array(CourierHandoff),

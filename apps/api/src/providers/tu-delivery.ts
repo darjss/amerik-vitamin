@@ -1,5 +1,4 @@
 import {
-  CodOrderNotAllowedForTu,
   InvalidTuWebhookSignature,
   OrderUnpaidForTu,
   TuWebhookTimestampExpired,
@@ -18,7 +17,7 @@ import {
   type DeliveryZone,
 } from "@amerik/contracts";
 import { TuDeliveryPort } from "@amerik/core";
-import { Database, notify, schema, transaction } from "@amerik/db";
+import { Database, dieOnDatabaseError, schema, transaction } from "@amerik/db";
 import { and, desc, eq } from "drizzle-orm";
 import * as Config from "effect/Config";
 import * as DateTime from "effect/DateTime";
@@ -40,9 +39,9 @@ import {
 import { sha256Hex, verifyHmacSha256 } from "../http/crypto";
 import {
   deductOrderStockOnce,
-  dispatchedText,
   ensureMutable,
   lockOrder,
+  unansweredByTu,
   owed,
   requirePackingLines,
   setStatus,
@@ -308,12 +307,9 @@ const claimBatch = Effect.fn("tu.claimBatch")(function* claimBatch(ids: Readonly
     Effect.gen(function* claim() {
       const order = yield* lockOrder(orderId);
       const orderNumber = order.number;
-      yield* Effect.fail(new CodOrderNotAllowedForTu({ orderId, orderNumber })).pipe(
-        Effect.when(Effect.succeed(order.terms === "cod")),
-      );
       const balance = yield* owed(order);
       yield* Effect.fail(new OrderUnpaidForTu({ orderId, orderNumber, owed: balance })).pipe(
-        Effect.when(Effect.succeed(balance > 0)),
+        Effect.when(Effect.succeed(order.terms === "prepay" && balance > 0)),
       );
 
       const [customer] =
@@ -359,7 +355,11 @@ const claimBatch = Effect.fn("tu.claimBatch")(function* claimBatch(ids: Readonly
             yield* ensureMutable(order);
             yield* Effect.fail(new WrongOrderStatus({ orderId, status: order.status })).pipe(
               Effect.when(
-                Effect.succeed(order.status !== "paid" && order.status !== "ready_to_pack"),
+                Effect.succeed(
+                  order.status !== "paid" &&
+                    order.status !== "ready_to_pack" &&
+                    !(order.status === "new" && order.terms === "cod"),
+                ),
               ),
             );
             yield* requirePackingLines(orderId);
@@ -402,36 +402,10 @@ const claimBatch = Effect.fn("tu.claimBatch")(function* claimBatch(ids: Readonly
 
 const shipDispatch = Effect.fn("tu.shipDispatch")(function* shipDispatch(
   order: typeof orders.$inferSelect,
-  dispatch: typeof deliveryDispatches.$inferSelect,
   actor: string,
 ) {
-  const db = yield* Database;
-  const { id: orderId, number: orderNumber } = order;
-  const { zone, externalId, fingerprint } = dispatch;
-
-  const [customer] =
-    order.customerId === null
-      ? []
-      : yield* db
-          .select({ phone: customers.phone })
-          .from(customers)
-          .where(eq(customers.id, order.customerId))
-          .limit(1);
-
   yield* deductOrderStockOnce(order, actor);
-  yield* setStatus(orderId, "shipped", actor);
-  yield* notify("order_dispatched", dispatchedText(orderNumber), {
-    idempotencyKey: `order_dispatched:${orderId}:${fingerprint}`,
-    payload: {
-      orderId,
-      orderNumber,
-      phone: customer?.phone ?? null,
-      provider: "tu_delivery",
-      zone,
-      externalId,
-      getMoney: 0,
-    },
-  });
+  yield* setStatus(order.id, "shipped", actor);
 });
 
 const confirmDispatch = Effect.fn("tu.confirmDispatch")(function* confirmDispatch(
@@ -460,7 +434,7 @@ const confirmDispatch = Effect.fn("tu.confirmDispatch")(function* confirmDispatc
     .where(eq(deliveryDispatches.id, result.dispatchId))
     .returning();
 
-  yield* shipDispatch(order, updated, actor).pipe(Effect.when(Effect.succeed(pending)));
+  yield* shipDispatch(order, actor).pipe(Effect.when(Effect.succeed(pending)));
 
   return yield* Schema.decodeUnknownEffect(TuDispatchResult)({
     ...result,
@@ -468,6 +442,18 @@ const confirmDispatch = Effect.fn("tu.confirmDispatch")(function* confirmDispatc
     status: updated.status,
   }).pipe(Effect.orDie);
 }, transaction);
+
+const noteNoAnswer = Effect.fn("tu.noteNoAnswer")(function* noteNoAnswer(result: TuDispatchResult) {
+  const db = yield* Database;
+
+  yield* db
+    .update(deliveryDispatches)
+    .set({ dispatchedAt: DateTime.toDateUtc(yield* DateTime.now) })
+    .where(
+      and(eq(deliveryDispatches.id, result.dispatchId), eq(deliveryDispatches.status, "pending")),
+    )
+    .pipe(dieOnDatabaseError);
+});
 
 export const dispatchTuBatch = Effect.fn("tu.dispatchBatch")(function* dispatchTuBatch(
   ids: ReadonlyArray<OrderId>,
@@ -490,7 +476,7 @@ export const dispatchTuBatch = Effect.fn("tu.dispatchBatch")(function* dispatchT
                   Effect.logWarning("TU dispatch pending", {
                     dispatchId: result.dispatchId,
                     error: unavailable._tag,
-                  }).pipe(Effect.as(result)),
+                  }).pipe(Effect.andThen(noteNoAnswer(result)), Effect.as(result)),
                 ),
               ),
             onSuccess: ({ externalId }) => confirmDispatch(result, externalId, actor),
@@ -498,6 +484,28 @@ export const dispatchTuBatch = Effect.fn("tu.dispatchBatch")(function* dispatchT
         }),
   );
 });
+
+export const releaseTuDispatch = Effect.fn("tu.releaseDispatch")(function* releaseTuDispatch(
+  orderId: OrderId,
+) {
+  const db = yield* Database;
+  const order = yield* lockOrder(orderId);
+
+  const [pending] = yield* db
+    .select()
+    .from(deliveryDispatches)
+    .where(yield* unansweredByTu(orderId))
+    .for("update");
+
+  const { id, fingerprint } = yield* Effect.fromNullishOr(pending).pipe(
+    Effect.mapError(() => new WrongOrderStatus({ orderId, status: order.status })),
+  );
+
+  yield* db
+    .update(deliveryDispatches)
+    .set({ status: "cancelled", fingerprint: `${fingerprint}|${id}` })
+    .where(eq(deliveryDispatches.id, id));
+}, transaction);
 
 const progress = [
   "pending",
@@ -549,7 +557,7 @@ export const handleTuWebhook = Effect.fn("tu.handleWebhook")(function* handleTuW
     const now = DateTime.toDateUtc(yield* DateTime.now);
     const ship = dispatch.status === "pending" && payload.status !== "cancelled";
 
-    const [updated] = yield* db
+    yield* db
       .update(deliveryDispatches)
       .set({
         status: payload.status,
@@ -557,12 +565,9 @@ export const handleTuWebhook = Effect.fn("tu.handleWebhook")(function* handleTuW
         dispatchedAt: ship ? now : dispatch.dispatchedAt,
         deliveredAt: delivered ? now : dispatch.deliveredAt,
       })
-      .where(eq(deliveryDispatches.id, dispatch.id))
-      .returning();
+      .where(eq(deliveryDispatches.id, dispatch.id));
 
-    yield* shipDispatch(order, updated, "tu_delivery_webhook").pipe(
-      Effect.when(Effect.succeed(ship)),
-    );
+    yield* shipDispatch(order, "tu_delivery_webhook").pipe(Effect.when(Effect.succeed(ship)));
     yield* setStatus(order.id, "delivered", "tu_delivery_webhook").pipe(
       Effect.when(Effect.succeed(delivered && (ship || order.status === "shipped"))),
     );

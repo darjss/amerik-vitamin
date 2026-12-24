@@ -23,10 +23,12 @@ import * as Scope from "effect/Scope";
 import { TestClock } from "effect/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
+import { markDelivered, markShipped } from "../domain/orders.ts";
 import {
   classifyDeliveryZone,
   dispatchTuBatch,
   handleTuWebhook,
+  releaseTuDispatch,
   stripAuPrefix,
   tuLayer,
   verifyTuWebhookSignature,
@@ -237,19 +239,30 @@ describe("TU Delivery v3.2", () => {
     expect(stripAuPrefix("")).toBeNull();
   });
 
-  it("rejects COD orders from TU Delivery dispatch", async () => {
+  it("sends an unpaid cash-on-delivery order to TU with nothing to collect", async () => {
     const mock = makeMockClient();
     const order = await insertOrder({ terms: "cod", status: "ready_to_pack", paidAmount: 0 });
 
-    const exit = await Effect.runPromiseExit(
+    const results = await Effect.runPromise(
       dispatchTuBatch([order.orderId], "mom").pipe(
         Effect.provide(Layer.mergeAll(dbLayer, mock.layer)),
       ),
     );
 
-    expect(Exit.isFailure(exit)).toBe(true);
-    expect(Exit.isFailure(exit) ? String(exit.cause) : "").toContain("CodOrderNotAllowedForTu");
-    expect(mock.calls).toHaveLength(0);
+    expect(results.map((result) => result.status)).toEqual(["dispatched"]);
+    expect(mock.calls).toHaveLength(1);
+
+    const [dispatch] = await Effect.runPromise(
+      db.select().from(deliveryDispatches).where(eq(deliveryDispatches.orderId, order.orderId)),
+    );
+
+    expect(dispatch?.getMoney).toBe(0);
+
+    const [after] = await Effect.runPromise(
+      db.select().from(orders).where(eq(orders.id, order.orderId)),
+    );
+
+    expect(after?.status).toBe("shipped");
   });
 
   it("rejects unpaid prepay orders from TU Delivery dispatch", async () => {
@@ -322,11 +335,7 @@ describe("TU Delivery v3.2", () => {
       db.select().from(outbox).where(eq(outbox.kind, "order_dispatched")),
     );
 
-    expect(
-      dispatchedOutbox
-        .filter((row) => row.idempotencyKey?.startsWith(`order_dispatched:${order.orderId}:`))
-        .map((row) => row.text),
-    ).toEqual([`Amerik Vitamin: Zahialga #${order.orderNumber} hurgeltend garlaa.`]);
+    expect(dispatchedOutbox).toHaveLength(0);
   });
 
   it("verifies Dalai v3.2 HMAC signatures with TestClock window enforcement", async () => {
@@ -404,6 +413,12 @@ describe("TU Delivery v3.2", () => {
 
           expect(claim.status).toBe("pending");
 
+          const early = yield* Effect.exit(
+            releaseTuDispatch(claim.orderId).pipe(Effect.provideService(Database, db)),
+          );
+
+          expect(Exit.isFailure(early)).toBe(true);
+
           return yield* request.externalOrderNumber === `AU-${first.orderNumber}`
             ? Effect.fail(new TuDeliveryUnavailable())
             : Effect.succeed({ externalId: TuExternalId.make("accepted") });
@@ -422,6 +437,29 @@ describe("TU Delivery v3.2", () => {
     );
 
     expect(order.status).toBe("shipped");
+
+    const unanswered = [first.orderId] as const;
+
+    const statuses = () =>
+      Effect.runPromise(
+        db
+          .select({ status: deliveryDispatches.status })
+          .from(deliveryDispatches)
+          .where(eq(deliveryDispatches.orderId, first.orderId))
+          .orderBy(deliveryDispatches.status),
+      ).then((rows) => rows.map((row) => row.status));
+
+    await Effect.runPromise(releaseTuDispatch(first.orderId).pipe(Effect.provide(dbLayer)));
+    await Effect.runPromise(
+      dispatchTuBatch(unanswered, "mom").pipe(Effect.provide(Layer.merge(dbLayer, client))),
+    );
+    expect(await statuses()).toEqual(["cancelled", "pending"]);
+
+    await Effect.runPromise(markShipped(first.orderId, "mom").pipe(Effect.provide(dbLayer)));
+    expect(await statuses()).toEqual(["cancelled", "dispatched"]);
+
+    await Effect.runPromise(markDelivered(first.orderId, "mom").pipe(Effect.provide(dbLayer)));
+    expect(await statuses()).toEqual(["cancelled", "delivered"]);
   });
 
   it("confirms once when the delivered webhook beats the HTTP response", async () => {
