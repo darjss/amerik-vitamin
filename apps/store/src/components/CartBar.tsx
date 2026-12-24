@@ -1,6 +1,6 @@
 import type { StoreConfigView } from "@amerik/contracts";
 import { money } from "@amerik/sdk/format";
-import { lazy, Loading, Show } from "solid-js";
+import { Errored, lazy, Loading, Show } from "solid-js";
 
 import { useCart } from "../lib/cart";
 import { ButtonLink } from "../ui/Button";
@@ -19,9 +19,11 @@ export function CartBar(props: { config: StoreConfigView }) {
           onClick={() => cart.openCart()}
         >
           <span data-bag="" class="-mt-7 block h-18 w-18">
-            <Loading fallback={null}>
-              <MiniBag items={cart.state.items} />
-            </Loading>
+            <Errored fallback={() => null}>
+              <Loading fallback={null}>
+                <MiniBag items={cart.state.items} />
+              </Loading>
+            </Errored>
           </span>
           <span>
             {cart.count()} ш

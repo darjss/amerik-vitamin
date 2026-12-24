@@ -1,13 +1,12 @@
 import { useLocation } from "@solidjs/router";
-import { createSignal, For, lazy, Loading, onSettled, Show } from "solid-js";
+import { createSignal, For, lazy, onSettled, Show } from "solid-js";
 
 import { useCart } from "../lib/cart";
 import { SHOP_LINKS } from "../lib/navigation";
 import { IconButton } from "../ui/Button";
 import { Art } from "./Art";
+import { LazyPart } from "./Problem";
 import { SearchForm } from "./SearchForm";
-
-const Saved = lazy(() => import("./Saved").then((mod) => ({ default: mod.Saved })));
 
 const Finder = lazy(() => import("./Finder").then((mod) => ({ default: mod.Finder })));
 
@@ -118,14 +117,6 @@ export function Header(props: { bare?: boolean }) {
                 <path d="m15 15 6 6" />
               </svg>
             </IconButton>
-            <IconButton aria-label="Хадгалсан бараа" onClick={() => cart.setListOpen(true)}>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 21C9 18 2 14 2 8a5.2 5.2 0 0 1 10-2 5.2 5.2 0 0 1 10 2c0 6-7 10-10 13Z" />
-              </svg>
-              <Show when={cart.saved().length > 0}>
-                <b class={COUNT}>{cart.saved().length}</b>
-              </Show>
-            </IconButton>
             <IconButton
               data-bag=""
               aria-label={`Сагс, ${cart.count()} ширхэг`}
@@ -143,20 +134,15 @@ export function Header(props: { bare?: boolean }) {
       </header>
       <Show when={menu()}>
         {(mode) => (
-          <Loading fallback={null}>
+          <LazyPart onClose={() => setMenu(undefined)}>
             <Menu search={mode() === "search"} close={() => setMenu(undefined)} />
-          </Loading>
+          </LazyPart>
         )}
       </Show>
-      <Show when={cart.listOpen()}>
-        <Loading fallback={null}>
-          <Saved />
-        </Loading>
-      </Show>
       <Show when={cart.helpOpen()}>
-        <Loading fallback={null}>
+        <LazyPart onClose={() => cart.setHelpOpen(false)}>
           <Finder close={() => cart.setHelpOpen(false)} />
-        </Loading>
+        </LazyPart>
       </Show>
     </>
   );

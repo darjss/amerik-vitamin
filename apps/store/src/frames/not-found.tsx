@@ -44,7 +44,6 @@ export function NotFoundPage(props: {
   title: string;
   catalog: StoreCatalog | undefined;
   header: JSX.Element;
-  save: (slug: string) => JSX.Element;
   cartDrawer: JSX.Element;
 }) {
   const popular = () =>
@@ -86,9 +85,7 @@ export function NotFoundPage(props: {
             <Heading>Их авдаг бараа</Heading>
             <div class="mt-5 grid grid-cols-2 gap-x-3.5 gap-y-6.5 md:grid-cols-4 md:gap-x-6 md:gap-y-8.5">
               <For each={popular()} keyed={(product) => product.id}>
-                {(product) => (
-                  <StaticProductCard product={product()} save={props.save(product().slug)} />
-                )}
+                {(product) => <StaticProductCard product={product()} />}
               </For>
             </div>
             <ButtonLink fit href="/">

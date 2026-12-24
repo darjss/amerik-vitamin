@@ -1,5 +1,5 @@
 import { money } from "@amerik/sdk/format";
-import { createMemo, createSignal, For, Loading, Show } from "solid-js";
+import { createMemo, createSignal, Errored, For, Loading, Show } from "solid-js";
 
 import { finderPicks } from "../frames/catalog-frame";
 import { useCart } from "../lib/cart";
@@ -148,14 +148,25 @@ export function Finder(props: { close: () => void }) {
             {(key) => (
               <Show when={topic()}>
                 {(current) => (
-                  <Loading fallback={<p>Хайж байна…</p>}>
-                    <FinderResults
-                      topic={current()}
-                      option={option() ?? 0}
-                      priority={key()}
-                      close={close}
-                    />
-                  </Loading>
+                  <Errored
+                    fallback={(_error, retry) => (
+                      <div role="alert">
+                        <p class="mb-4 text-md">Бараа ачаалсангүй. Дахин оролдоно уу.</p>
+                        <Button tone="ink" onClick={retry}>
+                          Дахин оролдох
+                        </Button>
+                      </div>
+                    )}
+                  >
+                    <Loading fallback={<p>Хайж байна…</p>}>
+                      <FinderResults
+                        topic={current()}
+                        option={option() ?? 0}
+                        priority={key()}
+                        close={close}
+                      />
+                    </Loading>
+                  </Errored>
                 )}
               </Show>
             )}
