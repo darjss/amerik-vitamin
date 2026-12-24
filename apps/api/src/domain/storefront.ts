@@ -2,9 +2,12 @@ import {
   InsufficientStock,
   InvalidOrder,
   newId,
+  OrderAlreadySettled,
   OrderEventId,
   OrderId,
+  PaymentLinkNotFound,
   type PlaceStoreOrder,
+  PriceChanged,
   ProductUnavailable,
   QPayUnavailable,
   StoreProductNotFound,
@@ -24,6 +27,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import type * as Redacted from "effect/Redacted";
 
+import { sha256Hex } from "../http/crypto";
 import {
   createPaymentLinkInTx,
   createTrackingToken,
@@ -242,9 +246,42 @@ export const searchStoreProducts = Effect.fn("searchStoreProducts")(function* se
   }));
 });
 
-export const placeStoreOrder = Effect.fn("placeStoreOrder")(function* placeStoreOrder(
+const placementKeyOf = (input: PlaceStoreOrder) =>
+  input.orderKey === undefined
+    ? Effect.succeed(null)
+    : sha256Hex(
+        JSON.stringify([
+          input.orderKey,
+          input.phone,
+          input.name ?? null,
+          input.fulfillment,
+          input.address ?? null,
+          input.notes ?? null,
+          input.deliveryZone ?? null,
+          input.lines.map((line) => [line.productId, line.quantity]),
+          input.expectedTotal ?? null,
+        ]),
+      );
+
+const findPlacedOrder = Effect.fn("findPlacedOrder")(function* findPlacedOrder(
+  placementKey: string | null,
+) {
+  const db = yield* Database;
+
+  const [placed] =
+    placementKey === null
+      ? []
+      : yield* db
+          .select({ id: orders.id })
+          .from(orders)
+          .where(eq(orders.placementKey, placementKey));
+
+  return Option.map(Option.fromNullishOr(placed), ({ id }) => id);
+});
+
+const insertStoreOrder = Effect.fn("insertStoreOrder")(function* insertStoreOrder(
   input: PlaceStoreOrder,
-  paymentSecret: Redacted.Redacted<string>,
+  placementKey: string | null,
 ) {
   const db = yield* Database;
 
@@ -291,7 +328,6 @@ export const placeStoreOrder = Effect.fn("placeStoreOrder")(function* placeStore
         : Effect.succeed({
             productId: line.productId,
             quantity: line.quantity,
-            basePrice: row.price,
             unitPrice: bundleUnitPrice(
               row.price,
               line.quantity,
@@ -303,14 +339,13 @@ export const placeStoreOrder = Effect.fn("placeStoreOrder")(function* placeStore
 
   const deliveryFee = input.fulfillment === "pickup" ? 0 : config.deliveryFee;
 
-  const discountTotal = pricedLines.reduce(
-    (acc, line) => acc + (line.basePrice - line.unitPrice) * line.quantity,
-    0,
-  );
-
   const total = pricedLines.reduce(
     (acc, line) => acc + line.unitPrice * line.quantity,
     deliveryFee,
+  );
+
+  yield* Effect.fail(new PriceChanged({ total })).pipe(
+    Effect.when(Effect.succeed(input.expectedTotal !== undefined && input.expectedTotal !== total)),
   );
 
   const customerId = yield* customerByPhone({
@@ -336,28 +371,68 @@ export const placeStoreOrder = Effect.fn("placeStoreOrder")(function* placeStore
       deliveryZone: input.deliveryZone,
       deliveryFee,
       total,
+      placementKey,
       createdAt: now,
     })
-    .returning({ number: orders.number });
+    .onConflictDoNothing({ target: orders.placementKey })
+    .returning({ id: orders.id });
 
-  const order = yield* Effect.fromNullishOr(inserted).pipe(Effect.orDie);
+  return yield* Option.match(Option.fromNullishOr(inserted), {
+    onNone: () =>
+      findPlacedOrder(placementKey).pipe(Effect.flatMap(Effect.fromOption), Effect.orDie),
+    onSome: () =>
+      Effect.gen(function* insertDetails() {
+        yield* db.insert(orderLines).values(pricedLines.map((line) => ({ ...line, orderId })));
 
-  yield* db.insert(orderLines).values(
-    pricedLines.map((line) => ({
-      orderId,
-      productId: line.productId,
-      quantity: line.quantity,
-      unitPrice: line.unitPrice,
-    })),
+        yield* db.insert(orderEvents).values({
+          id: yield* newId(OrderEventId),
+          orderId,
+          type: "placed",
+          actor: "web-guest",
+          createdAt: now,
+        });
+
+        return orderId;
+      }),
+  });
+});
+
+export const placeStoreOrder = Effect.fn("placeStoreOrder")(function* placeStoreOrder(
+  input: PlaceStoreOrder,
+  paymentSecret: Redacted.Redacted<string>,
+) {
+  const db = yield* Database;
+  const placementKey = yield* placementKeyOf(input);
+
+  const orderId = yield* findPlacedOrder(placementKey).pipe(
+    Effect.flatMap(
+      Option.match({
+        onNone: () => insertStoreOrder(input, placementKey),
+        onSome: Effect.succeed,
+      }),
+    ),
   );
 
-  yield* db.insert(orderEvents).values({
-    id: yield* newId(OrderEventId),
-    orderId,
-    type: "placed",
-    actor: "web-guest",
-    createdAt: now,
-  });
+  const [[order], lines] = yield* Effect.all([
+    db
+      .select({ number: orders.number, total: orders.total, deliveryFee: orders.deliveryFee })
+      .from(orders)
+      .where(eq(orders.id, orderId)),
+    db
+      .select({
+        quantity: orderLines.quantity,
+        unitPrice: orderLines.unitPrice,
+        basePrice: products.price,
+      })
+      .from(orderLines)
+      .innerJoin(products, eq(products.id, orderLines.productId))
+      .where(eq(orderLines.orderId, orderId)),
+  ]);
+
+  const discountTotal = lines.reduce(
+    (acc, line) => acc + Math.max(0, line.basePrice - line.unitPrice) * line.quantity,
+    0,
+  );
 
   const link = yield* createPaymentLinkInTx(orderId, paymentSecret).pipe(
     Effect.catchTag("OrderNotFound", Effect.die),
@@ -367,9 +442,7 @@ export const placeStoreOrder = Effect.fn("placeStoreOrder")(function* placeStore
 
   return {
     orderId,
-    number: order.number,
-    total,
-    deliveryFee,
+    ...order,
     discountTotal,
     paymentCode: link.code,
     trackingToken: tracking.token,
@@ -383,7 +456,7 @@ export const createQPayForLink = Effect.fn("createQPayForLink")(function* create
 ) {
   const resolved = yield* resolvePaymentLink(code, paymentSecret);
 
-  yield* Effect.fail(new QPayUnavailable()).pipe(
+  yield* Effect.fail(new OrderAlreadySettled({ orderId: resolved.order.id })).pipe(
     Effect.when(Effect.succeed(resolved.order.balance <= 0 || resolved.order.status !== "new")),
   );
 
@@ -397,9 +470,9 @@ export const createQPayForLink = Effect.fn("createQPayForLink")(function* create
   const invoice = yield* createQPayInvoice(resolved.order.id).pipe(
     Effect.provideService(QPayPort, qpay),
     Effect.catchTags({
-      OrderNotFound: () => Effect.fail(new QPayUnavailable()),
-      WrongOrderStatus: () => Effect.fail(new QPayUnavailable()),
-      NothingOwed: () => Effect.fail(new QPayUnavailable()),
+      OrderNotFound: () => Effect.fail(new PaymentLinkNotFound({ code })),
+      WrongOrderStatus: ({ orderId }) => Effect.fail(new OrderAlreadySettled({ orderId })),
+      NothingOwed: ({ orderId }) => Effect.fail(new OrderAlreadySettled({ orderId })),
     }),
   );
 

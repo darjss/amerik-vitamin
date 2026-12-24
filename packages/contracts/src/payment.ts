@@ -42,6 +42,21 @@ export class PaymentLinkNotFound extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("PaymentLinkNotFound", { code: Schema.String }) {}
 
+export class PaymentLinkExpired extends Schema.TaggedError<
+  PaymentLinkExpired,
+  { readonly brand: unique symbol }
+>()("PaymentLinkExpired", { paid: Schema.Boolean }) {}
+
+export class OrderAlreadySettled extends Schema.TaggedError<
+  OrderAlreadySettled,
+  { readonly brand: unique symbol }
+>()("OrderAlreadySettled", { orderId: OrderId }) {}
+
+export class TrackingNotFound extends Schema.TaggedError<
+  TrackingNotFound,
+  { readonly brand: unique symbol }
+>()("TrackingNotFound", {}) {}
+
 export const KhanSmsIncoming = Schema.Struct({
   rawSms: Schema.NonEmptyString,
   happenedAt: Schema.optional(Schema.String),

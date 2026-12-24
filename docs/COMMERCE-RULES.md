@@ -44,6 +44,8 @@ cancel:  from new, paid, or ready_to_pack. Never after shipped.
 ## Payments
 
 - **Balance = order total minus the sum of its payments.** The dashboard shows it whenever it isn't zero: "owes 20,000₮" or "refund 15,000₮".
+- **Pressing order twice makes one order.** Checkout sends an `orderKey` with the order. The same key with the same details returns the first order; changed details make a new one. The key is stored only as a hash (`orders.placement_key`, unique).
+- **Nobody pays a total they did not see.** Checkout sends the total it showed as `expectedTotal`. A different total fails with `PriceChanged` and places nothing.
 - **A `new` prepay order becomes `paid` (and enters `Савлах`) when its balance reaches zero or below**, from a payment or from an edit that lowers the total.
 - **Money is recorded whatever the status.** A QPay or Khan `7435` payment that lands after 72h auto-cancel still happened. It shows on the cancelled order as a refund owed.
 - **A refund can't exceed what the order was paid.**

@@ -46,10 +46,14 @@ export const serverFailureText = (
             : `${label} зөвхөн ${available} ш үлдсэн байна.`;
         }),
         Match.tag("InvalidOrder", () => "Захиалгын мэдээлэл буруу байна. Сагсаа шалгана уу."),
-        Match.tag(
-          "PaymentLinkNotFound",
-          () => "Төлбөрийн холбоос олдсонгүй эсвэл хугацаа дууссан.",
+        Match.tag("PaymentLinkNotFound", () => "Төлбөрийн холбоос олдсонгүй."),
+        Match.tag("PaymentLinkExpired", (details) =>
+          (details as { readonly paid?: boolean }).paid
+            ? "Энэ захиалгын төлбөр орсон."
+            : "Төлбөрийн хугацаа дууссан.",
         ),
+        Match.tag("OrderAlreadySettled", () => "Энэ захиалгад төлөх зүйл алга."),
+        Match.tag("TrackingNotFound", () => "Захиалгын холбоос хүчингүй байна."),
         Match.tag(
           "QPayUnavailable",
           () => "QPay түр ажиллахгүй байна. Доорх Хаан банкны дансаар шилжүүлнэ үү.",

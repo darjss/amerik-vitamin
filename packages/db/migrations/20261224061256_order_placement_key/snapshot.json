@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "84ec3299-d566-41d4-a57b-ae8d3f48634a",
+  "prevIds": [
+    "f5a25768-fde7-444d-9cd6-78261169bddf"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "shop",
+        "orders",
+        "placement_key"
+      ],
+      "writes": [
+        "s|col|shop.orders.placement_key",
+        "n|col|shop.orders.placement_key",
+        "e|col|shop.orders.placement_key"
+      ],
+      "reads": [
+        "n|tbl|shop.orders",
+        "n|sch|shop"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "shop",
+        "orders"
+      ],
+      "writes": [
+        "s|uq|shop.orders.orders_placement_key_key",
+        "n|uq|shop.orders.orders_placement_key_key",
+        "e|uq|shop.orders.orders_placement_key_key",
+        "n|con|shop.orders.orders_placement_key_key",
+        "n|rel|shop.orders_placement_key_key"
+      ],
+      "reads": [
+        "n|tbl|shop.orders",
+        "n|sch|shop",
+        "n|col|shop.orders.placement_key"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "orders",
+        "name": "placement_key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "orders",
+        "name": "orders_placement_key_key",
+        "nameExplicit": false,
+        "columns": [
+          "placement_key"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

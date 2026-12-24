@@ -1,8 +1,16 @@
 import * as Schema from "effect/Schema";
 
 import { DeliveryZone } from "./delivery.ts";
-import { BrandId, CategoryId, OrderId, OrderNumber, ProductId, QPayInvoiceId } from "./ids.ts";
-import { Fulfillment, OrderStatus, PaymentTerms, Phone } from "./order.ts";
+import {
+  BrandId,
+  CategoryId,
+  OrderId,
+  OrderKey,
+  OrderNumber,
+  ProductId,
+  QPayInvoiceId,
+} from "./ids.ts";
+import { Fulfillment, OrderStatus, PaymentTerms, Phone, Tugrik } from "./order.ts";
 import { StoreConfigView } from "./packing.ts";
 import { ProductForm, ProductLabel } from "./product.ts";
 
@@ -107,6 +115,8 @@ export const PlaceStoreOrder = Schema.Struct({
   notes: Schema.optional(Schema.String),
   deliveryZone: Schema.optional(DeliveryZone),
   lines: Schema.NonEmptyArray(StoreOrderLineInput),
+  orderKey: Schema.optional(OrderKey),
+  expectedTotal: Schema.optional(Tugrik),
 });
 
 export type PlaceStoreOrder = typeof PlaceStoreOrder.Type;
@@ -119,6 +129,11 @@ export class InsufficientStock extends Schema.TaggedError<
   nameMn: Schema.String,
   available: Schema.Int,
 }) {}
+
+export class PriceChanged extends Schema.TaggedError<
+  PriceChanged,
+  { readonly brand: unique symbol }
+>()("PriceChanged", { total: Tugrik }) {}
 
 export const PlaceStoreOrderResult = Schema.Struct({
   orderId: OrderId,
