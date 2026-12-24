@@ -173,6 +173,28 @@ export const findSameUnpaidOrder = (fingerprint: string) =>
     (order) => fingerprint !== NO_FINGERPRINT && order.fingerprint === fingerprint,
   );
 
+const ORDER_KEY = "amerik.order-key.v1";
+
+let orderKey: string | undefined;
+
+const readOrderKey = () => {
+  const map = toEntryMap(readDevice(ORDER_KEY));
+
+  return map ? readString(map, "orderKey") : undefined;
+};
+
+export const currentOrderKey = () => {
+  orderKey ??= readOrderKey() ?? crypto.randomUUID();
+  writeDevice(ORDER_KEY, JSON.stringify({ orderKey }));
+
+  return orderKey;
+};
+
+export const forgetOrderKey = () => {
+  orderKey = undefined;
+  writeDevice(ORDER_KEY, "null");
+};
+
 export const rememberDelivery = (form: CheckoutForm) =>
   writeDevice(DELIVERY_KEY, JSON.stringify(form));
 
