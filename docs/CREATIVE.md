@@ -53,7 +53,7 @@ reel with "comment ҮНЭ"
 - **Comment-to-DM automations** on Facebook and Instagram, per post or account-wide. A product card carousel can start a bot workflow.
 - **Instagram since late August 2026:** buttons and cards in private replies to non-followers get refused, and the failed call burns the one reply allowed per comment. Send plain text first, buttons after they reply.
 - **Meta's 24-hour rule:** free-form messages only within 24 hours of the customer's last message. Restock and reorder reminders outside that window need an approved message type, opt-in, or SMS.
-- **The pilot** is the small NatureBell and Micro Ingredients page. Agents use a key scoped to that profile only.
+- **The pilot** is the small NatureBell and Micro Ingredients page. Agents may read every connected page, but publish only here, after a human tap.
 
 ## Approval
 
