@@ -132,7 +132,9 @@ const LOAD_FAILURE: Failure = {
 
 const failureOfPage = Option.liftPredicate(Schema.is(Schema.Struct({ failure: Failure })));
 
-export function Problem(props: { error: unknown }) {
+const reloadPage = () => window.location.reload();
+
+export function Problem(props: { error: unknown; retry?: () => void }) {
   const location = useLocation();
   const [offline, setOffline] = createSignal(false);
 
@@ -144,7 +146,7 @@ export function Problem(props: { error: unknown }) {
 
   const retry = () => {
     setOffline(!navigator.onLine);
-    const _reload = navigator.onLine ? window.location.reload() : undefined;
+    const _reload = navigator.onLine ? (props.retry ?? reloadPage)() : undefined;
   };
 
   return (
