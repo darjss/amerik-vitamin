@@ -1,4 +1,4 @@
-import type { StoreProductCard } from "@amerik/contracts";
+import type { StoreCatalog, StoreProductCard } from "@amerik/contracts";
 import * as Match from "effect/Match";
 
 const d3 = "naturebell-vitamin-d3-k2-5-000-iu-100-mcg-240-softgels-in-coconut-oil";
@@ -23,11 +23,143 @@ export const POPULAR_SLUGS = [
   "micro-ingredients-liposomal-vitamin-c-2-500-mg-240-capsules",
 ] as const;
 
+type ShelfArt = { readonly name: string; readonly width: number; readonly height: number };
+
+type Shelf = {
+  readonly slug: string;
+  readonly name: string;
+  readonly line: string;
+  readonly members?: RegExp;
+  readonly art?: ShelfArt;
+};
+
+export const GOALS: ReadonlyArray<Shelf> = [
+  {
+    slug: "sleep",
+    name: "Нойр",
+    line: "Магнийн глицинат, теанин, мелатонин",
+    members: /magnesium-(?:lysinate-)?glycinate|theanine|melatonin|apigenin|ashwagandha|^glycine-/u,
+    art: { name: "s4", width: 230, height: 220 },
+  },
+  {
+    slug: "immunity",
+    name: "Дархлаа",
+    line: "Д3, С аминдэм, цайр, мөөг",
+    members: /^(?:vitamin-(?:c|d3)|liposomal-vitamin-c|zinc)-|mushroom|colostrum/u,
+    art: { name: "p4", width: 132, height: 129 },
+  },
+  {
+    slug: "gut",
+    name: "Гэдэс",
+    line: "Эслэг, пробиотик, фермент",
+    members:
+      /psyllium|glucomannan|inulin|probiotics|(?:digestive|super)-enzymes|^bromelain|licorice|pepzin|colostrum/u,
+  },
+  {
+    slug: "joints",
+    name: "Үе мөч",
+    line: "Глюкозамин, коллаген, шар үндэс",
+    members: /^(?:glucosamine|turmeric|hyaluronic-acid)-|collagen/u,
+  },
+  {
+    slug: "women",
+    name: "Эмэгтэй",
+    line: "Инозитол, DIM, цангис жимс",
+    members: /inositol|^dim-|folate|evening-primrose|cranberry|women-s/u,
+  },
+  {
+    slug: "kids",
+    name: "Хүүхдэд",
+    line: "Омега-3, дуслын Д3",
+    art: { name: "p1", width: 132, height: 83 },
+  },
+  {
+    slug: "energy",
+    name: "Эрч хүч",
+    line: "B12, CoQ10, карнитин, креатин",
+    members: /b12-|b-complex|^(?:coq10|ubiquinol|pqq)-|carnitine|creatine/u,
+    art: { name: "p5", width: 132, height: 188 },
+  },
+  {
+    slug: "heart",
+    name: "Зүрх",
+    line: "Омега-3, CoQ10, наттокиназа",
+    members:
+      /^(?!myo-inositol).*(?:krill|omega|coq10|ubiquinol|bergamot|nattokinase|lumbrokinase)/u,
+  },
+  {
+    slug: "brain",
+    name: "Тархи",
+    line: "Гинкго, холин, магнийн L-треонат",
+    members: /ginkgo|choline|l-threonate|acetyl-l-carnitine/u,
+  },
+  {
+    slug: "liver",
+    name: "Элэг",
+    line: "Сүүн өргөст, TUDCA, NAC",
+    members: /milk-thistle|liver-cleanse|tudca|^nac-|glutathione/u,
+  },
+  {
+    slug: "skin",
+    name: "Арьс, үс",
+    line: "Коллаген, биотин, гиалуроны хүчил",
+    members: /collagen|biotin|hyaluronic-acid|hair-skin-nails/u,
+  },
+  {
+    slug: "herbal",
+    name: "Ургамлын ханд",
+    line: "Ашваганда, орегано, берберин",
+  },
+];
+
+export const MAGNESIUM_TYPES: ReadonlyArray<Shelf> = [
+  {
+    slug: "magnesium-glycinate",
+    name: "Магнийн глицинат",
+    line: "Глицинтэй нийлсэн магни. Ходоодонд зөөлөн.",
+    members: /magnesium-(?:lysinate-)?glycinate/u,
+  },
+  {
+    slug: "magnesium-citrate",
+    name: "Магнийн цитрат",
+    line: "Нимбэгний хүчилтэй нийлсэн магни. Гэдэс сулруулж болно.",
+    members: /magnesium-citrate/u,
+  },
+  {
+    slug: "magnesium-complex",
+    name: "Магнийн комплекс",
+    line: "Хэд хэдэн төрлийн магни нэг дор.",
+    members: /magnesium-complex/u,
+  },
+  {
+    slug: "magnesium-taurate",
+    name: "Магнийн таурат",
+    line: "Тауринтай нийлсэн магни.",
+    members: /magnesium-taurate/u,
+  },
+  {
+    slug: "magnesium-malate",
+    name: "Магнийн малат",
+    line: "Алимны хүчилтэй нийлсэн магни.",
+    members: /magnesium-malate/u,
+  },
+  {
+    slug: "magnesium-l-threonate",
+    name: "Магнийн L-треонат",
+    line: "Треоны хүчилтэй нийлсэн магни.",
+    members: /magnesium-l-threonate/u,
+  },
+];
+
+export const RULED_SHELVES = new Map(
+  [...GOALS, ...MAGNESIUM_TYPES].map((shelf) => [shelf.slug, shelf]),
+);
+
 export const COLLECTION_NAMES = new Map([
+  ...[...RULED_SHELVES.values()].map((shelf) => [shelf.slug, shelf.name] as const),
   ["all", "Бүх бараа"],
   ["adult", "Насанд хүрэгчдэд"],
   ["daily", "Витамин"],
-  ["immunity", "C, D, цайр"],
   ["vitamin-d", "Д3 + К2 аминдэм"],
   ["vitamin-c", "С аминдэм"],
   ["b12", "B12 аминдэм"],
@@ -50,10 +182,6 @@ export const inCollection = (product: StoreProductCard, slug: string) => {
     Match.when("all", () => true),
     Match.when("adult", () => !kids),
     Match.when("daily", () => product.categorySlug === "vitamins"),
-    Match.when(
-      "immunity",
-      () => !kids && /^(?:vitamin-(?:c|d3)|liposomal-vitamin-c|zinc)-/u.test(line),
-    ),
     Match.when("vitamin-d", () => !kids && line.startsWith("vitamin-d3-")),
     Match.when("vitamin-c", () => !kids && /^(?:liposomal-)?vitamin-c-/u.test(line)),
     Match.when("b12", () => !kids && line.includes("b12-")),
@@ -66,7 +194,27 @@ export const inCollection = (product: StoreProductCard, slug: string) => {
     Match.when("d3-pair", () => product.slug === d3 || product.slug === double),
     Match.when("pack", () => product.slug === d3 || product.slug === pouch),
     Match.when("omega-pair", () => product.slug === fish || product.slug === krill),
-    Match.orElse(() => product.categorySlug === slug),
+    Match.orElse(() => {
+      const members = RULED_SHELVES.get(slug)?.members;
+
+      return members ? !kids && members.test(line) : product.categorySlug === slug;
+    }),
+  );
+};
+
+const HELPER_SHELVES = new Set(["adult", "d3-pair", "pack", "omega-pair"]);
+
+export const shelvesBesideCategories = ({ categories, products }: StoreCatalog) => {
+  const memberKey = (slug: string) =>
+    products
+      .filter((product) => inCollection(product, slug))
+      .map((product) => product.id)
+      .join();
+
+  const repeats = new Set(["", ...categories.map((category) => memberKey(category.slug))]);
+
+  return [...COLLECTION_NAMES.keys()].filter(
+    (slug) => !HELPER_SHELVES.has(slug) && !repeats.has(memberKey(slug)),
   );
 };
 
