@@ -126,8 +126,10 @@ const pageHistory = (): RouterHistory => {
       shown = pathOf(window.location);
     },
     init: (notify) =>
-      history.init?.(
-        (value) => void start({ to: pathOf(window.location), back: true, go: () => notify(value) }),
+      history.init?.((value) =>
+        pathOf(window.location) === shown
+          ? ((current = undefined), notify(value))
+          : void start({ to: pathOf(window.location), back: true, go: () => notify(value) }),
       ) ?? (() => undefined),
   };
 };

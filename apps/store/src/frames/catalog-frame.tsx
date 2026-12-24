@@ -167,6 +167,7 @@ export async function finderPicks(input: {
 
 export async function catalogResultsFrame(input: CatalogResultsFrameInput) {
   const trimmed = input.searchQuery.trim();
+  const { CatalogResults } = await import("./catalog-results");
 
   const baseProducts =
     trimmed.length === 0
@@ -180,26 +181,11 @@ export async function catalogResultsFrame(input: CatalogResultsFrameInput) {
   );
 
   return (props: CatalogResultsFrameSlots) => (
-    <Show
-      when={filteredProducts.length > 0}
-      fallback={
-        <Patch pad="roomy" class="mt-8">
-          <p class="text-lg font-bold">Олдсонгүй</p>
-          <p class="mt-1 text-ink-muted">Өөр үгээр хайж үзээрэй.</p>
-          <Show when={trimmed.length > 0}>
-            <props.clearSearch />
-          </Show>
-        </Patch>
-      }
-    >
-      <div class="mt-6 grid grid-cols-2 gap-x-3.5 gap-y-6.5 md:grid-cols-4 md:gap-x-6 md:gap-y-8.5">
-        <For each={filteredProducts} keyed={(product) => product.id}>
-          {(product, index) => (
-            <StaticProductCard product={product()} priority={index() === 0} eager={index() < 4} />
-          )}
-        </For>
-      </div>
-    </Show>
+    <CatalogResults
+      query={trimmed}
+      products={filteredProducts}
+      clearSearch={<props.clearSearch />}
+    />
   );
 }
 
