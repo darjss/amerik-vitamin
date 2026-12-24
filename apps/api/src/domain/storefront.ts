@@ -2,13 +2,16 @@ import {
   InsufficientStock,
   InvalidOrder,
   newId,
+  OrderAlreadySettled,
   OrderEventId,
   OrderId,
+  PaymentLinkNotFound,
   type PlaceStoreOrder,
   PriceChanged,
   ProductUnavailable,
   QPayUnavailable,
   StoreProductNotFound,
+  WrongOrderStatus,
 } from "@amerik/contracts";
 import { QPayPort } from "@amerik/core";
 import {
@@ -457,9 +460,13 @@ export const createQPayForLink = Effect.fn("createQPayForLink")(function* create
 ) {
   const resolved = yield* resolvePaymentLink(code, paymentSecret);
 
-  yield* Effect.fail(new QPayUnavailable()).pipe(
-    Effect.when(Effect.succeed(resolved.order.balance <= 0 || resolved.order.status !== "new")),
-  );
+  const { id: orderId, balance, status } = resolved.order;
+
+  yield* balance <= 0
+    ? Effect.fail(new OrderAlreadySettled({ orderId }))
+    : status === "new"
+      ? Effect.void
+      : Effect.fail(new WrongOrderStatus({ orderId, status }));
 
   const maybeQPay = yield* Effect.serviceOption(QPayPort);
 
@@ -468,12 +475,11 @@ export const createQPayForLink = Effect.fn("createQPayForLink")(function* create
     onSome: (service) => Effect.succeed(service),
   });
 
-  const invoice = yield* createQPayInvoice(resolved.order.id).pipe(
+  const invoice = yield* createQPayInvoice(orderId).pipe(
     Effect.provideService(QPayPort, qpay),
     Effect.catchTags({
-      OrderNotFound: () => Effect.fail(new QPayUnavailable()),
-      WrongOrderStatus: () => Effect.fail(new QPayUnavailable()),
-      NothingOwed: () => Effect.fail(new QPayUnavailable()),
+      OrderNotFound: () => Effect.fail(new PaymentLinkNotFound({ code })),
+      NothingOwed: () => Effect.fail(new OrderAlreadySettled({ orderId })),
     }),
   );
 
