@@ -1,15 +1,14 @@
 import type { ProductForm, StoreProductCard } from "@amerik/contracts";
 
-const STRENGTH_OR_COUNT =
-  /-\d+(?:-\d+)*-(?:mg|mcg|iu|g|ml|fu|spu|gdu|billion|1-ratio|capsules|softgels|tablets|chewable|gummies|lozenges|drops)(?:-|$).*$/u;
+import { productStockState } from "./store-format";
 
 const SAME_INGREDIENT = new Map([
-  ["vitamin-d3-k2-mk", "vitamin-d3-k2"],
-  ["psyllium-husk-fiber", "psyllium-husk"],
-  ["nac-n-acetyl-cysteine", "nac"],
-  ["selenium-l-selenomethionine", "selenium"],
-  ["dim-diindolylmethane", "dim"],
-  ["berberine-ceylon-cinnamon", "berberine-with-ceylon-cinnamon"],
+  ["Vitamin D3 + K2 MK-7", "Vitamin D3 + K2"],
+  ["Vitamin B12 (Methylcobalamin)", "Vitamin B12 Methylcobalamin"],
+  ["Glucosamine Chondroitin & MSM", "Glucosamine Chondroitin MSM"],
+  ["Lutein + Zeaxanthin", "Lutein Zeaxanthin"],
+  ["Niacinamide (Vitamin B3)", "Niacinamide"],
+  ["Selenium (L-Selenomethionine)", "Selenium"],
 ]);
 
 const TAKEN_AS = {
@@ -27,11 +26,8 @@ const TAKEN_AS = {
 
 const MAX_STRENGTH_RATIO = 2.5;
 
-export const ingredientOf = (product: StoreProductCard) => {
-  const name = product.slug.slice(product.brandSlug.length + 1).replace(STRENGTH_OR_COUNT, "");
-
-  return SAME_INGREDIENT.get(name) ?? name;
-};
+export const ingredientOf = (product: StoreProductCard) =>
+  SAME_INGREDIENT.get(product.line) ?? product.line;
 
 const strengths = (product: StoreProductCard) =>
   (product.potency ?? "").split("/").map((part) => {
@@ -49,13 +45,11 @@ const strengthGap = (a: StoreProductCard, b: StoreProductCard) => {
   const comparable =
     first.length === second.length && first.every((entry, i) => entry.unit === second[i]?.unit);
 
-  const ratio = (first[0]?.amount ?? 0) / (second[0]?.amount ?? 0);
+  const gaps = first.map((entry, i) =>
+    Math.abs(Math.log(entry.amount / (second[i]?.amount ?? Number.NaN))),
+  );
 
-  return comparable
-    ? a.potency === b.potency
-      ? 0
-      : Math.abs(Math.log(ratio))
-    : Number.POSITIVE_INFINITY;
+  return a.potency === b.potency ? 0 : comparable ? Math.max(...gaps) : Number.POSITIVE_INFINITY;
 };
 
 export const closestInStock = (
@@ -63,12 +57,14 @@ export const closestInStock = (
   products: ReadonlyArray<StoreProductCard>,
 ) => {
   const gap = (other: StoreProductCard) => strengthGap(product, other);
+  const isBlend = product.line.includes("Complex");
 
   return products
     .filter(
       (other) =>
+        !isBlend &&
         other.id !== product.id &&
-        other.stock !== 0 &&
+        productStockState(other.stock) !== "out" &&
         TAKEN_AS[other.form] === TAKEN_AS[product.form] &&
         ingredientOf(other) === ingredientOf(product) &&
         (product.potency !== null || other.brandId === product.brandId) &&
