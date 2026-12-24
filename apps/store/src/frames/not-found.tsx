@@ -65,7 +65,9 @@ export function NotFoundPage(props: {
           <p class="mt-2 mb-5 text-md text-ink-muted">
             Хаяг нь буруу эсвэл хуудас нь байхгүй болсон байна. Хайгаад үзээрэй.
           </p>
-          <SearchForm field="missing-search" />
+          <div class="md:hidden">
+            <SearchForm field="missing-search" />
+          </div>
         </div>
         <nav
           class="mx-auto mt-6 flex max-w-2xl flex-wrap justify-center gap-2"
