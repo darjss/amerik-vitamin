@@ -129,6 +129,7 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
     setSubmitError(undefined);
     const sent = { ...form };
     const ordered = lines();
+    const photos = cart.state.items.flatMap(({ product }) => product.image ?? []);
     const shown = { bag: bag(), total: summary().grandTotal };
 
     const fingerprint = await orderFingerprint(sent, ordered);
@@ -165,7 +166,13 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
     const result = canReuse ? { ok: true as const, code: unpaid.code } : await placeNew();
 
     const _remembered = result.ok
-      ? (rememberUnpaidOrder({ code: result.code, fingerprint, lines: ordered }),
+      ? (rememberUnpaidOrder({
+          code: result.code,
+          due: shown.total,
+          fingerprint,
+          lines: ordered,
+          photos,
+        }),
         rememberDelivery(sent),
         forgetOrderKey())
       : undefined;

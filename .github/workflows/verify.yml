@@ -24,6 +24,8 @@ jobs:
       - run: vp run check:versions
       - run: vp run check:knip
       - run: vp run -r build
+        env:
+          ALCHEMY_CLOUDFLARE_VITE_INJECTED: "1"
       - run: vp run check:budgets
 
   verify-core:

@@ -1,14 +1,8 @@
-import type {
-  ProductLabel,
-  StoreConfigView,
-  StoreProductCard,
-  StoreProductDetail,
-} from "@amerik/contracts";
+import type { ProductLabel, StoreConfigView, StoreProductDetail } from "@amerik/contracts";
 import { money } from "@amerik/sdk/format";
 import type { JSX } from "@solidjs/web";
 import { For, Show } from "solid-js";
 
-import { potencyNumber, siblingCollection, inCollection } from "../lib/collections";
 import {
   countText,
   formatCutoffTime,
@@ -17,10 +11,8 @@ import {
   supply,
   writtenAmount,
 } from "../lib/store-format";
-import { StaticBottleImage } from "./frame-helpers";
 import { TextLink } from "../ui/Button";
 import { scrap } from "../ui/Form";
-import { PhotoPatch } from "../ui/Photo";
 import { Patch } from "../ui/Patch";
 import { Heading } from "../ui/Text";
 
@@ -112,106 +104,6 @@ export function DeliveryBox(props: { config: StoreConfigView }) {
         </p>
       </div>
     </Patch>
-  );
-}
-
-const MAX_SIBLINGS = 6;
-
-export const siblingsOf = (
-  product: StoreProductCard,
-  products: ReadonlyArray<StoreProductCard>,
-) => {
-  const collection = siblingCollection(product);
-
-  const others = products
-    .filter(
-      (other) =>
-        other.id !== product.id &&
-        other.stock !== 0 &&
-        (collection ? inCollection(other, collection) : other.line === product.line),
-    )
-    .toSorted(
-      (a, b) =>
-        Number(b.line === product.line) - Number(a.line === product.line) ||
-        Math.abs(potencyNumber(a) - potencyNumber(product)) -
-          Math.abs(potencyNumber(b) - potencyNumber(product)) ||
-        a.price - b.price,
-    )
-    .slice(0, MAX_SIBLINGS - 1);
-
-  return {
-    collection,
-    rows: [product, ...others].toSorted(
-      (a, b) => potencyNumber(a) - potencyNumber(b) || a.price - b.price,
-    ),
-  };
-};
-
-export function SiblingTable(props: {
-  product: StoreProductCard;
-  rows: ReadonlyArray<StoreProductCard>;
-  collection: string | undefined;
-}) {
-  return (
-    <Show when={props.rows.length > 1}>
-      <section class="mt-14">
-        <Heading>Төстэй бараатай харьцуулах</Heading>
-        <Patch pad="none" class="mt-4 overflow-x-auto">
-          <table class="w-full min-w-140 text-base tabular-nums [&_:is(td,th)]:border-b-2 [&_:is(td,th)]:border-dashed [&_:is(td,th)]:border-line [&_:is(td,th)]:px-3 [&_:is(td,th)]:py-2.5 [&_:is(td,th)]:text-left">
-            <thead>
-              <tr class="text-sm text-ink-muted">
-                <th>Бараа</th>
-                <th>Хэмжээ</th>
-                <th>Үнэ</th>
-                <th>Өдөрт</th>
-                <th>Савандаа</th>
-                <th>Хүрэх хугацаа</th>
-              </tr>
-            </thead>
-            <tbody>
-              <For each={props.rows} keyed={(row) => row.id}>
-                {(row) => {
-                  const amounts = () => supply(row());
-                  const here = () => row().id === props.product.id;
-
-                  return (
-                    <tr class={{ "bg-butter-soft": here() }}>
-                      <td>
-                        <a href={`/p/${row().slug}`} class="flex items-center gap-3">
-                          <PhotoPatch frame="thumb" class="h-14 w-12 flex-none">
-                            <StaticBottleImage src={row().images[0]} alt="" width={80} thumb />
-                          </PhotoPatch>
-                          <span class="leading-tight">
-                            <b>{row().brandName}</b>
-                            <span class="block text-sm text-ink-muted">
-                              {here() ? "Энэ бараа" : formText[row().form]}
-                            </span>
-                          </span>
-                        </a>
-                      </td>
-                      <td>{row().potency ?? "–"}</td>
-                      <td>
-                        <b>{money(row().price)}</b>
-                      </td>
-                      <td>{amounts().perDay ? money(amounts().perDay ?? 0) : "–"}</td>
-                      <td>{countText(row())}</td>
-                      <td>{amounts().days ? `${amounts().days} хоног` : "–"}</td>
-                    </tr>
-                  );
-                }}
-              </For>
-            </tbody>
-          </table>
-        </Patch>
-        <Show when={props.collection}>
-          {(slug) => (
-            <TextLink class="mt-4 inline-block" href={`/c/${slug()}`}>
-              Бүгдийг харах
-            </TextLink>
-          )}
-        </Show>
-      </section>
-    </Show>
   );
 }
 
