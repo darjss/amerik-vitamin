@@ -30,7 +30,7 @@ import {
   transaction,
   withdrawUnsent,
 } from "@amerik/db";
-import { and, eq, inArray, isNotNull, isNull, like, ne, sum } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, like, lt, ne, or, sum } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
@@ -120,6 +120,21 @@ export const lockOrder = Effect.fn("lockOrder")(function* lockOrder(orderId: Ord
 });
 
 type LockedOrder = typeof orders.$inferSelect;
+
+const LONGEST_TU_BATCH = { minutes: 10 };
+
+export const unansweredByTu = Effect.fn("orders.unansweredByTu")(function* unansweredByTu(
+  orderId: OrderId,
+) {
+  const batchIsOver = DateTime.toDateUtc(DateTime.subtract(yield* DateTime.now, LONGEST_TU_BATCH));
+
+  return and(
+    eq(deliveryDispatches.orderId, orderId),
+    eq(deliveryDispatches.provider, "tu_delivery"),
+    eq(deliveryDispatches.status, "pending"),
+    or(isNotNull(deliveryDispatches.dispatchedAt), lt(deliveryDispatches.createdAt, batchIsOver)),
+  );
+});
 
 export const ensureMutable = Effect.fn("orders.ensureMutable")(function* ensureMutable(
   order: LockedOrder,

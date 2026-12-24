@@ -413,6 +413,12 @@ describe("TU Delivery v3.2", () => {
 
           expect(claim.status).toBe("pending");
 
+          const early = yield* Effect.exit(
+            releaseTuDispatch(claim.orderId).pipe(Effect.provideService(Database, db)),
+          );
+
+          expect(Exit.isFailure(early)).toBe(true);
+
           return yield* request.externalOrderNumber === `AU-${first.orderNumber}`
             ? Effect.fail(new TuDeliveryUnavailable())
             : Effect.succeed({ externalId: TuExternalId.make("accepted") });
