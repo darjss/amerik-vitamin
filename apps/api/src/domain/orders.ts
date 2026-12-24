@@ -201,6 +201,8 @@ const logEvent = Effect.fn("logEvent")(function* logEvent(
 
 export const abandonedReminderKey = (orderId: OrderId) => `abandoned_pay_reminder:${orderId}`;
 
+const capiPurchaseKey = (orderId: OrderId) => `capi_purchase:${orderId}`;
+
 export const setStatus = Effect.fn("setStatus")(function* setStatus(
   orderId: OrderId,
   status: Exclude<OrderStatus, "new">,
@@ -328,9 +330,9 @@ const settle = Effect.fn("settle")(function* settle(
       idempotencyKey: `order_paid:${order.id}`,
     });
     yield* notify("capi_purchase", `CAPI Purchase #${order.number}`, {
-      idempotencyKey: `capi_purchase:${order.id}`,
-      payload: { orderId: order.id, orderNumber: order.number, value: total, currency: "MNT" },
-    });
+      idempotencyKey: capiPurchaseKey(order.id),
+      payload: { orderId: order.id, value: total, currency: "MNT", adMatch: order.adMatch },
+    }).pipe(Effect.when(Effect.succeed(order.adMatch !== null)));
   }).pipe(Effect.when(Effect.succeed(covered)));
   const status: OrderStatus = becomesPaid ? "paid" : order.status;
 
@@ -620,4 +622,5 @@ export const cancelOrder = Effect.fn("cancelOrder")(function* cancelOrder(
     Effect.when(Effect.succeed(order.stockDeductedAt !== null)),
   );
   yield* setStatus(orderId, "cancelled", actor);
+  yield* withdrawUnsent(capiPurchaseKey(orderId));
 }, transaction);

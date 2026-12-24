@@ -246,7 +246,7 @@ export class TelegramPort extends Context.Service<TelegramPort, TelegramPortApi>
   "amerik/TelegramPort",
 ) {}
 
-interface OutboxMessage {
+export interface OutboxMessage {
   readonly id: OutboxId;
   readonly text: string;
   readonly idempotencyKey: string | null;

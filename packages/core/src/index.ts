@@ -73,6 +73,7 @@ export type {
   DispatchRequest,
   MetaCapiPortApi,
   OrderDraftLine,
+  OutboxMessage,
   OrderServicePort,
   OrderSnapshot,
   PaymentRecordInput,

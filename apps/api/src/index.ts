@@ -120,7 +120,7 @@ export default ApiWorker.make(
       qpayLayer(yield* qpayConfig, `${yield* apiOrigin}/qpay/callback`),
       telegramLayer(yield* telegramConfig),
       wesendLayer(yield* wesendConfig),
-      metaCapiLayer(yield* metaCapiConfig),
+      metaCapiLayer(yield* metaCapiConfig, storeUrl),
       tuLayer(tu),
     );
 

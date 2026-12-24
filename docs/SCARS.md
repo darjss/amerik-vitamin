@@ -110,8 +110,8 @@ Every failure recorded here happened in production on `vit-store`. Before portin
 - **What broke:** Meta Conversions API missed ~85% of completed purchases.
 - **Why:** Khan bank transfers bypassed the client-side purchase event path.
 - **Preventing invariants:**
-  - `PaymentService.confirm` writes `capi.purchase` to `shop.outbox` inside the **same Postgres transaction** whenever an order's balance clears.
-  - Covers all three confirmation paths equally: QPay, Khan `7435` SMS, and COD cash collections recorded via `/courier`.
+  - A website order writes `capi_purchase` to `shop.outbox` inside the **same Postgres transaction** when its balance clears, for QPay and Khan `7435` SMS equally.
+  - Orders that began in Messenger are reported by `apps/messenger` in vit-store.
   - Verified in Scenario `01`.
 
 ## Scar 12 — Postgres refused connections (`53300`)

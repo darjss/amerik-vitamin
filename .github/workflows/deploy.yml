@@ -59,7 +59,7 @@ jobs:
       STORE_CACHE_PURGE_SECRET: ${{ secrets.STORE_CACHE_PURGE_SECRET }}
       WESEND_API_KEY: ${{ secrets.WESEND_API_KEY }}
       META_PIXEL_ID: ${{ secrets.META_PIXEL_ID }}
-      META_CAPI_TOKEN: ${{ secrets.META_CAPI_TOKEN }}
+      ZERNIO_CONVERSIONS_API_KEY: ${{ secrets.ZERNIO_CONVERSIONS_API_KEY }}
       VITE_POSTHOG_KEY: ${{ secrets.VITE_POSTHOG_KEY }}
       VITE_POSTHOG_HOST: ${{ secrets.VITE_POSTHOG_HOST }}
       VITE_META_PIXEL_ID: ${{ secrets.META_PIXEL_ID }}
@@ -131,7 +131,7 @@ jobs:
             STORE_CACHE_PURGE_SECRET
             WESEND_API_KEY
             META_PIXEL_ID
-            META_CAPI_TOKEN
+            ZERNIO_CONVERSIONS_API_KEY
           )
           for name in "${optional[@]}"; do
             if [ -z "${!name:-}" ]; then

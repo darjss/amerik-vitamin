@@ -1,4 +1,5 @@
 import {
+  AdMatch,
   MetaCapiUnavailable,
   OrderId,
   type OutboxId,
@@ -16,7 +17,7 @@ import {
 } from "@amerik/db";
 import { and, eq, isNull, or, sum } from "drizzle-orm";
 import * as Config from "effect/Config";
-import { TelegramPort, MetaCapiPort, WeSendPort } from "@amerik/core";
+import { TelegramPort, MetaCapiPort, type OutboxMessage, WeSendPort } from "@amerik/core";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as DateTime from "effect/DateTime";
@@ -173,10 +174,22 @@ const reminderStillDue = Effect.fn("outbox.reminderStillDue")(function* reminder
 }, dieOnDatabaseError);
 
 const CapiPurchasePayload = Schema.Struct({
-  orderId: Schema.optional(Schema.String),
-  orderNumber: Schema.optional(Schema.Union([Schema.String, Schema.Number])),
   value: Schema.Number,
-  currency: Schema.optional(Schema.String),
+  currency: Schema.String,
+  adMatch: AdMatch,
+});
+
+const ZERNIO_PROFILE = "6abd490961cecfcbaa9ced50";
+
+const ZERNIO_META_ADS_ACCOUNT = "6ad6f5bca61f0d363262dc34";
+
+const ZernioEventsResult = Schema.Struct({
+  destinations: Schema.Array(
+    Schema.Struct({
+      eventsSent: Schema.optional(Schema.Int),
+      eventsSkipped: Schema.optional(Schema.Int),
+    }),
+  ),
 });
 
 const optionalSecret = (envKey: string) =>
@@ -184,18 +197,13 @@ const optionalSecret = (envKey: string) =>
     ? Config.Redacted(envKey).pipe(Config.withDefault(Redacted.make("")))
     : Effect.succeed(Redacted.make(""));
 
-const optionalString = (envKey: string) =>
-  globalThis.__ALCHEMY_RUNTIME__
-    ? Config.String(envKey).pipe(Config.withDefault(""))
-    : Effect.succeed("");
-
 export const wesendConfig = Effect.all({
   apiKey: optionalSecret("WESEND_API_KEY"),
 });
 
 export const metaCapiConfig = Effect.all({
-  pixelId: optionalString("META_PIXEL_ID"),
-  accessToken: optionalSecret("META_CAPI_TOKEN"),
+  pixelId: Config.String("META_PIXEL_ID").pipe(Config.withDefault("")),
+  apiKey: Config.Redacted("ZERNIO_CONVERSIONS_API_KEY").pipe(Config.withDefault(Redacted.make(""))),
 });
 
 const makeWeSend = Effect.fn("WeSend.make")(function* makeWeSend(
@@ -276,62 +284,70 @@ export const wesendLayer = (config: Effect.Success<typeof wesendConfig>) =>
 
 const makeMetaCapi = Effect.fn("MetaCapi.make")(function* makeMetaCapi(
   config: Effect.Success<typeof metaCapiConfig>,
+  storeUrl: string,
 ) {
-  const pixelId = config.pixelId.trim();
-  const accessToken = Redacted.value(config.accessToken).trim();
+  const sourceUrl = new URL("/checkout", storeUrl).href;
 
   const http = (yield* HttpClient.HttpClient).pipe(
     HttpClient.retryTransient({ schedule: Schedule.exponential("1 second"), times: 2 }),
     HttpClient.filterStatusOk,
   );
 
+  const postPurchase = Effect.fn("MetaCapi.postPurchase")(function* postPurchase(
+    message: OutboxMessage,
+    { value, currency, adMatch }: typeof CapiPurchasePayload.Type,
+  ) {
+    const response = yield* http.execute(
+      HttpClientRequest.post("https://zernio.com/api/v1/events").pipe(
+        HttpClientRequest.bearerToken(config.apiKey),
+        HttpClientRequest.bodyJsonUnsafe({
+          profileId: ZERNIO_PROFILE,
+          mode: "sync",
+          destinations: [
+            { accountId: ZERNIO_META_ADS_ACCOUNT, destinationId: config.pixelId.trim() },
+          ],
+          events: [
+            {
+              eventName: "Purchase",
+              eventTime: Math.floor(message.createdAt.getTime() / 1000),
+              eventId: message.idempotencyKey ?? message.id,
+              actionSource: "web",
+              sourceUrl,
+              value,
+              currency,
+              user: {
+                ipAddress: adMatch.ipAddress,
+                userAgent: adMatch.userAgent,
+                clickIds: { fbp: adMatch.fbp, fbc: adMatch.fbc },
+              },
+            },
+          ],
+        }),
+      ),
+    );
+
+    const result = yield* HttpClientResponse.schemaBodyJson(ZernioEventsResult)(response);
+
+    yield* Effect.fail(new MetaCapiUnavailable({ status: response.status })).pipe(
+      Effect.when(
+        Effect.succeed(
+          !result.destinations.some(
+            ({ eventsSent = 0, eventsSkipped = 0 }) => eventsSent + eventsSkipped > 0,
+          ),
+        ),
+      ),
+    );
+  });
+
   const sendPurchase = Effect.fn("MetaCapi.sendPurchase")(
-    function* sendPurchase(message: {
-      readonly id: OutboxId;
-      readonly text: string;
-      readonly idempotencyKey: string | null;
-      readonly payload: unknown;
-      readonly createdAt: Date;
-    }) {
-      const parsed = Schema.decodeUnknownOption(CapiPurchasePayload)(message.payload);
-
-      yield* Effect.logInfo("meta capi skipped", {
-        outboxId: message.id,
-        reason: "missing_payload",
-      }).pipe(Effect.when(Effect.succeed(Option.isNone(parsed))));
-
-      const eventTime = Math.floor(message.createdAt.getTime() / 1000);
-
-      yield* Option.match(parsed, {
-        onNone: () => Effect.void,
-        onSome: (data) =>
-          http
-            .execute(
-              HttpClientRequest.post(
-                `https://graph.facebook.com/v21.0/${encodeURIComponent(pixelId)}/events`,
-              ).pipe(
-                HttpClientRequest.bodyJsonUnsafe({
-                  access_token: accessToken,
-                  data: [
-                    {
-                      event_name: "Purchase",
-                      event_time: eventTime,
-                      event_id: message.idempotencyKey ?? message.id,
-                      action_source: "website",
-                      custom_data: {
-                        currency: data.currency ?? "MNT",
-                        value: data.value,
-                        order_id: data.orderId ?? String(data.orderNumber ?? message.id),
-                      },
-                    },
-                  ],
-                }),
-              ),
-            )
-            .pipe(Effect.asVoid),
+    function* sendPurchase(message: OutboxMessage) {
+      yield* Option.match(Schema.decodeUnknownOption(CapiPurchasePayload)(message.payload), {
+        onNone: () =>
+          Effect.logInfo("meta capi skipped", { outboxId: message.id, reason: "missing_payload" }),
+        onSome: (purchase) => postPurchase(message, purchase),
       });
     },
-    Effect.timeout("15 seconds"),
+    Effect.timeout("20 seconds"),
     Effect.catchReason(
       "HttpClientError",
       "StatusCodeError",
@@ -339,6 +355,7 @@ const makeMetaCapi = Effect.fn("MetaCapi.make")(function* makeMetaCapi(
       () => Effect.fail(new MetaCapiUnavailable({})),
     ),
     Effect.catchTags({
+      SchemaError: () => Effect.fail(new MetaCapiUnavailable({})),
       TimeoutError: () => Effect.fail(new MetaCapiUnavailable({})),
     }),
     Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
@@ -347,10 +364,12 @@ const makeMetaCapi = Effect.fn("MetaCapi.make")(function* makeMetaCapi(
   return { sendPurchase };
 });
 
-export const metaCapiLayer = (config: Effect.Success<typeof metaCapiConfig>) =>
-  config.pixelId.trim() === "" || Redacted.value(config.accessToken).trim() === ""
+export const metaCapiLayer = (config: Effect.Success<typeof metaCapiConfig>, storeUrl: string) =>
+  config.pixelId.trim() === "" || Redacted.value(config.apiKey).trim() === "" || storeUrl === ""
     ? Layer.empty
-    : Layer.effect(MetaCapiPort, makeMetaCapi(config)).pipe(Layer.provide(FetchHttpClient.layer));
+    : Layer.effect(MetaCapiPort, makeMetaCapi(config, storeUrl)).pipe(
+        Layer.provide(FetchHttpClient.layer),
+      );
 
 export const dispatchOutbox = Effect.fn("dispatchOutbox")(function* dispatchOutbox(
   smsLink: (details: SmsDetails) => Effect.Effect<string> = () => Effect.succeed(""),
