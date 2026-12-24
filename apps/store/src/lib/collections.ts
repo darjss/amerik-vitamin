@@ -79,7 +79,7 @@ export const GOALS: ReadonlyArray<Shelf> = [
     line: "Д3, С аминдэм, цайр, мөөг",
     kinds: [
       {
-        name: "Д3 + К2",
+        name: "Д3, Д3 + К2",
         line: "Наранд бага гарах үед дутах нь элбэг.",
         members: /^vitamin-d3-/u,
       },

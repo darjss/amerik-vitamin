@@ -322,7 +322,7 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
 
   const jsonLd = buildItemListJsonLd(
     collection || matchedCategory || matchedBrand ? heading : undefined,
-    pageProducts,
+    groups.flatMap((group) => group.products),
   );
 
   const shareImage = home
