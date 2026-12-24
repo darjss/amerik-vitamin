@@ -1,6 +1,7 @@
 import type { StoreConfigView, StoreProductDetail } from "@amerik/contracts";
+import type { RoutePreloadFuncArgs } from "@solidjs/router";
 import { useNavigate, useParams } from "@solidjs/router";
-import { dynamic } from "@solidjs/web";
+import { dynamic, isServer } from "@solidjs/web";
 import {
   action,
   createEffect,
@@ -8,18 +9,19 @@ import {
   createSignal,
   Errored,
   For,
+  isHydrating,
   Loading,
   Show,
 } from "solid-js";
 
-import { digits, money } from "@amerik/sdk/format";
+import { digits, imageUrl, money } from "@amerik/sdk/format";
 
 import { trackViewContent } from "../../components/Analytics";
 import { LazyCartDrawer, SaveButton, useQuickAdd } from "../../components/CatalogFrameView";
 import { Header } from "../../components/Header";
 import { Problem } from "../../components/Problem";
 import { StoreImage } from "../../components/StoreImage";
-import { productDetailFrame } from "../../frames/product-detail-frame";
+import { readProductFrame } from "../../frames/reads";
 import { subscribeWaitlistAction } from "../../frames/store-actions";
 import { toCartProductSeed, useCart } from "../../lib/cart";
 import { bundleQuote, isValidPhone, productStockState } from "../../lib/store-format";
@@ -29,6 +31,12 @@ import { ProductLoader } from "../../ui/Loader";
 import { Patch } from "../../ui/Patch";
 import { PhotoPatch } from "../../ui/Photo";
 import { Heading } from "../../ui/Text";
+
+export const route = {
+  preload: ({ params }: RoutePreloadFuncArgs) => readProductFrame(params.slug ?? ""),
+};
+
+const CARD_PHOTO_WIDTH = 480;
 
 const BUNDLE_COUNTS = [1, 2, 3] as const;
 
@@ -57,18 +65,31 @@ function ProductGallery(props: { images: ReadonlyArray<string>; alt: string }) {
 
   const activeImage = () => props.images[selectedIndex()] ?? props.images[0];
 
+  const arrivedByTap = !isServer && !isHydrating();
+
+  const cardPhoto = () => {
+    const src = activeImage();
+
+    return arrivedByTap && src ? `url("${imageUrl(src, CARD_PHOTO_WIDTH)}")` : undefined;
+  };
+
   return (
     <div class="min-w-0 lg:sticky lg:top-32 lg:self-start">
       <div class="gingham rounded-cloth p-4 shadow-lift">
         <PhotoPatch frame="gallery">
-          <StoreImage
-            src={activeImage()}
-            alt={props.alt}
-            width={640}
-            breakpoints={[360, 480, 640, 960]}
-            sizes="(max-width: 768px) 92vw, 620px"
-            priority
-          />
+          <span
+            class="block h-full bg-(image:--card-photo) bg-contain bg-center bg-no-repeat"
+            style={{ "--card-photo": cardPhoto() }}
+          >
+            <StoreImage
+              src={activeImage()}
+              alt={props.alt}
+              width={640}
+              breakpoints={[360, 480, 640, 960]}
+              sizes="(max-width: 768px) 92vw, 620px"
+              priority
+            />
+          </span>
         </PhotoPatch>
       </div>
 
@@ -250,7 +271,7 @@ export default function ProductDetailPage() {
   const params = useParams();
   const quickAdd = useQuickAdd();
 
-  const Frame = dynamic(() => productDetailFrame(params.slug ?? ""));
+  const Frame = dynamic(() => readProductFrame(params.slug ?? ""));
 
   return (
     <div onClick={quickAdd}>

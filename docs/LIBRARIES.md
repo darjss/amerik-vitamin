@@ -52,6 +52,8 @@ Read `apps/web/node_modules/solid-js/CHEATSHEET.md` first; its last section list
 - `createEffect(compute, apply)` takes two functions.
 - `@solidjs/vite-plugin` next.48 calls middleware as `(event, next)`. filesystem-routing 0.4.0 still takes the bare request, so `apps/web/src/middleware.ts` adapts it. A typecheck and a build both passed with the old shape; only loading a page showed the break.
 - Hydration compares against the server HTML, so anything read from a cookie must be captured once at startup, before an effect rewrites it. `createCartState` does this for the checkout cart cookie; reading it later left checkout stuck on the wrong state.
+- Catalog and product frames are read through `query()` in `apps/store/src/frames/reads.ts`, which turns them into GETs. Links marked `preload="viewport"` fetch them before a tap. The router keeps a preload for 5 seconds; after that the browser's HTTP cache (`max-age=120`) answers. The Worker cache holds them under the same `Cache-Tag` as the page HTML, so catalog purges clear both. A frame opts in by setting `Cache-Tag`; never set it on a frame that reads the visitor's cookies.
+- Solid sends frames as `application/x-frame-stream`, which Cloudflare does not compress. The store middleware relabels them `text/x-component`, which it does. The client recognises frames by the `X-Frame-Stream` header, not the content type.
 - `HOT_SCOPE_TIME` is a wall-clock budget and flaked on tranzfer2's CI runners. When component tests land, set `captureArtifact(fn, { attribution: { hotTime: { budgetMs } } })` once instead of allow-listing it per test.
 
 ### Reactivity diagnostics

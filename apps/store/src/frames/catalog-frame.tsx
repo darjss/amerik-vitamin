@@ -6,6 +6,7 @@ import type { StoreConfigView, StoreProductCard } from "@amerik/contracts";
 import { toCartProductSeed } from "../lib/cart";
 import { COLLECTION_NAMES, inCollection, POPULAR_SLUGS } from "../lib/collections";
 import { ApiClient } from "@amerik/sdk";
+import { getRequestEvent } from "@solidjs/web";
 import type { Slot } from "@solidjs/web/frames/server";
 import { For, Show } from "solid-js";
 
@@ -174,6 +175,8 @@ export async function catalogResultsFrame(input: CatalogResultsFrameInput) {
 
 export async function catalogFrame(input: CatalogFrameInput) {
   const [sections, catalog] = await Promise.all([import("./home-sections"), fetchStoreCatalog()]);
+
+  getRequestEvent()?.response.headers.set("Cache-Tag", "catalog");
 
   const { HomeBand, HomeHero, HomeJourney, HomeKinds, HomeLineup, HomePairs, HomeQuestions } =
     sections;

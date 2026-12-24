@@ -3,7 +3,8 @@ import { useLocation } from "@solidjs/router";
 import { dynamic } from "@solidjs/web";
 import { createEffect, createSignal, Errored, lazy, Loading, Show } from "solid-js";
 
-import { catalogFrame, catalogResultsFrame } from "../frames/catalog-frame";
+import { catalogResultsFrame } from "../frames/catalog-frame";
+import { readCatalogFrame } from "../frames/reads";
 import { parseCartProductSeedJson, useCart } from "../lib/cart";
 import { sewAndHop } from "../lib/quick-add";
 import { CartBar } from "./CartBar";
@@ -122,7 +123,7 @@ export function CatalogFrameView(props: { activeCategorySlug?: string; activeBra
   const [query, setQuery] = createSignal(() => String(location.query.q ?? ""));
 
   const Frame = dynamic(() =>
-    catalogFrame({
+    readCatalogFrame({
       activeCategorySlug: props.activeCategorySlug ?? null,
       activeBrandSlug: props.activeBrandSlug ?? null,
       page: Number(location.query.page ?? 1),
