@@ -39,7 +39,7 @@ The owner picked this on 2026-10-19 after two rounds of phone prototypes. Her mo
 
 The look is "D2", chosen in November 2026 from the v8 prototypes (`prototypes/v8/d2/` in the scratchpad). It takes the storefront's butter and cocoa (`vit-store/apps/storev2`) and rebuilds it on the owner's notes. Earlier rounds were rejected: espresso and clay, cold iOS gray, marigold and lilac, cream and navy hairline strips, stacked rounded order cards, "Native, two-tone" with petrol teal, and D2's own solid ink segmented filter. The owner called a tinted, pill-shaped product photo "the worst", and said the old orders list showed only one order per screen.
 
-The owner replaced D2's white-on-cream surface in December 2026: "the admin ui has none of the pazzaz of the storefront". D2's layout and density stay. The surface is now the storefront's sewn cloth, see [DESIGN-SYSTEM.md](../../docs/DESIGN-SYSTEM.md).
+The owner replaced D2's white-on-cream surface in December 2026 ([#143](https://github.com/darjss/amerik-vitamin/pull/143)): "the admin ui has none of the pazzaz of the storefront". D2's layout and density stay. The surface is now the storefront's sewn cloth, see [DESIGN-SYSTEM.md](../../docs/DESIGN-SYSTEM.md).
 
 Sections are cream cloth patches on linen, with a stitched edge inside. Rows are split by a line of stitches, never by separate cards. A bold title sits above each section on the linen. An order being bagged is the one exception: it looks like the shop's gingham bag.
 
