@@ -248,11 +248,14 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
   const page = Math.min(Math.max(1, Math.trunc(input.page ?? 1) || 1), pageCount);
   const pageProducts = filteredProducts.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
+  const cap = input.activeCategorySlug?.endsWith("-budget") ? "-budget" : "";
+  const capText = cap ? ", 100,000₮ хүртэл" : "";
+
   const typeRow = TYPE_ROWS.find((row) =>
     [...row.shelves, ...row.types.map((type) => type.slug)].some((shelf) => shelf === slug),
   );
 
-  const parentShelf = typeRow?.shelves.find((shelf) => shelf === slug) ?? typeRow?.shelves[0];
+  const parentShelf = typeRow?.shelves[0];
 
   const parentName =
     COLLECTION_NAMES.get(parentShelf ?? "") ??
@@ -261,8 +264,8 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
   const chips = typeRow
     ? [
         { slug: parentShelf ?? "", label: "Бүгд" },
-        ...typeRow.types.filter((type) =>
-          catalog.products.some((product) => inCollection(product, type.slug)),
+        ...typeRow.types.filter(
+          (type) => filterProducts(catalog.products, `${type.slug}${cap}`, null).length > 0,
         ),
       ]
     : [
@@ -288,7 +291,7 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
 
   const baseTitle =
     collection || matchedCategory || matchedBrand
-      ? `${heading} — Amerik Vitamin`
+      ? `${heading}${capText} — Amerik Vitamin`
       : "Amerik Vitamin — АНУ-аас импортлосон витамин, эрдэс бодис";
 
   const seoTitle = page > 1 ? `${baseTitle} · ${page}-р хуудас` : baseTitle;
@@ -368,7 +371,7 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
               links={[
                 { href: "/", label: "Нүүр" },
                 ...(parentShelf && parentName && parentShelf !== slug
-                  ? [{ href: `/c/${parentShelf}`, label: parentName }]
+                  ? [{ href: `/c/${parentShelf}${cap}`, label: parentName }]
                   : []),
               ]}
               current={heading}
@@ -385,7 +388,7 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
             >
               <span>
                 {filteredProducts.length} бараа
-                {input.activeCategorySlug?.endsWith("-budget") ? ", 100,000₮ хүртэл" : ""}
+                {capText}
               </span>
               <Show when={filteredProducts.length > 2}>
                 <SortChoices path={canonicalPath} sort={sort} />
@@ -401,7 +404,7 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
               <For each={chips} keyed={(chip) => chip.slug}>
                 {(chip) => (
                   <ChipLink
-                    href={pageHref(`/c/${chip().slug}`, 1, sort)}
+                    href={pageHref(`/c/${chip().slug}${cap}`, 1, sort)}
                     current={slug === chip().slug}
                   >
                     {chip().label}

@@ -2,6 +2,7 @@ import type { StoreCatalog, StoreProductCard } from "@amerik/contracts";
 import * as Match from "effect/Match";
 
 import type { PocketArt } from "./navigation";
+import { strengths } from "./relatives";
 import { productStockState, supply } from "./store-format";
 
 const d3 = "naturebell-vitamin-d3-k2-5-000-iu-100-mcg-240-softgels-in-coconut-oil";
@@ -31,6 +32,7 @@ type Shelf = {
   readonly name: string;
   readonly line: string;
   readonly members?: RegExp;
+  readonly iu?: number;
   readonly art?: PocketArt;
 };
 
@@ -157,25 +159,25 @@ const D3_STRENGTHS: ReadonlyArray<Shelf> = [
     slug: "vitamin-d-1000",
     name: "Д3 1,000 IU",
     line: "Нэг удаагийн хэмжээнд 1,000 IU.",
-    members: /^vitamin-d3-(?:.*-)?1-000-iu/u,
+    iu: 1_000,
   },
   {
     slug: "vitamin-d-2000",
     name: "Д3 2,000 IU",
     line: "Нэг удаагийн хэмжээнд 2,000 IU.",
-    members: /^vitamin-d3-(?:.*-)?2-000-iu/u,
+    iu: 2_000,
   },
   {
     slug: "vitamin-d-5000",
     name: "Д3 5,000 IU",
     line: "Нэг удаагийн хэмжээнд 5,000 IU.",
-    members: /^vitamin-d3-(?:.*-)?5-000-iu/u,
+    iu: 5_000,
   },
   {
     slug: "vitamin-d-10000",
     name: "Д3 10,000 IU",
     line: "Нэг удаагийн хэмжээнд 10,000 IU. Өндөр хэмжээ тул эмчээсээ асуугаарай.",
-    members: /^vitamin-d3-(?:.*-)?10-000-iu/u,
+    iu: 10_000,
   },
 ];
 
@@ -284,7 +286,10 @@ export const COLLECTION_NAMES = new Map([
   ["omega-pair", "Омега-3: загас ба крилл"],
 ]);
 
-export const inCollection = (product: StoreProductCard, slug: string) => {
+const lineKey = (product: StoreProductCard) =>
+  `${product.line.toLowerCase().replaceAll(/[^a-z0-9]+/gu, "-")}-`;
+
+export const inCollection = (product: StoreProductCard, slug: string): boolean => {
   const kids = product.categorySlug === "kids";
   const line = product.slug.slice(product.brandSlug.length + 1);
 
@@ -305,9 +310,14 @@ export const inCollection = (product: StoreProductCard, slug: string) => {
     Match.when("pack", () => product.slug === d3 || product.slug === pouch),
     Match.when("omega-pair", () => product.slug === fish || product.slug === krill),
     Match.orElse(() => {
-      const members = RULED_SHELVES.get(slug)?.members;
+      const { members, iu } = RULED_SHELVES.get(slug) ?? {};
 
-      return members ? !kids && members.test(line) : product.categorySlug === slug;
+      return iu
+        ? inCollection(product, "vitamin-d") &&
+            strengths(product).some((entry) => entry.unit === "iu" && entry.amount === iu)
+        : members
+          ? !kids && members.test(lineKey(product))
+          : product.categorySlug === slug;
     }),
   );
 };
