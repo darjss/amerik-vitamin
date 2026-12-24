@@ -29,7 +29,7 @@ const MAX_STRENGTH_RATIO = 2.5;
 export const ingredientOf = (product: StoreProductCard) =>
   SAME_INGREDIENT.get(product.line) ?? product.line;
 
-const strengths = (product: StoreProductCard) =>
+export const strengths = (product: StoreProductCard) =>
   (product.potency ?? "").split("/").map((part) => {
     const text = part.trim();
 
