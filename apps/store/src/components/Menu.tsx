@@ -62,7 +62,9 @@ export function Menu(props: { search: boolean; close: () => void }) {
           }
         >
           <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-1 pb-6">
-            <SearchForm field="menu-search" autofocus={props.search} />
+            <Show when={props.search}>
+              <SearchForm field="menu-search" autofocus />
+            </Show>
             <nav class="mt-5 grid grid-cols-3 gap-x-2 gap-y-3" aria-label="Бараа">
               <For each={SHOP_LINKS} keyed={false}>
                 {(link, index) => (

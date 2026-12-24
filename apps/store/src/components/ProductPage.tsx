@@ -69,7 +69,7 @@ function ProductGallery(props: { images: ReadonlyArray<string>; alt: string }) {
   };
 
   return (
-    <div class="min-w-0 lg:sticky lg:top-32 lg:self-start">
+    <div class="min-w-0 lg:sticky lg:top-20 lg:self-start">
       <div class="gingham rounded-cloth p-4 shadow-lift">
         <PhotoPatch frame="gallery">
           <span

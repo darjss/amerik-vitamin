@@ -151,7 +151,7 @@ export function CatalogFrameView(props: { activeCategorySlug?: string; activeBra
               </Button>
             )}
             search={() => (
-              <div class="max-w-xl">
+              <div class="max-w-xl md:hidden">
                 <SearchBox>
                   <label for="store-search" class="sr-only">
                     Бараа хайх
