@@ -119,11 +119,8 @@ for (const check of checks) {
 }
 
 if (!hasStoreServer) {
-  console.log(
-    "SKIP store server.js (raw): apps/store/dist/server/server.js is only emitted when ALCHEMY_CLOUDFLARE_VITE_INJECTED=1",
-  );
-  console.log(
-    "SKIP store inlineCss: apps/store/dist/server/server.js is only emitted when ALCHEMY_CLOUDFLARE_VITE_INJECTED=1",
+  failures.push(
+    "Missing apps/store/dist/server/server.js: build with ALCHEMY_CLOUDFLARE_VITE_INJECTED=1, as the deploy does",
   );
 } else {
   const serverCode = readFileSync(storeServer, "utf8");

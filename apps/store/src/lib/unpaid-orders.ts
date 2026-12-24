@@ -25,6 +25,7 @@ export type OrderedLine = {
 
 type UnpaidOrder = {
   readonly code: string;
+  readonly due: number | undefined;
   readonly fingerprint: string;
   readonly lines: ReadonlyArray<OrderedLine>;
 };
@@ -72,10 +73,30 @@ const readUnpaidOrders = (): ReadonlyArray<UnpaidOrder> => {
         const fingerprint = map ? readString(map, "fingerprint") : undefined;
 
         return code !== undefined && fingerprint !== undefined
-          ? [{ code, fingerprint, lines: decodeLines(map?.get("lines")) }]
+          ? [
+              {
+                code,
+                due: map ? readFiniteNumber(map, "due") : undefined,
+                fingerprint,
+                lines: decodeLines(map?.get("lines")),
+              },
+            ]
           : [];
       })
     : [];
+};
+
+export const newestUnpaidOrder = () => readUnpaidOrders()[0];
+
+export const followNewestUnpaidOrder = (
+  follow: (order: ReturnType<typeof newestUnpaidOrder>) => void,
+) => {
+  const onStorage = (event: StorageEvent) =>
+    event.key === UNPAID_KEY ? follow(newestUnpaidOrder()) : undefined;
+
+  window.addEventListener("storage", onStorage);
+
+  return () => window.removeEventListener("storage", onStorage);
 };
 
 const writeUnpaidOrders = (unpaid: ReadonlyArray<UnpaidOrder>) => {
@@ -83,6 +104,7 @@ const writeUnpaidOrders = (unpaid: ReadonlyArray<UnpaidOrder>) => {
   const newestDone = newest !== undefined && unpaid.every(({ code }) => code !== newest);
   const remembered = newestDone ? readRememberedForm() : undefined;
   writeDevice(UNPAID_KEY, JSON.stringify(unpaid.slice(0, MAX_UNPAID)));
+  window.dispatchEvent(new StorageEvent("storage", { key: UNPAID_KEY }));
 
   const _trimmed = remembered
     ? rememberDelivery({ ...remembered, name: "", notes: "" })
@@ -94,6 +116,11 @@ export const rememberUnpaidOrder = (order: UnpaidOrder) =>
 
 const forgetUnpaidOrder = (code: string) =>
   writeUnpaidOrders(readUnpaidOrders().filter((order) => order.code !== code));
+
+const rememberDue = (code: string, due: number) =>
+  writeUnpaidOrders(
+    readUnpaidOrders().map((order) => (order.code === code ? { ...order, due } : order)),
+  );
 
 const withoutLines = (
   lines: ReadonlyArray<OrderedLine>,
@@ -135,7 +162,9 @@ const settleUnpaidOrder = async (
     ? onPaid(takeOrderedLines(code))
     : dead
       ? forgetUnpaidOrder(code)
-      : undefined;
+      : link.ok
+        ? rememberDue(code, link.data.order.balance)
+        : undefined;
 };
 
 export const settleUnpaidOrders = (onPaid: (lines: ReadonlyArray<OrderedLine>) => void) =>
