@@ -252,8 +252,8 @@ export async function catalogFrame(input: CatalogFrameInput) {
     : shelfShareImage(
         new URL(getRequestEvent()?.request.url ?? SITE_ORIGIN).origin,
         heading,
-        [...new Set([...featured, ...filteredProducts])].filter(
-          (product) => product.stock !== 0 && filteredProducts.includes(product),
+        [...new Set([...featured, ...pageProducts])].filter(
+          (product) => product.stock !== 0 && pageProducts.includes(product),
         ),
       );
 

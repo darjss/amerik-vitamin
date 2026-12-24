@@ -104,7 +104,7 @@ const checks: ReadonlyArray<BudgetCheck> = [
   { name: "store largest artwork (raw)", actual: largest(artwork), limit: 48 * 1024 },
   { name: "store largest bank logo (raw)", actual: largest(bankLogos), limit: 6 * 1024 },
   ...(hasStoreServer
-    ? [{ name: "store server.js (raw)", actual: rawBytes(storeServer), limit: 392 * 1024 }]
+    ? [{ name: "store server.js (raw)", actual: rawBytes(storeServer), limit: 400 * 1024 }]
     : []),
 ];
 

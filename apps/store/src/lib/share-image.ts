@@ -109,18 +109,37 @@ const compose = (origin: string, art: string, layers: ReadonlyArray<string>) =>
 const photoOf = (product: Pick<StoreProductCard, "images">) =>
   product.images.find((image) => image.startsWith(`https://${IMAGE_HOST}/`));
 
-const nameAndCount = (product: StoreProductCard) => {
+const nameParts = (product: StoreProductCard) => {
   const parts = product.nameMn.split(", ");
   const at = parts.findIndex((part) => part.startsWith(`${product.count} `));
 
   return at > 0
-    ? { name: parts.slice(0, at).join(", "), count: parts[at] ?? countText(product) }
-    : { name: product.nameMn, count: countText(product) };
+    ? {
+        name: parts.slice(0, at).join(", "),
+        count: parts[at] ?? countText(product),
+        variant: parts.slice(at + 1).join(", "),
+      }
+    : { name: product.nameMn, count: countText(product), variant: "" };
 };
 
 export const productShareImage = (origin: string, product: StoreProductCard) => {
   const photo = photoOf(product);
-  const { name, count } = nameAndCount(product);
+  const { name, count, variant } = nameParts(product);
+
+  const variantLayers =
+    variant.length > 0
+      ? [
+          drawText(origin, {
+            text: variant,
+            width: 490,
+            height: 36,
+            sizes: [32, 28, 24],
+            top: 440,
+            left: 640,
+            color: ACCENT,
+          }),
+        ]
+      : [];
 
   return photo === undefined
     ? STORE_SHARE_IMAGE
@@ -138,12 +157,13 @@ export const productShareImage = (origin: string, product: StoreProductCard) => 
         drawText(origin, {
           text: name,
           width: 490,
-          height: 250,
+          height: variant.length > 0 ? 206 : 250,
           sizes: [66, 56, 46, 40],
           top: 222,
           left: 640,
           color: INK,
         }),
+        ...variantLayers,
         drawText(origin, {
           text: count,
           width: 456,
