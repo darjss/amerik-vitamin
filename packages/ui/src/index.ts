@@ -10,7 +10,7 @@ export { cx } from "./cx";
 
 export { Drawer, Modal } from "./dialog";
 
-export { EmptyState, Problem, ProgressBar, Skeleton } from "./feedback";
+export { EmptyState, ProgressBar, Skeleton } from "./feedback";
 
 export { ProductImage } from "./image";
 

@@ -1,11 +1,10 @@
+import { markSafeError } from "@solidjs/web";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import type * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
-import * as Option from "effect/Option";
-import * as Predicate from "effect/Predicate";
 import {
   action,
   createContext,
@@ -19,7 +18,7 @@ import {
 import type { Refreshable } from "solid-js";
 
 import type { ApiClient } from "./client";
-import { failureOfCause } from "./failure";
+import { failureOfCause, PageFailure } from "./failure";
 import type { Failure, KnownError } from "./failure";
 import { outOfReach } from "./format-effect";
 
@@ -36,25 +35,9 @@ export const createRuntime = <R>(layer: Layer.Layer<R>) => {
   return runtime;
 };
 
-const sanitizeCause = (cause: Cause.Cause<unknown>): Error => {
-  const errorOption = Cause.findErrorOption(cause);
-
-  return Option.match(errorOption, {
-    onNone: () => {
-      const squashed = Cause.squash(cause);
-
-      return squashed instanceof Error ? squashed : new Error(String(squashed));
-    },
-    onSome: (error) =>
-      Predicate.isTagged("RpcClientError")(error)
-        ? new Error("Интернэт тасарсан. Дахин оролдоно уу.")
-        : error instanceof Error
-          ? error
-          : new Error(String(error)),
-  });
-};
-
-export const runEffect = <A, E>(effect: Effect.Effect<A, E, AppServices>): AsyncIterable<A> => {
+export const runEffect = <A, E extends KnownError>(
+  effect: Effect.Effect<A, E, AppServices>,
+): AsyncIterable<A> => {
   const runtime = useContext(RuntimeContext);
 
   return {
@@ -78,7 +61,9 @@ export const runEffect = <A, E>(effect: Effect.Effect<A, E, AppServices>): Async
 
                     return Cause.hasInterruptsOnly(exit.cause)
                       ? DONE
-                      : Promise.reject(sanitizeCause(exit.cause));
+                      : Promise.reject(
+                          markSafeError(new PageFailure({ failure: failureOfCause(exit.cause) })),
+                        );
                   })();
           };
 
@@ -96,8 +81,9 @@ export const runEffect = <A, E>(effect: Effect.Effect<A, E, AppServices>): Async
   };
 };
 
-export const createAsync = <A, E>(effect: () => Effect.Effect<A, E, AppServices>) =>
-  createMemo(() => runEffect(effect()));
+export const createAsync = <A, E extends KnownError>(
+  effect: () => Effect.Effect<A, E, AppServices>,
+) => createMemo(() => runEffect(effect()));
 
 export const createWrite = (options: { source?: Refreshable<unknown> } = {}) => {
   const runtime = useContext(RuntimeContext);
