@@ -28,6 +28,7 @@ import {
   placeStoreOrder,
   searchStoreProducts,
 } from "../domain/storefront";
+import { logStoreSearch } from "../domain/search-log";
 import { Api, CurrentUser, HideDefects } from "@amerik/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -291,6 +292,7 @@ export const ApiHandlers = Api.toLayer({
   listStoreCatalog: () => readCachedCatalog(),
   getStoreProduct: ({ slug }) => readCachedProduct(slug),
   searchStoreProducts: ({ query }) => readCachedSearch(query),
+  logStoreSearch: (input) => logStoreSearch(input),
   placeStoreOrder: (input) =>
     withCatalogPurge(StorefrontSecret.use((secret) => placeStoreOrder(input, secret))),
   resolvePaymentLink: ({ code }) =>
