@@ -15,6 +15,7 @@ import type {
   EditOrder,
   OrderEventData,
   OrderEventType,
+  OrderNumber,
   OrderSource,
   OrderStatus,
   PlaceOrder,
@@ -24,20 +25,20 @@ import type {
 import {
   customerByPhone,
   Database,
-  dieOnDatabaseError,
   moveStock,
   notify,
   schema,
   transaction,
+  withdrawUnsent,
 } from "@amerik/db";
-import { and, asc, eq, gt, inArray, isNotNull, isNull, like, lte, sum } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, like, sum } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
 import { findManualCredit } from "./khan-credit";
 import { loadStoreConfig } from "./store";
 import * as Option from "effect/Option";
-import { tugrik } from "../providers/outbox";
+import { tugrik, ubMinuteOfDay } from "../providers/outbox";
 
 const {
   customers,
@@ -50,10 +51,6 @@ const {
   payments,
   products,
 } = schema;
-
-const ABANDONED_REMINDER_MINUTES = 30;
-
-const PREPAY_CANCEL_HOURS = 72;
 
 const SELF_SERVE = new Set<OrderSource>(["messenger_bot", "web", "brand_site"]);
 
@@ -202,6 +199,8 @@ const logEvent = Effect.fn("logEvent")(function* logEvent(
   });
 });
 
+export const abandonedReminderKey = (orderId: OrderId) => `abandoned_pay_reminder:${orderId}`;
+
 export const setStatus = Effect.fn("setStatus")(function* setStatus(
   orderId: OrderId,
   status: Exclude<OrderStatus, "new">,
@@ -217,6 +216,7 @@ export const setStatus = Effect.fn("setStatus")(function* setStatus(
         : { status },
     )
     .where(eq(orders.id, orderId));
+  yield* withdrawUnsent(abandonedReminderKey(orderId));
   yield* logEvent(orderId, status, actor);
 });
 
@@ -275,6 +275,39 @@ export const deductOrderStockOnce = Effect.fn("orders.deductOrderStockOnce")(
   },
 );
 
+const confirmToBuyer = Effect.fn("orders.confirmToBuyer")(function* confirmToBuyer(
+  order: LockedOrder,
+) {
+  const db = yield* Database;
+  const config = yield* loadStoreConfig();
+
+  const beforeCutoff =
+    ubMinuteOfDay(yield* DateTime.now) < config.cutoffHourUb * 60 + config.cutoffMinuteUb;
+
+  const window =
+    order.fulfillment === "courier"
+      ? ` ${beforeCutoff ? "Unuudur" : "Margaash"} hurgeltend garna.`
+      : "";
+
+  const buyers =
+    order.customerId === null
+      ? []
+      : yield* db
+          .select({ phone: customers.phone })
+          .from(customers)
+          .where(and(eq(customers.id, order.customerId), isNotNull(customers.phone)));
+
+  yield* Effect.forEach(
+    buyers,
+    ({ phone }) =>
+      notify("wesend_sms", `Amerik Vitamin: #${order.number} tulbur orloo.${window}`, {
+        idempotencyKey: `order_paid_sms:${order.id}`,
+        payload: { phone, trackingOrderId: order.id },
+      }),
+    { discard: true },
+  );
+});
+
 const settle = Effect.fn("settle")(function* settle(
   order: LockedOrder,
   total: number,
@@ -286,6 +319,9 @@ const settle = Effect.fn("settle")(function* settle(
   yield* Effect.gen(function* confirmPrepay() {
     yield* deductOrderStockOnce(order, actor);
     yield* setStatus(order.id, "paid", actor);
+    yield* confirmToBuyer(order).pipe(
+      Effect.when(Effect.succeed(WEB_PREPAY_ONLY.has(order.source) && order.legacyId === null)),
+    );
   }).pipe(Effect.when(Effect.succeed(becomesPaid)));
   yield* Effect.gen(function* notifyPaid() {
     yield* notify("order_paid", `Төлбөр орлоо #${order.number}: ${tugrik(paid)}`, {
@@ -524,6 +560,9 @@ export const recordPayment = Effect.fn("recordPayment")(function* recordPayment(
   return { paymentId, status };
 }, transaction);
 
+export const dispatchedText = (orderNumber: OrderNumber) =>
+  `Amerik Vitamin: Zahialga #${orderNumber} hurgeltend garlaa.`;
+
 export const markShipped = Effect.fn("markShipped")(function* markShipped(
   orderId: OrderId,
   actor: string,
@@ -547,19 +586,15 @@ export const markShipped = Effect.fn("markShipped")(function* markShipped(
           .where(eq(customers.id, order.customerId))
           .limit(1);
 
-  yield* notify(
-    "order_dispatched",
-    `Amerik Vitamin: Zahialga #${order.number} hurgeltend garlaa.`,
-    {
-      idempotencyKey: `order_dispatched:${orderId}`,
-      payload: {
-        orderId,
-        orderNumber: order.number,
-        phone: customer?.phone ?? null,
-        provider: "manual",
-      },
+  yield* notify("order_dispatched", dispatchedText(order.number), {
+    idempotencyKey: `order_dispatched:${orderId}`,
+    payload: {
+      orderId,
+      orderNumber: order.number,
+      phone: customer?.phone ?? null,
+      provider: "manual",
     },
-  );
+  });
 }, transaction);
 
 export const markDelivered = Effect.fn("markDelivered")(function* markDelivered(
@@ -586,96 +621,3 @@ export const cancelOrder = Effect.fn("cancelOrder")(function* cancelOrder(
   );
   yield* setStatus(orderId, "cancelled", actor);
 }, transaction);
-
-export const remindAbandonedCheckouts = Effect.fn("orders.remindAbandonedCheckouts")(
-  function* remindAbandonedCheckouts() {
-    const db = yield* Database;
-    const current = yield* DateTime.now;
-
-    const remindBefore = DateTime.toDateUtc(
-      DateTime.subtract(current, { minutes: ABANDONED_REMINDER_MINUTES }),
-    );
-
-    const expireAfter = DateTime.toDateUtc(
-      DateTime.subtract(current, { hours: PREPAY_CANCEL_HOURS }),
-    );
-
-    const candidates = yield* db
-      .select({
-        id: orders.id,
-        number: orders.number,
-        total: orders.total,
-        phone: customers.phone,
-      })
-      .from(orders)
-      .innerJoin(customers, eq(customers.id, orders.customerId))
-      .where(
-        and(
-          eq(orders.status, "new"),
-          eq(orders.terms, "prepay"),
-          isNotNull(customers.phone),
-          lte(orders.createdAt, remindBefore),
-          gt(orders.createdAt, expireAfter),
-        ),
-      )
-      .orderBy(asc(orders.createdAt))
-      .limit(50);
-
-    yield* Effect.forEach(
-      candidates,
-      (order) =>
-        Effect.gen(function* maybeRemind() {
-          const paid = yield* paidSum(order.id);
-          yield* notify(
-            "abandoned_pay_reminder",
-            `Amerik Vitamin: Zahialga #${order.number} (${tugrik(order.total)}) tulbur huleej baina.`,
-            {
-              idempotencyKey: `abandoned_pay_reminder:${order.id}`,
-              payload: {
-                orderId: order.id,
-                orderNumber: order.number,
-                phone: order.phone,
-                total: order.total,
-              },
-            },
-          ).pipe(Effect.when(Effect.succeed(paid === 0)));
-        }),
-      { discard: true },
-    );
-  },
-  dieOnDatabaseError,
-);
-
-export const cancelExpiredPrepayOrders = Effect.fn("orders.cancelExpiredPrepayOrders")(
-  function* cancelExpiredPrepayOrders() {
-    const db = yield* Database;
-    const current = yield* DateTime.now;
-    const cutoff = DateTime.toDateUtc(DateTime.subtract(current, { hours: PREPAY_CANCEL_HOURS }));
-
-    const expired = yield* db
-      .select({ id: orders.id })
-      .from(orders)
-      .where(
-        and(eq(orders.status, "new"), eq(orders.terms, "prepay"), lte(orders.createdAt, cutoff)),
-      )
-      .orderBy(asc(orders.createdAt))
-      .limit(50);
-
-    yield* Effect.forEach(
-      expired,
-      (order) =>
-        Effect.gen(function* maybeCancel() {
-          const paid = yield* paidSum(order.id);
-          yield* cancelOrder(order.id, "system:auto-cancel").pipe(
-            Effect.when(Effect.succeed(paid === 0)),
-            Effect.catchTags({
-              OrderNotFound: () => Effect.void,
-              WrongOrderStatus: () => Effect.void,
-            }),
-          );
-        }),
-      { discard: true },
-    );
-  },
-  dieOnDatabaseError,
-);

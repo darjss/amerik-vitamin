@@ -11,6 +11,7 @@ import { sha256Hex, randomCode, signHmacSha256, verifyHmacSha256 } from "./crypt
 import { PRIVATE_NO_STORE_CACHE_CONTROL } from "./edge-cache";
 import { lockOrder, paidSum } from "../domain/orders";
 import { loadStoreConfig } from "../domain/store";
+import type { SmsLinkTarget } from "../providers/outbox";
 
 const { orderLines, orders, products, qpayInvoices } = schema;
 
@@ -38,6 +39,18 @@ export const createTrackingToken = Effect.fn("createTrackingToken")(function* cr
     expiresAt: DateTime.toDateUtc(expiresAtDt).toISOString(),
   };
 });
+
+export const smsLinkTo = (storeUrl: string, secret: Redacted.Redacted<string>) =>
+  Effect.fn("smsLink")(function* smsLink(target: SmsLinkTarget) {
+    const path =
+      target.trackingOrderId !== undefined
+        ? `/order/${(yield* createTrackingToken(target.trackingOrderId, secret)).token}`
+        : target.productSlug !== undefined
+          ? `/p/${encodeURIComponent(target.productSlug)}`
+          : "";
+
+    return storeUrl === "" || path === "" ? "" : new URL(path, storeUrl).href;
+  });
 
 export const createPaymentLinkInTx = Effect.fn("createPaymentLinkInTx")(
   function* createPaymentLinkInTx(orderId: OrderId, secret: Redacted.Redacted<string>) {

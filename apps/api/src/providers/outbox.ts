@@ -1,5 +1,6 @@
 import {
   MetaCapiUnavailable,
+  OrderId,
   type OutboxId,
   TelegramUnavailable,
   WeSendUnavailable,
@@ -76,6 +77,26 @@ const SMS_KINDS = [
   "abandoned_pay_reminder",
 ] as const;
 
+const CUSTOMER_SMS_HOURS = 24;
+
+const LATE_MESSAGE_HOURS = 7 * 24;
+
+const REMINDER_OPENS_UB_MINUTE = 9 * 60;
+
+const REMINDER_CLOSES_UB_MINUTE = 21 * 60 + 30;
+
+export const ubMinuteOfDay = (now: DateTime.Utc) => {
+  const { hour, minute } = DateTime.toPartsUtc(DateTime.add(now, { hours: 8 }));
+
+  return hour * 60 + minute;
+};
+
+export const reminderHoursOpen = (now: DateTime.Utc) => {
+  const ubMinute = ubMinuteOfDay(now);
+
+  return ubMinute >= REMINDER_OPENS_UB_MINUTE && ubMinute < REMINDER_CLOSES_UB_MINUTE;
+};
+
 const NON_WESEND_LATIN_RE = /[^A-Za-z0-9 \n!"#$%&'()*+,\-./:;<=>?@_]/gu;
 
 const sanitizeSmsLatin = (text: string) =>
@@ -94,6 +115,13 @@ const SmsRecipientPayload = Schema.Struct({
   contact: Schema.optional(Schema.NullOr(Schema.String)),
   channel: Schema.optional(Schema.String),
 });
+
+const SmsLinkTarget = Schema.Struct({
+  productSlug: Schema.optional(Schema.String),
+  trackingOrderId: Schema.optional(OrderId),
+});
+
+export type SmsLinkTarget = typeof SmsLinkTarget.Type;
 
 const CapiPurchasePayload = Schema.Struct({
   orderId: Schema.optional(Schema.String),
@@ -151,17 +179,12 @@ const makeWeSend = Effect.fn("WeSend.make")(function* makeWeSend(
         onSome: (value) => (value.phone ?? value.contact ?? "").trim(),
       });
 
-      const shouldSkip = apiKey === "" || isNonSmsChannel || rawTo === "";
+      const shouldSkip = isNonSmsChannel || rawTo === "";
 
       yield* Effect.logInfo("wesend sms skipped", {
         kind: message.kind,
         outboxId: message.id,
-        reason:
-          apiKey === ""
-            ? "missing_api_key"
-            : isNonSmsChannel
-              ? "non_sms_channel"
-              : "missing_recipient",
+        reason: isNonSmsChannel ? "non_sms_channel" : "missing_recipient",
       }).pipe(Effect.when(Effect.succeed(shouldSkip)));
 
       const bodyText = sanitizeSmsLatin(message.text);
@@ -198,14 +221,15 @@ const makeWeSend = Effect.fn("WeSend.make")(function* makeWeSend(
 });
 
 export const wesendLayer = (config: Effect.Success<typeof wesendConfig>) =>
-  Layer.effect(WeSendPort, makeWeSend(config)).pipe(Layer.provide(FetchHttpClient.layer));
+  Redacted.value(config.apiKey).trim() === ""
+    ? Layer.empty
+    : Layer.effect(WeSendPort, makeWeSend(config)).pipe(Layer.provide(FetchHttpClient.layer));
 
 const makeMetaCapi = Effect.fn("MetaCapi.make")(function* makeMetaCapi(
   config: Effect.Success<typeof metaCapiConfig>,
 ) {
   const pixelId = config.pixelId.trim();
   const accessToken = Redacted.value(config.accessToken).trim();
-  const configured = pixelId !== "" && accessToken !== "";
 
   const http = (yield* HttpClient.HttpClient).pipe(
     HttpClient.retryTransient({ schedule: Schedule.exponential("1 second"), times: 2 }),
@@ -218,16 +242,16 @@ const makeMetaCapi = Effect.fn("MetaCapi.make")(function* makeMetaCapi(
       readonly text: string;
       readonly idempotencyKey: string | null;
       readonly payload: unknown;
+      readonly createdAt: Date;
     }) {
       const parsed = Schema.decodeUnknownOption(CapiPurchasePayload)(message.payload);
-      const shouldSkip = !configured || Option.isNone(parsed);
 
       yield* Effect.logInfo("meta capi skipped", {
         outboxId: message.id,
-        reason: configured ? "missing_payload" : "missing_config",
-      }).pipe(Effect.when(Effect.succeed(shouldSkip)));
+        reason: "missing_payload",
+      }).pipe(Effect.when(Effect.succeed(Option.isNone(parsed))));
 
-      const eventTime = Math.floor(DateTime.toEpochMillis(yield* DateTime.now) / 1000);
+      const eventTime = Math.floor(message.createdAt.getTime() / 1000);
 
       yield* Option.match(parsed, {
         onNone: () => Effect.void,
@@ -255,7 +279,7 @@ const makeMetaCapi = Effect.fn("MetaCapi.make")(function* makeMetaCapi(
                 }),
               ),
             )
-            .pipe(Effect.asVoid, Effect.when(Effect.succeed(configured))),
+            .pipe(Effect.asVoid),
       });
     },
     Effect.timeout("15 seconds"),
@@ -275,22 +299,43 @@ const makeMetaCapi = Effect.fn("MetaCapi.make")(function* makeMetaCapi(
 });
 
 export const metaCapiLayer = (config: Effect.Success<typeof metaCapiConfig>) =>
-  Layer.effect(MetaCapiPort, makeMetaCapi(config)).pipe(Layer.provide(FetchHttpClient.layer));
+  config.pixelId.trim() === "" || Redacted.value(config.accessToken).trim() === ""
+    ? Layer.empty
+    : Layer.effect(MetaCapiPort, makeMetaCapi(config)).pipe(Layer.provide(FetchHttpClient.layer));
 
-export const dispatchOutbox = Effect.fn("dispatchOutbox")(function* dispatchOutbox() {
+export const dispatchOutbox = Effect.fn("dispatchOutbox")(function* dispatchOutbox(
+  smsLink: (target: SmsLinkTarget) => Effect.Effect<string> = () => Effect.succeed(""),
+) {
   const telegram = yield* TelegramPort;
   const meta = yield* Effect.serviceOption(MetaCapiPort);
   const sms = yield* Effect.serviceOption(WeSendPort);
 
-  const enabledKinds = schema.outboxKind.enumValues.filter((kind) =>
-    Match.value(kind).pipe(
-      Match.when("capi_purchase", () => Option.isSome(meta)),
-      Match.whenOr(...SMS_KINDS, () => Option.isSome(sms)),
-      Match.orElse(() => true),
-    ),
-  );
+  const now = yield* DateTime.now;
+  const hoursAgo = (hours: number) => DateTime.toDateUtc(DateTime.subtract(now, { hours }));
 
-  const until = DateTime.toDateUtc(DateTime.add(yield* DateTime.now, { minutes: 4 }));
+  const enabledKinds = schema.outboxKind.enumValues
+    .filter((kind) =>
+      Match.value(kind).pipe(
+        Match.when("capi_purchase", () => Option.isSome(meta)),
+        Match.when("abandoned_pay_reminder", () => Option.isSome(sms) && reminderHoursOpen(now)),
+        Match.whenOr("wesend_sms", "restock_waitlist", "order_dispatched", () =>
+          Option.isSome(sms),
+        ),
+        Match.orElse(() => true),
+      ),
+    )
+    .map((kind) => ({
+      kind,
+      createdAfter: Match.value(kind).pipe(
+        Match.whenOr("capi_purchase", "restock_waitlist", () => hoursAgo(LATE_MESSAGE_HOURS)),
+        Match.whenOr("wesend_sms", "order_dispatched", "abandoned_pay_reminder", () =>
+          hoursAgo(CUSTOMER_SMS_HOURS),
+        ),
+        Match.orElse(() => undefined),
+      ),
+    }));
+
+  const until = DateTime.toDateUtc(DateTime.add(now, { minutes: 4 }));
   const rows = yield* claimOutbox(until, 10, enabledKinds);
 
   const sent = yield* Effect.forEach(rows, (row) =>
@@ -303,7 +348,15 @@ export const dispatchOutbox = Effect.fn("dispatchOutbox")(function* dispatchOutb
         ),
         Match.whenOr(...SMS_KINDS, (kind) =>
           Effect.fromOption(sms, () => new WeSendUnavailable({})).pipe(
-            Effect.flatMap((port) => port.sendSms({ ...row, kind })),
+            Effect.flatMap((port) =>
+              Effect.flatMap(
+                Option.match(Schema.decodeUnknownOption(SmsLinkTarget)(row.payload), {
+                  onNone: () => Effect.succeed(""),
+                  onSome: smsLink,
+                }),
+                (link) => port.sendSms({ ...row, kind, text: `${row.text} ${link}`.trim() }),
+              ),
+            ),
           ),
         ),
         Match.whenOr(

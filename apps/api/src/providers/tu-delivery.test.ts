@@ -323,10 +323,10 @@ describe("TU Delivery v3.2", () => {
     );
 
     expect(
-      dispatchedOutbox.filter((row) =>
-        row.idempotencyKey?.startsWith(`order_dispatched:${order.orderId}:`),
-      ),
-    ).toHaveLength(1);
+      dispatchedOutbox
+        .filter((row) => row.idempotencyKey?.startsWith(`order_dispatched:${order.orderId}:`))
+        .map((row) => row.text),
+    ).toEqual([`Amerik Vitamin: Zahialga #${order.orderNumber} hurgeltend garlaa.`]);
   });
 
   it("verifies Dalai v3.2 HMAC signatures with TestClock window enforcement", async () => {

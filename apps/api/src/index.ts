@@ -22,8 +22,9 @@ import {
   withServerTiming,
 } from "./http/edge-cache";
 import { apiRoutes } from "./http/routes";
+import { smsLinkTo } from "./http/payment-links";
 import { ApiHandlers, domainServices, HideDefectsLive } from "./http/rpc";
-import { cancelExpiredPrepayOrders, remindAbandonedCheckouts } from "./domain/orders";
+import { cancelExpiredPrepayOrders, remindAbandonedCheckouts } from "./domain/unpaid-orders";
 import { AuthenticatedLive, authSettings } from "./providers/auth";
 import { Drafts, ProductDraftWorkflow } from "./providers/drafts";
 import { checkIphoneHeartbeat } from "./providers/khan-sms";
@@ -87,8 +88,10 @@ export default ApiWorker.make(
 
     const runtime = Layer.succeed(RuntimeContext, yield* Cloudflare.Worker);
 
+    const storeUrl = yield* runtimeString("STORE_PUBLIC_URL");
+
     const edgeCache = cloudflareEdgeCacheLayer(workerCache, workerContext, runtime, {
-      publicUrl: yield* runtimeString("STORE_PUBLIC_URL"),
+      publicUrl: storeUrl,
       secret: yield* runtimeSecret("STORE_CACHE_PURGE_SECRET"),
     });
 
@@ -124,7 +127,7 @@ export default ApiWorker.make(
     const logFailure = (job: string) =>
       Effect.catchCause((cause) => Effect.logError(`${job} failed`, cause));
 
-    const dispatch = Effect.scoped(dispatchOutbox()).pipe(
+    const dispatch = Effect.scoped(dispatchOutbox(smsLinkTo(storeUrl, paymentSecret))).pipe(
       Effect.provide(services),
       logFailure("outbox dispatch"),
     );
@@ -134,7 +137,7 @@ export default ApiWorker.make(
         [
           sweepQPayInvoices().pipe(Effect.provide(services), logFailure("qpay sweep")),
           checkIphoneHeartbeat().pipe(Effect.provide(services), logFailure("iphone heartbeat")),
-          remindAbandonedCheckouts().pipe(
+          remindAbandonedCheckouts(storeUrl, paymentSecret).pipe(
             Effect.provide(services),
             logFailure("abandoned checkout reminder"),
           ),

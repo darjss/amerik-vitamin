@@ -21,11 +21,19 @@ import {
   OPS_CLI_SCOPES,
   resolveUserRole,
 } from "../providers/auth.ts";
-import { placeOrder } from "../domain/orders.ts";
+import { cancelOrder, placeOrder, recordPayment } from "../domain/orders.ts";
+import { remindAbandonedCheckouts } from "../domain/unpaid-orders.ts";
+import { dispatchOutbox } from "../providers/outbox.ts";
+import { TelegramPort, WeSendPort } from "@amerik/core";
 import { Drafts, uploadProductImage } from "../providers/drafts.ts";
 import { inspectImageBytes, storeImageBytes } from "../providers/images.ts";
 import { IMAGE_CACHE_CONTROL } from "./edge-cache.ts";
-import { createPaymentLink, resolvePaymentLink } from "./payment-links.ts";
+import {
+  createPaymentLink,
+  resolveOrderTracking,
+  resolvePaymentLink,
+  smsLinkTo,
+} from "./payment-links.ts";
 import { receiveStock } from "../domain/stock.ts";
 import { subscribeRestockWaitlist } from "../domain/store.ts";
 import { getStoreProduct, placeStoreOrder, searchStoreProducts } from "../domain/storefront.ts";
@@ -274,6 +282,128 @@ describe("payment-links", () => {
     expect(outboxRows).toHaveLength(0);
   });
 
+  const STORE_URL = "https://beta.amerikvitamin.mn";
+
+  const placeWith = (source: "web" | "messenger_bot", isoTime: string = FIXED_ISO) =>
+    run(
+      placeOrder(
+        {
+          source,
+          terms: "prepay",
+          fulfillment: "courier",
+          deliveryFee: config.deliveryFee,
+          phone: Phone.make("99112233"),
+          lines: [{ productId, quantity: 1 }],
+        },
+        "store",
+      ),
+      isoTime,
+    );
+
+  const sendAll = async (isoTime: string) => {
+    const texts: Array<string> = [];
+
+    await run(
+      dispatchOutbox(smsLinkTo(STORE_URL, secret)).pipe(
+        Effect.provideService(TelegramPort, { send: () => Effect.void }),
+        Effect.provideService(WeSendPort, {
+          sendSms: (row) => Effect.sync(() => texts.push(row.text)),
+        }),
+      ),
+      isoTime,
+    );
+
+    return texts;
+  };
+
+  it("reminds an unpaid order once with a working link, only 09:00-21:30 UB, and withdraws on cancel", async () => {
+    const placed = await placeWith("web", "2026-12-20T14:00:00.000Z");
+    const cancelled = await placeWith("web", "2026-12-20T14:01:00.000Z");
+    const remind = remindAbandonedCheckouts(STORE_URL, secret);
+    const queued = () => Effect.runPromise(db.select().from(outbox));
+
+    const reminders = async () =>
+      (await queued()).filter((row) => row.kind === "abandoned_pay_reminder");
+
+    await run(remind, "2026-12-21T00:59:00.000Z");
+    expect(await reminders()).toHaveLength(0);
+
+    await run(remind, "2026-12-21T01:00:00.000Z");
+    await run(remind, "2026-12-21T01:05:00.000Z");
+    expect(await reminders()).toHaveLength(2);
+
+    await run(cancelOrder(cancelled.orderId, "mom"));
+    expect(await sendAll("2026-12-21T13:30:00.000Z")).toEqual([]);
+
+    const [text] = await sendAll("2026-12-21T13:29:00.000Z");
+    const [message, code] = text.split(`${STORE_URL}/pay/`);
+    expect(message).toBe(
+      `Amerik Vitamin: #${placed.number}, ${placed.total.toLocaleString("en-US")}₮ tulbur huleej baina. `,
+    );
+    expect(text.length).toBeLessThanOrEqual(160);
+    expect((await run(resolvePaymentLink(code, secret))).order.id).toBe(placed.orderId);
+  });
+
+  it("reminds the newest order after more than fifty reminded ones", async () => {
+    const remind = remindAbandonedCheckouts(STORE_URL, secret);
+
+    await run(
+      Effect.forEach(
+        Array.from({ length: 51 }),
+        () =>
+          placeOrder(
+            {
+              source: "web",
+              terms: "prepay",
+              fulfillment: "courier",
+              deliveryFee: config.deliveryFee,
+              phone: Phone.make("99112233"),
+              lines: [{ productId, quantity: 1 }],
+            },
+            "store",
+          ),
+        { discard: true },
+      ),
+    );
+    await run(Effect.repeat(remind, { times: 5 }), "2026-12-21T07:00:00.000Z");
+    expect(await Effect.runPromise(db.select().from(outbox))).toHaveLength(51);
+
+    const newest = await placeWith("web", "2026-12-21T07:01:00.000Z");
+    await run(remind, "2026-12-21T08:00:00.000Z");
+
+    const keys = (await Effect.runPromise(db.select().from(outbox))).map(
+      (row) => row.idempotencyKey,
+    );
+
+    expect(keys).toContain(`abandoned_pay_reminder:${newest.orderId}`);
+  });
+
+  it("confirms a paid website order to the buyer once and stays silent for Messenger", async () => {
+    const web = await placeWith("web");
+    const late = await placeWith("web");
+    const messenger = await placeWith("messenger_bot");
+
+    const pay = (order: typeof web, isoTime: string) =>
+      run(
+        recordPayment({ orderId: order.orderId, amount: order.total, method: "transfer" }, "test"),
+        isoTime,
+      );
+
+    await pay(web, "2026-12-21T04:59:00.000Z");
+    await pay(messenger, "2026-12-21T04:59:00.000Z");
+    await pay(web, "2026-12-21T04:59:30.000Z");
+    const [text, ...rest] = await sendAll("2026-12-21T04:59:59.000Z");
+    const [message, token] = text.split(`${STORE_URL}/order/`);
+
+    expect(rest).toEqual([]);
+    expect(message).toBe(`Amerik Vitamin: #${web.number} tulbur orloo. Unuudur hurgeltend garna. `);
+    expect((await run(resolveOrderTracking(token, secret))).order.id).toBe(web.orderId);
+
+    await pay(late, "2026-12-21T15:00:00.000Z");
+    const [lateText] = await sendAll("2026-12-21T15:00:01.000Z");
+    expect(lateText).toContain(`#${late.number} tulbur orloo. Margaash hurgeltend garna. `);
+  });
+
   it("supports storefront product lookup, slug redirects, and Mongolian-English search synonyms", async () => {
     const active = await run(getStoreProduct("paylink-magnesium-90"));
     expect(active._tag).toBe("Product");
@@ -416,6 +546,9 @@ describe("payment-links", () => {
     );
 
     expect(notified).toHaveLength(1);
+    expect(await sendAll(FIXED_ISO)).toEqual([
+      `Amerik Vitamin: Magnesium Glycinate 90 dahin orloo! ${STORE_URL}/p/paylink-magnesium-90`,
+    ]);
   });
 
   it("sniffs image magic bytes, content-addresses R2 keys with 1y immutable cacheControl, and rejects non-images", async () => {
