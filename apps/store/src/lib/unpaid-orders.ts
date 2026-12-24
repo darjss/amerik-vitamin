@@ -28,6 +28,7 @@ type UnpaidOrder = {
   readonly due: number | undefined;
   readonly fingerprint: string;
   readonly lines: ReadonlyArray<OrderedLine>;
+  readonly photos: ReadonlyArray<string>;
 };
 
 const decodeForm = (value: JsonValue | undefined): CheckoutForm | undefined => {
@@ -63,6 +64,13 @@ const decodeLines = (value: JsonValue | undefined): ReadonlyArray<OrderedLine> =
       })
     : [];
 
+const decodePhotos = (value: JsonValue | undefined): ReadonlyArray<string> =>
+  Array.isArray(value)
+    ? value.flatMap((entry) =>
+        entry !== null && entry.constructor === String ? [entry as string] : [],
+      )
+    : [];
+
 const readUnpaidOrders = (): ReadonlyArray<UnpaidOrder> => {
   const stored = readDevice(UNPAID_KEY);
 
@@ -79,6 +87,7 @@ const readUnpaidOrders = (): ReadonlyArray<UnpaidOrder> => {
                 due: map ? readFiniteNumber(map, "due") : undefined,
                 fingerprint,
                 lines: decodeLines(map?.get("lines")),
+                photos: decodePhotos(map?.get("photos")),
               },
             ]
           : [];
