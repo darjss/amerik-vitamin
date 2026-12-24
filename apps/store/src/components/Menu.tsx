@@ -93,7 +93,7 @@ export function Menu(props: { search: boolean; close: () => void }) {
             </nav>
             <nav class="mt-6" aria-label="Брэнд">
               <Heading size="label">Брэнд</Heading>
-              <div class="mt-2 grid grid-cols-3 gap-2">
+              <div class="mt-2 grid grid-cols-2 gap-2">
                 <For each={BRAND_LINKS} keyed={false}>
                   {(link, index) => (
                     <BrandPatch
