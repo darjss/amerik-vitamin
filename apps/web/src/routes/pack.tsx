@@ -235,7 +235,7 @@ function ShelfStep(props: {
         <div class="card">
           <EmptyState
             title="Савлах бараа алга"
-            note="Төлбөр батлагдсан болон COD захиалга энд автоматаар гарна."
+            note="Төлсөн болон дараа төлөх захиалга энд өөрөө гарна."
           >
             <button type="button" class="btn btn-quiet btn-sm mt-2" onClick={() => props.onNext()}>
               Илгээх рүү

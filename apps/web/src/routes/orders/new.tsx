@@ -218,7 +218,7 @@ export default function NewOrder() {
               <Segmented
                 options={[
                   ["prepay", "Урьдчилсан", BankIcon],
-                  ["cod", "Хүргэлтээр", CoinsIcon],
+                  ["cod", "Дараа төлнө", CoinsIcon],
                 ]}
                 value={terms()}
                 onChange={setTerms}

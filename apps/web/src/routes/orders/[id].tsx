@@ -425,7 +425,7 @@ function Payment(props: {
           <Show when={owing(props.order)}>
             <div class="flex items-center gap-3 px-4 py-3 font-semibold text-bad">
               <span class="flex-1">
-                {props.order.terms === "cod" ? "Хүргэлтээр авах" : "Төлбөр хүлээж"}
+                {props.order.terms === "cod" ? "Дараа төлнө" : "Төлбөр хүлээж"}
               </span>
               <b class="num font-bold">{money(props.order.balance)}</b>
             </div>

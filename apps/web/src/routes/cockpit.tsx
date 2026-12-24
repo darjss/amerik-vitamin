@@ -252,11 +252,11 @@ export default function CockpitPage() {
               </div>
 
               <div class="card pad">
-                <div class="label">Курьерээс авах COD</div>
+                <div class="label">Илгээсэн, төлөөгүй</div>
                 <div class="num mt-1.5 text-[26px] leading-none font-bold tracking-tight text-bad">
                   {money(home().codToCollect)}
                 </div>
-                <div class="num mt-2 text-[12.5px] text-ink-3">{home().codOrders} COD илгээмж</div>
+                <div class="num mt-2 text-[12.5px] text-ink-3">{home().codOrders} захиалга</div>
               </div>
 
               <div class="card pad">

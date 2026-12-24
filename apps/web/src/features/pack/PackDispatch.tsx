@@ -173,15 +173,15 @@ function Bag(props: {
         <div class="num flex items-baseline gap-1.5">
           <b class="text-[15px] font-bold">#{props.order.number}</b>
           <span class="sep text-[13.5px] font-semibold text-ink-2">{place(props.order)}</span>
-          <Show when={props.order.balance > 0}>
-            <span class="sep text-[13px] font-semibold text-warn">
-              {money(props.order.balance)} үлдсэн
-            </span>
-          </Show>
         </div>
         <div class="num truncate text-[13px] text-ink-3">
           {displayPhone(props.order.customerPhone)} · {props.order.address ?? "Хаяггүй"}
         </div>
+        <Show when={props.order.balance > 0}>
+          <div class="num text-[13px] font-semibold text-warn">
+            {money(props.order.balance)} төлөөгүй
+          </div>
+        </Show>
       </a>
       {props.end}
     </div>

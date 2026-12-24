@@ -212,7 +212,7 @@ export const payment = (order: Pick<OrderSummary, "status" | "terms" | "balance"
     : order.balance <= 0
       ? { text: "Төлсөн", tone: "ok" as const }
       : order.terms === "cod"
-        ? { text: "Хүргэлтээр", tone: "wait" as const }
+        ? { text: "Дараа төлнө", tone: "wait" as const }
         : { text: "Төлөөгүй", tone: "owe" as const };
 
 export function Money(props: { order: Pick<OrderSummary, "terms" | "paid" | "balance"> }) {
