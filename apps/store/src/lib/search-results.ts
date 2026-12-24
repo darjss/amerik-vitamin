@@ -113,14 +113,26 @@ const UNITS = new Map([
   ["мкг", "mcg"],
 ]);
 
+const PACK = String.raw`(?!\s?(?:ш|зөөлөн|капс|таб|softgel|cap|tab|count|ct))`;
+
+const SPLIT_THOUSANDS = new RegExp(
+  String.raw`(?<=(?<![\p{L}\d])\d{1,3})[ ,](?=\d{3}(?!\d)${PACK})`,
+  "giu",
+);
+
+const DOSE = new RegExp(
+  String.raw`(?<![\p{L}\d])(\d{2,})\s?(iu|mg|мг|mcg|мкг)?(?![\p{L}\d])${PACK}`,
+  "giu",
+);
+
 type Dose = { readonly amount: string; readonly unit: string | undefined };
 
 const typedDoses = (query: string): ReadonlyArray<Dose> =>
   [
     ...query
       .replaceAll(/(?<!\p{L})(d3|д3|k2|к2|b12|б12|в12)(?=\d{3})/giu, "$1 ")
-      .replaceAll(/(?<=(?<!\p{L}\d*)\d)[ ,](?=\d{3}(?!\d))/gu, "")
-      .matchAll(/(?<![\p{L}\d])(\d{2,})\s?(iu|mg|мг|mcg|мкг)?(?![\p{L}\d])/giu),
+      .replaceAll(SPLIT_THOUSANDS, "")
+      .matchAll(DOSE),
   ].map(([, amount = "", unit = ""]) => ({ amount, unit: UNITS.get(unit.toLowerCase()) }));
 
 const isSold = (dose: Dose, names: ReadonlyArray<string>) =>
