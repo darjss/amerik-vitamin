@@ -11,7 +11,6 @@ import {
   Loading,
   onSettled,
   Show,
-  untrack,
 } from "solid-js";
 
 import { Art } from "../components/Art";
@@ -23,7 +22,11 @@ import { Header } from "../components/Header";
 import { PayMethods } from "../components/PayMethods";
 import { Problem } from "../components/Problem";
 import { SeoHead } from "../components/SeoHead";
-import { getStoreConfigAction, placeStoreOrderAction } from "../frames/store-actions";
+import {
+  getStoreConfigAction,
+  isUnpaidOrderCurrentAction,
+  placeStoreOrderAction,
+} from "../frames/store-actions";
 import { useCart } from "../lib/cart";
 import type { CheckoutErrors } from "../lib/checkout-form";
 import {
@@ -34,7 +37,15 @@ import {
   formattedAddress,
 } from "../lib/checkout-form";
 import { resolveDeliveryZone } from "../lib/mongolia";
-import { Button, ButtonLink } from "../ui/Button";
+import {
+  findSameUnpaidOrder,
+  forgetDelivery,
+  orderFingerprint,
+  readRememberedForm,
+  rememberDelivery,
+  rememberUnpaidOrder,
+} from "../lib/unpaid-orders";
+import { Button, ButtonLink, TextButton } from "../ui/Button";
 import { Patch } from "../ui/Patch";
 import { Field, Input, TextArea } from "../ui/Form";
 import { SewingLoader } from "../ui/Loader";
@@ -47,7 +58,7 @@ const nullIfBlank = (value: string) => (value.trim().length > 0 ? value.trim() :
 function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean }) {
   const cart = useCart();
   const navigate = useNavigate();
-  const [form, setForm] = createStore(untrack(() => emptyCheckoutForm(props.config)));
+  const [form, setForm] = createStore(emptyCheckoutForm());
   const [showErrors, setShowErrors] = createSignal(false);
   const [submitError, setSubmitError] = createSignal<string>();
   const [busy, setBusy] = createOptimistic(false);
@@ -56,9 +67,30 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
   const showForm = () =>
     settled() && cart.ready() ? cart.state.items.length > 0 : cart.expectedFilled;
 
+  const [prefilled, setPrefilled] = createSignal(false);
+
   onSettled(() => {
     setSettled(true);
+    const _checked = cart.ready() ? void cart.dropPaidOrders() : undefined;
+    const remembered = readRememberedForm();
+
+    const _prefilled = remembered
+      ? (setForm((draft) => {
+          Object.assign(draft, remembered, {
+            method: props.config.khanAccountFull === null ? "qpay" : remembered.method,
+          });
+        }),
+        setPrefilled(true))
+      : undefined;
   });
+
+  const startBlank = () => {
+    forgetDelivery();
+    setPrefilled(false);
+    setForm((draft) => {
+      Object.assign(draft, emptyCheckoutForm());
+    });
+  };
 
   const summary = () => cart.totals(props.config, form.fulfillment);
   const errors = createMemo(() => checkoutErrors(form));
@@ -67,26 +99,52 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
   const placeOrder = action(async function* submitCheckout() {
     setBusy(true);
     setSubmitError(undefined);
-    const { method } = form;
+    const sent = { ...form };
 
-    const result = await placeStoreOrderAction({
-      phone: form.phone,
-      name: nullIfBlank(form.name),
-      fulfillment: form.fulfillment,
-      address: formattedAddress(form),
-      notes: nullIfBlank(form.notes),
-      deliveryZone:
-        form.fulfillment === "pickup" ? null : resolveDeliveryZone(form.region, form.district),
-      lines: cart.state.items.map((item) => ({
-        productId: item.product.id,
-        quantity: item.quantity,
-      })),
-    });
+    const lines = cart.state.items.map((item) => ({
+      productId: item.product.id,
+      quantity: item.quantity,
+    }));
+
+    const fingerprint = await orderFingerprint(sent, lines);
+    const unpaid = findSameUnpaidOrder(fingerprint);
+
+    const canReuse =
+      unpaid !== undefined &&
+      (await isUnpaidOrderCurrentAction({
+        code: unpaid.code,
+        fulfillment: sent.fulfillment,
+        lines,
+      }).then(
+        (current) => current,
+        () => false,
+      ));
+
+    const placeNew = async () => {
+      const placed = await placeStoreOrderAction({
+        phone: sent.phone,
+        name: nullIfBlank(sent.name),
+        fulfillment: sent.fulfillment,
+        address: formattedAddress(sent),
+        notes: nullIfBlank(sent.notes),
+        deliveryZone:
+          sent.fulfillment === "pickup" ? null : resolveDeliveryZone(sent.region, sent.district),
+        lines,
+      });
+
+      return placed.ok ? { ok: true as const, code: placed.order.paymentCode } : placed;
+    };
+
+    const result = canReuse ? { ok: true as const, code: unpaid.code } : await placeNew();
+
+    const _remembered = result.ok
+      ? (rememberUnpaidOrder({ code: result.code, fingerprint, lines }), rememberDelivery(sent))
+      : undefined;
 
     yield;
 
     const _handled = result.ok
-      ? (cart.clearCart(), navigate(`/pay/${result.order.paymentCode}?method=${method}`))
+      ? navigate(`/pay/${result.code}?method=${sent.method}`)
       : setSubmitError(result.message);
   });
 
@@ -147,6 +205,12 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
                 />
               </div>
               <div class="space-y-5">
+                <Show when={prefilled()}>
+                  <p class="rounded-cloth bg-butter-soft px-4 py-3 text-base">
+                    Өмнөх захиалгын мэдээллээр бөглөлөө. Өөр хүнийх бол{" "}
+                    <TextButton onClick={startBlank}>арилгана уу</TextButton>.
+                  </p>
+                </Show>
                 <Field
                   label="Утасны дугаар"
                   control="checkout-phone"

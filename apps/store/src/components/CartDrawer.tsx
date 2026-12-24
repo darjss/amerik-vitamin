@@ -188,7 +188,10 @@ export function CartDrawer(props: { config?: StoreConfigView }) {
               </BagLines>
               <div class="mx-1 space-y-3 border-t-2 border-dashed border-accent pt-2">
                 <Show when={summary()}>{(totals) => <CartTotals tight totals={totals()} />}</Show>
-                <ButtonLink href="/checkout" onClick={close}>
+                <ButtonLink
+                  href="/checkout"
+                  onClick={() => (cart.trackCheckout(props.config), close())}
+                >
                   Захиалах
                 </ButtonLink>
               </div>

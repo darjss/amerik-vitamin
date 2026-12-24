@@ -31,6 +31,18 @@ function MethodCard(props: {
   );
 }
 
+export function TransferByFacebook() {
+  return (
+    <p class="text-base">
+      Дансаар шилжүүлэх бол{" "}
+      <TextLink href={FACEBOOK_PAGE_URL} target="_blank" rel="noopener noreferrer">
+        Facebook-ээр
+      </TextLink>{" "}
+      дансаа аваарай.
+    </p>
+  );
+}
+
 export function PayMethods(props: {
   method: PayMethod;
   transfer: boolean;
@@ -38,6 +50,15 @@ export function PayMethods(props: {
 }) {
   return (
     <div class="grid gap-2" role="radiogroup" aria-label="Төлбөрийн хэлбэр">
+      <MethodCard
+        method="qpay"
+        checked={props.method === "qpay"}
+        logo="/banks/qpay.webp"
+        name="QPay"
+        onSelect={(method) => props.onSelect(method)}
+      >
+        Банкны апп шууд нээгдэнэ. QR код бас бий.
+      </MethodCard>
       <Show when={props.transfer}>
         <MethodCard
           method="transfer"
@@ -49,23 +70,8 @@ export function PayMethods(props: {
           Хаан банкны данс. Аль ч банкнаас шилжүүлж болно.
         </MethodCard>
       </Show>
-      <MethodCard
-        method="qpay"
-        checked={props.method === "qpay"}
-        logo="/banks/qpay.webp"
-        name="QPay"
-        onSelect={(method) => props.onSelect(method)}
-      >
-        Банкны апп шууд нээгдэнэ. QR код бас бий.
-      </MethodCard>
       <Show when={!props.transfer}>
-        <p class="text-base">
-          Дансаар шилжүүлэх бол{" "}
-          <TextLink href={FACEBOOK_PAGE_URL} target="_blank" rel="noopener noreferrer">
-            Facebook-ээр
-          </TextLink>{" "}
-          дансаа аваарай.
-        </p>
+        <TransferByFacebook />
       </Show>
     </div>
   );

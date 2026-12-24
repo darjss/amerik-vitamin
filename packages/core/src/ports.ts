@@ -251,6 +251,7 @@ interface OutboxMessage {
   readonly text: string;
   readonly idempotencyKey: string | null;
   readonly payload: unknown;
+  readonly createdAt: Date;
 }
 
 export interface WeSendPortApi {

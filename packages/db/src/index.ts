@@ -11,7 +11,7 @@ export {
   transaction,
 } from "./database.ts";
 
-export { claimOutbox, markFailed, markSent, notify } from "./outbox.ts";
+export { claimOutbox, markFailed, markSent, notify, withdrawUnsent } from "./outbox.ts";
 
 export * as schema from "./schema.ts";
 

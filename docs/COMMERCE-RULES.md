@@ -25,7 +25,7 @@ cancel:  from new, paid, or ready_to_pack. Never after shipped.
 
 **Checkout:** **100% guest checkout** on the storefront with signed `/pay/:order` and `/order/:token` links. No buyer accounts, no OTP login.
 
-**Auto-cancel:** unpaid prepay orders still `new` after **72 hours** get cancelled. Stock never moved, so it's harmless. **COD orders never auto-cancel.**
+**Auto-cancel:** unpaid prepay orders still `new` after **72 hours** get cancelled, but only after QPay answers that nothing was paid. If QPay is down, the order waits for the next run. Stock never moved, so it's harmless. **COD orders never auto-cancel**, and neither do orders mirrored from vit-store, whose invoices this API cannot check.
 
 **Status only moves forward.** Whether an order is paid up is its **balance**, not its status (see Payments).
 
@@ -56,13 +56,13 @@ cancel:  from new, paid, or ready_to_pack. Never after shipped.
   - Everything else (short, over, zero matches, two matches, generic note) stays unmatched in `Холбогдоогүй` and triggers a Telegram alert.
   - Only incoming whole-tugrik transfers are stored. Fractional credits (e.g. interest) are skipped with a log line.
 - **Marked paid by hand, then the bank SMS shows up.** If Mom marks an order paid from a screenshot (a `transfer` payment with no provider ref) and the Khan `7435` SMS arrives later with the order's number/phone and same amount, the SMS attaches its fingerprint to her manual payment. It never double-counts.
-- **QPay counts what QPay says was paid.** The callback body is never trusted: re-check the order's invoices directly with QPay and record each `PAID` payment for QPay's amount. On `visibilitychange`, `/pay/:order` polls every 2 seconds for 1 minute. Cron re-checks unpaid invoices younger than 2 hours in case a callback never arrives.
+- **QPay counts what QPay says was paid.** The callback body is never trusted: re-check the order's invoices directly with QPay and record each `PAID` payment for QPay's amount. On `visibilitychange`, `/pay/:order` polls every 2 seconds for 1 minute. Cron re-checks unpaid invoices in case a callback never arrives: every 5 minutes for 2 hours, then hourly until 96 hours, a day past auto-cancel.
 - **Meta CAPI Purchase attribution:** `PaymentService.confirm` writes `capi.purchase` to `shop.outbox` in the **same Postgres transaction** when an order's balance clears — covering QPay, Khan `7435` SMS, and COD cash collections recorded via `/courier`.
 - **Refunds are manual.** Customers can't cancel from the storefront or the bot. A bot cancel request is an immediate human handoff + Telegram ping. Cancelling a paid order returns stock and shows "refund X₮". Mom/Owner sends money back manually, then taps `Буцаасан`, recording a negative payment.
 
 ## Notifications (`shop.outbox`)
 
-Every outbound message is written to `shop.outbox` inside the **same Postgres transaction** as the state change, with an idempotency key (`entity_id + event_type`). Rolled-back writes never ping. Failed sends retry up to 50 times (~4h) before flagging Axiom.
+Every outbound message is written to `shop.outbox` inside the **same Postgres transaction** as the state change, with an idempotency key (`entity_id + event_type`). Rolled-back writes never ping. Failed sends retry up to 50 times (~4h), after newer messages. Without a provider key a message stays unsent and is not tried. Customer SMS is sent within 24 hours or not at all; restock SMS and Meta purchases within 7 days. The morning digest counts yesterday's unsent SMS and Meta purchases.
 
 **Telegram (Admin / Owner):**
 
@@ -71,10 +71,10 @@ Every outbound message is written to `shop.outbox` inside the **same Postgres tr
 
 **Customer (WeSend SMS / Messenger):**
 
-- **Payment confirmed:** 1 message on the buyer's own channel with order `#` and delivery window.
+- **Payment confirmed:** 1 message on the buyer's own channel with order `#` and delivery date, sent at once at any hour. The date comes from the payment time and the cutoff, and is left out once it has passed. Website orders get it by SMS with the signed `/order` link.
 - **Dispatched to TU / Courier:** 1 message when Mom taps `TU руу илгээх` or `Курьерт өгсөн`.
-- **Abandoned `/pay/:order`:** 1 WeSend SMS reminder at **30 min** if still unpaid, guarded by **09:00–21:30 UB quiet hours**.
-- **Restock waitlist:** auto-fires when watched SKU crosses `0 → >0` in `/arrivals`.
+- **Abandoned `/pay/:order`:** 1 WeSend SMS reminder at **30 min** if still unpaid, guarded by **09:00–21:30 UB quiet hours**, with the signed `/pay` link. An unsent reminder is withdrawn when the order is paid or cancelled, and checked again right before sending.
+- **Restock waitlist:** auto-fires when watched SKU crosses `0 → >0` in `/arrivals`, with the product link.
 
 ## Editing an order
 
