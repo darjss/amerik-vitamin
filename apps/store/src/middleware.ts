@@ -9,6 +9,7 @@ import {
   HERO_ART,
   PUBLIC_INFO_PATHS,
   REDIRECT_CACHE_CONTROL,
+  SITE_ORIGIN,
 } from "./lib/seo";
 
 const api = createAPIHandler(routes);
@@ -31,6 +32,8 @@ const HOME_HERO_LINKS = HERO_ART.map(
   (art) =>
     `<${art.href}>; rel=preload; as=image; type="image/avif"; media="${art.media}"; fetchpriority=high`,
 );
+
+const SITE_HOST = new URL(SITE_ORIGIN).hostname;
 
 const PAGE_SEARCH_RE = /^\?page=[1-9]\d{0,2}$/u;
 
@@ -135,6 +138,9 @@ const applyHeaders = async (request: Request, response: Response, durationMs: nu
 
   const shouldEdgeCache =
     isCatalogHtml && isCacheableSearch(url) && (frameLoaded || isPublicInfoPath(url.pathname));
+
+  const _hiddenFromSearch =
+    url.hostname === SITE_HOST ? undefined : headers.set("X-Robots-Tag", "noindex");
 
   const _hintsApplied = isCatalogHtml
     ? EARLY_HINTS_LINKS.forEach((link) => headers.append("Link", link))
