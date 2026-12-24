@@ -189,16 +189,21 @@ const joinLoneCodes = (tokens: ReadonlyArray<string>) =>
         : [token];
   });
 
-const tokenize = (query: string) =>
+const tokenize = (query: string, isWord: (spelling: string) => boolean) =>
   joinLoneCodes(normalizeSearchText(query).split(" "))
-    .flatMap(splitToken)
+    .flatMap((token) => (isWord(spellWord(token)) ? [token] : splitToken(token)))
     .filter((token) => token !== "");
 
 export const spellSearchWord = (word: string) =>
   normalizeSearchText(word).split(" ").map(latinCodeLetters).map(spellWord).join(" ");
 
 export const firstSearchLetters = (query: string) =>
-  Arr.dedupe(["b", ...tokenize(query).map((token) => spellWord(token).slice(0, 1))]);
+  Arr.dedupe([
+    "b",
+    ...[...normalizeSearchText(query).split(" "), ...tokenize(query, () => false)].map((token) =>
+      spellWord(token).slice(0, 1),
+    ),
+  ]);
 
 const editDistance = (left: string, right: string) => {
   const rows = [Array.from({ length: right.length + 1 }, (_, column) => column)];
@@ -233,6 +238,7 @@ export const indexSearchTerms = (terms: ReadonlyArray<SearchTerm>) => {
 
   return {
     bySpelling: new Map(words.map((term) => [term.spelling, term])),
+    singleWords: new Set(words.flatMap((term) => term.spelling.split(" "))),
     words,
     links: Map.groupBy(
       terms.filter((term) => term.kind === "link"),
@@ -350,11 +356,15 @@ const isVitaminWord = (index: SearchIndex, token: string | undefined) =>
 
 const nameLoneVitamins = (index: SearchIndex, tokens: ReadonlyArray<string>) => {
   const hasAmount = tokens.some((token) => /^\d{3,}$/u.test(token));
+  const spellings = tokens.map(spellWord);
+
+  const startsName = (at: number) =>
+    [2, 3, 4].some((length) => index.bySpelling.has(spellings.slice(at, at + length).join(" ")));
 
   const isLoneVitamin = (at: number) =>
     VITAMIN_LETTERS.has(tokens[at] ?? "") &&
     (tokens.length === 1 ||
-      hasAmount ||
+      (hasAmount && !startsName(at)) ||
       isVitaminWord(index, tokens[at - 1]) ||
       isVitaminWord(index, tokens[at + 1]));
 
@@ -402,7 +412,11 @@ const unknownGroup = (word: string): SearchGroup => ({
 });
 
 export const readSearch = (index: SearchIndex, query: string) => {
-  const tokens = nameLoneVitamins(index, tokenize(query));
+  const tokens = nameLoneVitamins(
+    index,
+    tokenize(query, (spelling) => index.singleWords.has(spelling)),
+  );
+
   const amounts = tokens.filter((token) => /^\d{2,}$/u.test(token));
 
   const { found, unknown } = readWords(
