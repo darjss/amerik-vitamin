@@ -249,3 +249,11 @@
     opacity: 0;
   }
 }
+
+@utility satin {
+  -webkit-text-fill-color: #0000;
+  background:
+    repeating-linear-gradient(105deg, #fff4 0 0.8px, #0000 1.2px 3px) text,
+    linear-gradient(currentColor 0 0) text;
+  filter: drop-shadow(0 1px 0 #5a2d0080);
+}

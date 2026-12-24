@@ -1,5 +1,5 @@
 import { httpStatus } from "@solidjs/web";
-import { Errored, Loading, Show } from "solid-js";
+import { createSignal, Errored, Loading, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 
 import { Button, ButtonLink, CloseButton, TextLink } from "../ui/Button";
@@ -40,19 +40,24 @@ export function Problem(props: { message?: string }) {
 
 export function LoadProblem(props: { message?: string; retry: () => void }) {
   httpStatus(503);
-  const offline = isOffline();
+  const [offline, setOffline] = createSignal(isOffline());
+
+  const retry = () => {
+    setOffline(isOffline());
+    props.retry();
+  };
 
   return (
     <ProblemPage
-      offline={offline}
-      title={offline ? "Интернэт алга" : (props.message ?? "Хуудас ачаалсангүй")}
+      offline={offline()}
+      title={offline() ? "Интернэт алга" : (props.message ?? "Хуудас ачаалсангүй")}
       message={
-        offline
+        offline()
           ? "Холболтоо шалгаад дахин оролдоно уу."
           : "Манай талд саатал гарлаа. Түр хүлээгээд дахин оролдоно уу."
       }
     >
-      <Button class="w-full" onClick={() => props.retry()}>
+      <Button class="w-full" onClick={retry}>
         Дахин оролдох
       </Button>
       <TextLink class="mt-5 inline-block" href="/">

@@ -9,17 +9,29 @@ const reloadPage = () => window.location.reload();
 
 export const recover = (retryOffline: () => void) => (isOffline() ? retryOffline() : reloadPage());
 
-const wasReloaded = () =>
-  performance
-    .getEntriesByType("navigation")
-    .some((entry) => entry instanceof PerformanceNavigationTiming && entry.type === "reload");
+const RELOADED_KEY = "crash-reloaded";
+
+const claimReload = () => {
+  const buildAndPage = `${import.meta.url} ${window.location.pathname}`;
+
+  try {
+    const claimed = sessionStorage.getItem(RELOADED_KEY) !== buildAndPage;
+    sessionStorage.setItem(RELOADED_KEY, buildAndPage);
+
+    return claimed;
+  } catch (error) {
+    console.warn("Session storage is blocked", error);
+
+    return false;
+  }
+};
 
 export function Crash(props: { error: unknown; retry: () => void }) {
   httpStatus(500);
   console.error(untrack(() => props.error));
   const offline = isOffline();
 
-  onSettled(() => (offline || wasReloaded() ? undefined : reloadPage()));
+  onSettled(() => (!offline && claimReload() ? reloadPage() : undefined));
 
   return (
     <div class="mx-auto max-w-lg px-4 py-16 text-center text-md" role="alert">

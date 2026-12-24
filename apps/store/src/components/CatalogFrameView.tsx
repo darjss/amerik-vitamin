@@ -1,5 +1,5 @@
 import type { StoreConfigView } from "@amerik/contracts";
-import { useLocation } from "@solidjs/router";
+import { useLocation, useNavigate } from "@solidjs/router";
 import { dynamic } from "@solidjs/web";
 import { createEffect, createSignal, Errored, lazy, Loading, Show } from "solid-js";
 
@@ -124,6 +124,7 @@ export function CatalogFrameView(props: { activeCategorySlug?: string; activeBra
   const cart = useCart();
   const quickAdd = useQuickAdd();
   const location = useLocation();
+  const navigate = useNavigate();
   const [query, setQuery] = createSignal(() => String(location.query.q ?? ""));
   const [searchAttempt, setSearchAttempt] = createSignal(1);
 
@@ -156,7 +157,7 @@ export function CatalogFrameView(props: { activeCategorySlug?: string; activeBra
               </Button>
             )}
             search={() => (
-              <div class="max-w-xl">
+              <div class="max-w-xl md:hidden">
                 <SearchBox>
                   <label for="store-search" class="sr-only">
                     Бараа хайх
@@ -191,7 +192,10 @@ export function CatalogFrameView(props: { activeCategorySlug?: string; activeBra
                           activeCategorySlug={props.activeCategorySlug}
                           activeBrandSlug={props.activeBrandSlug}
                           searchQuery={searchQuery()}
-                          onClear={() => setQuery("")}
+                          onClear={() => {
+                            setQuery("");
+                            navigate(location.pathname, { scroll: false });
+                          }}
                         />
                       </Errored>
                     )}
