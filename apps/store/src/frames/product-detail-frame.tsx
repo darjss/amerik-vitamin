@@ -95,6 +95,8 @@ export async function productDetailFrame(slug: string) {
         }),
         Match.tag("Product", (data) => {
           const { product, storeConfig } = data;
+
+          getRequestEvent()?.response.headers.set("Cache-Tag", `catalog,product:${product.slug}`);
           const stockState = productStockState(product.stock);
           const siblings = siblingsOf(product, catalog?.products ?? []);
           const compared = new Set(siblings.rows.map((row) => row.id));

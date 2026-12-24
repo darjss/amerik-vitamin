@@ -105,7 +105,13 @@ const applyHeaders = async (request: Request, response: Response, durationMs: nu
 
   headers.set("Server-Timing", existingTiming ? `${existingTiming}, ${ssrTiming}` : ssrTiming);
 
-  const shouldNoStore = isPrivatePath(url.pathname);
+  const isPublicFrame =
+    url.pathname.startsWith("/_server") &&
+    request.method === "GET" &&
+    response.status === 200 &&
+    headers.has("Cache-Tag");
+
+  const shouldNoStore = !isPublicFrame && isPrivatePath(url.pathname);
 
   const shouldCacheRedirect =
     !shouldNoStore &&
@@ -131,17 +137,23 @@ const applyHeaders = async (request: Request, response: Response, durationMs: nu
       ? HOME_HERO_LINKS.forEach((link) => headers.append("Link", link))
       : undefined;
 
+  const _compressible = headers.has("X-Frame-Stream")
+    ? headers.set("Content-Type", "text/x-component")
+    : undefined;
+
   const _cacheApplied = shouldNoStore
-    ? headers.set("Cache-Control", "private, no-store")
-    : shouldCacheRedirect
-      ? headers.set("Cache-Control", REDIRECT_CACHE_CONTROL)
-      : shouldEdgeCache
-        ? (headers.set(
-            "Cache-Control",
-            "public, max-age=30, s-maxage=604800, stale-while-revalidate=2592000",
-          ),
-          headers.set("Cache-Tag", cacheTagFor(url.pathname)))
-        : undefined;
+    ? (headers.set("Cache-Control", "private, no-store"), headers.delete("Cache-Tag"))
+    : isPublicFrame
+      ? headers.set("Cache-Control", "public, max-age=120, s-maxage=604800")
+      : shouldCacheRedirect
+        ? headers.set("Cache-Control", REDIRECT_CACHE_CONTROL)
+        : shouldEdgeCache
+          ? (headers.set(
+              "Cache-Control",
+              "public, max-age=30, s-maxage=604800, stale-while-revalidate=2592000",
+            ),
+            headers.set("Cache-Tag", cacheTagFor(url.pathname)))
+          : undefined;
 
   const body =
     INLINE_STYLESHEET_RE && inlineCss.css.length > 0 && isHtmlResponse(response)
