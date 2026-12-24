@@ -38,11 +38,11 @@ import {
 } from "../lib/checkout-form";
 import { resolveDeliveryZone } from "../lib/mongolia";
 import {
+  currentOrderKey,
   findSameUnpaidOrder,
   forgetDelivery,
   forgetOrderKey,
   orderFingerprint,
-  orderKeyFor,
   readRememberedForm,
   rememberDelivery,
   rememberUnpaidOrder,
@@ -100,18 +100,24 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
     });
   };
 
-  const summary = () => cart.totals(props.config, form.fulfillment);
-
   const lines = () =>
     cart.state.items.map((item) => ({ productId: item.product.id, quantity: item.quantity }));
 
   const bag = () => JSON.stringify([form.fulfillment, lines()]);
-  const [changed, setChanged] = createSignal<{ bag: string; total: number }>();
 
-  const total = () => {
+  const [changed, setChanged] = createSignal<{
+    bag: string;
+    total: number;
+    config: StoreConfigView | undefined;
+  }>();
+
+  const config = () => changed()?.config ?? props.config;
+
+  const summary = () => {
     const change = changed();
+    const totals = cart.totals(config(), form.fulfillment);
 
-    return change?.bag === bag() ? change.total : summary().grandTotal;
+    return change?.bag === bag() ? { ...totals, grandTotal: change.total } : totals;
   };
 
   const errors = createMemo(() => checkoutErrors(form));
@@ -122,7 +128,7 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
     setSubmitError(undefined);
     const sent = { ...form };
     const ordered = lines();
-    const shown = { bag: bag(), total: total() };
+    const shown = { bag: bag(), total: summary().grandTotal };
 
     const fingerprint = await orderFingerprint(sent, ordered);
     const unpaid = findSameUnpaidOrder(fingerprint);
@@ -140,7 +146,7 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
 
     const placeNew = async () => {
       const placed = await placeStoreOrderAction({
-        orderKey: orderKeyFor(fingerprint),
+        orderKey: currentOrderKey(),
         expectedTotal: shown.total,
         phone: sent.phone,
         name: nullIfBlank(sent.name),
@@ -170,7 +176,7 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
       : (setSubmitError(result.message),
         result.changed
           ? (cart.updatePrices(result.changed.prices),
-            setChanged({ bag: shown.bag, total: result.changed.total }))
+            setChanged({ ...result.changed, bag: shown.bag }))
           : undefined);
   });
 
@@ -225,7 +231,7 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
             >
               <div class="lg:sticky lg:top-24 lg:order-2">
                 <CheckoutBag
-                  config={props.config}
+                  config={config()}
                   totals={summary()}
                   deliveryLabel={form.fulfillment === "pickup" ? "Очиж авах" : "Хүргэлт"}
                 />
@@ -266,7 +272,7 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
                 <CheckoutDelivery
                   form={form}
                   errors={shownErrors()}
-                  deliveryFee={props.config.deliveryFee}
+                  deliveryFee={config().deliveryFee}
                   eta={deliveryEta(form, props.config, props.beforeCutoff)}
                   update={setForm}
                 />
@@ -325,7 +331,7 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
                     {busy()
                       ? "Илгээж байна…"
                       : cart.ready()
-                        ? `Төлбөр төлөх, ${money(total())}`
+                        ? `Төлбөр төлөх, ${money(summary().grandTotal)}`
                         : "Төлбөр төлөх"}
                   </Button>
                 </div>

@@ -109,25 +109,26 @@ export type PlaceStoreOrderActionResult =
       readonly message: string;
       readonly changed?: {
         readonly total: number;
+        readonly config: StoreConfigView | undefined;
         readonly prices: ReadonlyArray<{ readonly id: ProductId; readonly price: number }>;
       };
     };
 
 const readChangedPrices = async (total: number, lines: PlaceStoreOrderActionInput["lines"]) => {
-  const products = await fetchStoreCatalog().then(
-    (catalog) => catalog.products,
-    (error) => {
-      console.warn("Changed prices could not be read", { error });
+  const catalog = await fetchStoreCatalog().catch((error) => {
+    console.warn("Changed prices could not be read", { error });
 
-      return [];
-    },
-  );
+    return undefined;
+  });
 
   const ordered = new Set(lines.map(({ productId }) => productId));
 
   return {
     total,
-    prices: products.filter(({ id }) => ordered.has(id)).map(({ id, price }) => ({ id, price })),
+    config: catalog?.storeConfig,
+    prices: (catalog?.products ?? [])
+      .filter(({ id }) => ordered.has(id))
+      .map(({ id, price }) => ({ id, price })),
   };
 };
 
