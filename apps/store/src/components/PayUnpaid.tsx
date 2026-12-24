@@ -15,6 +15,8 @@ import {
 import { createQPayForLinkAction } from "../frames/store-actions";
 import type { PayMethod } from "../lib/checkout-form";
 import { rankQPayApps } from "../lib/mongolia";
+import type { StoreFailure } from "../lib/store-failure";
+import { isLinkClosed, replyOrOffline } from "../lib/store-failure";
 import { Patch } from "../ui/Patch";
 import { Heading } from "../ui/Text";
 import { TransferByFacebook } from "./PayMethods";
@@ -58,12 +60,12 @@ export function PayUnpaid(props: {
   code: string;
   data: ResolvedPaymentLink;
   initialQpayInvoice: QPayInvoiceView | undefined;
-  initialQpayError: string | undefined;
+  initialQpayFailure: StoreFailure | undefined;
   unpaidAsOf: number;
   onCheck: () => void;
 }) {
   const [qpayInvoice, setQpayInvoice] = createSignal(untrack(() => props.initialQpayInvoice));
-  const [qpayError, setQpayError] = createSignal(untrack(() => props.initialQpayError));
+  const [qpayFailure, setQpayFailure] = createSignal(untrack(() => props.initialQpayFailure));
   const [qpayBusy, setQpayBusy] = createOptimistic(false);
   const [handoff, setHandoff] = createSignal<HandoffState>({ status: "idle" });
   const location = useLocation();
@@ -75,6 +77,7 @@ export function PayUnpaid(props: {
   const config = () => props.data.storeConfig;
   const dueAmount = () => Math.max(0, order().balance);
   const account = () => config().khanAccountFull ?? "";
+  const trackingHref = () => `/order/${props.data.trackingToken}`;
   const hasAccount = () => account().length > 0;
 
   const first = (): PayMethod =>
@@ -87,11 +90,15 @@ export function PayUnpaid(props: {
 
   const loadQPay = action(async function* fetchQPay(code: string) {
     setQpayBusy(true);
-    setQpayError(undefined);
-    const result = await createQPayForLinkAction(code);
+    setQpayFailure(undefined);
+    const result = await replyOrOffline(createQPayForLinkAction(code));
     yield;
 
-    const _handled = result.ok ? setQpayInvoice(result.invoice) : setQpayError(result.message);
+    const _handled = result.ok
+      ? setQpayInvoice(result.invoice)
+      : isLinkClosed(result.failure)
+        ? props.onCheck()
+        : setQpayFailure(result.failure);
   });
 
   const settleHandoff = (
@@ -252,7 +259,8 @@ export function PayUnpaid(props: {
         lead={first() === "qpay"}
         transfer={hasAccount()}
         qpayBusy={qpayBusy()}
-        qpayError={qpayError()}
+        qpayFailure={qpayFailure()}
+        trackingHref={trackingHref()}
         qpayInvoice={qpayInvoice()}
         rankedApps={rankedApps()}
         handoff={handoff()}
@@ -273,7 +281,7 @@ export function PayUnpaid(props: {
       <PayTrust
         config={config()}
         pickup={order().fulfillment === "pickup"}
-        trackingHref={`/order/${props.data.trackingToken}`}
+        trackingHref={trackingHref()}
       />
     </div>
   );

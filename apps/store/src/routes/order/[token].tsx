@@ -6,7 +6,7 @@ import { LazyCartDrawer } from "../../components/CatalogFrameView";
 import { Footer } from "../../components/Footer";
 import { Header } from "../../components/Header";
 import { recover } from "../../components/Crash";
-import { LoadProblem, Problem } from "../../components/Problem";
+import { LinkProblem, LoadProblem } from "../../components/Problem";
 import { SeoHead } from "../../components/SeoHead";
 import { money } from "@amerik/sdk/format";
 
@@ -210,25 +210,25 @@ export default function OrderTrackingPage() {
 
   const resolved = createMemo(() => resolveOrderTrackingAction(params.token ?? ""));
 
+  const tracked = () => {
+    const current = resolved();
+
+    return current.ok ? current : undefined;
+  };
+
+  const failure = () => {
+    const current = resolved();
+
+    return current.ok ? undefined : current.failure;
+  };
+
   return (
     <Errored fallback={(_error, retry) => <LoadProblem retry={() => recover(retry)} />}>
       <Loading fallback={<SewingLoader />}>
-        <Show
-          when={resolved().ok}
-          fallback={
-            <Problem
-              message={
-                resolved().ok ? undefined : (resolved() as { readonly message: string }).message
-              }
-            />
-          }
-        >
-          {(() => {
-            const ok = resolved() as Extract<ReturnType<typeof resolved>, { readonly ok: true }>;
-
-            return <OrderStatusView data={ok.data} beforeCutoff={ok.beforeCutoff} />;
-          })()}
+        <Show when={tracked()}>
+          {(ok) => <OrderStatusView data={ok().data} beforeCutoff={ok().beforeCutoff} />}
         </Show>
+        <Show when={failure()}>{(failed) => <LinkProblem failure={failed()} />}</Show>
       </Loading>
     </Errored>
   );

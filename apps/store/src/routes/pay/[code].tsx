@@ -8,13 +8,14 @@ import { Header } from "../../components/Header";
 import { PaidOrder } from "../../components/PaidOrder";
 import { PayUnpaid } from "../../components/PayUnpaid";
 import { recover } from "../../components/Crash";
-import { LoadProblem, Problem } from "../../components/Problem";
+import { LinkProblem, LoadProblem } from "../../components/Problem";
 import { SeoHead } from "../../components/SeoHead";
 import { money } from "@amerik/sdk/format";
 
 import { isOrderPaid } from "../../lib/store-format";
 import { loadPayPageAction, resolvePaymentLinkAction } from "../../frames/store-actions";
 import { useCart } from "../../lib/cart";
+import type { StoreFailure } from "../../lib/store-failure";
 import { takeOrderedLines } from "../../lib/unpaid-orders";
 import { ButtonLink } from "../../ui/Button";
 import { Patch } from "../../ui/Patch";
@@ -35,8 +36,8 @@ function PayView(props: {
   beforeCutoff: boolean;
   initialExpired: boolean;
   initialQpayInvoice: QPayInvoiceView | undefined;
-  initialQpayError: string | undefined;
-  onLinkGone: (message: string) => void;
+  initialQpayFailure: StoreFailure | undefined;
+  onClosed: (failure: StoreFailure) => void;
 }) {
   const [polledData, setPolledData] = createSignal<ResolvedPaymentLink>();
   const [polledExpired, setPolledExpired] = createSignal<boolean>();
@@ -69,6 +70,11 @@ function PayView(props: {
     setPolledExpired(true);
   };
 
+  const closeLink = (failure: StoreFailure, paid: number | undefined) =>
+    paid === 0 || (paid !== undefined && paid >= order().total)
+      ? showExpired(paid)
+      : props.onClosed(failure);
+
   const askForPayment = async (code: string) => {
     const startedAt = performance.now();
 
@@ -87,10 +93,7 @@ function PayView(props: {
 
     const _closed =
       result?.ok === false && result.notFound && startedAt >= latestAnswer
-        ? ((latestAnswer = startedAt),
-          result.paidBeforeExpiry === undefined
-            ? props.onLinkGone(result.message)
-            : showExpired(result.paidBeforeExpiry))
+        ? ((latestAnswer = startedAt), closeLink(result.failure, result.paidBeforeExpiry))
         : undefined;
   };
 
@@ -202,7 +205,7 @@ function PayView(props: {
               code={props.code}
               data={data()}
               initialQpayInvoice={props.initialQpayInvoice}
-              initialQpayError={props.initialQpayError}
+              initialQpayFailure={props.initialQpayFailure}
               unpaidAsOf={unpaidAsOf()}
               onCheck={checkNow}
             />
@@ -221,24 +224,24 @@ export default function PaymentPage() {
 
   const resolved = createMemo(() => loadPayPageAction(params.code ?? ""));
 
-  const [linkGone, setLinkGone] = createSignal<string>();
+  const [closed, setClosed] = createSignal<StoreFailure>();
 
   const okResult = () => {
     const current = resolved();
 
-    return current.ok && linkGone() === undefined ? current : undefined;
+    return current.ok && !closed() ? current : undefined;
   };
 
-  const errorMessage = () => {
+  const failure = () => {
     const current = resolved();
 
-    return current.ok ? linkGone() : current.message;
+    return current.ok ? closed() : current.failure;
   };
 
   return (
     <Errored fallback={(_error, retry) => <LoadProblem retry={() => recover(retry)} />}>
       <Loading fallback={<SewingLoader />}>
-        <Show when={okResult()} fallback={<Problem message={errorMessage()} />}>
+        <Show when={okResult()}>
           {(ok) => (
             <PayView
               code={params.code ?? ""}
@@ -246,11 +249,12 @@ export default function PaymentPage() {
               beforeCutoff={ok().beforeCutoff}
               initialExpired={ok().expired}
               initialQpayInvoice={ok().qpayInvoice}
-              initialQpayError={ok().qpayError}
-              onLinkGone={setLinkGone}
+              initialQpayFailure={ok().qpayFailure}
+              onClosed={setClosed}
             />
           )}
         </Show>
+        <Show when={failure()}>{(failed) => <LinkProblem failure={failed()} />}</Show>
       </Loading>
     </Errored>
   );

@@ -2,6 +2,7 @@ import { httpStatus } from "@solidjs/web";
 import { createSignal, Errored, Loading, onSettled, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 
+import type { StoreFailure } from "../lib/store-failure";
 import { Button, ButtonLink, CloseButton, TextLink } from "../ui/Button";
 import { Heading } from "../ui/Text";
 import { Art } from "./Art";
@@ -53,6 +54,35 @@ export function Problem(props: { message?: string }) {
         Нүүр хуудас руу буцах
       </ButtonLink>
     </ProblemPage>
+  );
+}
+
+const NEXT_STEPS = {
+  contact: { hint: "Асуух зүйл байвал бидэнд бичээрэй.", href: "/contact", label: "Бидэнд бичих" },
+  shop: { hint: "Бараагаа дахин захиалаарай.", href: "/c/all", label: "Бараа харах" },
+};
+
+function DeadLink(props: { failure: StoreFailure }) {
+  httpStatus(404);
+  const next = () => NEXT_STEPS[props.failure.action.kind === "shop" ? "shop" : "contact"];
+
+  return (
+    <ProblemPage title={props.failure.text} message={next().hint}>
+      <ButtonLink class="w-full" href={next().href}>
+        {next().label}
+      </ButtonLink>
+    </ProblemPage>
+  );
+}
+
+export function LinkProblem(props: { failure: StoreFailure }) {
+  return (
+    <Show
+      when={props.failure.action.kind === "retry"}
+      fallback={<DeadLink failure={props.failure} />}
+    >
+      <LoadProblem retry={() => recover(() => undefined)} />
+    </Show>
   );
 }
 
