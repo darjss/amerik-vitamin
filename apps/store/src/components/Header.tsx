@@ -5,15 +5,14 @@ import { useCart } from "../lib/cart";
 import { SHOP_LINKS } from "../lib/navigation";
 import { IconButton } from "../ui/Button";
 import { Art } from "./Art";
+import { BagButton } from "./BagButton";
 import { LazyPart } from "./Problem";
+import { SearchDoor } from "./SearchDoor";
 import { SearchForm } from "./SearchForm";
 
 const Finder = lazy(() => import("./Finder").then((mod) => ({ default: mod.Finder })));
 
 const Menu = lazy(() => import("./Menu").then((mod) => ({ default: mod.Menu })));
-
-const COUNT =
-  "absolute top-0 right-0 min-w-5 rounded-full bg-thread px-1 text-center text-xs leading-5 font-bold text-ink";
 
 const KIND_ROW = SHOP_LINKS.filter((link) => link.href !== "/c/all");
 
@@ -24,16 +23,8 @@ const SCROLL_NOISE = 8;
 export function Header(props: { bare?: boolean }) {
   const cart = useCart();
   const location = useLocation();
-  const [menu, setMenu] = createSignal<"browse" | "search">();
+  const [menu, setMenu] = createSignal(false);
   const [tucked, setTucked] = createSignal(false);
-
-  const searched = () => String(location.query.q ?? "");
-
-  const [typed, setTyped] = createSignal(() => {
-    const _page = location.pathname;
-
-    return searched();
-  });
 
   onSettled(() => {
     let last = window.scrollY;
@@ -47,16 +38,9 @@ export function Header(props: { bare?: boolean }) {
           : undefined;
     };
 
-    const onReturn = (event: PageTransitionEvent) =>
-      event.persisted ? setTyped(searched()) : undefined;
-
     window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("pageshow", onReturn);
 
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("pageshow", onReturn);
-    };
+    return () => window.removeEventListener("scroll", onScroll);
   });
 
   return (
@@ -69,7 +53,7 @@ export function Header(props: { bare?: boolean }) {
       >
         <div class="border-b-2 border-dashed border-line">
           <div class="mx-auto flex max-w-shell items-center gap-1.5 px-2.5 py-0.5 md:gap-3 md:px-4 md:py-1">
-            <IconButton aria-label="Цэс" onClick={() => setMenu("browse")}>
+            <IconButton aria-label="Цэс" onClick={() => setMenu(true)}>
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M3 6h18M3 12h18M3 18h12" />
               </svg>
@@ -109,36 +93,24 @@ export function Header(props: { bare?: boolean }) {
               </nav>
             </Show>
             <div class={["hidden md:block", props.bare ? "w-90" : "w-90 xl:w-66"]}>
-              <SearchForm field="header-search" value={typed()} onInput={setTyped} />
+              <SearchForm field="header-search" value={String(location.query.q ?? "")} />
             </div>
-            <IconButton class="md:hidden" aria-label="Хайх" onClick={() => setMenu("search")}>
+            <IconButton class="md:hidden" aria-label="Хайх" data-search-door="">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <circle cx="10" cy="10" r="7" />
                 <path d="m15 15 6 6" />
               </svg>
             </IconButton>
-            <IconButton
-              data-bag=""
-              aria-label={`Сагс, ${cart.count()} ширхэг`}
-              onClick={() => cart.openCart()}
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M4 9h16l1 12H3zM8 12V7a4 4 0 0 1 8 0v5" />
-              </svg>
-              <Show when={cart.count()} keyed>
-                {(count) => <b class={[COUNT, "animate-bump"]}>{count}</b>}
-              </Show>
-            </IconButton>
+            <BagButton />
           </div>
         </div>
       </header>
       <Show when={menu()}>
-        {(mode) => (
-          <LazyPart onClose={() => setMenu(undefined)}>
-            <Menu search={mode() === "search"} close={() => setMenu(undefined)} />
-          </LazyPart>
-        )}
+        <LazyPart onClose={() => setMenu(false)}>
+          <Menu close={() => setMenu(false)} />
+        </LazyPart>
       </Show>
+      <SearchDoor />
       <Show when={cart.helpOpen()}>
         <LazyPart onClose={() => cart.setHelpOpen(false)}>
           <Finder close={() => cart.setHelpOpen(false)} />

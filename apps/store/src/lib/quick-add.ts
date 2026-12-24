@@ -2,12 +2,12 @@ const HOP_MS = 620;
 
 const SEWN_MS = 1500;
 
-const visibleBag = () =>
-  [...document.querySelectorAll<HTMLElement>("[data-bag]")].findLast(
+const visibleBag = (within: Document | HTMLElement) =>
+  [...within.querySelectorAll<HTMLElement>("[data-bag]")].findLast(
     (bag) => bag.offsetParent !== null,
   );
 
-const hop = (image: HTMLImageElement, bag: HTMLElement) => {
+const hop = (image: HTMLImageElement, bag: HTMLElement, layer: HTMLElement) => {
   const from = image.getBoundingClientRect();
   const to = bag.getBoundingClientRect();
   const copy = image.cloneNode();
@@ -22,14 +22,14 @@ const hop = (image: HTMLImageElement, bag: HTMLElement) => {
         flying.className = "hop";
         flying.alt = "";
         flying.style.cssText = `left:${from.left}px;top:${from.top}px;width:${from.width}px;height:${from.height}px`;
-        document.body.appendChild(flying);
+        layer.appendChild(flying);
 
         void flying
           .animate(
             [
               { transform: "none" },
               {
-                transform: `translate(${x * 0.45}px, ${Math.min(y, 0) - 60}px) rotate(12deg) scale(.6)`,
+                transform: `translate(${x * 0.45}px, ${Math.max(Math.min(y, 0) - 60, -from.top)}px) rotate(12deg) scale(.6)`,
                 offset: 0.55,
               },
               {
@@ -46,11 +46,12 @@ const hop = (image: HTMLImageElement, bag: HTMLElement) => {
 
 export const sewAndHop = (button: HTMLElement) => {
   const image = button.closest("[data-hop]")?.querySelector("img");
-  const bag = visibleBag();
+  const layer = button.closest("dialog") ?? document.body;
+  const bag = visibleBag(layer) ?? visibleBag(document);
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   button.classList.add("sewn");
   setTimeout(() => button.classList.remove("sewn"), SEWN_MS);
 
-  return image && bag && !calm ? hop(image, bag) : undefined;
+  return image && bag && !calm ? hop(image, bag, layer) : undefined;
 };
