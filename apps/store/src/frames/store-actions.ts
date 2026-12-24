@@ -1,6 +1,6 @@
 "use server";
 
-import { PlaceStoreOrder, WaitlistSubscribeInput } from "@amerik/contracts";
+import { PlaceStoreOrder, PriceChanged, WaitlistSubscribeInput } from "@amerik/contracts";
 import type {
   DeliveryZone,
   Fulfillment,
@@ -88,6 +88,8 @@ export async function shelfPhotos() {
 }
 
 export type PlaceStoreOrderActionInput = {
+  readonly orderKey: string;
+  readonly expectedTotal: number;
   readonly phone: string;
   readonly name?: string | null;
   readonly fulfillment: Fulfillment;
@@ -102,12 +104,40 @@ export type PlaceStoreOrderActionInput = {
 
 export type PlaceStoreOrderActionResult =
   | { readonly ok: true; readonly order: PlaceStoreOrderResult }
-  | { readonly ok: false; readonly message: string };
+  | {
+      readonly ok: false;
+      readonly message: string;
+      readonly changed?: {
+        readonly total: number;
+        readonly config: StoreConfigView | undefined;
+        readonly prices: ReadonlyArray<{ readonly id: ProductId; readonly price: number }>;
+      };
+    };
+
+const readChangedPrices = async (total: number, lines: PlaceStoreOrderActionInput["lines"]) => {
+  const catalog = await fetchStoreCatalog().catch((error) => {
+    console.warn("Changed prices could not be read", { error });
+
+    return undefined;
+  });
+
+  const ordered = new Set(lines.map(({ productId }) => productId));
+
+  return {
+    total,
+    config: catalog?.storeConfig,
+    prices: (catalog?.products ?? [])
+      .filter(({ id }) => ordered.has(id))
+      .map(({ id, price }) => ({ id, price })),
+  };
+};
 
 export async function placeStoreOrderAction(
   input: PlaceStoreOrderActionInput,
 ): Promise<PlaceStoreOrderActionResult> {
   const payload = {
+    orderKey: input.orderKey,
+    expectedTotal: input.expectedTotal,
     phone: input.phone,
     name: input.name ?? undefined,
     fulfillment: input.fulfillment,
@@ -127,7 +157,17 @@ export async function placeStoreOrderAction(
 
   return Exit.isSuccess(exit)
     ? { ok: true, order: exit.value }
-    : { ok: false, message: serverFailureText(exit.cause) };
+    : {
+        ok: false,
+        message: serverFailureText(exit.cause),
+        changed: await Option.match(
+          Option.filter(Cause.findErrorOption(exit.cause), Schema.is(PriceChanged)),
+          {
+            onNone: () => undefined,
+            onSome: ({ total }) => readChangedPrices(total, input.lines),
+          },
+        ),
+      };
 }
 
 export type ResolvePaymentLinkActionResult =

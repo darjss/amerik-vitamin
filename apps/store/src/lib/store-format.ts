@@ -1,4 +1,9 @@
-import type { ProductForm, ResolvedPaymentLink, StoreConfigView } from "@amerik/contracts";
+import type {
+  ProductForm,
+  ResolvedPaymentLink,
+  StoreConfigView,
+  StoreProductCard,
+} from "@amerik/contracts";
 
 const PHONE_PATTERN = /^[6-9]\d{7}$/u;
 
@@ -29,20 +34,35 @@ type SupplyInput = {
 const BULK_UNITS = new Map<ProductForm, string>([
   ["powder", "г"],
   ["liquid", "мл"],
-  ["drops", "мл"],
+  ["drops", "дусал"],
 ]);
 
 export const countText = (product: Pick<SupplyInput, "form" | "count">) =>
   `${product.count} ${BULK_UNITS.get(product.form) ?? "ш"}`;
 
-export const supply = (product: SupplyInput) => {
-  const byServing =
-    product.servings !== null &&
-    (BULK_UNITS.has(product.form) || product.dailyUnits === product.servingSize);
+export const nameParts = (product: Pick<StoreProductCard, "nameMn" | "form" | "count">) => {
+  const parts = product.nameMn.split(", ");
+  const at = parts.findIndex((part) => part.startsWith(`${product.count} `));
 
-  const days = byServing
+  return at > 0
+    ? {
+        name: parts.slice(0, at).join(", "),
+        count: parts[at] ?? countText(product),
+        variant: parts.slice(at + 1).join(", "),
+      }
+    : { name: product.nameMn, count: countText(product), variant: "" };
+};
+
+const amountsAgree = (product: SupplyInput) =>
+  product.servingSize === null ||
+  ((product.dailyUnits === null || product.dailyUnits % product.servingSize === 0) &&
+    (product.servings === null ||
+      Math.floor(product.count / product.servingSize) === product.servings));
+
+export const supply = (product: SupplyInput) => {
+  const days = BULK_UNITS.has(product.form)
     ? product.servings
-    : product.dailyUnits !== null && product.dailyUnits > 0
+    : product.dailyUnits !== null && product.dailyUnits > 0 && amountsAgree(product)
       ? Math.floor(product.count / product.dailyUnits)
       : null;
 
@@ -50,6 +70,12 @@ export const supply = (product: SupplyInput) => {
     ? { days, perDay: Math.round(product.price / days) }
     : { days: undefined, perDay: undefined };
 };
+
+const UNWRITTEN = /^(?:null|undefined|unknown|n\/a|[-–])?$/iu;
+
+export const isWritten = (text: string) => !UNWRITTEN.test(text.trim());
+
+export const writtenAmount = (text: string | null) => (text && /\d/u.test(text) ? text : undefined);
 
 export const bundleDiscountPct = (quantity: number, config: StoreConfigView) =>
   quantity >= 3 ? config.bundle3DiscountPct : quantity === 2 ? config.bundle2DiscountPct : 0;
@@ -85,6 +111,8 @@ export const formatCutoffTime = (config: CutoffConfig) => {
 
   return `${hh}:${mm}`;
 };
+
+export const leavesToday = (config: CutoffConfig, now: string) => now < formatCutoffTime(config);
 
 export type StockState = "out" | "low" | "in";
 

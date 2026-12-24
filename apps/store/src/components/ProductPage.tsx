@@ -9,12 +9,15 @@ import {
   Errored,
   For,
   isHydrating,
+  onSettled,
   Show,
 } from "solid-js";
 
+import { clock } from "@amerik/sdk/clock";
 import { digits, imageUrl, money } from "@amerik/sdk/format";
 
 import { trackViewContent } from "./Analytics";
+import { Art } from "./Art";
 import { LazyCartDrawer, useQuickAdd } from "./CatalogFrameView";
 import { Header } from "./Header";
 import { recover } from "./Crash";
@@ -23,7 +26,14 @@ import { StoreImage } from "./StoreImage";
 import { forgetFrames, readProductFrame } from "../frames/reads";
 import { subscribeWaitlistAction } from "../frames/store-actions";
 import { toCartProductSeed, useCart } from "../lib/cart";
-import { bundleQuote, isValidPhone, productStockState } from "../lib/store-format";
+import {
+  bundleQuote,
+  formatCutoffTime,
+  isValidPhone,
+  leavesToday,
+  productStockState,
+  stockLabel,
+} from "../lib/store-format";
 import { Button, ButtonLink } from "../ui/Button";
 import { Chip, Field, Input } from "../ui/Form";
 import { Patch } from "../ui/Patch";
@@ -56,46 +66,65 @@ function RedirectToSlug(props: { targetSlug: string }) {
 
 function ProductGallery(props: { images: ReadonlyArray<string>; alt: string }) {
   const [selectedIndex, setSelectedIndex] = createSignal(0);
+  let track: HTMLDivElement | undefined;
 
-  const activeImage = () => props.images[selectedIndex()] ?? props.images[0];
+  const photos = () => (props.images.length > 0 ? props.images : [undefined]);
 
   const arrivedByTap = !isServer && !isHydrating();
 
-  const cardPhoto = () => {
-    const src = activeImage();
+  const cardPhoto = (src: string | undefined, index: number) =>
+    arrivedByTap && src && index === 0 ? `url("${imageUrl(src, CARD_PHOTO_WIDTH)}")` : undefined;
 
-    return arrivedByTap && src ? `url("${imageUrl(src, CARD_PHOTO_WIDTH)}")` : undefined;
-  };
+  const show = (index: number) => track?.scrollTo({ left: index * track.clientWidth });
 
   return (
     <div class="min-w-0 lg:sticky lg:top-20 lg:self-start">
-      <div class="gingham rounded-cloth p-4 shadow-lift">
+      <div class="gingham relative rounded-cloth p-3 shadow-lift">
         <PhotoPatch frame="gallery">
-          <span
-            class="block h-full bg-(image:--card-photo) bg-contain bg-center bg-no-repeat"
-            style={{ "--card-photo": cardPhoto() }}
+          <div
+            ref={(element) => (track = element)}
+            class="no-scrollbar flex h-[max(160px,calc(60svh-234px))] snap-x snap-mandatory overflow-x-auto md:h-full"
+            onScroll={(event) =>
+              setSelectedIndex(
+                Math.round(event.currentTarget.scrollLeft / event.currentTarget.clientWidth),
+              )
+            }
           >
-            <StoreImage
-              src={activeImage()}
-              alt={props.alt}
-              width={640}
-              breakpoints={[360, 480, 640, 960]}
-              sizes="(max-width: 768px) 92vw, 620px"
-              priority
-            />
-          </span>
+            <For each={photos()} keyed={false}>
+              {(src, index) => (
+                <span
+                  class="block w-full flex-none snap-center bg-(image:--card-photo) bg-contain bg-center bg-no-repeat"
+                  style={{ "--card-photo": cardPhoto(src(), index) }}
+                >
+                  <StoreImage
+                    src={src()}
+                    alt={props.alt}
+                    width={640}
+                    breakpoints={[360, 480, 640, 960]}
+                    sizes="(max-width: 768px) 92vw, 620px"
+                    priority={index === 0}
+                  />
+                </span>
+              )}
+            </For>
+          </div>
         </PhotoPatch>
+        <Show when={props.images.length > 1}>
+          <span class="absolute right-3.5 bottom-2 z-2 -rotate-2 bg-surface px-2 py-0.5 text-xs font-semibold shadow-lift md:hidden">
+            {selectedIndex() + 1} / {props.images.length}
+          </span>
+        </Show>
       </div>
 
       <Show when={props.images.length > 1}>
-        <div class="no-scrollbar mt-3 flex gap-2 overflow-x-auto p-1">
+        <div class="no-scrollbar mt-3 flex gap-2 overflow-x-auto p-1 max-md:hidden">
           <For each={props.images} keyed={false}>
             {(src, index) => (
               <Chip
                 kind="photo"
                 label={`Зураг ${index + 1}`}
                 checked={selectedIndex() === index}
-                onSelect={() => setSelectedIndex(index)}
+                onSelect={() => show(index)}
               >
                 <StoreImage src={src()} alt="" width={120} breakpoints={[88, 144]} sizes="44px" />
               </Chip>
@@ -203,6 +232,45 @@ function RestockWaitlist(props: { productId: StoreProductDetail["id"] }) {
   );
 }
 
+function StockLine(props: { stock: number | null; config: StoreConfigView }) {
+  const [now, setNow] = createSignal<string>();
+
+  onSettled(() => {
+    const readClock = () => setNow(clock.format());
+    const everyMinute = setInterval(readClock, 60_000);
+
+    readClock();
+    document.addEventListener("visibilitychange", readClock);
+
+    return () => {
+      clearInterval(everyMinute);
+      document.removeEventListener("visibilitychange", readClock);
+    };
+  });
+
+  const leaves = () => {
+    const time = now();
+
+    return time === undefined || leavesToday(props.config, time)
+      ? `${formatCutoffTime(props.config)}-аас өмнө төлбөл өнөөдөр гарна`
+      : "Одоо төлбөл маргааш гарна";
+  };
+
+  return (
+    <p class="stitched flex items-center gap-3 rounded-cloth bg-sky-soft px-4 py-2.5 text-base leading-snug outline-ink/25">
+      <Art name="walker" width={220} height={273} class="h-11 w-auto" eager />
+      <span>
+        <b>
+          {productStockState(props.stock) === "low"
+            ? `${stockLabel(props.stock)}.`
+            : "Бэлэн байна."}
+        </b>{" "}
+        {leaves()}
+      </span>
+    </p>
+  );
+}
+
 function ProductBuyBox(props: { product: StoreProductDetail; config: StoreConfigView }) {
   const cart = useCart();
   const [selectedQty, setSelectedQty] = createSignal(1);
@@ -230,6 +298,7 @@ function ProductBuyBox(props: { product: StoreProductDetail; config: StoreConfig
   return (
     <Show when={!outOfStock()} fallback={<RestockWaitlist productId={props.product.id} />}>
       <div class="space-y-3">
+        <StockLine stock={props.product.stock} config={props.config} />
         <BundleSelector
           product={props.product}
           config={props.config}
@@ -239,7 +308,10 @@ function ProductBuyBox(props: { product: StoreProductDetail; config: StoreConfig
         <Button class="w-full max-md:hidden" onClick={add}>
           Сагсанд нэмэх, {money(quote().total)}
         </Button>
-        <div class="fixed inset-x-0 bottom-0 z-25 flex items-center gap-3.5 bg-canvas px-4 pt-2.5 pb-safe shadow-bar md:hidden">
+        <div
+          data-page-bar=""
+          class="fixed inset-x-0 bottom-0 z-25 flex items-center gap-3.5 bg-canvas px-4 pt-2.5 pb-safe shadow-bar md:hidden"
+        >
           <b class="text-lg font-black leading-tight tracking-tight tabular-nums">
             {money(quote().total)}
             <span class="block text-xs font-medium tracking-normal text-ink-muted">

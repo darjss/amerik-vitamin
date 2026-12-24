@@ -39,8 +39,10 @@ import {
 } from "../lib/checkout-form";
 import { resolveDeliveryZone } from "../lib/mongolia";
 import {
+  currentOrderKey,
   findSameUnpaidOrder,
   forgetDelivery,
+  forgetOrderKey,
   orderFingerprint,
   readRememberedForm,
   rememberDelivery,
@@ -53,6 +55,12 @@ import { SewingLoader } from "../ui/Loader";
 import { Heading } from "../ui/Text";
 
 const NO_ERRORS: Partial<CheckoutErrors> = {};
+
+const NO_REPLY = {
+  ok: false as const,
+  message: "Холболт тасарлаа. Дахин дарна уу, захиалга давхардахгүй.",
+  changed: undefined,
+};
 
 const nullIfBlank = (value: string) => (value.trim().length > 0 ? value.trim() : null);
 
@@ -93,7 +101,26 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
     });
   };
 
-  const summary = () => cart.totals(props.config, form.fulfillment);
+  const lines = () =>
+    cart.state.items.map((item) => ({ productId: item.product.id, quantity: item.quantity }));
+
+  const bag = () => JSON.stringify([form.fulfillment, lines()]);
+
+  const [changed, setChanged] = createSignal<{
+    bag: string;
+    total: number;
+    config: StoreConfigView | undefined;
+  }>();
+
+  const config = () => changed()?.config ?? props.config;
+
+  const summary = () => {
+    const change = changed();
+    const totals = cart.totals(config(), form.fulfillment);
+
+    return change?.bag === bag() ? { ...totals, grandTotal: change.total } : totals;
+  };
+
   const errors = createMemo(() => checkoutErrors(form));
   const shownErrors = () => (showErrors() ? errors() : NO_ERRORS);
 
@@ -101,13 +128,10 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
     setBusy(true);
     setSubmitError(undefined);
     const sent = { ...form };
+    const ordered = lines();
+    const shown = { bag: bag(), total: summary().grandTotal };
 
-    const lines = cart.state.items.map((item) => ({
-      productId: item.product.id,
-      quantity: item.quantity,
-    }));
-
-    const fingerprint = await orderFingerprint(sent, lines);
+    const fingerprint = await orderFingerprint(sent, ordered);
     const unpaid = findSameUnpaidOrder(fingerprint);
 
     const canReuse =
@@ -115,7 +139,7 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
       (await isUnpaidOrderCurrentAction({
         code: unpaid.code,
         fulfillment: sent.fulfillment,
-        lines,
+        lines: ordered,
       }).then(
         (current) => current,
         () => false,
@@ -123,6 +147,8 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
 
     const placeNew = async () => {
       const placed = await placeStoreOrderAction({
+        orderKey: currentOrderKey(),
+        expectedTotal: shown.total,
         phone: sent.phone,
         name: nullIfBlank(sent.name),
         fulfillment: sent.fulfillment,
@@ -130,8 +156,8 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
         notes: nullIfBlank(sent.notes),
         deliveryZone:
           sent.fulfillment === "pickup" ? null : resolveDeliveryZone(sent.region, sent.district),
-        lines,
-      });
+        lines: ordered,
+      }).catch(() => NO_REPLY);
 
       return placed.ok ? { ok: true as const, code: placed.order.paymentCode } : placed;
     };
@@ -139,14 +165,20 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
     const result = canReuse ? { ok: true as const, code: unpaid.code } : await placeNew();
 
     const _remembered = result.ok
-      ? (rememberUnpaidOrder({ code: result.code, fingerprint, lines }), rememberDelivery(sent))
+      ? (rememberUnpaidOrder({ code: result.code, fingerprint, lines: ordered }),
+        rememberDelivery(sent),
+        forgetOrderKey())
       : undefined;
 
     yield;
 
     const _handled = result.ok
       ? navigate(`/pay/${result.code}?method=${sent.method}`)
-      : setSubmitError(result.message);
+      : (setSubmitError(result.message),
+        result.changed
+          ? (cart.updatePrices(result.changed.prices),
+            setChanged({ ...result.changed, bag: shown.bag }))
+          : undefined);
   });
 
   const handleSubmit = (event: SubmitEvent) => {
@@ -200,7 +232,7 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
             >
               <div class="lg:sticky lg:top-24 lg:order-2">
                 <CheckoutBag
-                  config={props.config}
+                  config={config()}
                   totals={summary()}
                   deliveryLabel={form.fulfillment === "pickup" ? "Очиж авах" : "Хүргэлт"}
                 />
@@ -241,7 +273,7 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
                 <CheckoutDelivery
                   form={form}
                   errors={shownErrors()}
-                  deliveryFee={props.config.deliveryFee}
+                  deliveryFee={config().deliveryFee}
                   eta={deliveryEta(form, props.config, props.beforeCutoff)}
                   update={setForm}
                 />

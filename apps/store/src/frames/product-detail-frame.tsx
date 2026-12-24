@@ -15,7 +15,7 @@ import { fetchStoreCatalog, fetchStoreProduct } from "../api/store-read";
 import { SeoHead } from "../components/SeoHead";
 import { FRAME_CACHE_CONTROL, SITE_ORIGIN } from "../lib/seo";
 import { productShareImage } from "../lib/share-image";
-import { formText, productStockState, stockLabel } from "../lib/store-format";
+import { countText, formText, nameParts, productStockState, stockLabel } from "../lib/store-format";
 import { applyResponseStatus, StaticFooter, StaticProductCard } from "./frame-helpers";
 import { Crumbs } from "../ui/Crumbs";
 import { Heading } from "../ui/Text";
@@ -124,6 +124,7 @@ export async function productDetailFrame(slug: string) {
           headers?.set("Cache-Control", FRAME_CACHE_CONTROL);
 
           const stockState = productStockState(product.stock);
+          const title = nameParts(product);
           const siblings = siblingsOf(product, catalog?.products ?? []);
           const compared = new Set(siblings.rows.map((row) => row.id));
 
@@ -147,7 +148,7 @@ export async function productDetailFrame(slug: string) {
             <div class="flex min-h-dvh flex-col">
               <SeoHead
                 title={`${product.nameMn} — ${product.brandName} | Amerik Vitamin`}
-                description={`${product.brandName} ${product.name}. ${product.count} ш ${formText[product.form]}.`}
+                description={`${product.brandName} ${product.name}. ${countText(product)} ${formText[product.form]}.`}
                 canonical={`/p/${product.slug}`}
                 image={shareImage}
                 imageAlt={`${product.brandName} ${product.name}`}
@@ -160,7 +161,7 @@ export async function productDetailFrame(slug: string) {
               />
               <props.header />
 
-              <main class="mx-auto w-full max-w-shell flex-1 px-4 pt-4 pb-6">
+              <main class="mx-auto w-full max-w-shell flex-1 px-4 pt-2 pb-6">
                 <Crumbs
                   links={[
                     { href: "/", label: "Нүүр" },
@@ -169,13 +170,13 @@ export async function productDetailFrame(slug: string) {
                   ]}
                 />
 
-                <div class="mt-4 grid gap-7 lg:grid-cols-[minmax(0,1fr)_460px] lg:gap-12">
+                <div class="mt-2 grid gap-4 lg:grid-cols-[minmax(0,1fr)_460px] lg:gap-12">
                   <props.gallery
                     images={product.images}
                     alt={`${product.brandName} ${product.name}`}
                   />
 
-                  <div class="space-y-5">
+                  <div class="space-y-3">
                     <div>
                       <a
                         href={`/b/${product.brandSlug}`}
@@ -184,13 +185,21 @@ export async function productDetailFrame(slug: string) {
                         {product.brandName}
                       </a>
                       <Heading as="h1" class="mt-1">
-                        {product.nameMn}
+                        {title.name}
+                        <span class="block text-base font-medium leading-snug tracking-normal text-ink-muted">
+                          {[title.count, title.variant].filter(Boolean).join(", ")}
+                        </span>
                       </Heading>
-                      <p class="mt-3 flex items-baseline justify-between gap-3">
+                      <p
+                        class={[
+                          "mt-3 flex items-baseline justify-between gap-3",
+                          stockState === "out" ? "" : "max-md:hidden",
+                        ]}
+                      >
                         <b class="text-3xl font-black leading-none tracking-tight tabular-nums">
                           {money(product.price)}
                         </b>
-                        <Show when={stockState !== "in"}>
+                        <Show when={stockState === "out"}>
                           <span class="font-semibold text-accent">{stockLabel(product.stock)}</span>
                         </Show>
                       </p>
