@@ -2,7 +2,7 @@ import { httpStatus, isServer } from "@solidjs/web";
 import { Errored, Loading, onSettled, Show, untrack } from "solid-js";
 import type { JSX } from "@solidjs/web";
 
-import { Button, ButtonLink, CloseButton } from "../ui/Button";
+import { Button, ButtonLink, CloseButton, TextLink } from "../ui/Button";
 import { Heading } from "../ui/Text";
 import { Art } from "./Art";
 
@@ -10,15 +10,24 @@ const isOffline = () => !isServer && !navigator.onLine;
 
 const reloadPage = () => window.location.reload();
 
+export const recover = (retryOffline: () => void) => (isOffline() ? retryOffline() : reloadPage());
+
 const wasReloaded = () =>
   performance
     .getEntriesByType("navigation")
     .some((entry) => entry instanceof PerformanceNavigationTiming && entry.type === "reload");
 
-function ProblemPage(props: { title: string; message: string; children: JSX.Element }) {
+function ProblemPage(props: {
+  title: string;
+  message: string;
+  offline?: boolean;
+  children: JSX.Element;
+}) {
   return (
     <div class="mx-auto max-w-lg px-4 py-16 text-center" role="alert">
-      <Art name="s4" width={230} height={220} class="mx-auto mb-5 w-40" />
+      <Show when={!props.offline}>
+        <Art name="s4" width={230} height={220} class="mx-auto mb-5 w-40" />
+      </Show>
       <Heading as="h1">{props.title}</Heading>
       <p class="mt-2 mb-6 text-md text-ink-muted">{props.message}</p>
       {props.children}
@@ -45,6 +54,7 @@ export function LoadProblem(props: { message?: string; retry: () => void }) {
 
   return (
     <ProblemPage
+      offline={offline}
       title={offline ? "Интернэт алга" : (props.message ?? "Хуудас ачаалсангүй")}
       message={
         offline
@@ -55,6 +65,9 @@ export function LoadProblem(props: { message?: string; retry: () => void }) {
       <Button class="w-full" onClick={() => props.retry()}>
         Дахин оролдох
       </Button>
+      <TextLink class="mt-5 inline-block" href="/">
+        Нүүр хуудас
+      </TextLink>
     </ProblemPage>
   );
 }
@@ -68,6 +81,7 @@ export function CrashProblem(props: { error: unknown; retry: () => void }) {
 
   return (
     <ProblemPage
+      offline={offline}
       title={offline ? "Интернэт алга" : "Хуудас нээгдсэнгүй"}
       message={
         offline
@@ -75,7 +89,7 @@ export function CrashProblem(props: { error: unknown; retry: () => void }) {
           : "Хуудсыг шинэчлээд үзээрэй. Сагс тань хэвээрээ."
       }
     >
-      <Button class="w-full" onClick={() => (isOffline() ? props.retry() : reloadPage())}>
+      <Button class="w-full" onClick={() => recover(props.retry)}>
         {offline ? "Дахин оролдох" : "Хуудсыг шинэчлэх"}
       </Button>
     </ProblemPage>
@@ -95,7 +109,7 @@ export function LazyPart(props: { onClose: () => void; children: JSX.Element }) 
               Интернэт алга. Холболтоо шалгаарай.
             </Show>
           </p>
-          <Button tone="butter" onClick={() => (isOffline() ? retry() : reloadPage())}>
+          <Button tone="butter" onClick={() => recover(retry)}>
             <Show when={isOffline()} fallback="Шинэчлэх">
               Дахин
             </Show>

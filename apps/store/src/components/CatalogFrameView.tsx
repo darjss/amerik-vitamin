@@ -11,7 +11,7 @@ import { CartBar } from "./CartBar";
 import { Header } from "./Header";
 import { Button } from "../ui/Button";
 import { ShelfLoader } from "../ui/Loader";
-import { LazyPart, LoadProblem } from "./Problem";
+import { LazyPart, LoadProblem, recover } from "./Problem";
 import { SEARCH_INPUT, SearchBox } from "./SearchForm";
 
 const DeferredCartDrawer = lazy(() =>
@@ -106,20 +106,16 @@ function SearchResultsFrame(props: {
   );
 
   return (
-    <Errored
-      fallback={(_error, retry) => <LoadProblem message="Хайлт ачаалсангүй" retry={retry} />}
-    >
-      <Loading fallback={<ShelfLoader />}>
-        <Results
-          save={(slot) => <SaveButton slug={slot.slug} />}
-          clearSearch={() => (
-            <Button tone="ink" class="mt-4" onClick={() => props.onClear()}>
-              Хайлт цэвэрлэх
-            </Button>
-          )}
-        />
-      </Loading>
-    </Errored>
+    <Loading fallback={<ShelfLoader />}>
+      <Results
+        save={(slot) => <SaveButton slug={slot.slug} />}
+        clearSearch={() => (
+          <Button tone="ink" class="mt-4" onClick={() => props.onClear()}>
+            Хайлт цэвэрлэх
+          </Button>
+        )}
+      />
+    </Loading>
   );
 }
 
@@ -128,6 +124,7 @@ export function CatalogFrameView(props: { activeCategorySlug?: string; activeBra
   const quickAdd = useQuickAdd();
   const location = useLocation();
   const [query, setQuery] = createSignal(() => String(location.query.q ?? ""));
+  const [searchAttempt, setSearchAttempt] = createSignal(1);
 
   const Frame = dynamic(() =>
     readCatalogFrame({
@@ -147,7 +144,7 @@ export function CatalogFrameView(props: { activeCategorySlug?: string; activeBra
         jumpSun(event);
       }}
     >
-      <Errored fallback={(_error, retry) => <LoadProblem retry={retry} />}>
+      <Errored fallback={(_error, retry) => <LoadProblem retry={() => recover(retry)} />}>
         <Loading fallback={<ShelfLoader />}>
           <Frame
             header={() => <Header />}
@@ -179,12 +176,25 @@ export function CatalogFrameView(props: { activeCategorySlug?: string; activeBra
             results={() => (
               <Show when={activeQuery()}>
                 {(searchQuery) => (
-                  <SearchResultsFrame
-                    activeCategorySlug={props.activeCategorySlug}
-                    activeBrandSlug={props.activeBrandSlug}
-                    searchQuery={searchQuery()}
-                    onClear={() => setQuery("")}
-                  />
+                  <Show when={searchAttempt()} keyed>
+                    {(attempt) => (
+                      <Errored
+                        fallback={() => (
+                          <LoadProblem
+                            message="Хайлт ачаалсангүй"
+                            retry={() => setSearchAttempt(attempt + 1)}
+                          />
+                        )}
+                      >
+                        <SearchResultsFrame
+                          activeCategorySlug={props.activeCategorySlug}
+                          activeBrandSlug={props.activeBrandSlug}
+                          searchQuery={searchQuery()}
+                          onClear={() => setQuery("")}
+                        />
+                      </Errored>
+                    )}
+                  </Show>
                 )}
               </Show>
             )}
