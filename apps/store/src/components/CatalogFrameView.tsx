@@ -45,24 +45,18 @@ export function LazyCartDrawer(props: { config?: StoreConfigView }) {
   );
 }
 
-const WelcomePatch = lazy(() =>
-  import("./WelcomeBack").then((mod) => ({ default: mod.WelcomePatch })),
+const UnpaidPatch = lazy(() =>
+  import("./UnpaidPatch").then((mod) => ({ default: mod.UnpaidPatch })),
 );
 
-function WelcomeBack(props: { config: StoreConfigView }) {
+function UnpaidNotice() {
   const cart = useCart();
 
-  const returning = () => {
-    const filled = cart.count() > 0;
-
-    return cart.ready() && (hasUnpaidOrders() || (cart.expectedFilled && filled));
-  };
-
   return (
-    <Show when={returning()}>
+    <Show when={cart.ready() && hasUnpaidOrders()}>
       <Errored fallback={() => null}>
         <Loading fallback={null}>
-          <WelcomePatch config={props.config} />
+          <UnpaidPatch />
         </Loading>
       </Errored>
     </Show>
@@ -149,7 +143,7 @@ export function CatalogFrameView(props: { activeCategorySlug?: string; activeBra
       <Errored fallback={(_error, retry) => <LoadProblem retry={() => recover(retry)} />}>
         <Frame
           header={() => <Header />}
-          welcome={(slotProps) => <WelcomeBack config={slotProps.config} />}
+          unpaid={() => <UnpaidNotice />}
           help={() => (
             <Button class="w-full" onClick={() => cart.setHelpOpen(true)}>
               Сонгоход тусална уу

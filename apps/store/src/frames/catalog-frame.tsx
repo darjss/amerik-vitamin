@@ -46,7 +46,7 @@ export type CatalogResultsFrameInput = {
 
 type CatalogFrameSlots = {
   header: Slot;
-  welcome: Slot<{ config: StoreConfigView }>;
+  unpaid: Slot;
   search: Slot;
   help: Slot;
   results: Slot;
@@ -287,7 +287,7 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
       <main class="flex-1 overflow-x-clip">
         <Show when={home}>
           <HomeHero products={catalog.products}>
-            <props.welcome config={catalog.storeConfig} />
+            <props.unpaid />
           </HomeHero>
           <HomeKinds help={<props.help />} />
           <section class="mx-auto mt-14 max-w-shell px-4">

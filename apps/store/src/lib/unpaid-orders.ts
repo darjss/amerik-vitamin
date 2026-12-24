@@ -88,11 +88,23 @@ const readUnpaidOrders = (): ReadonlyArray<UnpaidOrder> => {
 
 export const newestUnpaidOrder = () => readUnpaidOrders()[0];
 
+export const followNewestUnpaidOrder = (
+  follow: (order: ReturnType<typeof newestUnpaidOrder>) => void,
+) => {
+  const onStorage = (event: StorageEvent) =>
+    event.key === UNPAID_KEY ? follow(newestUnpaidOrder()) : undefined;
+
+  window.addEventListener("storage", onStorage);
+
+  return () => window.removeEventListener("storage", onStorage);
+};
+
 const writeUnpaidOrders = (unpaid: ReadonlyArray<UnpaidOrder>) => {
   const newest = readUnpaidOrders()[0]?.code;
   const newestDone = newest !== undefined && unpaid.every(({ code }) => code !== newest);
   const remembered = newestDone ? readRememberedForm() : undefined;
   writeDevice(UNPAID_KEY, JSON.stringify(unpaid.slice(0, MAX_UNPAID)));
+  window.dispatchEvent(new StorageEvent("storage", { key: UNPAID_KEY }));
 
   const _trimmed = remembered
     ? rememberDelivery({ ...remembered, name: "", notes: "" })
