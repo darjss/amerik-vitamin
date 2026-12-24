@@ -2,7 +2,6 @@ import { createContext, createSignal, Show, useContext } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { responsiveImageProps } from "@amerik/sdk";
 import { ProductImage } from "@amerik/ui";
-import CheckIcon from "~icons/ph/check-bold";
 
 import { cx } from "../lib/styles";
 
@@ -114,12 +113,10 @@ export function Tile(props: {
         <span class="qty-tag">×{props.quantity}</span>
       </Show>
       <Show when={props.quantity === 1 && props.ring !== undefined}>
-        <span class="qty-tag">×1</span>
+        <span class="qty-tag qty-one">×1</span>
       </Show>
       <Show when={props.done}>
-        <span class="photo-check">
-          <CheckIcon class="size-5" />
-        </span>
+        <span class="photo-check sewn" />
       </Show>
     </>
   );

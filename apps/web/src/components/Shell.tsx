@@ -9,39 +9,35 @@ import BellFillIcon from "~icons/ph/bell-fill";
 import ChartLineUpIcon from "~icons/ph/chart-line-up";
 import ChartLineUpFillIcon from "~icons/ph/chart-line-up-fill";
 import ClipboardListIcon from "~icons/ph/clipboard-text";
-import ClipboardListFillIcon from "~icons/ph/clipboard-text-fill";
 import FoldersIcon from "~icons/ph/folders";
 import FoldersFillIcon from "~icons/ph/folders-fill";
 import HouseIcon from "~icons/ph/house";
-import HouseFillIcon from "~icons/ph/house-fill";
 import ListChecksIcon from "~icons/ph/list-checks";
 import ListChecksFillIcon from "~icons/ph/list-checks-fill";
 import ListIcon from "~icons/ph/list-bold";
 import PackageIcon from "~icons/ph/package";
-import PackageFillIcon from "~icons/ph/package-fill";
 import PillIcon from "~icons/ph/pill";
-import PillFillIcon from "~icons/ph/pill-fill";
 import TruckIcon from "~icons/ph/truck";
-import TruckFillIcon from "~icons/ph/truck-fill";
 import UsersIcon from "~icons/ph/users";
 import UsersFillIcon from "~icons/ph/users-fill";
 
 import { Reads } from "../lib/reads";
 import { cx } from "../lib/styles";
-import { Drawer } from "./Ui";
-import type { Icon } from "./Ui";
+import logoPatch from "../assets/sewn/patch-small.avif";
+import { Art, Drawer } from "./Ui";
+import type { ArtName, Icon } from "./Ui";
 
 const NAV_ITEMS: ReadonlyArray<{
   href: string;
   label: string;
   Icon: Icon;
-  Active: Icon;
+  art: ArtName;
 }> = [
-  { href: "/", label: "Нүүр", Icon: HouseIcon, Active: HouseFillIcon },
-  { href: "/pack", label: "Савлах", Icon: PackageIcon, Active: PackageFillIcon },
-  { href: "/orders", label: "Захиалга", Icon: ClipboardListIcon, Active: ClipboardListFillIcon },
-  { href: "/products", label: "Бараа", Icon: PillIcon, Active: PillFillIcon },
-  { href: "/arrivals", label: "Ачаа", Icon: TruckIcon, Active: TruckFillIcon },
+  { href: "/", label: "Нүүр", Icon: HouseIcon, art: "sun" },
+  { href: "/pack", label: "Савлах", Icon: PackageIcon, art: "box" },
+  { href: "/orders", label: "Захиалга", Icon: ClipboardListIcon, art: "tote" },
+  { href: "/products", label: "Бараа", Icon: PillIcon, art: "orange" },
+  { href: "/arrivals", label: "Ачаа", Icon: TruckIcon, art: "plane" },
 ];
 
 const QUICK_ITEMS: ReadonlyArray<{
@@ -85,20 +81,17 @@ const isCurrent = (pathname: string, href: string) =>
 
 export function Brand(props: { small?: boolean }) {
   return (
-    <a href="/" class="flex items-center gap-2.5">
+    <a href="/" class="block flex-none text-center">
       <img
-        src="/logo-mark.webp"
+        src={logoPatch}
         alt="Amerik Vitamin"
-        width={props.small ? 32 : 34}
-        height={props.small ? 32 : 34}
-        class={cx("rounded-[var(--radius)] object-cover", props.small ? "size-8" : "size-[34px]")}
+        width={312}
+        height={177}
+        class={cx("h-auto", props.small ? "w-[78px]" : "mx-auto w-36")}
       />
-      <div class="leading-tight">
-        <div class="text-[15px] font-bold tracking-tight text-ink">Amerik Vitamin</div>
-        <Show when={!props.small}>
-          <div class="text-[12.5px] text-ink-3">Удирдлага</div>
-        </Show>
-      </div>
+      <Show when={!props.small}>
+        <span class="mt-1 block text-[14px] font-semibold text-ink-2">Удирдлага</span>
+      </Show>
     </a>
   );
 }
@@ -169,9 +162,11 @@ export function Sidebar() {
 
             return (
               <a href={item.href} class="navlink" aria-current={active() ? "page" : undefined}>
-                <Show when={active()} fallback={<item.Icon class="size-[18px]" />}>
-                  <item.Active class="size-[18px]" />
-                </Show>
+                <span class="nav-icon">
+                  <Show when={active()} fallback={<item.Icon class="size-[21px]" />}>
+                    <Art name={item.art} />
+                  </Show>
+                </span>
                 {item.label}
               </a>
             );
@@ -186,9 +181,11 @@ export function Sidebar() {
 
               return (
                 <a href={item.href} class="navlink" aria-current={active() ? "page" : undefined}>
-                  <Show when={active()} fallback={<item.Icon class="size-[18px]" />}>
-                    <item.Active class="size-[18px]" />
-                  </Show>
+                  <span class="nav-icon">
+                    <Show when={active()} fallback={<item.Icon class="size-[21px]" />}>
+                      <item.Active class="size-[21px]" />
+                    </Show>
+                  </span>
                   {item.label}
                 </a>
               );
@@ -215,8 +212,8 @@ export function BottomTabBar() {
           return (
             <a href={item.href} aria-current={active() ? "page" : undefined}>
               <span class="tab-ico">
-                <Show when={active()} fallback={<item.Icon class="size-[21px]" />}>
-                  <item.Active class="size-[21px]" />
+                <Show when={active()} fallback={<item.Icon class="size-[22px]" />}>
+                  <Art name={item.art} />
                 </Show>
               </span>
               {item.label}
@@ -298,31 +295,25 @@ export function PageHead(props: {
   sub?: JSX.Element;
   action?: JSX.Element;
   brand?: boolean;
+  art?: ArtName;
   children?: JSX.Element;
 }) {
   return (
-    <header class="appbar sticky top-0 z-30 -mx-3 mb-3 px-4 pt-[calc(env(safe-area-inset-top)+10px)] pb-2 lg:static lg:mx-0 lg:mb-5 lg:bg-transparent lg:px-0 lg:pt-0 lg:pb-0 lg:backdrop-blur-none">
+    <header class="appbar sticky top-0 z-30 -mx-3 mb-3 px-4 pt-[calc(env(safe-area-inset-top)+8px)] pb-2 lg:relative lg:mx-0 lg:mb-5 lg:px-0 lg:pt-0 lg:pb-3">
       <div class="flex min-h-11 items-center gap-2 lg:gap-3">
+        <Show when={props.brand}>
+          <div class="lg:hidden">
+            <Brand small />
+          </div>
+        </Show>
         <div class="min-w-0 flex-1">
-          <Show
-            when={props.brand}
-            fallback={
-              <h1 class="display truncate text-[20px] font-semibold tracking-tight lg:text-[24px]">
-                {props.title}
-              </h1>
-            }
-          >
-            <div class="lg:hidden">
-              <h1 class="sr-only">{props.title}</h1>
-              <Brand small />
-            </div>
-            <h1 class="display hidden text-[24px] font-semibold tracking-tight lg:block">
-              {props.title}
-            </h1>
-          </Show>
+          <div class={cx("flex items-center gap-2 lg:gap-3", props.brand && "max-lg:sr-only")}>
+            <Show when={props.art}>{(art) => <Art name={art()} />}</Show>
+            <h1 class="display truncate text-[24px] leading-tight lg:text-[32px]">{props.title}</h1>
+          </div>
           <Show when={props.sub}>
             {(sub) => (
-              <div class="mt-0.5 truncate text-[13px] text-ink-2 lg:text-[14px]">{sub()}</div>
+              <div class="truncate text-[13px] font-medium text-ink-2 lg:text-[14px]">{sub()}</div>
             )}
           </Show>
         </div>

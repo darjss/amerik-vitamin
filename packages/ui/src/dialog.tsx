@@ -20,14 +20,14 @@ export function Modal(props: {
 }) {
   return (
     <Dialog open={props.open} onOpenChange={(nextOpen) => (nextOpen ? undefined : props.onClose())}>
-      <DialogBackdrop class="fixed inset-0 z-40 bg-black/35" />
+      <DialogBackdrop class="fixed inset-0 z-40 bg-ink/45" />
       <DialogContent
         class={cx(
-          "fixed inset-x-4 top-1/2 z-50 mx-auto max-h-[88dvh] w-auto max-w-[32rem] -translate-y-1/2 overflow-y-auto rounded-[var(--radius-lg)] bg-bg p-5 text-ink shadow-2xl outline-none",
+          "fixed inset-x-4 top-1/2 z-50 mx-auto max-h-[88dvh] w-auto max-w-[32rem] -translate-y-1/2 overflow-y-auto rounded-[var(--radius-lg)] sheet p-5 text-ink shadow-2xl outline-none",
           props.class,
         )}
       >
-        <DialogTitle class="pb-3 text-[18px] font-bold tracking-tight">{props.title}</DialogTitle>
+        <DialogTitle class="display pb-3 text-[21px] leading-tight">{props.title}</DialogTitle>
         <Show when={props.description}>
           {(description) => (
             <DialogDescription class="-mt-1 pb-4 text-[13.5px] text-ink-2">
@@ -54,11 +54,11 @@ export function Drawer(props: {
 
   return (
     <Dialog open={props.open} onOpenChange={(nextOpen) => (nextOpen ? undefined : props.onClose())}>
-      <DialogBackdrop class="fixed inset-0 z-40 bg-black/35" />
+      <DialogBackdrop class="fixed inset-0 z-40 bg-ink/45" />
       <DialogContent
         style={isRight() ? { left: "auto", right: "0px", top: "0px", bottom: "0px" } : undefined}
         class={cx(
-          "fixed z-50 m-0 flex w-full flex-col overflow-y-auto bg-bg text-ink shadow-2xl outline-none",
+          "fixed z-50 m-0 flex w-full flex-col overflow-y-auto sheet text-ink shadow-2xl outline-none",
           isRight()
             ? "inset-y-0 right-0 left-auto h-dvh max-h-none max-w-[420px] rounded-none px-4"
             : "inset-x-0 max-h-[90dvh] top-auto bottom-0 mx-auto max-w-[44rem] rounded-t-[18px] px-5 pt-0 pb-[calc(env(safe-area-inset-bottom)+20px)] lg:top-1/2 lg:bottom-auto lg:-translate-y-1/2 lg:rounded-[var(--radius-lg)]",
@@ -74,10 +74,10 @@ export function Drawer(props: {
           class={cx(
             "flex items-center justify-between",
             isRight() &&
-              "sticky top-0 z-10 -mx-4 mb-4 bg-bg pt-[env(safe-area-inset-top)] pr-1 pl-4 shadow-[0_1px_0_var(--color-line)]",
+              "sticky top-0 z-10 -mx-4 mb-4 appbar pt-[env(safe-area-inset-top)] pr-1 pl-4",
           )}
         >
-          <DialogTitle class="pt-3 pb-3 text-[18px] font-bold tracking-tight">
+          <DialogTitle class="display pt-3 pb-3 text-[21px] leading-tight">
             {props.title}
           </DialogTitle>
           <Show when={isRight()}>

@@ -6,8 +6,8 @@ import { cx } from "./cx";
 
 export function EmptyState(props: { title: string; note?: string; children?: JSX.Element }) {
   return (
-    <div class="flex flex-col items-center gap-1.5 px-6 py-10 text-center">
-      <p class="font-semibold text-ink">{props.title}</p>
+    <div class="empty flex flex-col items-center gap-1.5 px-6 pt-5 pb-7 text-center">
+      <p class="text-[17px] font-bold tracking-tight text-ink">{props.title}</p>
       <Show when={props.note}>
         <p class="max-w-xs text-[14px] text-ink-2">{props.note}</p>
       </Show>
@@ -39,7 +39,7 @@ export function ProgressBar(props: {
     >
       <ProgressTrack class="h-full w-full">
         <ProgressIndicator
-          class="block h-full origin-left transition-transform duration-300"
+          class="meter-fill"
           style={{
             transform: `scaleX(${max() > 0 ? Math.min(1, Math.max(0, props.value / max())) : 0})`,
           }}

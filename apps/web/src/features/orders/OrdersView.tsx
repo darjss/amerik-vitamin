@@ -200,7 +200,7 @@ export function StepButton(props: {
             >
               Болих {left()}
               <span
-                class="absolute bottom-0 left-0 h-[3px] bg-ink transition-[width] duration-1000 linear"
+                class="absolute bottom-0 left-0 h-[4px] bg-hi transition-[width] duration-1000 linear"
                 style={{ width: `${((left() - 1) / HOLD_SECONDS) * 100}%` }}
               />
             </button>
@@ -261,28 +261,15 @@ export function Stepper(props: { order: OrderDetail }) {
   const nextIndex = () => stages(props.order).findIndex((stage) => !stage.done);
 
   return (
-    <ol class="grid grid-flow-col auto-cols-fr px-2 py-3.5">
+    <ol class="grid grid-flow-col auto-cols-fr px-2 pt-3.5 pb-3">
       <For each={stages(props.order)}>
         {(stage, at) => {
-          const active = () => at() === nextIndex();
+          const place = () => (stage.done ? "done" : at() === nextIndex() ? "next" : "later");
 
           return (
-            <li class="relative flex flex-col items-center gap-1.5 text-center text-[12px] font-semibold">
-              <span
-                class={cx(
-                  "grid size-5.5 place-items-center rounded-full border-2",
-                  stage.done
-                    ? "border-ok bg-ok text-white"
-                    : active()
-                      ? "border-accent bg-accent-soft text-accent-text"
-                      : "border-line bg-surface text-ink-3",
-                )}
-              >
-                <Show when={stage.done}>
-                  <CheckIcon class="size-3" />
-                </Show>
-              </span>
-              <span class={stage.done || active() ? "text-ink" : "text-ink-3"}>{stage.label}</span>
+            <li class="stage" data-at={place()}>
+              <span class={cx("stage-dot", stage.done && "sewn")} />
+              {stage.label}
             </li>
           );
         }}

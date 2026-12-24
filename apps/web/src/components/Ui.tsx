@@ -14,6 +14,14 @@ export type Tone = BadgeTone;
 
 export { Drawer, EmptyState };
 
+const artPlaces = { sun: 0, box: 1, tote: 2, orange: 3, plane: 4 } as const;
+
+export type ArtName = keyof typeof artPlaces;
+
+export function Art(props: { name: ArtName }) {
+  return <i class="art" aria-hidden="true" style={{ "--art": String(artPlaces[props.name]) }} />;
+}
+
 export const sheetRow =
   "relative flex w-full min-h-[50px] items-center gap-3 px-4 py-2.5 text-left text-[15px] transition-colors hover:bg-sunk/60 active:bg-sunk disabled:text-ink-3 [&+&]:border-t [&+&]:border-line [&_svg]:size-5 [&_svg]:flex-none";
 
@@ -32,8 +40,8 @@ export function Pill(props: { tone: Tone; children: JSX.Element }) {
 
 export function Tag(props: { icon: Icon; label?: string; children: JSX.Element }) {
   return (
-    <span class="pill num flex-none" title={props.label}>
-      {props.icon({ class: "size-3.5 flex-none text-ink-3", "aria-hidden": "true" })}
+    <span class="tag num flex-none" title={props.label}>
+      {props.icon({ class: "size-4 flex-none text-ink-3", "aria-hidden": "true" })}
       <Show when={props.label}>{(label) => <span class="sr-only">{label()}</span>}</Show>
       {props.children}
     </span>
@@ -51,13 +59,7 @@ export function Segmented<T extends string>(props: {
     <div role="radiogroup" class="seg seg-full">
       <For each={props.options}>
         {([value, label, OptionIcon]) => (
-          <label
-            aria-selected={props.value === value ? "true" : "false"}
-            class={cx(
-              "inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[var(--radius)] h-9 px-2 text-[14px] font-semibold transition-colors",
-              props.value === value ? "bg-surface text-ink shadow-xs" : "text-ink-2 hover:text-ink",
-            )}
-          >
+          <label aria-selected={props.value === value ? "true" : "false"}>
             <input
               type="radio"
               name={name}

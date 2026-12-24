@@ -331,8 +331,8 @@ function Customer(props: { order: OrderDetail; onEdit: () => void }) {
                   </a>
                 </Show>
               </div>
-              <a href={`tel:${digits()}`} aria-label="Залгах" class={round({ tone: "butter" })}>
-                <PhoneIcon class="size-4" />
+              <a href={`tel:${digits()}`} aria-label="Залгах" class="btn btn-icon call">
+                <PhoneIcon class="size-5" />
               </a>
             </div>
           )}

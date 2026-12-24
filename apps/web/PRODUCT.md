@@ -31,7 +31,7 @@ The dashboard replaces her paper notebook and vit-store's unusable admin. Succes
 
 ## Brand Commitments
 
-None for the dashboard. It's internal, and vit-store's look does not carry over.
+The dashboard belongs to the same shop as the storefront: the logo patch, linen, stitching, embroidery, and butter and orange. The strongest treatment goes where it costs mom no space or taps.
 
 ## Look
 
@@ -39,60 +39,57 @@ The owner picked this on 2026-10-19 after two rounds of phone prototypes. Her mo
 
 The look is "D2", chosen in November 2026 from the v8 prototypes (`prototypes/v8/d2/` in the scratchpad). It takes the storefront's butter and cocoa (`vit-store/apps/storev2`) and rebuilds it on the owner's notes. Earlier rounds were rejected: espresso and clay, cold iOS gray, marigold and lilac, cream and navy hairline strips, stacked rounded order cards, "Native, two-tone" with petrol teal, and D2's own solid ink segmented filter. The owner called a tinted, pill-shaped product photo "the worst", and said the old orders list showed only one order per screen.
 
-One separation rule: white sections on warm cream, split inside by hairlines that start 16px in, like an iOS grouped list. A bold 17px title sits above each section on the cream. No cards stacked on cards, no shadows beyond a 1px lift on a section.
+The owner replaced D2's white-on-cream surface in December 2026 ([#143](https://github.com/darjss/amerik-vitamin/pull/143)): "the admin ui has none of the pazzaz of the storefront". D2's layout and density stay. The surface is now the storefront's sewn cloth, see [DESIGN-SYSTEM.md](../../docs/DESIGN-SYSTEM.md).
 
-Butter is the one filled action. Ink marks what's selected or done. The other colors are statuses only.
+Sections are cream cloth patches on linen, with a stitched edge inside. Rows are split by a line of stitches, never by separate cards. A bold title sits above each section on the linen. An order being bagged is the one exception: it looks like the shop's gingham bag.
 
-| Token          | Value                                       | Use                                                                         |
-| -------------- | ------------------------------------------- | --------------------------------------------------------------------------- |
-| page           | `oklch(0.972 0.012 88)`                     | Background                                                                  |
-| card           | `#fff`                                      | Sections, fields, the full-size photo                                       |
-| ink            | `oklch(0.26 0.02 60)`                       | Text, the selected tab's underline, done stepper dots, ×N badges            |
-| inkMuted       | `oklch(0.47 0.025 70)`                      | Secondary text, unselected tabs                                             |
-| fill           | `oklch(0.94 0.012 85)`                      | Secondary buttons, search, chips, a pressed row                             |
-| line           | `oklch(0.9 0.012 80)`                       | Hairlines, the tab strip's base line, stepper dots not reached yet          |
-| butter, edge   | `oklch(0.9 0.14 95)`, `oklch(0.78 0.13 90)` | Every primary action: TU-д өгөх, Савлах, +, call, the selected tab bar item |
-| ok on okBg     | `oklch(0.47 0.11 150)`                      | Paid, stock fine, copied                                                    |
-| owe on oweBg   | `oklch(0.52 0.17 28)`                       | Not paid, money to collect, sold out, cancel                                |
-| wait on waitBg | `oklch(0.5 0.1 70)`                         | Collect at the door, notes she must not miss, "3 хоног", low stock          |
-| status.*       | blue, green, purple, gray                   | The dot before an order's status word                                       |
+Colours are the custom properties in `src/app.css`. The shared pieces are in `src/styles`: `cloth.css` (patches, photos, marks, artwork), `controls.css` (buttons, ticks, fields) and `bars.css` (page bar, tabs, tab bar, dock). `packages/ui` uses the same class names. A screen picks a piece and does not restyle it.
 
-Type is Onest, which has Mongolian's Ө and Ү, with tabular figures on every number. Unbounded is only for a page's large title. Four sizes as Panda text styles in `panda.config.ts`: title 28 (Unbounded), headline and body 17, subhead 15, footnote 13. Icons are Phosphor only.
+No green anywhere. A state is a shape first and a colour second:
+
+| State                                | Shape                              | Colour |
+| ------------------------------------ | ---------------------------------- | ------ |
+| Paid, in stock, ticked, step done    | A sewn yellow button               | ink    |
+| Collect at the door, low stock       | A half-filled ring                 | brown  |
+| Not paid, sold out, short            | An open dashed ring                | wine   |
+| Not ticked yet, step not reached yet | A dashed circle, room for a button | thread |
+
+Type is Onest from the storefront's Mongolian subset, with tabular figures on every number. Icons are Phosphor. Embroidered artwork marks the five main sections, Home's packing card, login and empty lists.
 
 Rules:
 
-- An action looks like an action. The primary button is butter with a darker edge along its bottom; the next step on a list row is the compact 36px version. Secondary buttons are fill.
-- A product photo is the bare bottle on white, square, with no tint, frame or rounded capsule. ×N is a small ink badge on its corner. A tap shows the photo full size, except in the packing checklist and the new-order grid, where a tap does the row's job.
-- Every press squeezes to .96 for 120ms. Reduced motion drops the squeeze and the slides.
-- The tab bar is one floating capsule with the current tab in butter: Нүүр, Захиалга, Ачаа, Бараа. Ачаа carries a small ink badge with the number of batches still to count. A screen's main action is docked at the bottom over frosted material.
-- A choice between two or three options is a segmented control with a sliding white thumb.
+- An action looks like an action. The docked or main action is orange cloth with a pressed edge; the next step on a list row is the compact 36px version in butter. Secondary buttons are linen.
+- A product photo is the bare bottle on white, square, with no tint. A sewn button sits on the corner of a ticked photo, so the bottle stays visible. A tap shows the photo full size, except in the packing checklist and the new-order grid, where a tap does the row's job.
+- Every press moves for 120ms. Reduced motion drops it.
+- Bars are solid cloth, with no blur behind them.
+- A choice between two or three options is a segmented control with a stitched patch on the chosen one.
 
 Screens:
 
-- **Нүүр** opens with the date as a large title. Today's packing comes first: one white section with every bottle to pull off the shelf and its ×N, and a full-width Савлах. Then Хийх (a payment to verify, with Шалгах), Мөнгө (COD left to collect in red, money in today), and Дуусаж байна (low stock with what's left).
-- **Захиалга** has the title and a round butter +, then a frosted bar that stays on top while she scrolls: search (order number, or 3 to 8 digits of a phone) and underline tabs with the count inline: Илгээх, Төлбөр хүлээж, Замд, Бүгд. The tabs spread across when they fit and scroll sideways when they don't, and the chosen one always scrolls fully into view. On Илгээх a packing row with three bottles opens Савлах. Orders sit in white sections under day headings (Өнөөдөр, Өчигдөр, Пүрэв 11/6) with the count on the right. Each order is three lines, so four orders of one to three products fit on her phone:
+- **Нүүр** opens with the date as a large title. Today's packing comes first: one white section with every bottle to pull off the shelf and its ×N, and a full-width Савлах. Then Хийх (a payment to verify, with Шалгах), Мөнгө (COD left to collect in wine, money in today), and Дуусаж байна (low stock with what's left).
+- **Захиалга** has the title and a round butter +, then a bar that stays on top while she scrolls: search (order number, or 3 to 8 digits of a phone) and underline tabs with the count inline: Илгээх, Төлбөр хүлээж, Замд, Бүгд. The tabs spread across when they fit and scroll sideways when they don't, and the chosen one always scrolls fully into view. On Илгээх a packing row with three bottles opens Савлах. Orders sit in white sections under day headings (Өнөөдөр, Өчигдөр, Пүрэв 11/6) with the count on the right. Each order is three lines, so four orders of one to three products fit on her phone:
   - the phone, the time, "3 хоног" once a ready order has waited two days, and the total
-  - how it's paid (Төлсөн green, Хүргэлтээр amber, Төлөөгүй red), then the address on one line
+  - how it's paid (Төлсөн, Дараа төлнө or Төлөөгүй, each with its mark), then the address on one line
   - one 40px photo per product with ×N, never folded into "+2", and the next step
 
   A note she must not miss adds a line between. Tapping the step holds it for 5 seconds as "Болих N" before writing. Customers are known by phone, so no screen shows a name.
 
 - **Order** has a bar with ‹ Захиалга, the number and ⋯. Under it the status pill with its dot, the payment pill, and the source and time. Then:
-  - the stepper in a white section, left to right, done in ink and the next stage in butter; COD puts payment last
+  - the stepper in a white section, left to right, a sewn button for each stage done and a dashed circle for the next; COD puts payment last
   - Захиалагч: the phone with "Нийт N захиалга" (a tap lists them) and a round butter call button, then the address with copy, then the note. Tapping the address or note edits them until the order ships
   - Бараа: photo, name, qty × price and the line total, then Нийт with the delivery fee it includes
-  - Төлбөр: each payment in green, then what's still owed in red, with "Мөнгө авсан" under the section
+  - Төлбөр: each payment, then what's still owed in wine, with "Мөнгө авсан" under the section
 
   The ⋯ sheet edits the address and note, or cancels the order. The next step stays docked in butter.
 
 - **Савлах** is one parcel at a time as a checklist. Progress segments fill as she ticks. The parcel header has the phone, money, address and note. Each row is the whole tap target: a 112px photo, the name, brand and count, a big ×N, and a square tick that fills ink. Алгасах and Савласан stay docked. After the last parcel come the packed list, the COD total and "N илгээмжийг TU-д өгөх".
 - **Шинэ захиалга** has Болих, then the source (Чат, Утас, Дэлгүүр) and one grouped panel for phone, address and note. A known phone shows "N дахь захиалга", fills the last address and lists Өмнө авсан to add again. Below that is a 3-column photo grid: a tap adds one, the tile gets an ink ring and ×N, and sold-out items fade to the end. Then Сагс with steppers and sums, prepay or COD, and a docked "Захиалга үүсгэх · total" that names what's missing until it's ready. A walk-in order has no delivery fee and needs no phone.
-- **Бараа** has the title and a round butter +, then a frosted bar that stays on top while she scrolls: search with a Брэнд button beside it, and underline tabs with the count inline: Бүгд, Дууссан (count in red), Дуусаж байна (amber), Тоолоогүй, Архив. Брэнд opens a sheet listing every brand with its count; a picked brand fills the button in ink with its name. Each filter counts what the others leave, and all of them live in the URL, so coming back from a product keeps them. Products sit in one white section, about six to a screen. Each row has a 76px photo, the Mongolian name on up to two lines, then brand · count · form, then the price button that opens the price pad (±5,000₮ steps), the stock button tinted by stock (green, amber when low, red when out, grey when uncounted) that opens one sheet with Тоолсон (set the count) and Ирсэн (add a shipment), and ⋯ for the row's actions: Захиалга үүсгэх, Ирсэн бараа нэмэх, Тоолох, Үнэ өөрчлөх, Нэр, үнэ хуулах, Дэлгэрэнгүй, and Архивлах on its own below. Tapping the row opens the product.
+- **Бараа** has the title and a round butter +, then a frosted bar that stays on top while she scrolls: search with a Брэнд button beside it, and underline tabs with the count inline: Бүгд, Дууссан, Дуусаж байна, Тоолоогүй, Архив. Брэнд opens a sheet listing every brand with its count; a picked brand fills the button in ink with its name. Each filter counts what the others leave, and all of them live in the URL, so coming back from a product keeps them. Products sit in one white section, about six to a screen. Each row has a 76px photo, the Mongolian name on up to two lines, then brand · count · form, then the price button that opens the price pad (±5,000₮ steps), the stock button with its state mark (sewn button in stock, half ring when low, dashed ring when out) that opens one sheet with Тоолсон (set the count) and Ирсэн (add a shipment), and ⋯ for the row's actions: Захиалга үүсгэх, Ирсэн бараа нэмэх, Тоолох, Үнэ өөрчлөх, Нэр, үнэ хуулах, Дэлгэрэнгүй, and Архивлах on its own below. Tapping the row opens the product.
 - **Шинэ бараа** has ‹ Бараа and asks what to read from: a photo of the bottle (a white row with a butter camera; the phone camera opens), an Amazon link, or Гараар бөглөх for an empty form. The AI run shows its steps with a seconds counter and keeps going if she leaves; its id stays in the URL. Then comes the filled form: the photos (× drops one), then white sections with each field's name small above its value: Бараа (brand with the shop's brands to pick from, Mongolian name, English name, strength and count), form and category as chips, Үнэ ба үлдэгдэл (Amazon's dollar price as a hint under it), Тайлбар, and line, flavor, base and serving numbers under Бусад мэдээлэл. A note box says what the AI doubted, or that the product is already in the shop with a link to it. The docked "Бараа нэмэх · price" names the missing field until the form is ready.
 - **Product** has a bar with ‹ Бараа (back to the same filters), the brand and ⋯, then the photos on white side by side (a tap enlarges one), the Mongolian name and the English one under it. One white section holds Үнэ, which opens the price pad, Үлдэгдэл with what sold in 30 days, which opens the stock sheet, and the four quick actions: Тоолох, Ирсэн, Үнэ, and Захиалах, which opens a new order with the bottle in the cart. "Нэр, үнэ хуулах" copies the name and price for a chat reply. Then Мэдээлэл (the label facts as rows), Найрлага, Тайлбар, and Түүх with the last 30 stock moves, each sale opening its order. ⋯ archives or restores it.
 
-- **Ачаа** is for the day a shipment lands. The forwarder sends no packing list, so she checks the boxes against her Amazon orders. It has the title, "Amazon-оос захиалсан өдрөөр", then batches newest first in two white sections: Тоолох (units still open) and Тоолсон (nothing open). Each row has the order days (10/19–10/23), units counted of units ordered on the right (green once all came), "N захиалга · N бараа", and a sideways strip of 52px bare photos of the batch's products. Only order dates show. There are no forwarder or arrival dates, so the screen never makes one up.
-- **Batch** has ‹ Ачаа and the order days, then "9 / 29 ш" with "ирсэн · N бараа" and a fill Үнэ button, then underline tabs Тоолох and Тоолсон with counts (`?view=done`). Each product is a row in one white section: a 76px photo with ×N for what's still coming, the Mongolian name, brand · count, and "3 / 4 ирсэн" in amber once part has come. Under it sit a − N + counter that starts at what's still coming, a fill Хаах, and a butter "Бүгд ирсэн", which reads "3 ирсэн" when she counts fewer. Saving adds the count to stock as one receipt and leaves the rest open. Хаах opens a sheet, "Ирэхгүй гэж хаах", that marks the rest as never coming. A product the shop doesn't sell shows a grey box icon, Amazon's English title, "Дэлгүүрт байхгүй · N ш" and a butter Бараа нэмэх that opens Шинэ бараа with its Amazon link filled in. Тоолсон rows show "6 / 6 ирсэн" in green, or "3 / 4 ирсэн · 1 ирэхгүй" in amber.
+- **Ачаа** is for the day a shipment lands. The forwarder sends no packing list, so she checks the boxes against her Amazon orders. It has the title, "Amazon-оос захиалсан өдрөөр", then batches newest first in two white sections: Тоолох (units still open) and Тоолсон (nothing open). Each row has the order days (10/19–10/23), units counted of units ordered on the right (with a full thread bar once all came), "N захиалга · N бараа", and a sideways strip of 52px bare photos of the batch's products. Only order dates show. There are no forwarder or arrival dates, so the screen never makes one up.
+- **Batch** has ‹ Ачаа and the order days, then "9 / 29 ш" with "ирсэн · N бараа" and a fill Үнэ button, then underline tabs Тоолох and Тоолсон with counts (`?view=done`). Each product is a row on one cloth patch: a 76px photo with ×N for what's still coming, the Mongolian name, brand · count, and "3 / 4 ирсэн" once part has come. Under it sit a − N + counter that starts at what's still coming, a fill Хаах, and a butter "Бүгд ирсэн", which reads "3 ирсэн" when she counts fewer. Saving adds the count to stock as one receipt and leaves the rest open. Хаах opens a sheet, "Ирэхгүй гэж хаах", that marks the rest as never coming. A product the shop doesn't sell shows a grey box icon, Amazon's English title, "Дэлгүүрт байхгүй · N ш" and a butter Бараа нэмэх that opens Шинэ бараа with its Amazon link filled in. Тоолсон rows show "6 / 6 ирсэн", or "3 / 4 ирсэн · 1 ирэхгүй".
 - **Үнэ** is a sheet from the batch page: every product of the batch the shop sells, each with a 56px photo, its name, "Одоо 130,000₮ · Санал 140,000₮ · Amazon $23.99" and a − price + stepper in 5,000₮ steps that starts at the current price. "Бүх саналыг авах · N" sets every suggestion at once. The suggestion is `priceFromAmazon` of the unit cost. The docked "N үнэ хадгалах" saves only the prices she changed. The collage post comes in a later PR, so the sheet has no Пост yet.
 
 Never: stat-card grids, charts, trend arrows, gray uppercase headers, emoji or unicode icons, a floating blue add button, stacked rounded order cards, a solid segmented filter, tinted or pill-shaped photo tiles, one photo plus "+2", a loud banner at the top.

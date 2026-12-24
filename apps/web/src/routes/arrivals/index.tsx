@@ -25,6 +25,7 @@ export default function Arrivals() {
     <div>
       <PageHead
         title="Ачаа"
+        art="plane"
         sub={
           <span class="num">
             Amazon-оос захиалсан өдрөөр

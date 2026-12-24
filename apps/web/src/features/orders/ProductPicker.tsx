@@ -76,7 +76,7 @@ function Choices(props: {
         ref={(element) => {
           top = element;
         }}
-        class="sticky top-0 z-10 -mx-5 grid gap-1.5 bg-bg px-5 pb-3"
+        class="sticky top-0 sheet z-10 -mx-5 grid gap-1.5 px-5 pb-3"
       >
         <ProductSearch query={query()} onQuery={fromTheTop(setQuery)} />
         <ProductFilters
@@ -119,7 +119,7 @@ function Choices(props: {
         </Errored>
       </div>
 
-      <div class="sticky bottom-0 z-10 -mx-5 bg-bg px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+16px)] shadow-[0_-1px_0_var(--color-line)]">
+      <div class="sticky bottom-0 sheet hair-t z-10 -mx-5 px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+16px)]">
         <button
           type="button"
           class={button({ tone: "primary", wide: true })}

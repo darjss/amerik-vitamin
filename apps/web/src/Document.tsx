@@ -8,7 +8,7 @@ export default function Document(props: { children: JSX.Element }) {
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>Удирдлага — Amerik Vitamin</title>
-        <meta name="theme-color" content="#faf7ee" />
+        <meta name="theme-color" content="#fdf1d6" />
         <meta name="apple-mobile-web-app-title" content="Удирдлага" />
         <link rel="icon" href="/favicon.ico" sizes="32x32" />
         <link rel="icon" href="/icon.svg" type="image/svg+xml" />
