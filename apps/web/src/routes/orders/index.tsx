@@ -147,6 +147,7 @@ export default function Orders() {
     <div>
       <PageHead
         title="Захиалга"
+        art="tote"
         action={
           <a href="/orders/new" class="btn btn-primary btn-sm">
             <PlusIcon class="size-4" />

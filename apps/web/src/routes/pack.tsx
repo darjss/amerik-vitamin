@@ -110,6 +110,7 @@ export default function PackPage() {
     <div>
       <PageHead
         title="Савлах"
+        art="box"
         sub={
           <span class="num">
             {toPack().length} савлах
@@ -438,7 +439,7 @@ function BagStep(props: {
             const pieces = () => order().lines.reduce((sum, line) => sum + line.quantity, 0);
 
             return (
-              <article class="card overflow-hidden">
+              <article class="bag">
                 <header class="px-pad pt-[var(--pad)]">
                   <div class="flex items-center gap-2">
                     <a
@@ -481,7 +482,7 @@ function BagStep(props: {
                   </div>
                 </Show>
 
-                <div class="px-pad flex flex-wrap gap-3 py-3">
+                <div class="px-pad flex flex-wrap gap-x-3 gap-y-2 py-2.5">
                   <For each={order().lines} keyed={(line) => line.productId}>
                     {(line) => {
                       const state = createMemo(() => ticks.line(line()));
@@ -522,7 +523,7 @@ function BagStep(props: {
 
                 <Failed failure={states().find((line) => line.failure !== undefined)?.failure} />
 
-                <footer class="hair-t px-pad flex items-center gap-2 py-2.5">
+                <footer class="hair-t px-pad flex items-center gap-2 pt-2 pb-1.5">
                   <span class="num text-[13.5px] font-semibold text-ink-2">
                     {baggedCount()}/{order().lines.length} уутанд · {pieces()} ш
                   </span>

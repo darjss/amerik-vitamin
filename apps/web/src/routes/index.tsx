@@ -4,13 +4,14 @@ import { createMemo, Errored, For, Loading, Show, useContext } from "solid-js";
 import ArrowRightIcon from "~icons/ph/arrow-right-bold";
 import BankIcon from "~icons/ph/bank-bold";
 import CaretRightIcon from "~icons/ph/caret-right-bold";
-import CheckCircleIcon from "~icons/ph/check-circle-bold";
 import ClockIcon from "~icons/ph/clock-bold";
 import PackageIcon from "~icons/ph/package-bold";
 import WarningIcon from "~icons/ph/warning-circle-fill";
 
 import { longDate, money, runEffect } from "@amerik/sdk";
 
+import sleepingSun from "../assets/sewn/s4.avif";
+import walkingSun from "../assets/sewn/walker.avif";
 import { Tile } from "../components/Photos";
 import { PageHead } from "../components/Shell";
 import { HomeSkeleton } from "../components/Skeletons";
@@ -68,25 +69,41 @@ export default function Home() {
         <Loading fallback={<HomeSkeleton />}>
           <div class="enter grid gap-3 lg:max-w-[1120px] lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:items-start lg:gap-5">
             <div class="flex min-w-0 flex-col gap-3 lg:gap-5">
-              <section class="card pad" aria-label="Одоо хийх">
-                <div class="num flex items-center gap-1.5 text-[13px] font-semibold text-ink-3">
+              <section class="card card-butter pad" aria-label="Одоо хийх">
+                <div class="num flex items-center gap-1.5 text-[13.5px] font-semibold text-hi-text">
                   <ClockIcon class="size-4 flex-none" />
                   <span>{cutoff().label}</span>
                 </div>
                 <Show
                   when={home().toShip > 0}
                   fallback={
-                    <div class="mt-2 flex items-center gap-2.5 text-[17px] font-semibold">
-                      <CheckCircleIcon class="size-6 flex-none" />
+                    <div class="mt-1 flex items-center gap-3 text-[19px] leading-snug font-bold tracking-tight">
+                      <img
+                        src={sleepingSun}
+                        alt=""
+                        width={230}
+                        height={220}
+                        class="h-auto w-28 flex-none"
+                      />
                       <span>Савлах захиалга алга. Бүх ажил хийгдсэн.</span>
                     </div>
                   }
                 >
-                  <div class="num mt-1.5 text-[22px] font-bold leading-snug tracking-tight">
-                    {home().toShip} илгээмж · {home().toShipPieces} ш савлах
+                  <div class="flex items-end gap-2">
+                    <div class="display num flex-1 pb-2.5 text-[28px] leading-[1.1] lg:text-[34px]">
+                      <span class="whitespace-nowrap">{home().toShip} илгээмж ·</span>{" "}
+                      <span class="whitespace-nowrap">{home().toShipPieces} ш савлах</span>
+                    </div>
+                    <img
+                      src={walkingSun}
+                      alt=""
+                      width={220}
+                      height={273}
+                      class="-mt-6 -mb-1 h-auto w-[92px] flex-none"
+                    />
                   </div>
-                  <div class="mt-3.5 flex flex-col gap-3">
-                    <a href="/pack" class="btn btn-primary w-full">
+                  <div class="flex flex-col gap-3">
+                    <a href="/pack" class="btn btn-primary btn-lg w-full">
                       <PackageIcon class="size-[18px]" />
                       Савлах
                       <ArrowRightIcon class="size-4" />
@@ -94,7 +111,7 @@ export default function Home() {
                     <Show when={home().awaitingPayment > 0}>
                       <a
                         href="/orders?view=awaiting"
-                        class="num text-[14px] font-semibold text-accent-text underline decoration-1 underline-offset-4"
+                        class="num text-[14.5px] font-bold text-accent-text underline decoration-dashed decoration-2 underline-offset-4"
                       >
                         {home().awaitingPayment} төлбөр шалгах
                       </a>
@@ -104,12 +121,9 @@ export default function Home() {
               </section>
 
               <Show when={khanCredits().length > 0}>
-                <a
-                  href="/orders?view=khan"
-                  class="card pad flex items-center gap-3 border-warn/30 bg-warn-soft/50 transition-colors hover:bg-warn-soft"
-                >
-                  <span class="grid size-11 flex-none place-items-center rounded-full bg-warn-soft text-warn">
-                    <WarningIcon class="size-5" />
+                <a href="/orders?view=khan" class="card pad flex items-center gap-3 bg-warn-soft">
+                  <span class="grid size-11 flex-none place-items-center rounded-full bg-surface text-warn">
+                    <WarningIcon class="size-6" />
                   </span>
                   <div class="min-w-0 flex-1">
                     <div class="num text-[15px] font-bold text-ink">
@@ -123,7 +137,7 @@ export default function Home() {
 
               <Show when={home().shelf.length > 0}>
                 <section class="card pad" aria-label="Өнөөдөр савлах бараа">
-                  <div class="mb-3 flex items-center justify-between">
+                  <div class="mb-2 flex items-center justify-between">
                     <h2 class="h-sec">Өнөөдөр тавиураас авах</h2>
                     <a href="/pack" class="text-[13.5px] font-semibold text-accent-text">
                       Бүгд
@@ -140,7 +154,8 @@ export default function Home() {
                             framed
                             still
                           />
-                          <div class="clamp-2 mt-2 text-[13px] leading-snug font-semibold text-ink">
+                          <i class="plank" aria-hidden="true" />
+                          <div class="clamp-2 mt-1.5 text-[13px] leading-snug font-semibold text-ink">
                             {product().name}
                           </div>
                         </a>
@@ -173,7 +188,7 @@ export default function Home() {
                 <Show when={home().awaitingPayment > 0}>
                   <a
                     href="/orders?view=awaiting"
-                    class="hair-t mt-3.5 flex items-center gap-2.5 pt-3 text-[14px] font-semibold text-ink"
+                    class="hair-t mt-3 flex items-center gap-2.5 pt-3.5 text-[14px] font-semibold text-ink"
                   >
                     <BankIcon class="size-4 flex-none text-warn" />
                     <span class="num flex-1">{home().awaitingPayment} төлбөр хүлээж байна</span>

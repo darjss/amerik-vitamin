@@ -120,6 +120,7 @@ export default function Products() {
     <div>
       <PageHead
         title="Бараа"
+        art="orange"
         action={
           <div class="flex items-center gap-1.5">
             <a href="/count" class="btn btn-line btn-sm">

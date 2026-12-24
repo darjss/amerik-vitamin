@@ -31,7 +31,7 @@ The dashboard replaces her paper notebook and vit-store's unusable admin. Succes
 
 ## Brand Commitments
 
-None for the dashboard. It's internal, and vit-store's look does not carry over.
+The dashboard belongs to the same shop as the storefront: the logo patch, linen, stitching, embroidery, and butter and orange. The strongest treatment goes where it costs mom no space or taps.
 
 ## Look
 
@@ -39,40 +39,37 @@ The owner picked this on 2026-10-19 after two rounds of phone prototypes. Her mo
 
 The look is "D2", chosen in November 2026 from the v8 prototypes (`prototypes/v8/d2/` in the scratchpad). It takes the storefront's butter and cocoa (`vit-store/apps/storev2`) and rebuilds it on the owner's notes. Earlier rounds were rejected: espresso and clay, cold iOS gray, marigold and lilac, cream and navy hairline strips, stacked rounded order cards, "Native, two-tone" with petrol teal, and D2's own solid ink segmented filter. The owner called a tinted, pill-shaped product photo "the worst", and said the old orders list showed only one order per screen.
 
-One separation rule: white sections on warm cream, split inside by hairlines that start 16px in, like an iOS grouped list. A bold 17px title sits above each section on the cream. No cards stacked on cards, no shadows beyond a 1px lift on a section.
+The owner replaced D2's white-on-cream surface in December 2026: "the admin ui has none of the pazzaz of the storefront". D2's layout and density stay. The surface is now the storefront's sewn cloth, see [DESIGN-SYSTEM.md](../../docs/DESIGN-SYSTEM.md).
 
-Butter is the one filled action. Ink marks what's selected or done. The other colors are statuses only.
+Sections are cream cloth patches on linen, with a stitched edge inside. Rows are split by a line of stitches, never by separate cards. A bold title sits above each section on the linen. An order being bagged is the one exception: it looks like the shop's gingham bag.
 
-| Token          | Value                                       | Use                                                                         |
-| -------------- | ------------------------------------------- | --------------------------------------------------------------------------- |
-| page           | `oklch(0.972 0.012 88)`                     | Background                                                                  |
-| card           | `#fff`                                      | Sections, fields, the full-size photo                                       |
-| ink            | `oklch(0.26 0.02 60)`                       | Text, the selected tab's underline, done stepper dots, ×N badges            |
-| inkMuted       | `oklch(0.47 0.025 70)`                      | Secondary text, unselected tabs                                             |
-| fill           | `oklch(0.94 0.012 85)`                      | Secondary buttons, search, chips, a pressed row                             |
-| line           | `oklch(0.9 0.012 80)`                       | Hairlines, the tab strip's base line, stepper dots not reached yet          |
-| butter, edge   | `oklch(0.9 0.14 95)`, `oklch(0.78 0.13 90)` | Every primary action: TU-д өгөх, Савлах, +, call, the selected tab bar item |
-| ok on okBg     | `oklch(0.47 0.11 150)`                      | Paid, stock fine, copied                                                    |
-| owe on oweBg   | `oklch(0.52 0.17 28)`                       | Not paid, money to collect, sold out, cancel                                |
-| wait on waitBg | `oklch(0.5 0.1 70)`                         | Collect at the door, notes she must not miss, "3 хоног", low stock          |
-| status.*       | blue, green, purple, gray                   | The dot before an order's status word                                       |
+Colours are the custom properties in `src/app.css`. The shared pieces are in `src/styles`: `cloth.css` (patches, photos, marks, artwork), `controls.css` (buttons, ticks, fields) and `bars.css` (page bar, tabs, tab bar, dock). `packages/ui` uses the same class names. A screen picks a piece and does not restyle it.
 
-Type is Onest, which has Mongolian's Ө and Ү, with tabular figures on every number. Unbounded is only for a page's large title. Four sizes as Panda text styles in `panda.config.ts`: title 28 (Unbounded), headline and body 17, subhead 15, footnote 13. Icons are Phosphor only.
+No green anywhere. A state is a shape first and a colour second:
+
+| State                                | Shape                              | Colour |
+| ------------------------------------ | ---------------------------------- | ------ |
+| Paid, in stock, ticked, step done    | A sewn yellow button               | ink    |
+| Collect at the door, low stock       | A half-filled ring                 | brown  |
+| Not paid, sold out, short            | An open dashed ring                | wine   |
+| Not ticked yet, step not reached yet | A dashed circle, room for a button | thread |
+
+Type is Onest from the storefront's Mongolian subset, with tabular figures on every number. Icons are Phosphor. Embroidered artwork marks the five main sections, Home's packing card, login and empty lists.
 
 Rules:
 
-- An action looks like an action. The primary button is butter with a darker edge along its bottom; the next step on a list row is the compact 36px version. Secondary buttons are fill.
-- A product photo is the bare bottle on white, square, with no tint, frame or rounded capsule. ×N is a small ink badge on its corner. A tap shows the photo full size, except in the packing checklist and the new-order grid, where a tap does the row's job.
-- Every press squeezes to .96 for 120ms. Reduced motion drops the squeeze and the slides.
-- The tab bar is one floating capsule with the current tab in butter: Нүүр, Захиалга, Ачаа, Бараа. Ачаа carries a small ink badge with the number of batches still to count. A screen's main action is docked at the bottom over frosted material.
-- A choice between two or three options is a segmented control with a sliding white thumb.
+- An action looks like an action. The docked or main action is orange cloth with a pressed edge; the next step on a list row is the compact 36px version in butter. Secondary buttons are linen.
+- A product photo is the bare bottle on white, square, with no tint. A sewn button sits on the corner of a ticked photo, so the bottle stays visible. A tap shows the photo full size, except in the packing checklist and the new-order grid, where a tap does the row's job.
+- Every press moves for 120ms. Reduced motion drops it.
+- Bars are solid cloth, with no blur behind them.
+- A choice between two or three options is a segmented control with a stitched patch on the chosen one.
 
 Screens:
 
 - **Нүүр** opens with the date as a large title. Today's packing comes first: one white section with every bottle to pull off the shelf and its ×N, and a full-width Савлах. Then Хийх (a payment to verify, with Шалгах), Мөнгө (COD left to collect in red, money in today), and Дуусаж байна (low stock with what's left).
 - **Захиалга** has the title and a round butter +, then a frosted bar that stays on top while she scrolls: search (order number, or 3 to 8 digits of a phone) and underline tabs with the count inline: Илгээх, Төлбөр хүлээж, Замд, Бүгд. The tabs spread across when they fit and scroll sideways when they don't, and the chosen one always scrolls fully into view. On Илгээх a packing row with three bottles opens Савлах. Orders sit in white sections under day headings (Өнөөдөр, Өчигдөр, Пүрэв 11/6) with the count on the right. Each order is three lines, so four orders of one to three products fit on her phone:
   - the phone, the time, "3 хоног" once a ready order has waited two days, and the total
-  - how it's paid (Төлсөн green, Хүргэлтээр amber, Төлөөгүй red), then the address on one line
+  - how it's paid (Төлсөн, Дараа төлнө or Төлөөгүй, each with its mark), then the address on one line
   - one 40px photo per product with ×N, never folded into "+2", and the next step
 
   A note she must not miss adds a line between. Tapping the step holds it for 5 seconds as "Болих N" before writing. Customers are known by phone, so no screen shows a name.

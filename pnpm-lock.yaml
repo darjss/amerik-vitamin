@@ -201,12 +201,6 @@ catalogs:
     '@effect/vitest':
       specifier: 4.2.0
       version: 4.2.0
-    '@fontsource-variable/onest':
-      specifier: 5.3.1
-      version: 5.3.1
-    '@fontsource-variable/unbounded':
-      specifier: 5.3.0
-      version: 5.3.0
     '@iconify-json/ph':
       specifier: 1.2.2
       version: 1.2.2
@@ -454,12 +448,6 @@ importers:
       '@amerik/ui':
         specifier: workspace:*
         version: link:../../packages/ui
-      '@fontsource-variable/onest':
-        specifier: 'catalog:'
-        version: 5.3.1
-      '@fontsource-variable/unbounded':
-        specifier: 'catalog:'
-        version: 5.3.0
       '@solidjs/router':
         specifier: 'catalog:'
         version: 2.0.1(@solidjs/web@2.0.4(solid-js@2.0.4))(filesystem-routing@0.4.0(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.5)(esbuild@0.28.1)(jiti@2.7.0)(tsrs@7.1.0-beta.tsrs7)(typescript@7.0.2)(yaml@2.9.1))(supports-color@10.2.2))(solid-js@2.0.4)
@@ -1692,12 +1680,6 @@ packages:
   '@eslint/plugin-kit@0.7.3':
     resolution: {integrity: sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
-
-  '@fontsource-variable/onest@5.3.1':
-    resolution: {integrity: sha512-xaaw6G4HDB2/RczsWLD/2bnib4ykmQlTlBUN3GOEOiyErilZukQWVJG95h9zwAy0i8KY+QzDa+COPfqhI72Acw==}
-
-  '@fontsource-variable/unbounded@5.3.0':
-    resolution: {integrity: sha512-ea565Ncn4r7gPdBEHcmaF31V11hDfkL7b/JCklLobQbMfbu2ZZQrVWNgdeEFWFLqNh36yhieZWOgxdAnMTzrLg==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -6194,10 +6176,6 @@ snapshots:
       '@eslint/core': 1.2.1
       levn: 0.4.1
     optional: true
-
-  '@fontsource-variable/onest@5.3.1': {}
-
-  '@fontsource-variable/unbounded@5.3.0': {}
 
   '@humanfs/core@0.19.2':
     dependencies:

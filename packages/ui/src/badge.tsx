@@ -7,7 +7,7 @@ const toneClasses = {
   ok: "pill-ok",
   wait: "pill-warn",
   accent: "pill-accent",
-  neutral: "",
+  neutral: "pill-plain",
 } as const;
 
 export type BadgeTone = keyof typeof toneClasses;

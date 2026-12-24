@@ -35,10 +35,9 @@ export const button = (
   );
 };
 
-export const round = (options: { tone?: "plain" | "butter" | "glass" | "ghost" } = {}) => {
+export const round = (options: { tone?: "plain" | "butter" | "ghost" } = {}) => {
   const toneClass = Match.value(options.tone ?? "plain").pipe(
     Match.when("butter", () => "btn-primary"),
-    Match.when("glass", () => "bg-surface/90 text-ink border border-line backdrop-blur-md"),
     Match.when("ghost", () => "btn-ghost"),
     Match.orElse(() => "btn-quiet"),
   );

@@ -2,6 +2,8 @@ import { createAuthClient } from "better-auth/client";
 import { useSearchParams } from "@solidjs/router";
 import { createSignal, onSettled, Show, useContext } from "solid-js";
 
+import logoPatch from "../assets/sewn/patch-small.avif";
+import peekingSun from "../assets/sewn/s6.avif";
 import { Reads } from "../lib/reads";
 
 const authClient = createAuthClient();
@@ -28,17 +30,25 @@ export default function Login() {
 
   return (
     <main class="grid min-h-dvh place-content-center px-6 text-center">
-      <div class="card grid max-w-sm gap-5 p-8">
-        <img
-          src="/logo.png"
-          alt="Amerik Vitamin"
-          width={56}
-          height={56}
-          class="mx-auto size-14 rounded-[var(--radius-lg)] object-cover"
-        />
+      <img
+        src={peekingSun}
+        alt=""
+        width={260}
+        height={185}
+        class="relative z-10 mx-auto -mb-2 h-auto w-36"
+      />
+      <div class="card grid max-w-sm gap-6 p-8">
         <div>
-          <h1 class="display text-[22px] font-semibold tracking-tight">Amerik Vitamin</h1>
-          <p class="mt-1 text-[14px] text-ink-2">Дэлгүүрийн удирдлагын самбар</p>
+          <h1>
+            <img
+              src={logoPatch}
+              alt="Amerik Vitamin"
+              width={312}
+              height={177}
+              class="mx-auto h-auto w-52"
+            />
+          </h1>
+          <p class="mt-3 text-[15px] font-semibold text-ink-2">Дэлгүүрийн удирдлагын самбар</p>
         </div>
         <button type="button" onClick={signIn} class="btn btn-primary btn-lg w-full">
           Google-ээр нэвтрэх

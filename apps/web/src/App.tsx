@@ -12,8 +12,6 @@ import { createHeldSteps, HeldSteps } from "./features/orders/OrdersView";
 import { createPackTicks, PackTicks } from "./features/pack/ticks";
 import { createReads, Reads } from "./lib/reads";
 
-import "@fontsource-variable/onest/wght.css";
-import "@fontsource-variable/unbounded/wght.css";
 import "./app.css";
 
 const Router = createRouter({

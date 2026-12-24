@@ -1,0 +1,287 @@
+.weave {
+  background-image: url("../assets/sewn/linen.avif");
+  background-size: 140px;
+}
+
+.card {
+  background-color: var(--surface);
+  border-radius: var(--radius-cloth);
+  outline: 2px dashed #9c3c0a42;
+  outline-offset: -6px;
+  box-shadow: var(--shadow);
+}
+.card-butter {
+  background: var(--linen) var(--butter);
+  outline-color: #9c3c0a80;
+}
+
+.divide > * + *,
+.hair-t {
+  background-image: var(--stitches);
+  background-position: 50% 0;
+  background-size: calc(100% - 28px) 2px;
+  background-repeat: no-repeat;
+}
+
+.bag {
+  --pad: 5px;
+  border: 11px solid #0000;
+  border-image: url("../assets/sewn/bag-front.avif") 34 round;
+  background: var(--surface) padding-box;
+}
+
+.photo {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  background: #ffffff;
+  border-radius: var(--radius-cloth);
+}
+.photo-framed {
+  box-shadow:
+    0 0 0 1px #271e1412,
+    0 2px 4px #5a2d002b;
+}
+.photo img {
+  position: absolute;
+  left: 4%;
+  top: 4%;
+  width: 92%;
+  height: 92%;
+  max-width: none;
+  object-fit: contain;
+}
+.photo-done {
+  outline: 2px dashed var(--thread);
+  outline-offset: 1px;
+}
+.photo-done img {
+  opacity: 0.55;
+}
+.plank {
+  display: block;
+  height: 13px;
+  margin: -3px -7px 0;
+  background: url("../assets/sewn/plank.avif") 50% 0/160px 100%;
+  box-shadow: 0 4px 5px #5a2d0030;
+}
+.qty-tag {
+  position: absolute;
+  right: -4px;
+  top: -4px;
+  min-width: 1.45rem;
+  height: 1.45rem;
+  padding: 0 0.32rem;
+  border-radius: 99px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 12.5px;
+  font-weight: 750;
+  display: grid;
+  place-items: center;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 2px #fff;
+}
+.qty-one {
+  background: var(--sunk);
+  color: var(--ink2);
+}
+
+.sewn,
+.tick[data-on],
+.pickbtn[data-on],
+.pill-ok::before {
+  background: url("../assets/sewn/btn1.webp") center/100% 100% no-repeat;
+}
+.sewn > svg,
+.tick[data-on] > svg,
+.pickbtn[data-on] > svg {
+  visibility: hidden;
+}
+.sewn::before,
+.sewn::after,
+.tick[data-on]::before,
+.tick[data-on]::after,
+.pickbtn[data-on]::before,
+.pickbtn[data-on]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 38%;
+  height: 8%;
+  border-radius: 99px;
+  background: var(--thread);
+  rotate: 45deg;
+  animation: sew 160ms linear backwards;
+}
+.sewn::after,
+.tick[data-on]::after,
+.pickbtn[data-on]::after {
+  rotate: -45deg;
+  animation-delay: 120ms;
+}
+@keyframes sew {
+  from {
+    scale: 0 1;
+  }
+}
+.photo-check {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  width: 38px;
+  height: 38px;
+  border-radius: 99px;
+  box-shadow: 0 3px 5px #5a2d0059;
+  animation: pop 220ms var(--ease-out);
+}
+@keyframes pop {
+  0% {
+    transform: scale(0.5);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.pill,
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: 1.375rem;
+  font-size: 13.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.tag {
+  gap: 0.25rem;
+  font-weight: 600;
+  color: var(--ink2);
+}
+.pill-ok::before,
+.pill-warn::before,
+.pill-bad::before {
+  content: "";
+  flex: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 99px;
+}
+.pill-warn {
+  color: var(--warn);
+}
+.pill-warn::before {
+  border: 2px solid currentColor;
+  background: linear-gradient(90deg, currentColor 50%, #0000 0);
+}
+.pill-bad {
+  color: var(--bad);
+}
+.pill-bad::before {
+  border: 2px dashed currentColor;
+}
+.pill-plain,
+.pill-accent {
+  padding: 0 0.55rem;
+  border-radius: 6px 8px 5px 8px;
+  background: var(--linen) var(--sunk);
+}
+.pill-accent {
+  background-color: var(--accent-soft);
+  color: var(--hi-text);
+}
+
+.stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.375rem;
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--ink3);
+}
+.stage + .stage::before {
+  content: "";
+  position: absolute;
+  top: 11px;
+  left: calc(-50% + 14px);
+  width: calc(100% - 28px);
+  height: 3px;
+  background: var(--stitches);
+}
+.stage-dot {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  border-radius: 99px;
+  border: 2px dashed var(--line2);
+}
+.stage[data-at="done"],
+.stage[data-at="next"] {
+  color: var(--ink);
+}
+.stage[data-at="done"]::before {
+  background: repeating-linear-gradient(90deg, var(--thread) 0 7px, #0000 7px 12px);
+}
+.stage[data-at="done"] .stage-dot {
+  border: 0;
+}
+.stage[data-at="next"] .stage-dot {
+  border-color: var(--thread);
+  background: var(--accent-soft);
+}
+
+.note {
+  display: flex;
+  gap: 0.45rem;
+  align-items: flex-start;
+  padding: 0.45rem 0.75rem;
+  border-radius: var(--radius-cloth);
+  background: var(--linen) var(--hi-soft);
+  color: var(--hi-text);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  outline: 1.5px dashed #e8641b99;
+  outline-offset: -3px;
+}
+
+.art {
+  display: block;
+  flex: none;
+  width: 42px;
+  margin-block: -5px;
+  aspect-ratio: 1;
+  background: url("../assets/sewn/badges.avif") calc(var(--art) * 25%) 0/500% 100%;
+}
+
+.empty::before {
+  content: "";
+  width: 118px;
+  height: 110px;
+  background: url("../assets/sewn/s4.avif") center/contain no-repeat;
+}
+
+.skeleton {
+  border-radius: var(--radius-cloth);
+  background: var(--linen) var(--sunk);
+  outline: 2px dashed var(--line2);
+  outline-offset: -6px;
+  animation: breathe 900ms ease-in-out infinite alternate;
+}
+@keyframes breathe {
+  to {
+    opacity: 0.55;
+  }
+}
