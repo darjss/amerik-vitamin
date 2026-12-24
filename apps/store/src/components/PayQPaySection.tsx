@@ -2,6 +2,7 @@ import type { QPayInvoiceView } from "@amerik/contracts";
 import { createEffect, createSignal, For, onSettled, Show } from "solid-js";
 
 import type { RankedBankApp } from "../lib/mongolia";
+import type { FailureAction, StoreFailure } from "../lib/store-failure";
 import { Button, ButtonLink } from "../ui/Button";
 import { Patch } from "../ui/Patch";
 import { Heading } from "../ui/Text";
@@ -60,6 +61,43 @@ function BankGrid(props: {
   );
 }
 
+function QPayNextStep(props: {
+  action: FailureAction["kind"];
+  transfer: boolean;
+  trackingHref: string;
+  onRetry: () => void;
+  onUseTransfer: () => void;
+}) {
+  const canRetry = () => props.action === "retry" || props.action === "payByTransfer";
+
+  return (
+    <div class="flex flex-wrap gap-2">
+      <Show when={canRetry() && props.transfer}>
+        <Button tone="ink" class="flex-1" onClick={() => props.onUseTransfer()}>
+          Дансаар төлөх
+        </Button>
+      </Show>
+      <Show when={canRetry()}>
+        <Button tone="butter" class="flex-1" onClick={() => props.onRetry()}>
+          Дахин оролдох
+        </Button>
+      </Show>
+      <Show when={props.action === "viewOrder"}>
+        <ButtonLink tone="ink" class="flex-1" href={props.trackingHref}>
+          Захиалгаа харах
+        </ButtonLink>
+      </Show>
+      <Show
+        when={props.action === "contact" || (props.action === "payByTransfer" && !props.transfer)}
+      >
+        <ButtonLink tone="ink" class="flex-1" href="/contact">
+          Бидэнд бичих
+        </ButtonLink>
+      </Show>
+    </div>
+  );
+}
+
 export type HandoffState =
   | { readonly status: "idle" }
   | {
@@ -82,7 +120,8 @@ export function PayQPaySection(props: {
   lead: boolean;
   transfer: boolean;
   qpayBusy: boolean;
-  qpayError: string | undefined;
+  qpayFailure: StoreFailure | undefined;
+  trackingHref: string;
   qpayInvoice: QPayInvoiceView | undefined;
   rankedApps: ReadonlyArray<RankedBankApp>;
   handoff: HandoffState;
@@ -203,13 +242,17 @@ export function PayQPaySection(props: {
         </Show>
       </div>
 
-      <Show when={props.qpayError}>
-        {(message) => (
-          <div class="mt-3 space-y-2 rounded-cloth bg-butter-soft p-3">
-            <p class="text-base">{message()}</p>
-            <Button tone="ink" disabled={props.qpayBusy} onClick={() => props.onRetry()}>
-              {props.qpayBusy ? "Уншиж байна..." : "QPay дахин ачаалах"}
-            </Button>
+      <Show when={props.qpayFailure}>
+        {(failure) => (
+          <div class="mt-3 space-y-3 rounded-cloth bg-butter-soft p-4">
+            <p class="text-base">{failure().text}</p>
+            <QPayNextStep
+              action={failure().action.kind}
+              transfer={props.transfer}
+              trackingHref={props.trackingHref}
+              onRetry={props.onRetry}
+              onUseTransfer={props.onUseTransfer}
+            />
           </div>
         )}
       </Show>
@@ -217,7 +260,7 @@ export function PayQPaySection(props: {
       <Show
         when={props.qpayInvoice}
         fallback={
-          <Show when={!props.qpayError}>
+          <Show when={!props.qpayFailure}>
             <div class="mt-3 space-y-2">
               <div class="basting h-16" />
               <div class="basting h-20" />

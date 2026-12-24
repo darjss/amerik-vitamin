@@ -26,7 +26,9 @@ import { filledGoals, inCollection } from "../lib/collections";
 import { SHOP_LINKS } from "../lib/navigation";
 import { FRAME_CACHE_CONTROL } from "../lib/seo";
 import { bundleLineUnitPrice, isOrderPaid } from "../lib/store-format";
-import { isBeforeCutoffNow, isIsoExpiredNow, serverFailureText } from "./server-time";
+import type { StoreFailure } from "../lib/store-failure";
+import { describeFailure } from "./describe-failure";
+import { isBeforeCutoffNow, isIsoExpiredNow } from "./server-time";
 
 export type StoreConfigPayload = {
   readonly config: StoreConfigView;
@@ -46,7 +48,7 @@ export type WaitlistActionInput = {
 
 export type WaitlistActionResult =
   | { readonly ok: true }
-  | { readonly ok: false; readonly message: string };
+  | { readonly ok: false; readonly failure: StoreFailure };
 
 export async function subscribeWaitlistAction(
   input: WaitlistActionInput,
@@ -58,9 +60,7 @@ export async function subscribeWaitlistAction(
     }),
   );
 
-  return Exit.isSuccess(exit)
-    ? { ok: true }
-    : { ok: false, message: serverFailureText(exit.cause) };
+  return Exit.isSuccess(exit) ? { ok: true } : { ok: false, failure: describeFailure(exit.cause) };
 }
 
 export async function orderPhotosAction(ids: ReadonlyArray<ProductId>) {
@@ -115,6 +115,7 @@ export type PlaceStoreOrderActionResult =
   | {
       readonly ok: false;
       readonly message: string;
+      readonly failure: StoreFailure;
       readonly changed?: {
         readonly total: number;
         readonly config: StoreConfigView | undefined;
@@ -163,11 +164,13 @@ export async function placeStoreOrderAction(
     }),
   );
 
+  const failed = (failure: StoreFailure) => ({ message: failure.text, failure });
+
   return Exit.isSuccess(exit)
     ? { ok: true, order: exit.value }
     : {
         ok: false,
-        message: serverFailureText(exit.cause),
+        ...failed(describeFailure(exit.cause)),
         changed: await Option.match(
           Option.filter(Cause.findErrorOption(exit.cause), Schema.is(PriceChanged)),
           {
@@ -188,7 +191,7 @@ export type ResolvePaymentLinkActionResult =
   | {
       readonly ok: false;
       readonly notFound: boolean;
-      readonly message: string;
+      readonly failure: StoreFailure;
     };
 
 export async function resolvePaymentLinkAction(
@@ -220,7 +223,7 @@ export async function resolvePaymentLinkAction(
             Predicate.isTagged("PaymentLinkExpired"),
           ),
         ),
-        message: serverFailureText(exit.cause),
+        failure: describeFailure(exit.cause),
       };
 }
 
@@ -263,20 +266,14 @@ export async function isUnpaidOrderCurrentAction(input: UnpaidOrderCheckInput): 
 
 export type CreateQPayActionResult =
   | { readonly ok: true; readonly invoice: QPayInvoiceView }
-  | { readonly ok: false; readonly message: string };
+  | { readonly ok: false; readonly failure: StoreFailure };
 
 export async function createQPayForLinkAction(code: string): Promise<CreateQPayActionResult> {
   const exit = await runServerExit(ApiClient.use((api) => api.createQPayForLink({ code })));
 
   return Exit.isSuccess(exit)
     ? { ok: true, invoice: exit.value }
-    : {
-        ok: false,
-        message: serverFailureText(
-          exit.cause,
-          "QPay түр ажиллахгүй байна. Доорх Хаан банкны дансаар шилжүүлнэ үү.",
-        ),
-      };
+    : { ok: false, failure: describeFailure(exit.cause) };
 }
 
 export type LoadPayPageActionResult =
@@ -286,13 +283,9 @@ export type LoadPayPageActionResult =
       readonly beforeCutoff: boolean;
       readonly expired: boolean;
       readonly qpayInvoice: QPayInvoiceView | undefined;
-      readonly qpayError: string | undefined;
+      readonly qpayFailure: StoreFailure | undefined;
     }
-  | {
-      readonly ok: false;
-      readonly notFound: boolean;
-      readonly message: string;
-    };
+  | { readonly ok: false; readonly failure: StoreFailure };
 
 export async function loadPayPageAction(code: string): Promise<LoadPayPageActionResult> {
   const resolved = await resolvePaymentLinkAction(code);
@@ -312,7 +305,7 @@ export async function loadPayPageAction(code: string): Promise<LoadPayPageAction
         beforeCutoff: resolved.beforeCutoff,
         expired: resolved.expired,
         qpayInvoice: qpayResult?.ok ? qpayResult.invoice : undefined,
-        qpayError: qpayResult && !qpayResult.ok ? qpayResult.message : undefined,
+        qpayFailure: qpayResult && !qpayResult.ok ? qpayResult.failure : undefined,
       }
     : resolved;
 }
@@ -323,10 +316,7 @@ export type ResolveOrderTrackingActionResult =
       readonly data: ResolvedOrderTracking;
       readonly beforeCutoff: boolean;
     }
-  | {
-      readonly ok: false;
-      readonly message: string;
-    };
+  | { readonly ok: false; readonly failure: StoreFailure };
 
 export async function resolveOrderTrackingAction(
   token: string,
@@ -342,5 +332,5 @@ export async function resolveOrderTrackingAction(
 
   return Exit.isSuccess(exit)
     ? { ok: true, data: exit.value.data, beforeCutoff: exit.value.beforeCutoff }
-    : { ok: false, message: serverFailureText(exit.cause) };
+    : { ok: false, failure: describeFailure(exit.cause) };
 }

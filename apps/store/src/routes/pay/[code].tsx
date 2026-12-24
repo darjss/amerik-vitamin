@@ -8,13 +8,14 @@ import { Header } from "../../components/Header";
 import { PaidOrder } from "../../components/PaidOrder";
 import { PayUnpaid } from "../../components/PayUnpaid";
 import { recover } from "../../components/Crash";
-import { LoadProblem, Problem } from "../../components/Problem";
+import { LinkProblem, LoadProblem } from "../../components/Problem";
 import { SeoHead } from "../../components/SeoHead";
 import { money } from "@amerik/sdk/format";
 
 import { isOrderPaid } from "../../lib/store-format";
 import { loadPayPageAction, resolvePaymentLinkAction } from "../../frames/store-actions";
 import { useCart } from "../../lib/cart";
+import type { StoreFailure } from "../../lib/store-failure";
 import { takeOrderedLines } from "../../lib/unpaid-orders";
 import { ButtonLink } from "../../ui/Button";
 import { Patch } from "../../ui/Patch";
@@ -35,7 +36,8 @@ function PayView(props: {
   beforeCutoff: boolean;
   initialExpired: boolean;
   initialQpayInvoice: QPayInvoiceView | undefined;
-  initialQpayError: string | undefined;
+  initialQpayFailure: StoreFailure | undefined;
+  onClosed: (failure: StoreFailure) => void;
 }) {
   const [polledData, setPolledData] = createSignal<ResolvedPaymentLink>();
   const [polledExpired, setPolledExpired] = createSignal<boolean>();
@@ -72,6 +74,11 @@ function PayView(props: {
           setPolledData(result.data),
           setPolledExpired(result.expired),
           setUnpaidAsOf(startedAt))
+        : undefined;
+
+    const _closed =
+      result?.ok === false && result.failure.action.kind !== "retry"
+        ? props.onClosed(result.failure)
         : undefined;
   };
 
@@ -183,7 +190,7 @@ function PayView(props: {
               code={props.code}
               data={data()}
               initialQpayInvoice={props.initialQpayInvoice}
-              initialQpayError={props.initialQpayError}
+              initialQpayFailure={props.initialQpayFailure}
               unpaidAsOf={unpaidAsOf()}
               onCheck={checkNow}
             />
@@ -202,22 +209,24 @@ export default function PaymentPage() {
 
   const resolved = createMemo(() => loadPayPageAction(params.code ?? ""));
 
+  const [closed, setClosed] = createSignal<StoreFailure>();
+
   const okResult = () => {
     const current = resolved();
 
-    return current.ok ? current : undefined;
+    return current.ok && !closed() ? current : undefined;
   };
 
-  const errorMessage = () => {
+  const failure = () => {
     const current = resolved();
 
-    return current.ok ? undefined : current.message;
+    return current.ok ? closed() : current.failure;
   };
 
   return (
     <Errored fallback={(_error, retry) => <LoadProblem retry={() => recover(retry)} />}>
       <Loading fallback={<SewingLoader />}>
-        <Show when={okResult()} fallback={<Problem message={errorMessage()} />}>
+        <Show when={okResult()}>
           {(ok) => (
             <PayView
               code={params.code ?? ""}
@@ -225,10 +234,12 @@ export default function PaymentPage() {
               beforeCutoff={ok().beforeCutoff}
               initialExpired={ok().expired}
               initialQpayInvoice={ok().qpayInvoice}
-              initialQpayError={ok().qpayError}
+              initialQpayFailure={ok().qpayFailure}
+              onClosed={setClosed}
             />
           )}
         </Show>
+        <Show when={failure()}>{(failed) => <LinkProblem failure={failed()} />}</Show>
       </Loading>
     </Errored>
   );
