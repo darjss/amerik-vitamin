@@ -7,6 +7,7 @@ import type {
   UpdateProduct,
 } from "@amerik/contracts";
 import { ApiClient, createWrite, responsiveImageProps } from "@amerik/sdk";
+import type { Failure } from "@amerik/sdk";
 import { ProductImage } from "@amerik/ui";
 import { createSignal, For, Show, untrack } from "solid-js";
 import ArrowLeftIcon from "~icons/ph/arrow-left-bold";
@@ -77,7 +78,7 @@ export function EditProductSheet(props: {
   options: CatalogOptions;
   allProducts: ReadonlyArray<ProductRow>;
   busy: boolean;
-  failed: string | undefined;
+  failed: Failure | undefined;
   onClose: () => void;
   onSave: (input: UpdateProduct) => void;
 }) {
@@ -102,7 +103,7 @@ function EditProductForm(props: {
   options: CatalogOptions;
   allProducts: ReadonlyArray<ProductRow>;
   busy: boolean;
-  failed: string | undefined;
+  failed: Failure | undefined;
   onSave: (input: UpdateProduct) => void;
 }) {
   const initial = untrack(() => props.product);
@@ -155,12 +156,16 @@ function EditProductForm(props: {
 
   const isUploading = () => uploadingBatch() || upload.busy();
 
-  const uploadError = () => {
-    const messages = [decodeFailed(), upload.failed()].filter(
-      (entry): entry is string => entry !== undefined && entry.length > 0,
-    );
+  const uploadError = (): Failure | undefined => {
+    const unreadable = decodeFailed();
+    const rejected = upload.failed();
 
-    return messages.length > 0 ? messages.join(" · ") : undefined;
+    return unreadable === undefined
+      ? rejected
+      : {
+          text: rejected === undefined ? unreadable : `${unreadable} · ${rejected.text}`,
+          action: rejected?.action ?? "none",
+        };
   };
 
   const uploadSingleFile = async (file: File, unreadable: Array<string>) => {
@@ -448,7 +453,7 @@ function EditProductForm(props: {
           </label>
         </div>
 
-        <Failed text={uploadError()} />
+        <Failed failure={uploadError()} />
 
         <Show
           when={images().length > 0}

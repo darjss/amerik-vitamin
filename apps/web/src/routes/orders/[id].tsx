@@ -23,6 +23,7 @@ import PhoneIcon from "~icons/ph/phone-fill";
 import WarningIcon from "~icons/ph/warning-circle-fill";
 
 import { ApiClient, clock, createWrite, dayTitle, money, phone, runEffect } from "@amerik/sdk";
+import type { Failure } from "@amerik/sdk";
 
 import { NavBar } from "../../components/Bars";
 import { Tile } from "../../components/Photos";
@@ -169,7 +170,7 @@ export default function OrderPage() {
 
             <Show when={nextStep(order()) !== undefined || failure(order().id) !== undefined}>
               <Dock>
-                <Failed text={failure(order().id)} />
+                <Failed failure={failure(order().id)} />
                 <StepButton order={order()} reload={reload} wide />
               </Dock>
             </Show>
@@ -356,7 +357,7 @@ function Payment(props: {
   order: OrderDetail;
   now: Date;
   busy: boolean;
-  failed: string | undefined;
+  failed: Failure | undefined;
   payLink: string | undefined;
   linkCopied: "copied" | "failed" | undefined;
   onPay: () => void;
@@ -395,7 +396,7 @@ function Payment(props: {
 
         <Show when={owing(props.order)}>
           <div class="mt-2.5 space-y-2">
-            <Failed text={props.failed} />
+            <Failed failure={props.failed} />
             <div class="flex flex-wrap gap-2">
               <Show when={props.order.terms === "cod"}>
                 <button
@@ -450,7 +451,7 @@ function Payment(props: {
 function CancelSheet(props: {
   open: boolean;
   busy: boolean;
-  failed: string | undefined;
+  failed: Failure | undefined;
   onClose: () => void;
   onCancel: () => void;
 }) {
@@ -459,7 +460,7 @@ function CancelSheet(props: {
       <p class="pb-4 text-[14px] text-ink-2">
         Цуцалсан захиалгыг буцааж сэргээх боломжгүй. Төлсөн мөнгийг өөрөө буцааж өгнө.
       </p>
-      <Failed text={props.failed} />
+      <Failed failure={props.failed} />
       <div class="flex gap-2.5">
         <button type="button" onClick={() => props.onClose()} class={button({ wide: true })}>
           Үгүй

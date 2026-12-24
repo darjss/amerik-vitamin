@@ -1,6 +1,7 @@
 import { Unauthorized } from "@amerik/contracts";
 import { Badge, Button, cx, Drawer, EmptyState, Problem as SharedProblem } from "@amerik/ui";
 import type { BadgeTone } from "@amerik/ui";
+import type { Failure } from "@amerik/sdk";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createSignal, createUniqueId, For, Show } from "solid-js";
 import WarningIcon from "~icons/ph/warning-circle-fill";
@@ -62,23 +63,39 @@ export function Segmented<T extends string>(props: {
   );
 }
 
-export function Failed(props: { text: string | undefined }) {
+export function Failed(props: { failure: Failure | undefined; start?: boolean }) {
   return (
-    <Show when={props.text}>
-      {(text) => <p class="pb-2.5 text-center text-[13.5px] font-medium text-bad">{text()}</p>}
+    <Show when={props.failure}>
+      {(failure) => (
+        <p
+          role="alert"
+          class={cx(
+            "text-[13.5px] font-medium text-bad",
+            props.start ? "mt-1.5" : "pb-2.5 text-center",
+          )}
+        >
+          {failure().text}
+          <Show when={failure().action === "login"}>
+            {" "}
+            <a href="/login" target="_blank" class="font-semibold underline underline-offset-2">
+              Нэвтрэх
+            </a>
+          </Show>
+        </p>
+      )}
     </Show>
   );
 }
 
 export function SaveButton(props: {
-  failed: string | undefined;
+  failed: Failure | undefined;
   disabled: boolean;
   onClick: () => void;
   children: JSX.Element;
 }) {
   return (
     <>
-      <Failed text={props.failed} />
+      <Failed failure={props.failed} />
       <Button variant="primary" wide disabled={props.disabled} onClick={() => props.onClick()}>
         {props.children}
       </Button>
