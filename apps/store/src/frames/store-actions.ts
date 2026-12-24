@@ -22,7 +22,8 @@ import { ApiClient } from "@amerik/sdk";
 import { getRequestEvent } from "@solidjs/web";
 import { runServerExit } from "../api/server-rpc";
 import { fetchStoreCatalog } from "../api/store-read";
-import { inCollection } from "../lib/collections";
+import { filledGoals, inCollection } from "../lib/collections";
+import { SHOP_LINKS } from "../lib/navigation";
 import { FRAME_CACHE_CONTROL } from "../lib/seo";
 import { bundleLineUnitPrice, isOrderPaid } from "../lib/store-format";
 import { isBeforeCutoffNow, isIsoExpiredNow, serverFailureText } from "./server-time";
@@ -72,19 +73,26 @@ export async function orderPhotosAction(ids: ReadonlyArray<ProductId>) {
 
 const PHOTO_SHELVES = ["b12", "zinc", "collagen", "kids"] as const;
 
-export async function shelfPhotos() {
+export async function menuShelves() {
   const { products } = await fetchStoreCatalog();
   const headers = getRequestEvent()?.response.headers;
 
   headers?.set("Cache-Tag", "catalog");
   headers?.set("Cache-Control", FRAME_CACHE_CONTROL);
 
-  return PHOTO_SHELVES.map((shelf) => ({
+  const photoOf = (shelf: string) => ({
     href: `/c/${shelf}`,
     image: products.find(
       (product) => product.stock !== 0 && product.images.length > 0 && inCollection(product, shelf),
     )?.images[0],
-  }));
+  });
+
+  return {
+    goals: filledGoals(products)
+      .filter((goal) => !SHOP_LINKS.some((link) => link.href === `/c/${goal.slug}`))
+      .map(({ slug, name, art }) => ({ ...photoOf(slug), label: name, art })),
+    photos: PHOTO_SHELVES.map(photoOf),
+  };
 }
 
 export type PlaceStoreOrderActionInput = {
