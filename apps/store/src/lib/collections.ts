@@ -70,6 +70,8 @@ export const inCollection = (product: StoreProductCard, slug: string) => {
   );
 };
 
+export const NO_SUCH_SHELF = "404";
+
 const SIBLING_COLLECTIONS = [
   "vitamin-d",
   "magnesium",

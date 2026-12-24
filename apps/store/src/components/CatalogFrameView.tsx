@@ -200,7 +200,7 @@ export function CatalogFrameView(props: { activeCategorySlug?: string; activeBra
             )}
             cartDrawer={(slotProps) => (
               <>
-                <CartBar config={slotProps.config} />
+                <Show when={slotProps.config}>{(config) => <CartBar config={config()} />}</Show>
                 <LazyCartDrawer config={slotProps.config} />
               </>
             )}
