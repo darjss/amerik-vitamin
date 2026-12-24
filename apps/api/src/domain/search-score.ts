@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import { searchWithIndex } from "./product-search";
-import { indexSearchTerms, type SearchTerm } from "./search-reader";
+import { indexSearchTerms, readSearch, type SearchTerm } from "./search-reader";
 
 const { brands, categories, products } = schema;
 
@@ -96,4 +96,62 @@ export const scoreSearch = Effect.fn("scoreSearch")(function* scoreSearch(
   return yield* Effect.forEach(queries, (scored) =>
     judge(index, scored, answersOf(labels, scored.rule)),
   );
+});
+
+const passesByGroup = (verdicts: ReadonlyArray<SearchVerdict>) =>
+  new Map(
+    [...Map.groupBy(verdicts, (verdict) => verdict.group)].map(([group, members]) => [
+      group,
+      {
+        first: members.filter((verdict) => verdict.first).length,
+        topFive: members.filter((verdict) => verdict.topFive).length,
+      },
+    ]),
+  );
+
+export const groupsThatDropped = (
+  before: ReadonlyArray<SearchVerdict>,
+  after: ReadonlyArray<SearchVerdict>,
+) => {
+  const now = passesByGroup(after);
+
+  return [...passesByGroup(before)].flatMap(([group, was]) => {
+    const is = now.get(group) ?? { first: 0, topFive: 0 };
+
+    return is.first < was.first || is.topFive < was.topFive ? [group] : [];
+  });
+};
+
+export const scoreWithWord = Effect.fn("scoreWithWord")(function* scoreWithWord(input: {
+  readonly terms: ReadonlyArray<SearchTerm>;
+  readonly word: SearchTerm;
+  readonly queries: ReadonlyArray<ScoredQuery>;
+  readonly before: ReadonlyArray<SearchVerdict>;
+}) {
+  const without = indexSearchTerms(input.terms);
+  const terms = [...input.terms, input.word];
+  const added = indexSearchTerms(terms);
+
+  const touched = new Set(
+    input.queries
+      .filter(
+        ({ query }) =>
+          JSON.stringify(readSearch(without, query)) !== JSON.stringify(readSearch(added, query)),
+      )
+      .map(({ query }) => query),
+  );
+
+  const rescored = new Map(
+    (touched.size === 0
+      ? []
+      : yield* scoreSearch(
+          terms,
+          input.queries.filter(({ query }) => touched.has(query)),
+        )
+    ).map((verdict) => [verdict.query, verdict]),
+  );
+
+  const after = input.before.map((verdict) => rescored.get(verdict.query) ?? verdict);
+
+  return { after, dropped: groupsThatDropped(input.before, after) };
 });
