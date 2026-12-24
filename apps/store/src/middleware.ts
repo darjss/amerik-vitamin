@@ -4,7 +4,12 @@ import { IMAGE_HOST } from "@amerik/sdk/format";
 import type { RequestEvent } from "@solidjs/web";
 import { createAPIHandler } from "filesystem-routing/api";
 
-import { HERO_ART, PUBLIC_INFO_PATHS, REDIRECT_CACHE_CONTROL } from "./lib/seo";
+import {
+  FRAME_CACHE_CONTROL,
+  HERO_ART,
+  PUBLIC_INFO_PATHS,
+  REDIRECT_CACHE_CONTROL,
+} from "./lib/seo";
 
 const api = createAPIHandler(routes);
 
@@ -105,11 +110,13 @@ const applyHeaders = async (request: Request, response: Response, durationMs: nu
 
   headers.set("Server-Timing", existingTiming ? `${existingTiming}, ${ssrTiming}` : ssrTiming);
 
+  const frameLoaded = headers.get("Cache-Control") === FRAME_CACHE_CONTROL;
+
   const isPublicFrame =
     url.pathname.startsWith("/_server") &&
     request.method === "GET" &&
     response.status === 200 &&
-    headers.has("Cache-Tag");
+    frameLoaded;
 
   const shouldNoStore = !isPublicFrame && isPrivatePath(url.pathname);
 
@@ -126,7 +133,8 @@ const applyHeaders = async (request: Request, response: Response, durationMs: nu
     isCatalogPath(url.pathname) &&
     isHtmlResponse(response);
 
-  const shouldEdgeCache = isCatalogHtml && isCacheableSearch(url);
+  const shouldEdgeCache =
+    isCatalogHtml && isCacheableSearch(url) && (frameLoaded || isPublicInfoPath(url.pathname));
 
   const _hintsApplied = isCatalogHtml
     ? EARLY_HINTS_LINKS.forEach((link) => headers.append("Link", link))
@@ -144,7 +152,7 @@ const applyHeaders = async (request: Request, response: Response, durationMs: nu
   const _cacheApplied = shouldNoStore
     ? (headers.set("Cache-Control", "private, no-store"), headers.delete("Cache-Tag"))
     : isPublicFrame
-      ? headers.set("Cache-Control", "public, max-age=120, s-maxage=604800")
+      ? undefined
       : shouldCacheRedirect
         ? headers.set("Cache-Control", REDIRECT_CACHE_CONTROL)
         : shouldEdgeCache
@@ -153,7 +161,9 @@ const applyHeaders = async (request: Request, response: Response, durationMs: nu
               "public, max-age=30, s-maxage=604800, stale-while-revalidate=2592000",
             ),
             headers.set("Cache-Tag", cacheTagFor(url.pathname)))
-          : undefined;
+          : isCatalogHtml
+            ? headers.set("Cache-Control", "private, no-cache")
+            : undefined;
 
   const body =
     INLINE_STYLESHEET_RE && inlineCss.css.length > 0 && isHtmlResponse(response)

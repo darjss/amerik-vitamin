@@ -15,6 +15,7 @@ import { fetchStoreCatalog } from "../api/store-read";
 import { SeoHead } from "../components/SeoHead";
 import type { FinderPriority } from "../lib/finder";
 import { FINDER_TOPICS } from "../lib/finder";
+import { FRAME_CACHE_CONTROL } from "../lib/seo";
 import { supply } from "../lib/store-format";
 import { StaticFooter, StaticProductCard } from "./frame-helpers";
 import { ButtonLink } from "../ui/Button";
@@ -176,7 +177,10 @@ export async function catalogResultsFrame(input: CatalogResultsFrameInput) {
 export async function catalogFrame(input: CatalogFrameInput) {
   const [sections, catalog] = await Promise.all([import("./home-sections"), fetchStoreCatalog()]);
 
-  getRequestEvent()?.response.headers.set("Cache-Tag", "catalog");
+  const headers = getRequestEvent()?.response.headers;
+
+  headers?.set("Cache-Tag", "catalog");
+  headers?.set("Cache-Control", FRAME_CACHE_CONTROL);
 
   const { HomeBand, HomeHero, HomeJourney, HomeKinds, HomeLineup, HomePairs, HomeQuestions } =
     sections;
