@@ -1,6 +1,6 @@
 import type { RouterHistory } from "@solidjs/router";
 import { browserHistory, useBeforeLeave } from "@solidjs/router";
-import { createSignal, onSettled } from "solid-js";
+import { createSignal, onSettled, runWithOwner } from "solid-js";
 
 const READY_WITHIN_MS = 100;
 
@@ -32,6 +32,11 @@ const rooms = new Map<string, number>();
 const within = (work: Promise<boolean>, ms: number) =>
   Promise.race([work, new Promise<boolean>((resolve) => setTimeout(resolve, ms, false))]);
 
+const settled = () =>
+  new Promise<boolean>((resolve) => {
+    runWithOwner(null, () => onSettled(() => resolve(true)));
+  });
+
 const pageReady = (turn: Turn) =>
   within(
     FRAME_PAGE.test(turn.to)
@@ -61,7 +66,7 @@ const start = async (turn: Turn) => {
 
   const go = () => (current === turn ? swap() : undefined);
 
-  return ready && motion && current === turn ? motion.play({ ...turn, from, go }) : go();
+  return ready && motion && current === turn ? motion.play({ ...turn, from, go, settled }) : go();
 };
 
 const listenForTaps = () => {

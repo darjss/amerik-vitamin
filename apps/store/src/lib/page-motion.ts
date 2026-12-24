@@ -1,5 +1,3 @@
-import { onSettled, runWithOwner } from "solid-js";
-
 import "./page-motion.css";
 
 const SETTLE_WITHIN_MS = 200;
@@ -14,6 +12,7 @@ type Move = {
   readonly back: boolean;
   readonly link?: HTMLAnchorElement;
   readonly go: () => void;
+  readonly settled: () => Promise<boolean>;
 };
 
 let moving: ViewTransition | undefined;
@@ -108,11 +107,9 @@ const finishBarRise = () =>
     ?.getAnimations()
     .forEach((animation) => animation.finish());
 
-const settled = () =>
+const settledSoon = (move: Move) =>
   Promise.race([
-    new Promise<boolean>((resolve) => {
-      runWithOwner(null, () => onSettled(() => resolve(true)));
-    }),
+    move.settled(),
     new Promise<boolean>((resolve) => setTimeout(resolve, SETTLE_WITHIN_MS, false)),
   ]);
 
@@ -131,7 +128,7 @@ const animate = (move: Move) => {
     clearNames();
     move.go();
 
-    const landed = await settled();
+    const landed = await settledSoon(move);
 
     return moving !== transition
       ? undefined
