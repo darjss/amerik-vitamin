@@ -148,6 +148,10 @@
   font-weight: 800;
   color: var(--ink);
 }
+.navlink:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
 .nav-icon {
   display: grid;
   place-items: center;
