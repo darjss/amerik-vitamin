@@ -133,7 +133,7 @@ function CustomerDrawer(props: {
 
   return (
     <Drawer open={props.customerId !== undefined} title="Харилцагчийн түүх" onClose={props.onClose}>
-      <Errored fallback={(error) => <Problem error={error()} />}>
+      <Errored fallback={(error, retry) => <Problem error={error()} retry={retry} />}>
         <Loading fallback={<ListSkeleton />}>
           <Show when={detail()} keyed>
             {(customer) => <CustomerHistory customer={customer} now={props.now} />}

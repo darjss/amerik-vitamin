@@ -29,6 +29,8 @@ export const BRAND_LABELS = new Map([
   ["/b/double-wood", "/brands/double-wood-label.webp"],
   ["/b/doctor-s-best", "/brands/doctors-best-label.webp"],
   ["/b/wholesome-story", "/brands/wholesome-story-label.webp"],
+  ["/b/nordic-naturals", "/brands/nordic-naturals-label.webp"],
+  ["/b/now", "/brands/now-label.webp"],
 ]);
 
 export const HELP_LINKS = [
@@ -55,10 +57,13 @@ const ALL_KIND = {
   height: 214,
 } as const;
 
-type PocketArt = (typeof KIND_LINKS)[number] | typeof ALL_KIND;
+export type PocketArt = { readonly name: string; readonly width: number; readonly height: number };
 
 export const POCKET_ART: ReadonlyMap<string, PocketArt> = new Map(
-  [...KIND_LINKS, ALL_KIND].map((kind) => [kind.href, kind]),
+  [...KIND_LINKS, ALL_KIND].map(({ href, art, width, height }) => [
+    href,
+    { name: art, width, height },
+  ]),
 );
 
 export const PAY_LOGOS = [
