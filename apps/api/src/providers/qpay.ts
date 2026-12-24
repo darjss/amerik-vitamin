@@ -251,26 +251,47 @@ export const checkQPayInvoices = Effect.fn("checkQPayInvoices")(function* checkQ
   return { invoices: invoices.length, paid: paid.length };
 }, dieOnDatabaseError);
 
-const SWEEP_WINDOW_HOURS = 2;
+const SWEEP_WINDOW_HOURS = 96;
+
+const FRESH_INVOICE_MINUTES = 120;
+
+const SWEEP_EVERY_MINUTES = 5;
+
+const OLDER_INVOICE_EVERY_MINUTES = 60;
 
 export const sweepQPayInvoices = Effect.fn("sweepQPayInvoices")(function* sweepQPayInvoices() {
   const db = yield* Database;
-
-  const since = DateTime.toDateUtc(
-    DateTime.subtract(yield* DateTime.now, { hours: SWEEP_WINDOW_HOURS }),
-  );
+  const current = yield* DateTime.now;
+  const since = DateTime.toDateUtc(DateTime.subtract(current, { hours: SWEEP_WINDOW_HOURS }));
 
   const recent = yield* db
-    .selectDistinct({ id: orders.id, total: orders.total })
+    .select({ id: orders.id, total: orders.total, invoicedAt: qpayInvoices.createdAt })
     .from(qpayInvoices)
     .innerJoin(orders, eq(orders.id, qpayInvoices.orderId))
-    .where(gt(qpayInvoices.createdAt, since));
+    .where(gt(qpayInvoices.createdAt, since))
+    .orderBy(desc(qpayInvoices.createdAt));
+
+  const due = recent.filter(({ invoicedAt }) => {
+    const ageMinutes = Math.floor(
+      (DateTime.toEpochMillis(current) - invoicedAt.getTime()) / 60_000,
+    );
+
+    return (
+      ageMinutes < FRESH_INVOICE_MINUTES ||
+      ageMinutes % OLDER_INVOICE_EVERY_MINUTES < SWEEP_EVERY_MINUTES
+    );
+  });
 
   yield* Effect.forEach(
-    recent,
+    new Map(due.map((order) => [order.id, order])).values(),
     (order) =>
-      checkQPayInvoices(order.id).pipe(Effect.when(Effect.map(owed(order), (due) => due > 0))),
-    { discard: true },
+      checkQPayInvoices(order.id).pipe(
+        Effect.when(Effect.map(owed(order), (balance) => balance > 0)),
+        Effect.catchTag("QPayUnavailable", () =>
+          Effect.logWarning("qpay sweep could not check order", { orderId: order.id }),
+        ),
+      ),
+    { concurrency: 4, discard: true },
   );
 }, dieOnDatabaseError);
 

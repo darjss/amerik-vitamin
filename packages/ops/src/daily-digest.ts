@@ -1,6 +1,6 @@
 import type { OrderId, OrderSource, ProductId } from "@amerik/contracts";
 import { Database, dieOnDatabaseError, notify, schema, transaction } from "@amerik/db";
-import { and, asc, eq, gt, gte, inArray, isNull, lt, lte, ne, sum } from "drizzle-orm";
+import { and, asc, count, eq, gt, gte, inArray, isNull, lt, lte, ne, sum } from "drizzle-orm";
 import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -20,6 +20,7 @@ const {
   khanBankCredits,
   orderLines,
   orders,
+  outbox,
   packingTicks,
   payments,
   products,
@@ -90,6 +91,8 @@ export interface DailyDigest {
   readonly unmatchedKhanAmountTugrik: number;
   readonly lowStockFastMovers: ReadonlyArray<LowStockFastMover>;
   readonly adSpend: AdSpendSummary;
+  readonly unsentSms: number;
+  readonly unsentMetaPurchases: number;
 }
 
 export interface EnqueuedDailyDigest {
@@ -130,6 +133,7 @@ export const buildDailyDigest = Effect.fn("Ops.buildDailyDigest")(function* buil
     activeProductRows,
     sold30Rows,
     metaSpendRows,
+    unsentRows,
   ] = yield* Effect.all([
     db
       .select({
@@ -195,6 +199,24 @@ export const buildDailyDigest = Effect.fn("Ops.buildDailyDigest")(function* buil
       })
       .from(adSpendDaily)
       .where(and(eq(adSpendDaily.day, ubDate), eq(adSpendDaily.platform, "meta"))),
+    db
+      .select({ kind: outbox.kind, waiting: count() })
+      .from(outbox)
+      .where(
+        and(
+          isNull(outbox.sentAt),
+          inArray(outbox.kind, [
+            "capi_purchase",
+            "wesend_sms",
+            "restock_waitlist",
+            "order_dispatched",
+            "abandoned_pay_reminder",
+          ]),
+          gte(outbox.createdAt, windowStartUtc),
+          lt(outbox.createdAt, windowEndUtc),
+        ),
+      )
+      .groupBy(outbox.kind),
   ]).pipe(dieOnDatabaseError);
 
   const revenueByOrder = new Map<
@@ -357,6 +379,10 @@ export const buildDailyDigest = Effect.fn("Ops.buildDailyDigest")(function* buil
   const clicks = metaSpendRows.reduce((acc, row) => acc + row.clicks, 0);
   const roas = spendTugrik > 0 ? roundToTwoDecimals(paidRevenueTugrik / spendTugrik) : null;
 
+  const unsentMetaPurchases = unsentRows.find((row) => row.kind === "capi_purchase")?.waiting ?? 0;
+
+  const unsentSms = unsentRows.reduce((total, row) => total + row.waiting, 0) - unsentMetaPurchases;
+
   return {
     ubDate,
     windowStartUtc: windowStartUtc.toISOString(),
@@ -396,6 +422,8 @@ export const buildDailyDigest = Effect.fn("Ops.buildDailyDigest")(function* buil
       clicks,
       roas,
     },
+    unsentSms,
+    unsentMetaPurchases,
   } satisfies DailyDigest;
 });
 
@@ -433,6 +461,11 @@ export const formatDailyDigestText = (digest: DailyDigest): string => {
           ),
         ];
 
+  const unsentLines =
+    digest.unsentSms + digest.unsentMetaPurchases > 0
+      ? [`Илгээгдээгүй: SMS ${digest.unsentSms} · Meta ${digest.unsentMetaPurchases}`]
+      : [];
+
   return [
     `Өглөөний тайлан · ${digest.ubDate} (УБ)`,
     `Орлого: ${formatTugrik(digest.paidRevenueTugrik)} · ${digest.paidOrderCount} захиалга (Дундаж: ${formatTugrik(digest.averageOrderValueTugrik)})`,
@@ -441,6 +474,7 @@ export const formatDailyDigestText = (digest: DailyDigest): string => {
     `Савлах дараалал: ${digest.pendingPacks.totalPending} (Бэлдэх ${digest.pendingPacks.readyToPackCount} · Уутласан ${digest.pendingPacks.packedCount})`,
     khanLine,
     adSpendLine,
+    ...unsentLines,
     ...lowStockLines,
   ].join("\n");
 };

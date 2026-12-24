@@ -1,4 +1,12 @@
-import { BrandId, CategoryId, ProductId } from "@amerik/contracts";
+import {
+  BrandId,
+  CategoryId,
+  type OrderId,
+  ProductId,
+  QPayInvoiceId,
+  QPayUnavailable,
+  WeSendUnavailable,
+} from "@amerik/contracts";
 import { Database, notify, schema } from "@amerik/db";
 import { testDatabase } from "@amerik/db/testing";
 import { eq } from "drizzle-orm";
@@ -18,8 +26,11 @@ import {
   recordDeviceHeartbeat,
 } from "./khan-sms.ts";
 import { markShipped, placeOrder, recordPayment } from "../domain/orders.ts";
-import { dispatchOutbox } from "./outbox.ts";
-import { MetaCapiPort, TelegramPort, WeSendPort } from "@amerik/core";
+import { cancelExpiredPrepayOrders } from "../domain/unpaid-orders.ts";
+import { dispatchOutbox, metaCapiLayer, wesendLayer } from "./outbox.ts";
+import { sweepQPayInvoices } from "./qpay.ts";
+import { MetaCapiPort, QPayPort, TelegramPort, WeSendPort } from "@amerik/core";
+import * as Redacted from "effect/Redacted";
 
 const { brands, categories, orderLines, orders, outbox, payments, products } = schema;
 
@@ -59,6 +70,17 @@ describe("khan-sms, heartbeat, outbox dispatcher, and v2.2 order rules", () => {
 
         return yield* effect;
       }).pipe(Effect.provide(Layer.mergeAll(Layer.succeed(Database, db), TestClock.layer()))),
+    );
+
+  const dispatchWith = (ports: Layer.Layer<TelegramPort>, isoTime: string = FIXED_ISO) =>
+    Effect.runPromise(
+      Effect.gen(function* runDispatch() {
+        yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe(isoTime)));
+
+        return yield* dispatchOutbox();
+      }).pipe(
+        Effect.provide(Layer.mergeAll(Layer.succeed(Database, db), TestClock.layer(), ports)),
+      ),
     );
 
   beforeAll(async () => {
@@ -213,7 +235,11 @@ describe("khan-sms, heartbeat, outbox dispatcher, and v2.2 order rules", () => {
     expect(orderPayments[0]?.amount).toBe(placed.total);
 
     const outboxRows = await Effect.runPromise(db.select().from(outbox));
-    expect(outboxRows.map((row) => row.kind).toSorted()).toEqual(["capi_purchase", "order_paid"]);
+    expect(outboxRows.map((row) => row.kind).toSorted()).toEqual([
+      "capi_purchase",
+      "order_paid",
+      "wesend_sms",
+    ]);
 
     await run(markShipped(placed.orderId, "mom"));
 
@@ -438,6 +464,151 @@ describe("khan-sms, heartbeat, outbox dispatcher, and v2.2 order rules", () => {
     ).toBe(true);
   });
 
+  const invoicedOrder = async (invoice: string, invoicedAt: string) => {
+    const placed = await run(
+      placeOrder(
+        {
+          source: "web",
+          terms: "prepay",
+          fulfillment: "courier",
+          deliveryFee: config.deliveryFee,
+          lines: [{ productId, quantity: 1 }],
+        },
+        "store",
+      ),
+    );
+
+    await Effect.runPromise(
+      db.insert(schema.qpayInvoices).values({
+        id: QPayInvoiceId.make(invoice),
+        orderId: placed.orderId,
+        amount: placed.total,
+        createdAt: DateTime.toDateUtc(DateTime.makeUnsafe(invoicedAt)),
+      }),
+    );
+
+    return placed;
+  };
+
+  const qpayAnswering = (paidInvoice: string, amount: number, downInvoice: string) => {
+    const checked: Array<string> = [];
+
+    const payment = {
+      payment_id: `paid-${paidInvoice}`,
+      payment_status: "PAID",
+      payment_amount: amount,
+      payment_currency: "MNT",
+    };
+
+    const port = QPayPort.of({
+      createInvoice: () => Effect.fail(new QPayUnavailable()),
+      checkInvoice: (id) =>
+        Effect.sync(() => checked.push(id)).pipe(
+          Effect.as({ count: 1, rows: id === paidInvoice ? [payment] : [] }),
+          Effect.filterOrFail(
+            () => id !== downInvoice,
+            () => new QPayUnavailable(),
+          ),
+        ),
+    });
+
+    return { checked, port };
+  };
+
+  const statusOf = async (orderId: OrderId) => {
+    const [row] = await Effect.runPromise(db.select().from(orders).where(eq(orders.id, orderId)));
+
+    return row?.status;
+  };
+
+  it("sweeps an old invoice once an hour, past a failing one, and records its payment", async () => {
+    const lost = await invoicedOrder("inv-lost", FIXED_ISO);
+    const broken = await invoicedOrder("inv-broken", "2026-12-21T06:00:30.000Z");
+    const qpay = qpayAnswering("inv-lost", lost.total, "inv-broken");
+    const sweep = sweepQPayInvoices().pipe(Effect.provideService(QPayPort, qpay.port));
+
+    await run(sweep, "2026-12-22T02:30:30.000Z");
+    expect(qpay.checked).toEqual([]);
+
+    await run(sweep, "2026-12-22T02:02:30.000Z");
+    expect(qpay.checked.toSorted()).toEqual(["inv-broken", "inv-lost"]);
+    expect(await statusOf(lost.orderId)).toBe("paid");
+    expect(await statusOf(broken.orderId)).toBe("new");
+  });
+
+  it("checks qpay before auto-cancel and never cancels on a payment, an outage or a legacy order", async () => {
+    const paid = await invoicedOrder("inv-paid", FIXED_ISO);
+    const outage = await invoicedOrder("inv-outage", FIXED_ISO);
+    const unpaid = await invoicedOrder("inv-unpaid", FIXED_ISO);
+    const legacy = await invoicedOrder("inv-legacy", FIXED_ISO);
+
+    await Effect.runPromise(
+      db.update(orders).set({ legacyId: 4242 }).where(eq(orders.id, legacy.orderId)),
+    );
+
+    const qpay = qpayAnswering("inv-paid", paid.total, "inv-outage");
+
+    await run(
+      cancelExpiredPrepayOrders().pipe(Effect.provideService(QPayPort, qpay.port)),
+      "2026-12-24T06:00:00.000Z",
+    );
+
+    expect(await statusOf(paid.orderId)).toBe("paid");
+    expect(await statusOf(outage.orderId)).toBe("new");
+    expect(await statusOf(unpaid.orderId)).toBe("cancelled");
+    expect(await statusOf(legacy.orderId)).toBe("new");
+  });
+
+  it("keeps messages unsent without provider keys and drops stale customer SMS", async () => {
+    const unconfigured = Layer.mergeAll(
+      Layer.succeed(TelegramPort, { send: () => Effect.void }),
+      wesendLayer({ apiKey: Redacted.make("") }),
+      metaCapiLayer({ pixelId: "", accessToken: Redacted.make("") }),
+    );
+
+    await run(
+      Effect.all([
+        notify("order_dispatched", "sms", { payload: { phone: "99112233" } }),
+        notify("capi_purchase", "purchase", { payload: { value: 1, currency: "MNT" } }),
+      ]),
+    );
+
+    expect((await dispatchWith(unconfigured)).claimed).toBe(0);
+
+    const sent: Array<string> = [];
+
+    const configured = Layer.mergeAll(
+      Layer.succeed(TelegramPort, { send: () => Effect.void }),
+      Layer.succeed(WeSendPort, { sendSms: (row) => Effect.sync(() => sent.push(row.kind)) }),
+      Layer.succeed(MetaCapiPort, {
+        sendPurchase: (row) => Effect.sync(() => sent.push(row.createdAt.toISOString())),
+      }),
+    );
+
+    await dispatchWith(configured, "2026-12-23T06:00:00.000Z");
+    expect(sent).toEqual([FIXED_ISO]);
+  });
+
+  it("sends a new message before ten that keep failing", async () => {
+    const sent: Array<string> = [];
+
+    const ports = Layer.mergeAll(
+      Layer.succeed(TelegramPort, { send: (text) => Effect.sync(() => sent.push(text)) }),
+      Layer.succeed(WeSendPort, { sendSms: () => Effect.fail(new WeSendUnavailable({})) }),
+    );
+
+    await run(
+      Effect.forEach(Array.from({ length: 10 }), () =>
+        notify("order_dispatched", "sms", { payload: { phone: "99112233" } }),
+      ),
+    );
+    await dispatchWith(ports);
+    await run(notify("order_paid", "new"), "2026-12-21T06:04:00.000Z");
+    await dispatchWith(ports, "2026-12-21T06:05:00.000Z");
+
+    expect(sent).toEqual(["new"]);
+  });
+
   it("ignores SMS targeting a different bank account", async () => {
     const rawSms = "Dans: 5003004145 Orlogo: 62,000 Utga: 10001";
     const result = await run(ingestKhanSms({ rawSms, happenedAt: FIXED_ISO }));
@@ -511,36 +682,15 @@ describe("khan-sms, heartbeat, outbox dispatcher, and v2.2 order rules", () => {
       ]),
     );
 
-    const dispatched = await Effect.runPromise(
-      Effect.gen(function* runDispatch() {
-        yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe(FIXED_ISO)));
-
-        return yield* dispatchOutbox();
-      }).pipe(
-        Effect.provide(
-          Layer.mergeAll(
-            Layer.succeed(Database, db),
-            TestClock.layer(),
-            Layer.succeed(TelegramPort, {
-              send: (text) =>
-                Effect.sync(() => {
-                  telegramSent.push(text);
-                }),
-            }),
-            Layer.succeed(MetaCapiPort, {
-              sendPurchase: (row) =>
-                Effect.sync(() => {
-                  capiSent.push(row.text);
-                }),
-            }),
-            Layer.succeed(WeSendPort, {
-              sendSms: (row) =>
-                Effect.sync(() => {
-                  smsSent.push(row.text);
-                }),
-            }),
-          ),
-        ),
+    const dispatched = await dispatchWith(
+      Layer.mergeAll(
+        Layer.succeed(TelegramPort, {
+          send: (text) => Effect.sync(() => telegramSent.push(text)),
+        }),
+        Layer.succeed(MetaCapiPort, {
+          sendPurchase: (row) => Effect.sync(() => capiSent.push(row.text)),
+        }),
+        Layer.succeed(WeSendPort, { sendSms: (row) => Effect.sync(() => smsSent.push(row.text)) }),
       ),
     );
 

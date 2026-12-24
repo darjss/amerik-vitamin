@@ -43,7 +43,7 @@ export const wakeRestockWaitlist = Effect.fn("wakeRestockWaitlist")(function* wa
       const restockKey = `restock_waitlist:${productId}:${now.toISOString()}`;
 
       const [product] = yield* db
-        .select({ name: products.name, nameMn: products.nameMn })
+        .select({ name: products.name, nameMn: products.nameMn, slug: products.slug })
         .from(products)
         .where(eq(products.id, productId))
         .limit(1);
@@ -70,6 +70,7 @@ export const wakeRestockWaitlist = Effect.fn("wakeRestockWaitlist")(function* wa
               waitlistId: row.id,
               productId,
               productName: productLabel,
+              productSlug: product?.slug,
               channel: row.channel,
               contact: row.contact,
             },

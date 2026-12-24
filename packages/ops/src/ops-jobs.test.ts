@@ -5,6 +5,7 @@ import {
   CategoryId,
   KhanBankCreditId,
   OrderId,
+  OutboxId,
   PaymentId,
   ProductId,
   StockMoveId,
@@ -313,6 +314,13 @@ describe("PR-11 packages/ops scheduled operations (Postgres 17 + TestClock)", ()
           syncedAt: utcDate("2026-12-09T23:00:00Z"),
         });
 
+        yield* db.insert(outbox).values({
+          id: OutboxId.make("01940000-1108-7123-8000-000000000001"),
+          kind: "order_dispatched",
+          text: "never sent",
+          createdAt: utcDate("2026-12-09T09:00:00Z"),
+        });
+
         const digest = yield* buildDailyDigest();
         const text = formatDailyDigestText(digest);
         const firstEnqueue = yield* enqueueDailyDigest();
@@ -369,6 +377,7 @@ describe("PR-11 packages/ops scheduled operations (Postgres 17 + TestClock)", ()
     expect(result.text).toContain("Өглөөний тайлан · 2026-12-09 (УБ)");
     expect(result.text).toContain("269,000₮");
     expect(result.text).toContain("ROAS 3.16x");
+    expect(result.text).toContain("Илгээгдээгүй: SMS 1 · Meta 0");
     expect(result.firstEnqueue.idempotencyKey).toBe("daily-digest:2026-12-09");
     expect(result.secondEnqueue.idempotencyKey).toBe("daily-digest:2026-12-09");
     expect(result.outboxRows).toHaveLength(1);
