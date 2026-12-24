@@ -35,6 +35,8 @@ export type DraftInput = {
 
 const retried = { retries: { limit: 3, delay: "10 seconds", backoff: "exponential" } } as const;
 
+const retriedOnce = { retries: { limit: 1, delay: "10 seconds" } } as const;
+
 const Bottle = Schema.Struct({
   brand: Schema.String,
   product: Schema.String,
@@ -274,17 +276,16 @@ const findOnAmazon = (bottle: Bottle) =>
 
       return result === undefined
         ? Effect.succeed(Option.none())
-        : firecrawl
-            .amazonPage(`https://www.amazon.com/dp/${result.asin}`)
-            .pipe(
-              Effect.flatMap((page) =>
-                page === null
-                  ? Effect.succeed(Option.none())
-                  : model
-                      .json(Same, samePrompt(wanted, page))
-                      .pipe(Effect.map(({ same }) => (same ? Option.some(page) : Option.none()))),
-              ),
-            );
+        : firecrawl.amazonPage(`https://www.amazon.com/dp/${result.asin}`).pipe(
+            Effect.catchTag("AmazonBlocked", () => Effect.succeed(null)),
+            Effect.flatMap((page) =>
+              page === null
+                ? Effect.succeed(Option.none())
+                : model
+                    .json(Same, samePrompt(wanted, page))
+                    .pipe(Effect.map(({ same }) => (same ? Option.some(page) : Option.none()))),
+            ),
+          );
     }).pipe(Effect.map(Option.getOrNull));
   });
 
@@ -585,7 +586,7 @@ export class ProductDraftWorkflow extends Cloudflare.Workflow<ProductDraftWorkfl
           amazon: ({ url }) => Firecrawl.use((it) => it.amazonPage(url)),
           photo: () => (bottle === null ? Effect.succeed(null) : findOnAmazon(bottle)),
         }),
-        retried,
+        retriedOnce,
       );
 
       yield* page === null && bottle === null
