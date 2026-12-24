@@ -84,7 +84,6 @@ export function StaticProductCard(props: {
   product: StoreProductCard;
   priority?: boolean;
   eager?: boolean;
-  save?: JSX.Element;
   children?: JSX.Element;
 }) {
   const stockState = () => productStockState(props.product.stock);
@@ -94,7 +93,6 @@ export function StaticProductCard(props: {
 
   return (
     <article class="product-card group relative flex h-full flex-col" data-hop="">
-      <div class="absolute top-0.5 right-0.5 z-2">{props.save}</div>
       <a
         class={["snipped weave relative block p-2.5 md:p-4", scrap(props.product.slug.length)]}
         href={`/p/${props.product.slug}`}

@@ -62,30 +62,6 @@ const jumpSun = (event: MouseEvent) => {
     : undefined;
 };
 
-export function SaveButton(props: { slug: string }) {
-  const cart = useCart();
-  const saved = () => cart.saved().includes(props.slug);
-
-  return (
-    <button
-      class="grid size-11 flex-none place-items-center transition-transform duration-300 ease-spring hover:scale-110 aria-pressed:-rotate-12 aria-pressed:scale-115 aria-pressed:text-thread"
-      type="button"
-      aria-label="Хадгалах"
-      aria-pressed={saved() ? "true" : "false"}
-      onClick={() => cart.toggleSaved(props.slug)}
-    >
-      <svg
-        viewBox="0 0 24 24"
-        aria-hidden="true"
-        class="w-6 stroke-current stroke-2"
-        fill={saved() ? "currentColor" : "none"}
-      >
-        <path d="M12 21C9 18 2 14 2 8a5.2 5.2 0 0 1 10-2 5.2 5.2 0 0 1 10 2c0 6-7 10-10 13Z" />
-      </svg>
-    </button>
-  );
-}
-
 function SearchResultsFrame(props: {
   activeCategorySlug?: string;
   activeBrandSlug?: string;
@@ -104,7 +80,6 @@ function SearchResultsFrame(props: {
     <Errored fallback={() => <Problem message="Хайлт ачаалж чадсангүй." />}>
       <Loading fallback={<ShelfLoader />}>
         <Results
-          save={(slot) => <SaveButton slug={slot.slug} />}
           clearSearch={() => (
             <Button tone="ink" class="mt-4" onClick={() => props.onClear()}>
               Хайлт цэвэрлэх
@@ -144,7 +119,6 @@ export function CatalogFrameView(props: { activeCategorySlug?: string; activeBra
       <Errored fallback={() => <Problem />}>
         <Frame
           header={() => <Header />}
-          save={(slot) => <SaveButton slug={slot.slug} />}
           help={() => (
             <Button class="w-full" onClick={() => cart.setHelpOpen(true)}>
               Сонгоход тусална уу
