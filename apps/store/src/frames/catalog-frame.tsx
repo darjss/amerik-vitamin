@@ -224,7 +224,11 @@ const brandsFrame = async (catalog: StoreCatalog) => {
 };
 
 const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
-  const sections = await import("./home-sections");
+  const [sections, { GuideText, GuideTop, SHELF_GUIDES }] = await Promise.all([
+    import("./home-sections"),
+    import("./shelf-guide"),
+  ]);
+
   cacheWithCatalog();
 
   const { HomeBand, HomeHero, HomeJourney, HomeKinds, HomeLineup, HomePairs, HomeQuestions } =
@@ -299,15 +303,19 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
       ? `${heading}${capText} — Amerik Vitamin`
       : "Amerik Vitamin — АНУ-аас импортлосон витамин, эрдэс бодис";
 
+  const guide = page === 1 && !sort ? SHELF_GUIDES.get(input.activeCategorySlug ?? "") : undefined;
+
   const seoTitle = page > 1 ? `${baseTitle} · ${page}-р хуудас` : baseTitle;
 
-  const seoDescription = shelfLine
-    ? `${heading}: ${shelfLine.replace(/\.$/u, "")}. АНУ-аас импортлосон витамин, эрдэс бодис.`
-    : matchedCategory
-      ? `${heading} ангиллын бүтээгдэхүүнүүд. АНУ-аас импортлосон витамин, эрдэс бодис.`
-      : matchedBrand
-        ? `${heading} брэндийн бүтээгдэхүүнүүд. АНУ-аас импортлосон витамин, эрдэс бодис.`
-        : "АНУ-аас импортлосон витамин, эрдэс бодис, хүнсний нэмэлт. Улаанбаатар хотод өдөр бүр хүргэлттэй.";
+  const seoDescription = guide
+    ? guide.seoDescription
+    : shelfLine
+      ? `${heading}: ${shelfLine.replace(/\.$/u, "")}. АНУ-аас импортлосон витамин, эрдэс бодис.`
+      : matchedCategory
+        ? `${heading} ангиллын бүтээгдэхүүнүүд. АНУ-аас импортлосон витамин, эрдэс бодис.`
+        : matchedBrand
+          ? `${heading} брэндийн бүтээгдэхүүнүүд. АНУ-аас импортлосон витамин, эрдэс бодис.`
+          : "АНУ-аас импортлосон витамин, эрдэс бодис, хүнсний нэмэлт. Улаанбаатар хотод өдөр бүр хүргэлттэй.";
 
   const canonicalPath = input.activeCategorySlug?.endsWith("-budget")
     ? `/c/${input.activeCategorySlug}`
@@ -339,7 +347,7 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
   return (props: CatalogFrameSlots) => (
     <div class="flex min-h-dvh flex-col">
       <SeoHead
-        title={seoTitle}
+        title={guide?.seoTitle ?? seoTitle}
         description={seoDescription}
         canonical={pageHref(canonicalPath, page)}
         image={shareImage}
@@ -404,21 +412,32 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
             <div class="mt-4">
               <props.search />
             </div>
-            <nav
-              class="no-scrollbar mt-3 flex gap-2 overflow-x-auto px-0.5 py-2.5"
-              aria-label={typeRow ? "Төрөл" : "Ангилал"}
+            <Show
+              when={guide}
+              fallback={
+                <nav
+                  class="no-scrollbar mt-3 flex gap-2 overflow-x-auto px-0.5 py-2.5"
+                  aria-label={typeRow ? "Төрөл" : "Ангилал"}
+                >
+                  <For each={chips} keyed={(chip) => chip.slug}>
+                    {(chip) => (
+                      <ChipLink
+                        href={pageHref(`/c/${chip().slug}${cap}`, 1, sort)}
+                        current={slug === chip().slug}
+                      >
+                        {chip().label}
+                      </ChipLink>
+                    )}
+                  </For>
+                </nav>
+              }
             >
-              <For each={chips} keyed={(chip) => chip.slug}>
-                {(chip) => (
-                  <ChipLink
-                    href={pageHref(`/c/${chip().slug}${cap}`, 1, sort)}
-                    current={slug === chip().slug}
-                  >
-                    {chip().label}
-                  </ChipLink>
-                )}
-              </For>
-            </nav>
+              {(found) => (
+                <div data-initial-catalog="true">
+                  <GuideTop guide={found()} types={chips.slice(1)} products={catalog.products} />
+                </div>
+              )}
+            </Show>
             <details class="mt-1" open={matchedBrand !== undefined}>
               <summary class="font-semibold">Брэндээр харах</summary>
               <nav class="flex flex-wrap gap-2 px-0.5 py-2.5" aria-label="Брэнд">
@@ -499,6 +518,9 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
                 <ButtonLink fit href={`/c/${slug}`}>
                   Бүх үнээр харах
                 </ButtonLink>
+              </Show>
+              <Show when={guide}>
+                {(found) => <GuideText guide={found()} products={catalog.products} />}
               </Show>
             </div>
           </section>
