@@ -40,7 +40,9 @@ import { resolveDeliveryZone } from "../lib/mongolia";
 import {
   findSameUnpaidOrder,
   forgetDelivery,
+  forgetOrderKey,
   orderFingerprint,
+  orderKeyFor,
   readRememberedForm,
   rememberDelivery,
   rememberUnpaidOrder,
@@ -52,6 +54,12 @@ import { SewingLoader } from "../ui/Loader";
 import { Heading } from "../ui/Text";
 
 const NO_ERRORS: Partial<CheckoutErrors> = {};
+
+const NO_REPLY = {
+  ok: false as const,
+  message: "Холболт тасарлаа. Дахин дарна уу, захиалга давхардахгүй.",
+  changed: undefined,
+};
 
 const nullIfBlank = (value: string) => (value.trim().length > 0 ? value.trim() : null);
 
@@ -93,6 +101,19 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
   };
 
   const summary = () => cart.totals(props.config, form.fulfillment);
+
+  const lines = () =>
+    cart.state.items.map((item) => ({ productId: item.product.id, quantity: item.quantity }));
+
+  const bag = () => JSON.stringify([form.fulfillment, lines()]);
+  const [changed, setChanged] = createSignal<{ bag: string; total: number }>();
+
+  const total = () => {
+    const change = changed();
+
+    return change?.bag === bag() ? change.total : summary().grandTotal;
+  };
+
   const errors = createMemo(() => checkoutErrors(form));
   const shownErrors = () => (showErrors() ? errors() : NO_ERRORS);
 
@@ -100,13 +121,10 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
     setBusy(true);
     setSubmitError(undefined);
     const sent = { ...form };
+    const ordered = lines();
+    const shown = { bag: bag(), total: total() };
 
-    const lines = cart.state.items.map((item) => ({
-      productId: item.product.id,
-      quantity: item.quantity,
-    }));
-
-    const fingerprint = await orderFingerprint(sent, lines);
+    const fingerprint = await orderFingerprint(sent, ordered);
     const unpaid = findSameUnpaidOrder(fingerprint);
 
     const canReuse =
@@ -114,7 +132,7 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
       (await isUnpaidOrderCurrentAction({
         code: unpaid.code,
         fulfillment: sent.fulfillment,
-        lines,
+        lines: ordered,
       }).then(
         (current) => current,
         () => false,
@@ -122,6 +140,8 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
 
     const placeNew = async () => {
       const placed = await placeStoreOrderAction({
+        orderKey: orderKeyFor(fingerprint),
+        expectedTotal: shown.total,
         phone: sent.phone,
         name: nullIfBlank(sent.name),
         fulfillment: sent.fulfillment,
@@ -129,8 +149,8 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
         notes: nullIfBlank(sent.notes),
         deliveryZone:
           sent.fulfillment === "pickup" ? null : resolveDeliveryZone(sent.region, sent.district),
-        lines,
-      });
+        lines: ordered,
+      }).catch(() => NO_REPLY);
 
       return placed.ok ? { ok: true as const, code: placed.order.paymentCode } : placed;
     };
@@ -138,14 +158,20 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
     const result = canReuse ? { ok: true as const, code: unpaid.code } : await placeNew();
 
     const _remembered = result.ok
-      ? (rememberUnpaidOrder({ code: result.code, fingerprint, lines }), rememberDelivery(sent))
+      ? (rememberUnpaidOrder({ code: result.code, fingerprint, lines: ordered }),
+        rememberDelivery(sent),
+        forgetOrderKey())
       : undefined;
 
     yield;
 
     const _handled = result.ok
       ? navigate(`/pay/${result.code}?method=${sent.method}`)
-      : setSubmitError(result.message);
+      : (setSubmitError(result.message),
+        result.changed
+          ? (cart.updatePrices(result.changed.prices),
+            setChanged({ bag: shown.bag, total: result.changed.total }))
+          : undefined);
   });
 
   const handleSubmit = (event: SubmitEvent) => {
@@ -299,7 +325,7 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
                     {busy()
                       ? "Илгээж байна…"
                       : cart.ready()
-                        ? `Төлбөр төлөх, ${money(summary().grandTotal)}`
+                        ? `Төлбөр төлөх, ${money(total())}`
                         : "Төлбөр төлөх"}
                   </Button>
                 </div>

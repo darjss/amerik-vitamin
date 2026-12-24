@@ -4,6 +4,8 @@ import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 
+import { money } from "@amerik/sdk/format";
+
 import type { CutoffConfig } from "../lib/store-format";
 
 const UB_ZONE = "Asia/Ulaanbaatar";
@@ -44,6 +46,11 @@ export const serverFailureText = (
           return available <= 0
             ? `${label} дууссан байна.`
             : `${label} зөвхөн ${available} ш үлдсэн байна.`;
+        }),
+        Match.tag("PriceChanged", (details) => {
+          const total = money((details as { readonly total?: number }).total ?? 0);
+
+          return `Үнэ өөрчлөгдсөн байна. Нийт дүн ${total} боллоо. Зөвшөөрвөл дахин дарна уу.`;
         }),
         Match.tag("InvalidOrder", () => "Захиалгын мэдээлэл буруу байна. Сагсаа шалгана уу."),
         Match.tag("PaymentLinkNotFound", () => "Төлбөрийн холбоос олдсонгүй."),

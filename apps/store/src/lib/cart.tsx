@@ -346,6 +346,14 @@ export const createCartState = () => {
     });
   };
 
+  const updatePrices = (prices: ReadonlyArray<Pick<CartProductSeed, "id" | "price">>) =>
+    setState((draft) => {
+      for (const item of draft.items) {
+        const price = prices.find(({ id }) => id === item.product.id)?.price;
+        item.product = { ...item.product, price: price ?? item.product.price };
+      }
+    });
+
   const removeItem = (productId: ProductId) => {
     setQuantity(productId, 0);
   };
@@ -411,6 +419,7 @@ export const createCartState = () => {
     count,
     addItem,
     setQuantity,
+    updatePrices,
     removeItem,
     removeOrdered,
     dropPaidOrders,
