@@ -11,7 +11,7 @@ import { CartBar } from "./CartBar";
 import { Header } from "./Header";
 import { Button } from "../ui/Button";
 import { ShelfLoader } from "../ui/Loader";
-import { Problem } from "./Problem";
+import { LazyPart, LoadProblem } from "./Problem";
 import { SEARCH_INPUT, SearchBox } from "./SearchForm";
 
 const DeferredCartDrawer = lazy(() =>
@@ -31,9 +31,14 @@ export function LazyCartDrawer(props: { config?: StoreConfigView }) {
 
   return (
     <Show when={opened()}>
-      <Loading fallback={null}>
+      <LazyPart
+        onClose={() => {
+          cart.closeCart();
+          setOpened(false);
+        }}
+      >
         <DeferredCartDrawer config={props.config} />
-      </Loading>
+      </LazyPart>
     </Show>
   );
 }
@@ -101,7 +106,9 @@ function SearchResultsFrame(props: {
   );
 
   return (
-    <Errored fallback={() => <Problem message="Хайлт ачаалж чадсангүй." />}>
+    <Errored
+      fallback={(_error, retry) => <LoadProblem message="Хайлт ачаалсангүй" retry={retry} />}
+    >
       <Loading fallback={<ShelfLoader />}>
         <Results
           save={(slot) => <SaveButton slug={slot.slug} />}
@@ -140,7 +147,7 @@ export function CatalogFrameView(props: { activeCategorySlug?: string; activeBra
         jumpSun(event);
       }}
     >
-      <Errored fallback={() => <Problem />}>
+      <Errored fallback={(_error, retry) => <LoadProblem retry={retry} />}>
         <Loading fallback={<ShelfLoader />}>
           <Frame
             header={() => <Header />}

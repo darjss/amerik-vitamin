@@ -5,7 +5,7 @@ import { createMemo, Errored, For, Loading, Show } from "solid-js";
 import { LazyCartDrawer } from "../../components/CatalogFrameView";
 import { Footer } from "../../components/Footer";
 import { Header } from "../../components/Header";
-import { Problem } from "../../components/Problem";
+import { LoadProblem, Problem } from "../../components/Problem";
 import { SeoHead } from "../../components/SeoHead";
 import { money } from "@amerik/sdk/format";
 
@@ -210,7 +210,7 @@ export default function OrderTrackingPage() {
   const resolved = createMemo(() => resolveOrderTrackingAction(params.token ?? ""));
 
   return (
-    <Errored fallback={() => <Problem message="Захиалгын мэдээлэл олдсонгүй." />}>
+    <Errored fallback={(_error, retry) => <LoadProblem retry={retry} />}>
       <Loading fallback={<SewingLoader />}>
         <Show
           when={resolved().ok}

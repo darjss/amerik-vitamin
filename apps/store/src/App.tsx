@@ -1,9 +1,10 @@
 import { createRouter, intentPreload, viewportPreload } from "@solidjs/router";
 import { fileRoutes } from "@solidjs/router/fs";
 import { pageRoutes } from "virtual:file-routes";
-import { Loading } from "solid-js";
+import { Errored, Loading } from "solid-js";
 
 import { Analytics } from "./components/Analytics";
+import { CrashProblem } from "./components/Problem";
 import { CartContext, createCartState } from "./lib/cart";
 
 import "./app.css";
@@ -22,7 +23,9 @@ export default function App() {
         {(props) => (
           <>
             <Analytics />
-            <Loading fallback={<main />}>{props.children}</Loading>
+            <Errored fallback={(error, retry) => <CrashProblem error={error()} retry={retry} />}>
+              <Loading fallback={<main />}>{props.children}</Loading>
+            </Errored>
           </>
         )}
       </Router>

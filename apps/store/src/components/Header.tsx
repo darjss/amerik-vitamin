@@ -1,10 +1,11 @@
 import { useLocation } from "@solidjs/router";
-import { createSignal, For, lazy, Loading, Show } from "solid-js";
+import { createSignal, For, lazy, Show } from "solid-js";
 
 import { useCart } from "../lib/cart";
 import { SHOP_LINKS } from "../lib/navigation";
 import { IconButton } from "../ui/Button";
 import { Art } from "./Art";
+import { LazyPart } from "./Problem";
 import { SearchForm } from "./SearchForm";
 
 const Saved = lazy(() => import("./Saved").then((mod) => ({ default: mod.Saved })));
@@ -91,20 +92,20 @@ export function Header(props: { bare?: boolean }) {
       </header>
       <Show when={menu()}>
         {(mode) => (
-          <Loading fallback={null}>
+          <LazyPart onClose={() => setMenu(undefined)}>
             <Menu search={mode() === "search"} close={() => setMenu(undefined)} />
-          </Loading>
+          </LazyPart>
         )}
       </Show>
       <Show when={cart.listOpen()}>
-        <Loading fallback={null}>
+        <LazyPart onClose={() => cart.setListOpen(false)}>
           <Saved />
-        </Loading>
+        </LazyPart>
       </Show>
       <Show when={cart.helpOpen()}>
-        <Loading fallback={null}>
+        <LazyPart onClose={() => cart.setHelpOpen(false)}>
           <Finder close={() => cart.setHelpOpen(false)} />
-        </Loading>
+        </LazyPart>
       </Show>
     </>
   );
