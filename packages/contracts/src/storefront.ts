@@ -99,6 +99,20 @@ export const StoreOrderLineInput = Schema.Struct({
   quantity: Schema.Int.check(Schema.isGreaterThan(0)),
 });
 
+export const FacebookCookie = Schema.String.check(
+  Schema.isPattern(/^fb\.[0-9]\.[0-9]+\.[A-Za-z0-9._-]+$/u),
+  Schema.isMaxLength(600),
+);
+
+export const AdMatch = Schema.Struct({
+  ipAddress: Schema.String.check(Schema.isPattern(/^[0-9a-fA-F.:]{3,45}$/u)),
+  userAgent: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(512)),
+  fbp: Schema.optional(FacebookCookie),
+  fbc: Schema.optional(FacebookCookie),
+});
+
+export type AdMatch = typeof AdMatch.Type;
+
 export const PlaceStoreOrder = Schema.Struct({
   phone: Phone,
   name: Schema.optional(Schema.String),
@@ -107,6 +121,7 @@ export const PlaceStoreOrder = Schema.Struct({
   notes: Schema.optional(Schema.String),
   deliveryZone: Schema.optional(DeliveryZone),
   lines: Schema.NonEmptyArray(StoreOrderLineInput),
+  adMatch: Schema.optional(AdMatch),
 });
 
 export type PlaceStoreOrder = typeof PlaceStoreOrder.Type;

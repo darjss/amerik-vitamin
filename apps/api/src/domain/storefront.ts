@@ -336,6 +336,7 @@ export const placeStoreOrder = Effect.fn("placeStoreOrder")(function* placeStore
       deliveryZone: input.deliveryZone,
       deliveryFee,
       total,
+      adMatch: input.adMatch,
       createdAt: now,
     })
     .returning({ number: orders.number });
