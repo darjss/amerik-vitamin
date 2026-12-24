@@ -3,16 +3,25 @@ import * as Cause from "effect/Cause";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import type { RpcClientError } from "effect/rpc/RpcClientError";
-import type { SchemaError } from "effect/Schema";
+import * as Schema from "effect/Schema";
 
 import { money } from "./format";
 
-export type Failure = {
-  readonly text: string;
-  readonly action: "retry" | "login" | "back" | "none";
-};
+export const Failure = Schema.Struct({
+  text: Schema.String,
+  action: Schema.Literals(["retry", "login", "back", "none"]),
+});
 
-export type KnownError = DashboardError | RpcClientError | SchemaError;
+export type Failure = typeof Failure.Type;
+
+export class PageFailure extends Schema.TaggedError<
+  PageFailure,
+  { readonly brand: unique symbol }
+>()("PageFailure", {
+  failure: Failure,
+}) {}
+
+export type KnownError = DashboardError | RpcClientError | Schema.SchemaError;
 
 const say = (text: string, action: Failure["action"] = "none"): Failure => ({ text, action });
 

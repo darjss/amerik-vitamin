@@ -3,6 +3,7 @@ import type { EditOrder, OrderDetail } from "@amerik/contracts";
 import { useParams } from "@solidjs/router";
 import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import {
   createMemo,
@@ -57,9 +58,13 @@ export default function OrderPage() {
   const orderId = () => Schema.decodeUnknownSync(OrderId)(params.id);
 
   const order = createMemo(() => {
-    const id = orderId();
+    const id = params.id;
 
-    return runEffect(ApiClient.use((api) => api.getOrder({ orderId: id })));
+    return runEffect(
+      Schema.decodeUnknownEffect(OrderId)(id).pipe(
+        Effect.flatMap((known) => ApiClient.use((api) => api.getOrder({ orderId: known }))),
+      ),
+    );
   });
 
   const now = createMemo(() => runEffect(DateTime.nowAsDate));

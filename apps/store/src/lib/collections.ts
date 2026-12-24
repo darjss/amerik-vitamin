@@ -1,6 +1,9 @@
 import type { StoreCatalog, StoreProductCard } from "@amerik/contracts";
 import * as Match from "effect/Match";
 
+import type { PocketArt } from "./navigation";
+import { productStockState, supply } from "./store-format";
+
 const d3 = "naturebell-vitamin-d3-k2-5-000-iu-100-mcg-240-softgels-in-coconut-oil";
 
 const double = "naturebell-vitamin-d3-k2-10-000-iu-200-mcg-240-softgels-in-coconut-oil";
@@ -23,14 +26,12 @@ export const POPULAR_SLUGS = [
   "micro-ingredients-liposomal-vitamin-c-2-500-mg-240-capsules",
 ] as const;
 
-type ShelfArt = { readonly name: string; readonly width: number; readonly height: number };
-
 type Shelf = {
   readonly slug: string;
   readonly name: string;
   readonly line: string;
   readonly members?: RegExp;
-  readonly art?: ShelfArt;
+  readonly art?: PocketArt;
 };
 
 export const GOALS: ReadonlyArray<Shelf> = [
@@ -155,6 +156,38 @@ export const RULED_SHELVES = new Map(
   [...GOALS, ...MAGNESIUM_TYPES].map((shelf) => [shelf.slug, shelf]),
 );
 
+export const SHELF_SORTS = [
+  { sort: undefined, label: "Онцлох нь" },
+  { sort: "day", label: "Өдрийн үнээр" },
+  { sort: "price", label: "Хямд нь" },
+] as const;
+
+export type ShelfSort = (typeof SHELF_SORTS)[number]["sort"];
+
+const POPULARITY: ReadonlyMap<string, number> = new Map(
+  POPULAR_SLUGS.map((slug, index) => [slug, index]),
+);
+
+const popularity = (product: StoreProductCard) =>
+  POPULARITY.get(product.slug) ?? POPULAR_SLUGS.length;
+
+const sortValue = (product: StoreProductCard, sort: ShelfSort) =>
+  Match.value(sort).pipe(
+    Match.when("price", () => product.price),
+    Match.when("day", () => supply(product).perDay ?? Number.MAX_SAFE_INTEGER),
+    Match.orElse(() => -product.sold30),
+  );
+
+const soldOut = (product: StoreProductCard) => Number(productStockState(product.stock) === "out");
+
+export const sortShelf = (products: ReadonlyArray<StoreProductCard>, sort: ShelfSort) =>
+  products.toSorted(
+    (a, b) =>
+      soldOut(a) - soldOut(b) ||
+      sortValue(a, sort) - sortValue(b, sort) ||
+      popularity(a) - popularity(b),
+  );
+
 export const COLLECTION_NAMES = new Map([
   ...[...RULED_SHELVES.values()].map((shelf) => [shelf.slug, shelf.name] as const),
   ["all", "Бүх бараа"],
@@ -201,6 +234,14 @@ export const inCollection = (product: StoreProductCard, slug: string) => {
     }),
   );
 };
+
+const GOAL_NEEDS_PRODUCTS = 3;
+
+export const filledGoals = (products: ReadonlyArray<StoreProductCard>) =>
+  GOALS.filter(
+    (goal) =>
+      products.filter((product) => inCollection(product, goal.slug)).length >= GOAL_NEEDS_PRODUCTS,
+  );
 
 const HELPER_SHELVES = new Set(["adult", "d3-pair", "pack", "omega-pair"]);
 

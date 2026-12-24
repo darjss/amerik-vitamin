@@ -2,6 +2,7 @@ import { ProductId, stockLevel } from "@amerik/contracts";
 import type { ProductDetail, ProductLabel, StockMove } from "@amerik/contracts";
 import { useLocation, useParams } from "@solidjs/router";
 import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { createMemo, createSignal, Errored, For, Loading, Show, useContext } from "solid-js";
@@ -61,9 +62,13 @@ export default function ProductPage() {
   };
 
   const product = createMemo(() => {
-    const id = productId();
+    const id = params.id;
 
-    return runEffect(ApiClient.use((api) => api.getProduct({ productId: id })));
+    return runEffect(
+      Schema.decodeUnknownEffect(ProductId)(id).pipe(
+        Effect.flatMap((known) => ApiClient.use((api) => api.getProduct({ productId: known }))),
+      ),
+    );
   });
 
   const options = createMemo(() => runEffect(ApiClient.use((api) => api.catalogOptions())));

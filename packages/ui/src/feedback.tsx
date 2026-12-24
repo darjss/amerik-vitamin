@@ -2,30 +2,7 @@ import type { JSX } from "@solidjs/web";
 import { Progress, ProgressIndicator, ProgressTrack } from "@ui-sdk/solid/progress";
 import { Show } from "solid-js";
 
-import { buttonClasses } from "./button";
 import { cx } from "./cx";
-
-export function Problem(props: {
-  unauthorized?: boolean;
-  loginHref?: string;
-  fallbackText?: string;
-  unauthorizedText?: string;
-  loginLabel?: string;
-}) {
-  return (
-    <div class="card m-4 grid gap-3.5 p-5">
-      <Show
-        when={props.unauthorized}
-        fallback={<p>{props.fallbackText ?? "Ачаалж чадсангүй. Дахин оролдоно уу."}</p>}
-      >
-        <p>{props.unauthorizedText ?? "Дахин нэвтэрнэ үү."}</p>
-        <a href={props.loginHref ?? "/login"} class={buttonClasses({ variant: "primary" })}>
-          {props.loginLabel ?? "Нэвтрэх"}
-        </a>
-      </Show>
-    </div>
-  );
-}
 
 export function EmptyState(props: { title: string; note?: string; children?: JSX.Element }) {
   return (

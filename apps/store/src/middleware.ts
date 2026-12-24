@@ -35,7 +35,7 @@ const HOME_HERO_LINKS = HERO_ART.map(
 
 const SITE_HOST = new URL(SITE_ORIGIN).hostname;
 
-const PAGE_SEARCH_RE = /^\?page=[1-9]\d{0,2}$/u;
+const SHELF_SEARCH_RE = /^\?(?:sort=(?:day|price)(?:&page=[1-9]\d{0,2})?|page=[1-9]\d{0,2})$/u;
 
 const escapeRegExp = (value: string) => value.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 
@@ -66,7 +66,7 @@ const isCatalogPath = (pathname: string) =>
 const isCacheableSearch = (url: URL) =>
   url.search.length === 0 ||
   ((url.pathname.startsWith("/c/") || url.pathname.startsWith("/b/")) &&
-    PAGE_SEARCH_RE.test(url.search));
+    SHELF_SEARCH_RE.test(url.search));
 
 const cacheTagFor = (pathname: string) => {
   const productMatch = /^\/p\/([^/]+)$/u.exec(pathname);
