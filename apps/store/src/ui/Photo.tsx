@@ -5,7 +5,7 @@ const FRAMES = {
   sticker: "overflow-hidden rounded-cloth p-[5%] shadow-lift",
   polaroid: "rounded-cloth p-3 shadow-lift",
   card: "stitched aspect-square rounded-cloth p-2.5 outline-ink/15",
-  gallery: "stitched aspect-square rounded-cloth p-[6%] shadow-lift outline-ink/15",
+  gallery: "stitched rounded-cloth p-4 shadow-lift outline-ink/15 md:aspect-square",
 } as const;
 
 export function PhotoPatch(props: {

@@ -10,6 +10,7 @@ import {
   inCollection,
   NO_SUCH_SHELF,
   POPULAR_SLUGS,
+  RULED_SHELVES,
 } from "../lib/collections";
 import { ApiClient } from "@amerik/sdk";
 import { getRequestEvent } from "@solidjs/web";
@@ -198,6 +199,7 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
   const home = !input.activeCategorySlug && !input.activeBrandSlug;
   const slug = input.activeCategorySlug?.replace(/-budget$/u, "");
   const collection = COLLECTION_NAMES.get(slug ?? "");
+  const shelfLine = RULED_SHELVES.get(slug ?? "")?.line;
   const map = new Map(catalog.products.map((p) => [p.slug, p]));
 
   const featured = POPULAR_SLUGS.flatMap((id) => map.get(id) ?? []).filter((p) => p.stock !== 0);
@@ -233,11 +235,13 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
 
   const seoTitle = page > 1 ? `${baseTitle} · ${page}-р хуудас` : baseTitle;
 
-  const seoDescription = matchedCategory
-    ? `${heading} ангиллын бүтээгдэхүүнүүд. АНУ-аас импортлосон витамин, эрдэс бодис.`
-    : matchedBrand
-      ? `${heading} брэндийн бүтээгдэхүүнүүд. АНУ-аас импортлосон витамин, эрдэс бодис.`
-      : "АНУ-аас импортлосон витамин, эрдэс бодис, хүнсний нэмэлт. Улаанбаатар хотод өдөр бүр хүргэлттэй.";
+  const seoDescription = shelfLine
+    ? `${heading}: ${shelfLine.replace(/\.$/u, "")}. АНУ-аас импортлосон витамин, эрдэс бодис.`
+    : matchedCategory
+      ? `${heading} ангиллын бүтээгдэхүүнүүд. АНУ-аас импортлосон витамин, эрдэс бодис.`
+      : matchedBrand
+        ? `${heading} брэндийн бүтээгдэхүүнүүд. АНУ-аас импортлосон витамин, эрдэс бодис.`
+        : "АНУ-аас импортлосон витамин, эрдэс бодис, хүнсний нэмэлт. Улаанбаатар хотод өдөр бүр хүргэлттэй.";
 
   const canonicalPath = input.activeCategorySlug?.endsWith("-budget")
     ? `/c/${input.activeCategorySlug}`
@@ -306,6 +310,9 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
             <Heading as="h1" size="display" class="mt-2">
               {heading}
             </Heading>
+            <Show when={shelfLine}>
+              <p class="mt-1 text-md font-medium">{shelfLine}</p>
+            </Show>
             <p class="mt-1 text-ink-muted" data-initial-catalog="true">
               {filteredProducts.length} бараа
               {input.activeCategorySlug?.endsWith("-budget") ? ", 100,000₮ хүртэл" : ""}

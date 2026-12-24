@@ -15,6 +15,7 @@ import BagIcon from "~icons/ph/shopping-bag-open";
 import TagIcon from "~icons/ph/tag";
 
 import { ApiClient, createWrite, money, responsiveImageProps, runEffect, when } from "@amerik/sdk";
+import type { Failure } from "@amerik/sdk";
 
 import { NavBar } from "../../components/Bars";
 import { Zoom } from "../../components/Photos";
@@ -519,7 +520,7 @@ function MenuSheet(props: {
   open: boolean;
   product: ProductDetail;
   busy: boolean;
-  failed: string | undefined;
+  failed: Failure | undefined;
   onClose: () => void;
   onEdit: () => void;
   onArchive: (archived: boolean) => void;
@@ -555,7 +556,7 @@ function MenuSheet(props: {
           </SaveButton>
         }
       >
-        <Failed text={props.failed} />
+        <Failed failure={props.failed} />
         <div class="card overflow-hidden">
           <button
             type="button"

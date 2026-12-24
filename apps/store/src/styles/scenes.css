@@ -224,14 +224,15 @@
     }
 
     .pin .moves {
-      animation: 1ms linear both;
-      animation-name: var(--move), shown;
+      animation:
+        var(--move) 1ms ease both,
+        shown 1ms both;
       animation-timeline: --pin;
       animation-range: contain 0% contain 100%;
     }
 
     .lineup {
-      height: calc(100svh + var(--n) * 190px);
+      height: calc(100svh + var(--n) * 90px);
     }
 
     .lineup .rack {
@@ -242,7 +243,7 @@
     }
 
     .journey {
-      height: calc(100svh + 2300px);
+      height: 200svh;
     }
 
     .usa {
@@ -353,7 +354,8 @@
   0% {
     transform: scale(1.08);
   }
-  20% {
+  16%,
+  26% {
     transform: none;
   }
   42%,
@@ -364,17 +366,17 @@
 
 @keyframes hopper {
   0%,
-  10% {
+  7% {
     transform: translate(-50%);
   }
-  15% {
+  12% {
     transform: translate(-50%, -60px) scale(0.76) rotate(-9deg);
   }
-  20.8% {
+  17.8% {
     transform: translate(-50%, 40px) scale(0.46);
     opacity: 1;
   }
-  20.9%,
+  17.9%,
   100% {
     transform: translate(-50%, 40px) scale(0.46);
     opacity: 0;
@@ -383,15 +385,15 @@
 
 @keyframes crate {
   0%,
-  6% {
+  2% {
     transform: translate(-50%, 50cqh);
   }
-  14%,
-  25.5% {
+  8%,
+  23.5% {
     transform: translate(-50%);
     opacity: 1;
   }
-  25.6%,
+  23.6%,
   100% {
     transform: translate(-50%);
     opacity: 0;
@@ -400,10 +402,10 @@
 
 @keyframes inside {
   0%,
-  20.6% {
+  17.6% {
     opacity: 0;
   }
-  20.8%,
+  17.8%,
   100% {
     opacity: 1;
   }
@@ -411,21 +413,21 @@
 
 @keyframes lifted {
   0%,
-  25.5% {
+  23.5% {
     transform: translate(-50%) scale(1.12);
     opacity: 0;
   }
-  25.6% {
+  23.6% {
     opacity: 1;
   }
-  30% {
+  27% {
     transform: translate(-50%, 26px);
   }
-  37% {
+  35% {
     transform: translate(-50%, -62cqh) scale(0.4);
     opacity: 1;
   }
-  37.2%,
+  35.2%,
   100% {
     transform: translate(-50%, -62cqh) scale(0.4);
     opacity: 0;
@@ -434,16 +436,16 @@
 
 @keyframes plane {
   0%,
-  33% {
+  25% {
     transform: translate(-110cqw, 90px) rotate(-9deg);
   }
-  45% {
+  38% {
     transform: none;
   }
-  56% {
+  48% {
     transform: translate(4cqw, -14px) rotate(-2deg);
   }
-  69%,
+  64%,
   100% {
     transform: translate(125cqw, -150px) rotate(-13deg);
   }
@@ -451,7 +453,7 @@
 
 @keyframes cloud1 {
   0%,
-  31% {
+  26% {
     transform: translateX(110cqw);
   }
   50%,
@@ -462,7 +464,7 @@
 
 @keyframes cloud2 {
   0%,
-  40% {
+  36% {
     transform: translateX(110cqw);
   }
   60%,
@@ -473,10 +475,10 @@
 
 @keyframes dusk {
   0%,
-  48% {
+  42% {
     transform: translateY(62%);
   }
-  88%,
+  80%,
   100% {
     transform: translateY(-34%);
   }
@@ -484,13 +486,13 @@
 
 @keyframes town {
   0%,
-  60% {
+  42% {
     transform: translateY(100%) scale(1.25);
   }
-  82% {
+  70% {
     transform: scale(1.1);
   }
-  95%,
+  88%,
   100% {
     transform: none;
   }
@@ -498,19 +500,19 @@
 
 @keyframes lowered {
   0%,
-  66% {
+  50% {
     transform: translate(-50%, -100cqh) rotate(9deg);
   }
-  73% {
+  59% {
     transform: translate(-50%, -62cqh) rotate(-6deg);
   }
-  80% {
+  68% {
     transform: translate(-50%, -30cqh) rotate(5deg);
   }
-  86% {
+  78% {
     transform: translate(-50%, -9cqh) rotate(-3deg);
   }
-  92%,
+  88%,
   100% {
     transform: translate(-50%);
   }
@@ -521,7 +523,7 @@
   20% {
     opacity: 1;
   }
-  27%,
+  25%,
   100% {
     opacity: 0;
     transform: translateY(-34px);
@@ -530,16 +532,16 @@
 
 @keyframes say2 {
   0%,
-  36% {
+  24% {
     opacity: 0;
     transform: translateY(34px);
   }
-  42%,
-  57% {
+  31%,
+  47% {
     opacity: 1;
     transform: none;
   }
-  63%,
+  53%,
   100% {
     opacity: 0;
     transform: translateY(-34px);
@@ -548,11 +550,11 @@
 
 @keyframes say3 {
   0%,
-  74% {
+  51% {
     opacity: 0;
     transform: translateY(34px);
   }
-  81%,
+  59%,
   100% {
     opacity: 1;
     transform: none;
