@@ -104,7 +104,7 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
   const lines = () =>
     cart.state.items.map((item) => ({ productId: item.product.id, quantity: item.quantity }));
 
-  const bag = () => JSON.stringify([form.fulfillment, lines()]);
+  const bag = () => JSON.stringify(lines());
 
   const [changed, setChanged] = createSignal<{
     bag: string;
@@ -116,7 +116,7 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
 
   const summary = () => {
     const change = changed();
-    const totals = cart.totals(config(), form.fulfillment);
+    const totals = cart.totals(config());
 
     return change?.bag === bag() ? { ...totals, grandTotal: change.total } : totals;
   };
@@ -139,7 +139,6 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
       unpaid !== undefined &&
       (await isUnpaidOrderCurrentAction({
         code: unpaid.code,
-        fulfillment: sent.fulfillment,
         lines: ordered,
       }).then(
         (current) => current,
@@ -152,11 +151,9 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
         expectedTotal: shown.total,
         phone: sent.phone,
         name: nullIfBlank(sent.name),
-        fulfillment: sent.fulfillment,
         address: formattedAddress(sent),
         notes: nullIfBlank(sent.notes),
-        deliveryZone:
-          sent.fulfillment === "pickup" ? null : resolveDeliveryZone(sent.region, sent.district),
+        deliveryZone: resolveDeliveryZone(sent.region, sent.district),
         lines: ordered,
       }).catch(() => NO_REPLY);
 
@@ -238,11 +235,7 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
               class="mt-3 grid gap-5 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:gap-8"
             >
               <div class="lg:sticky lg:top-24 lg:order-2">
-                <CheckoutBag
-                  config={config()}
-                  totals={summary()}
-                  deliveryLabel={form.fulfillment === "pickup" ? "Очиж авах" : "Хүргэлт"}
-                />
+                <CheckoutBag config={config()} totals={summary()} />
               </div>
               <div class="space-y-5">
                 <Show when={prefilled()}>
@@ -280,7 +273,6 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
                 <CheckoutDelivery
                   form={form}
                   errors={shownErrors()}
-                  deliveryFee={config().deliveryFee}
                   eta={deliveryEta(form, props.config, props.beforeCutoff)}
                   update={setForm}
                 />

@@ -4,6 +4,7 @@ import * as Context from "effect/Context";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Predicate from "effect/Predicate";
 import * as Redacted from "effect/Redacted";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
@@ -16,6 +17,10 @@ export const firecrawlConfig = Config.Redacted("FIRECRAWL_API_KEY");
 
 export class FirecrawlUnavailable extends Data.TaggedError("FirecrawlUnavailable")<{
   readonly reason: string;
+}> {}
+
+class AmazonBlocked extends Data.TaggedError("AmazonBlocked")<{
+  readonly url: string;
 }> {}
 
 const Product = Schema.Struct({
@@ -65,7 +70,12 @@ const Scraped = <S extends Schema.Top>(data: S) =>
 const PageData = Schema.Struct({
   product: Schema.optional(Schema.NullOr(Product)),
   json: Schema.optional(Facts),
-  metadata: Schema.optional(Schema.Struct({ url: Schema.optional(Schema.String) })),
+  metadata: Schema.optional(
+    Schema.Struct({
+      url: Schema.optional(Schema.String),
+      statusCode: Schema.optional(Schema.Finite),
+    }),
+  ),
 });
 
 const WebResults = Schema.Struct({
@@ -91,6 +101,14 @@ const labelPart = (markdown: string) => {
 };
 
 const asinOf = (url: string) => /\/(?:dp|gp\/product)\/([A-Z0-9]{10})/u.exec(url)?.[1];
+
+const isRobotCheck = (url: string, data: typeof PageData.Type | undefined) =>
+  (data?.product ?? null) === null &&
+  data?.metadata?.statusCode !== 404 &&
+  [url, data?.metadata?.url ?? ""].some(
+    (address) =>
+      asinOf(address) !== undefined || /\/(?:checkpoint|errors\/validateCaptcha)/u.test(address),
+  );
 
 const gallery = (urls: ReadonlyArray<string>) => {
   const large = urls.filter((url) => url.includes("_SL1500_"));
@@ -140,7 +158,7 @@ const make = Effect.fn("Firecrawl.make")(function* make(key: Redacted.Redacted) 
     data: S,
     url: string,
     formats: ReadonlyArray<"product" | "markdown" | ReturnType<typeof jsonFormat>>,
-    options: { readonly onlyMainContent?: boolean } = {},
+    options: { readonly onlyMainContent?: boolean; readonly maxAge?: number } = {},
   ) =>
     send(
       Scraped(data),
@@ -165,7 +183,15 @@ const make = Effect.fn("Firecrawl.make")(function* make(key: Redacted.Redacted) 
   });
 
   const amazonPage = Effect.fn("Firecrawl.amazonPage")(function* amazonPage(url: string) {
-    const data = yield* scrape(PageData, url, ["product", jsonFormat(Facts, factsPrompt)]);
+    const data = yield* scrape(PageData, url, ["product", jsonFormat(Facts, factsPrompt)], {
+      maxAge: 0,
+    }).pipe(
+      Effect.filterOrFail(
+        (read) => !isRobotCheck(url, read),
+        () => new AmazonBlocked({ url }),
+      ),
+      Effect.retry({ times: 2, while: Predicate.isTagged("AmazonBlocked") }),
+    );
 
     return toPage(url, data);
   });

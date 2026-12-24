@@ -72,7 +72,6 @@ export function CartTotals(props: {
     readonly deliveryFee: number;
     readonly grandTotal: number;
   };
-  deliveryLabel?: string;
   tight?: boolean;
 }) {
   return (
@@ -88,7 +87,7 @@ export function CartTotals(props: {
         </div>
       </Show>
       <div class="flex justify-between">
-        <dt>{props.deliveryLabel ?? "Хүргэлт"}</dt>
+        <dt>Хүргэлт</dt>
         <dd>{money(props.totals.deliveryFee)}</dd>
       </div>
       <div class="flex justify-between border-t-2 border-dashed border-line pt-2 text-lg font-black tracking-tight">
