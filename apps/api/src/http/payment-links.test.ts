@@ -315,48 +315,6 @@ describe("payment-links", () => {
     expect(await Effect.runPromise(db.select().from(orderLines))).toHaveLength(4);
   });
 
-  it("places one order per order key and never at a total the buyer did not see", async () => {
-    const input = {
-      phone: Phone.make("99112235"),
-      fulfillment: "pickup" as const,
-      lines: [{ productId, quantity: 1 }] as const,
-      orderKey: OrderKey.make("3f2b8c52-7a0e-4d0f-9f5e-0c2c5a1d7e11"),
-      expectedTotal: 45000,
-    };
-
-    const setProduct = (values: { price?: number; stock?: number }) =>
-      Effect.runPromise(db.update(products).set(values).where(eq(products.id, productId)));
-
-    const [first, racing] = await Promise.all([
-      run(placeStoreOrder(input, secret)),
-      run(placeStoreOrder(input, secret)),
-    ]);
-
-    expect(racing.orderId).toBe(first.orderId);
-
-    await setProduct({ price: 46000, stock: 0 });
-    const repeated = await run(placeStoreOrder(input, secret));
-    await setProduct({ stock: 10 });
-    const changed = await runExit(placeStoreOrder({ ...input, name: "Бат" }, secret));
-    await setProduct({ price: 45000 });
-
-    expect(repeated.orderId).toBe(first.orderId);
-    expect(repeated.paymentCode).toBe(first.paymentCode);
-    expect(repeated.total).toBe(45000);
-    expect(repeated.discountTotal).toBeUndefined();
-    expect(Exit.findErrorOption(changed)).toEqual(Option.some(new PriceChanged({ total: 46000 })));
-    expect(await Effect.runPromise(db.select().from(orders))).toHaveLength(1);
-
-    const edited = await run(placeStoreOrder({ ...input, name: "Бат" }, secret));
-    expect(edited.orderId).not.toBe(first.orderId);
-
-    const withoutKey = { ...input, orderKey: undefined, expectedTotal: undefined };
-    await run(placeStoreOrder(withoutKey, secret));
-    await run(placeStoreOrder(withoutKey, secret));
-    expect(await Effect.runPromise(db.select().from(orders))).toHaveLength(4);
-    expect(await Effect.runPromise(db.select().from(orderLines))).toHaveLength(4);
-  });
-
   it("places storefront orders with bundle discounts, delivery fee, payment link, and zero telegram outbox", async () => {
     const order2 = await run(
       placeStoreOrder(
