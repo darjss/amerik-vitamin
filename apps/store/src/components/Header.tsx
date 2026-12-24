@@ -25,6 +25,7 @@ export function Header(props: { bare?: boolean }) {
   const location = useLocation();
   const [menu, setMenu] = createSignal(false);
   const [tucked, setTucked] = createSignal(false);
+  let knock!: (event: Event) => void;
 
   onSettled(() => {
     let last = window.scrollY;
@@ -95,7 +96,12 @@ export function Header(props: { bare?: boolean }) {
             <div class={["hidden md:block", props.bare ? "w-90" : "w-90 xl:w-66"]}>
               <SearchForm field="header-search" value={String(location.query.q ?? "")} />
             </div>
-            <IconButton class="md:hidden" aria-label="Хайх" data-search-door="">
+            <IconButton
+              class="md:hidden"
+              aria-label="Хайх"
+              data-search-door=""
+              onClick={(event) => knock(event)}
+            >
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <circle cx="10" cy="10" r="7" />
                 <path d="m15 15 6 6" />
@@ -110,7 +116,11 @@ export function Header(props: { bare?: boolean }) {
           <Menu close={() => setMenu(false)} />
         </LazyPart>
       </Show>
-      <SearchDoor />
+      <SearchDoor
+        ref={(onKnock) => {
+          knock = onKnock;
+        }}
+      />
       <Show when={cart.helpOpen()}>
         <LazyPart onClose={() => cart.setHelpOpen(false)}>
           <Finder close={() => cart.setHelpOpen(false)} />

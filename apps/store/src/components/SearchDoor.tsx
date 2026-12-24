@@ -1,5 +1,5 @@
 import { useLocation, useNavigate } from "@solidjs/router";
-import { createEffect, createSignal, lazy, onSettled, Show } from "solid-js";
+import { createEffect, createSignal, lazy, onSettled, Show, untrack } from "solid-js";
 
 import { LazyPart } from "./Problem";
 
@@ -16,7 +16,7 @@ const searchIsOpen = () => Boolean(window.history.state?.search);
 
 const keepPageScroll = () => window.dispatchEvent(new Event("scroll"));
 
-export function SearchDoor() {
+export function SearchDoor(props: { ref: (onKnock: (event: Event) => void) => void }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [shown, setShown] = createSignal(false);
@@ -54,30 +54,34 @@ export function SearchDoor() {
     setShown(false);
   };
 
+  const onKnock = (event: Event) => {
+    const door = doorAt(event);
+    const written = door?.querySelector("input");
+    const query = written?.value ?? "";
+
+    const _reset = written ? (written.value = String(location.query.q ?? "")) : undefined;
+
+    const returnTo = navigator.maxTouchPoints > 0 && written ? undefined : (written ?? door);
+
+    opener = door && returnTo ? { door: returnTo, path: location.pathname } : undefined;
+
+    return door ? (event.preventDefault(), open(query)) : undefined;
+  };
+
+  untrack(() => props.ref(onKnock));
+
   onSettled(() => {
     const onIntent = (event: Event) => (doorAt(event) ? void loadOverlay() : undefined);
 
-    const onKnock = (event: Event) => {
-      const door = doorAt(event);
-      const written = door?.querySelector("input");
-      const query = written?.value ?? "";
-
-      const _reset = written ? (written.value = String(location.query.q ?? "")) : undefined;
-
-      const returnTo = navigator.maxTouchPoints > 0 && written ? undefined : (written ?? door);
-
-      opener = door && returnTo ? { door: returnTo, path: location.pathname } : undefined;
-
-      return door ? (event.preventDefault(), open(query)) : undefined;
-    };
+    const onClick = (event: Event) => (event.defaultPrevented ? undefined : onKnock(event));
 
     document.addEventListener("pointerdown", onIntent);
-    document.addEventListener("click", onKnock);
+    document.addEventListener("click", onClick);
     document.addEventListener("input", onKnock);
 
     return () => {
       document.removeEventListener("pointerdown", onIntent);
-      document.removeEventListener("click", onKnock);
+      document.removeEventListener("click", onClick);
       document.removeEventListener("input", onKnock);
     };
   });
