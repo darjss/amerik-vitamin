@@ -1,4 +1,4 @@
-import { createRouter, intentPreload, viewportPreload } from "@solidjs/router";
+import { createRouter, intentPreload } from "@solidjs/router";
 import { fileRoutes } from "@solidjs/router/fs";
 import { pageRoutes } from "virtual:file-routes";
 import { Errored, lazy, Loading } from "solid-js";
@@ -13,7 +13,7 @@ import "./app.css";
 
 const Router = createRouter({
   routes: fileRoutes(pageRoutes),
-  preloadLinks: [intentPreload(), viewportPreload({ data: true, delay: 250 })],
+  preloadLinks: [intentPreload()],
   history: clientHistory,
   scrollRestoration: true,
 });
