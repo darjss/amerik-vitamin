@@ -8,4 +8,8 @@ declare module "virtual:amerik-inline-css" {
     readonly href: string;
     readonly css: string;
   };
+  export const homeCss: {
+    readonly href: string;
+    readonly css: string;
+  };
 }

@@ -11,6 +11,7 @@ const INLINE_CSS_RESOLVED_ID = `\0${INLINE_CSS_VIRTUAL_ID}`;
 
 const inlineStoreCssPlugin = (): Plugin => {
   let captured = { href: "", css: "" };
+  let capturedHome = { href: "", css: "" };
 
   return {
     name: "amerik-inline-store-css",
@@ -20,22 +21,22 @@ const inlineStoreCssPlugin = (): Plugin => {
     },
     load(id) {
       return id === INLINE_CSS_RESOLVED_ID
-        ? `export const inlineCss = ${JSON.stringify(captured)};`
+        ? `export const inlineCss = ${JSON.stringify(captured)};\nexport const homeCss = ${JSON.stringify(capturedHome)};`
         : undefined;
     },
     generateBundle(_options, bundle) {
-      const entry =
-        this.environment.name === "client"
-          ? Object.values(bundle).find(
-              (item) =>
-                item.type === "asset" &&
-                item.fileName.startsWith("assets/virtual_solid-ssr-entry-client-") &&
-                item.fileName.endsWith(".css"),
-            )
-          : undefined;
+      const findCss = (prefix: string, fallback: { href: string; css: string }) => {
+        const entry =
+          this.environment.name === "client"
+            ? Object.values(bundle).find(
+                (item) =>
+                  item.type === "asset" &&
+                  item.fileName.startsWith(prefix) &&
+                  item.fileName.endsWith(".css"),
+              )
+            : undefined;
 
-      captured =
-        entry && entry.type === "asset"
+        return entry && entry.type === "asset"
           ? {
               href: `/${entry.fileName}`,
               css:
@@ -43,7 +44,11 @@ const inlineStoreCssPlugin = (): Plugin => {
                   ? new TextDecoder().decode(entry.source)
                   : entry.source,
             }
-          : captured;
+          : fallback;
+      };
+
+      captured = findCss("assets/virtual_solid-ssr-entry-client-", captured);
+      capturedHome = findCss("assets/index-", capturedHome);
     },
   };
 };

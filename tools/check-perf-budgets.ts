@@ -111,29 +111,27 @@ if (!hasStoreServer) {
   );
 } else {
   const serverCode = readFileSync(storeServer, "utf8");
-  const inlineCssMatch = /var inlineCss = (\{[\s\S]*?\n\});/u.exec(serverCode);
 
-  const inlineCss = inlineCssMatch
-    ? (JSON.parse(inlineCssMatch[1]) as { href?: string; css?: string })
-    : null;
+  const verifyInlinedCss = (name: string, prefix: string) => {
+    const match = new RegExp(`var ${name} = (\\{[\\s\\S]*?\\n\\});`, "u").exec(serverCode);
+    const parsed = match ? (JSON.parse(match[1]) as { href?: string; css?: string }) : null;
+    const href = parsed?.href ?? "";
+    const css = parsed?.css ?? "";
+    const ok = href.startsWith(prefix) && href.endsWith(".css") && css.length > 0;
 
-  const href = inlineCss?.href ?? "";
-  const css = inlineCss?.css ?? "";
-
-  const inlineOk =
-    href.startsWith("/assets/virtual_solid-ssr-entry-client-") &&
-    href.endsWith(".css") &&
-    css.length > 0;
-
-  console.log(
-    `${inlineOk ? "PASS" : "FAIL"} store inlineCss: href=${JSON.stringify(href)} css=${(css.length / 1024).toFixed(2)} KB`,
-  );
-
-  if (!inlineOk) {
-    failures.push(
-      `store server.js inlineCss is empty or invalid (href=${JSON.stringify(href)}, css=${css.length} bytes)`,
+    console.log(
+      `${ok ? "PASS" : "FAIL"} store ${name}: href=${JSON.stringify(href)} css=${(css.length / 1024).toFixed(2)} KB`,
     );
-  }
+
+    if (!ok) {
+      failures.push(
+        `store server.js ${name} is empty or invalid (href=${JSON.stringify(href)}, css=${css.length} bytes)`,
+      );
+    }
+  };
+
+  verifyInlinedCss("inlineCss", "/assets/virtual_solid-ssr-entry-client-");
+  verifyInlinedCss("homeCss", "/assets/index-");
 }
 
 const verifyHeaders = (filePath: string, label: string, requiredLines: ReadonlyArray<string>) => {
