@@ -57,7 +57,7 @@ const BANK_LOGOS = {
   bogd: ["bogd", "bogd bank", "богд банк"],
   transbank: ["transbank", "trans bank", "тээвэр хөгжлийн банк"],
   mbank: ["mbank", "m bank", "м банк"],
-  ard: ["ard", "ard app", "ard апп"],
+  ard: ["ard", "ard app", "ард апп"],
   toki: ["toki", "toki app"],
   arig: ["arig", "arig bank", "ариг банк"],
   monpay: ["monpay", "мон пэй"],
