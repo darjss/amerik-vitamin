@@ -6,10 +6,10 @@ import PlusIcon from "~icons/ph/plus-bold";
 
 import { digits, money, thousands } from "@amerik/sdk";
 import type { Failure } from "@amerik/sdk";
+import { cx } from "@amerik/ui";
+import type { BadgeTone } from "@amerik/ui";
 
-import { cx } from "../../lib/styles";
 import { Drawer, SaveButton, Segmented } from "../../components/Ui";
-import type { Tone } from "../../components/Ui";
 
 export const stockText = (stock: number | null) =>
   Match.value(stock).pipe(
@@ -18,7 +18,7 @@ export const stockText = (stock: number | null) =>
     Match.orElse((count) => `${count} ш`),
   );
 
-export const stockTone: Record<StockLevel, Tone> = {
+export const stockTone: Record<StockLevel, BadgeTone> = {
   out: "owe",
   low: "wait",
   unknown: "neutral",
@@ -39,20 +39,24 @@ export function Stepper(props: {
   label: string;
 }) {
   const step = () => (props.price ? PRICE_STEP : 1);
+  const large = () => props.size === "lg";
+
+  const buttonClass = () =>
+    cx(
+      "btn btn-quiet btn-icon",
+      large() ? "size-14 rounded-full" : "size-9 rounded-[var(--radius)]",
+    );
 
   return (
-    <div class={cx("flex items-center", props.size === "lg" ? "gap-3" : "gap-1.5")}>
+    <div class={cx("flex items-center", large() ? "gap-3" : "gap-1.5")}>
       <button
         type="button"
         aria-label={props.price ? `${thousands(PRICE_STEP)}₮ хасах` : "Хасах"}
         disabled={props.value <= props.min}
         onClick={() => props.onChange(Math.max(props.min, props.value - step()))}
-        class={cx(
-          "btn btn-quiet btn-icon",
-          props.size === "lg" ? "size-14 rounded-full" : "size-9 rounded-[var(--radius)]",
-        )}
+        class={buttonClass()}
       >
-        <MinusIcon class={props.size === "lg" ? "size-5" : "size-4"} />
+        <MinusIcon class={large() ? "size-5" : "size-4"} />
       </button>
       <input
         inputmode="numeric"
@@ -61,19 +65,16 @@ export function Stepper(props: {
         onInput={(event) => props.onChange(Number(digits(event.currentTarget.value)))}
         class={cx(
           "input num min-w-0 flex-1 text-center font-bold",
-          props.size === "lg" ? "h-14 text-[26px]" : "h-9 px-1 text-[15px]",
+          large() ? "h-14 text-[26px]" : "h-9 px-1 text-[15px]",
         )}
       />
       <button
         type="button"
         aria-label={props.price ? `${thousands(PRICE_STEP)}₮ нэмэх` : "Нэмэх"}
         onClick={() => props.onChange(props.value + step())}
-        class={cx(
-          "btn btn-quiet btn-icon",
-          props.size === "lg" ? "size-14 rounded-full" : "size-9 rounded-[var(--radius)]",
-        )}
+        class={buttonClass()}
       >
-        <PlusIcon class={props.size === "lg" ? "size-5" : "size-4"} />
+        <PlusIcon class={large() ? "size-5" : "size-4"} />
       </button>
     </div>
   );

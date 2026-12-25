@@ -1,11 +1,9 @@
 import type { ProductId, ProductRow } from "@amerik/contracts";
-import * as Match from "effect/Match";
 import {
   createMemo,
   createOptimistic,
   createSignal,
   createStore,
-  Errored,
   For,
   Loading,
   Show,
@@ -13,14 +11,14 @@ import {
 import CheckIcon from "~icons/ph/check-bold";
 import SearchIcon from "~icons/ph/magnifying-glass";
 
-import { ApiClient, createWrite, matches, runEffect } from "@amerik/sdk";
+import { ApiClient, matches, runEffect } from "@amerik/sdk";
+import { cx } from "@amerik/ui";
 
 import { Tile } from "../components/Photos";
 import { PageHead } from "../components/Shell";
-import { ListSkeleton } from "../components/Skeletons";
-import { EmptyState, Failed, Pill, Problem } from "../components/Ui";
+import { Failed, Loaded, Meter, Pill, RowsOrEmpty } from "../components/Ui";
 import { Stepper, stockText } from "../features/products/ProductsView";
-import { cx } from "../lib/styles";
+import { createApiWrite } from "../lib/writes";
 
 type Filter = "uncounted" | "diff" | "all";
 
@@ -32,7 +30,7 @@ const FILTERS: ReadonlyArray<{ key: Filter; label: string }> = [
 
 export default function CountPage() {
   const products = createMemo(() => runEffect(ApiClient.use((api) => api.listProducts())));
-  const { write, busy, failed, setFailed } = createWrite({ source: products });
+  const { send, busy, failed } = createApiWrite({ source: products });
   const [pendingId, setPendingId] = createOptimistic<ProductId | undefined>(undefined);
   const [savedId, setSavedId] = createSignal<ProductId>();
   const [drafts, setDrafts] = createStore<Record<ProductId, number>>({});
@@ -44,9 +42,6 @@ export default function CountPage() {
   const countedCount = createMemo(
     () => active().filter((product) => product.stock !== null).length,
   );
-
-  const ratio = () => (active().length > 0 ? countedCount() / active().length : 0);
-  const complete = () => active().length > 0 && countedCount() >= active().length;
 
   const draftOf = (product: ProductRow) => drafts[product.id] ?? product.stock ?? 0;
 
@@ -65,27 +60,24 @@ export default function CountPage() {
   }));
 
   const shown = createMemo(() => {
-    const current = activeFilter();
     const items = searched();
-    const diffItems = items.filter(isDiff);
 
-    return query().trim().length > 0
-      ? items
-      : Match.value(current).pipe(
-          Match.when("uncounted", () => items.filter((product) => product.stock === null)),
-          Match.when("diff", () => diffItems),
-          Match.orElse(() => items),
-        );
+    const byFilter = {
+      uncounted: items.filter((product) => product.stock === null),
+      diff: items.filter(isDiff),
+      all: items,
+    };
+
+    return query().trim().length > 0 ? items : byFilter[activeFilter()];
   });
 
   const saveCount = (product: ProductRow) => {
     const counted = Math.max(0, Math.round(draftOf(product)));
     setPendingId(product.id);
     setSavedId(undefined);
-    setFailed(undefined);
 
-    void write(
-      ApiClient.use((api) => api.countStock({ productId: product.id, counted, note: "Тооллого" })),
+    send(
+      (api) => api.countStock({ productId: product.id, counted, note: "Тооллого" }),
       () => {
         setDrafts((draft) => {
           delete draft[product.id];
@@ -107,9 +99,7 @@ export default function CountPage() {
         }
       >
         <div class="mt-2 space-y-2 lg:mt-4">
-          <div class="meter max-w-xl" data-full={complete() ? "" : undefined}>
-            <i style={{ transform: `scaleX(${ratio()})` }} />
-          </div>
+          <Meter class="max-w-xl" done={countedCount()} total={active().length} />
           <div class="scroll-x -mx-4 flex gap-1.5 px-4 lg:mx-0 lg:px-0" role="tablist">
             <For each={FILTERS}>
               {(candidate) => (
@@ -140,45 +130,30 @@ export default function CountPage() {
         </div>
       </PageHead>
 
-      <Errored fallback={(error) => <Problem error={error()} />}>
-        <Loading fallback={<ListSkeleton />}>
-          <div class="enter lg:max-w-[900px]">
-            <Failed failure={failed()} />
-            <Show
-              when={shown().length > 0}
-              fallback={
-                <div class="card">
-                  <EmptyState
-                    title={
-                      activeFilter() === "uncounted" ? "Бүх бараа тоологдсон" : "Бараа олдсонгүй"
-                    }
-                  />
-                </div>
+      <Loaded class="lg:max-w-[900px]">
+        <Failed failure={failed()} />
+        <RowsOrEmpty
+          items={shown()}
+          keyOf={(product) => product.id}
+          empty={activeFilter() === "uncounted" ? "Бүх бараа тоологдсон" : "Бараа олдсонгүй"}
+        >
+          {(product) => (
+            <CountRow
+              product={product()}
+              value={draftOf(product())}
+              changed={isDiff(product())}
+              busy={busy() && pendingId() === product().id}
+              saved={savedId() === product().id}
+              onChange={(value) =>
+                setDrafts((draft) => {
+                  draft[product().id] = value;
+                })
               }
-            >
-              <div class="card divide overflow-hidden">
-                <For each={shown()} keyed={(product) => product.id}>
-                  {(product) => (
-                    <CountRow
-                      product={product()}
-                      value={draftOf(product())}
-                      changed={isDiff(product())}
-                      busy={busy() && pendingId() === product().id}
-                      saved={savedId() === product().id}
-                      onChange={(value) =>
-                        setDrafts((draft) => {
-                          draft[product().id] = value;
-                        })
-                      }
-                      onSave={() => saveCount(product())}
-                    />
-                  )}
-                </For>
-              </div>
-            </Show>
-          </div>
-        </Loading>
-      </Errored>
+              onSave={() => saveCount(product())}
+            />
+          )}
+        </RowsOrEmpty>
+      </Loaded>
     </div>
   );
 }

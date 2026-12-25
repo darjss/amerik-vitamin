@@ -5,6 +5,7 @@ import type {
   ProductForm,
   StockMoveReason,
 } from "@amerik/contracts";
+import { phone } from "@amerik/sdk";
 
 export const formText: Record<ProductForm, string> = {
   softgel: "Зөөлөн капсул",
@@ -51,6 +52,8 @@ export const methodText: Record<PaymentMethod, string> = {
   transfer: "Шилжүүлэг",
   cash: "Бэлэн",
 };
+
+export const phoneText = (digits: string | null) => (digits ? phone(digits) : "Утасгүй");
 
 export const copyText = {
   idle: "Нэр, үнэ хуулах",

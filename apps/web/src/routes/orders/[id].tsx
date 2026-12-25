@@ -1,19 +1,11 @@
 import { OrderId } from "@amerik/contracts";
 import type { EditOrder, OrderDetail } from "@amerik/contracts";
 import { useParams } from "@solidjs/router";
+import type { JSX } from "@solidjs/web";
 import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
-import {
-  createMemo,
-  createSignal,
-  Errored,
-  For,
-  Loading,
-  refresh,
-  Show,
-  useContext,
-} from "solid-js";
+import { createMemo, createSignal, For, refresh, Show, useContext } from "solid-js";
 import CheckIcon from "~icons/ph/check-bold";
 import CheckCircleIcon from "~icons/ph/check-circle-fill";
 import CopyIcon from "~icons/ph/copy-bold";
@@ -22,14 +14,15 @@ import WalkIcon from "~icons/ph/person-simple-walk-bold";
 import PhoneIcon from "~icons/ph/phone-fill";
 import WarningIcon from "~icons/ph/warning-circle-fill";
 
-import { ApiClient, clock, createWrite, dayTitle, money, phone, runEffect } from "@amerik/sdk";
+import { clock, dayTitle, money, phone, runEffect } from "@amerik/sdk";
 import type { Failure } from "@amerik/sdk";
+import { buttonClasses, cx } from "@amerik/ui";
 
 import { NavBar } from "../../components/Bars";
 import { Tile } from "../../components/Photos";
 import { useIsOwner } from "../../components/Shell";
 import { DetailSkeleton } from "../../components/Skeletons";
-import { createCopied, Dock, Drawer, Failed, Pill, Problem } from "../../components/Ui";
+import { createCopied, Dock, Drawer, Failed, Loaded, Pill, Section } from "../../components/Ui";
 import {
   EditSheet,
   HeldSteps,
@@ -40,8 +33,8 @@ import {
   Stepper,
 } from "../../features/orders/OrdersView";
 import { preloadWith, Reads } from "../../lib/reads";
-import { button, cx, round } from "../../lib/styles";
 import { methodText, sourceText, statusText } from "../../lib/words";
+import { createApiWrite } from "../../lib/writes";
 
 export const route = {
   preload: preloadWith((reads, { params }) => reads.order.preload(params.id)),
@@ -67,7 +60,7 @@ export default function OrderPage() {
   const { failure, forgetFailure } = useContext(HeldSteps);
   const [sheet, setSheet] = createSignal<SheetKind>();
   const [payLink, setPayLink] = createSignal<string>();
-  const { write, busy, failed, setFailed } = createWrite({ source: order });
+  const { send, busy, failed, setFailed } = createApiWrite({ source: order });
   const locked = () => busy() || reads.order.isOld(order());
   const { copied: linkCopied, copy: copyLink } = createCopied();
 
@@ -88,8 +81,8 @@ export default function OrderPage() {
 
     return !Arr.isArrayNonEmpty(lines)
       ? undefined
-      : void write(
-          ApiClient.use((api) =>
+      : send(
+          (api) =>
             api.editOrder({
               orderId: current.id,
               address,
@@ -97,14 +90,13 @@ export default function OrderPage() {
               deliveryFee: current.deliveryFee,
               lines,
             } satisfies EditOrder),
-          ),
           close,
         );
   };
 
   const makePaymentLink = () => {
-    void write(
-      ApiClient.use((api) => api.createPaymentLink({ orderId: orderId() })),
+    send(
+      (api) => api.createPaymentLink({ orderId: orderId() }),
       (link) => {
         const url = `${window.location.origin}/pay/${link.code}`;
         setPayLink(url);
@@ -115,158 +107,143 @@ export default function OrderPage() {
 
   return (
     <div class="lg:max-w-[760px]">
-      <Errored fallback={(error) => <Problem error={error()} />}>
-        <Loading fallback={<DetailSkeleton />}>
-          <div class="enter pb-28">
-            <NavBar
-              back="/orders"
-              backLabel="Захиалга"
-              title={`#${order().number}`}
-              onMore={() => open("menu")}
-            />
+      <Loaded skeleton={<DetailSkeleton />} class="pb-28">
+        <NavBar
+          back="/orders"
+          backLabel="Захиалга"
+          title={`#${order().number}`}
+          onMore={() => open("menu")}
+        />
 
-            <div class="space-y-4">
-              <div class="flex flex-wrap items-center gap-2">
-                <Pill tone="neutral">{statusText[shownStatus(order())]}</Pill>
-                <Show when={payment(order())}>
-                  {(paid) => <Pill tone={paid().tone}>{paid().text}</Pill>}
-                </Show>
-                <span class="num ml-auto text-[13px] whitespace-nowrap text-ink-3">
-                  {sourceText[order().source]} · {dayTitle(order().createdAt, now())}{" "}
-                  {clock.format(order().createdAt)}
-                </span>
-              </div>
-
-              <Show when={order().status !== "cancelled"}>
-                <div class="card">
-                  <Stepper order={order()} />
-                </div>
-              </Show>
-
-              <Show when={order().tuUnanswered}>
-                <TuUnanswered
-                  number={order().number}
-                  busy={locked()}
-                  failed={failed()}
-                  onArrived={() =>
-                    void write(
-                      ApiClient.use((api) => api.markShipped({ orderId: orderId() })),
-                      () => forgetFailure(orderId()),
-                    )
-                  }
-                  onMissing={() =>
-                    void write(
-                      ApiClient.use((api) => api.releaseTuDispatch({ orderId: orderId() })),
-                      () => forgetFailure(orderId()),
-                    )
-                  }
-                />
-              </Show>
-
-              <Customer order={order()} onEdit={() => open("edit")} />
-              <Lines order={order()} />
-              <Payment
-                order={order()}
-                now={now()}
-                busy={locked()}
-                failed={failed()}
-                payLink={payLink()}
-                linkCopied={linkCopied()}
-                onPay={() => open("pay")}
-                onCreateLink={makePaymentLink}
-                onCopyLink={(url) => void copyLink(url)}
-              />
-            </div>
-
-            <Show
-              when={
-                !order().tuUnanswered &&
-                (nextStep(order()) !== undefined || failure(order().id) !== undefined)
-              }
-            >
-              <Dock>
-                <Failed failure={failure(order().id)} />
-                <StepButton order={order()} locked={locked()} reload={reload} wide />
-              </Dock>
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center gap-2">
+            <Pill tone="neutral">{statusText[shownStatus(order())]}</Pill>
+            <Show when={payment(order())}>
+              {(paid) => <Pill tone={paid().tone}>{paid().text}</Pill>}
             </Show>
-
-            <Drawer open={sheet() === "menu"} title={`#${order().number}`} onClose={close}>
-              <div class="grid gap-2.5">
-                <button
-                  type="button"
-                  disabled={!editable(order())}
-                  onClick={() => open("edit")}
-                  class={button({ wide: true })}
-                >
-                  Хаяг, тэмдэглэл засах
-                </button>
-                <Show when={nextStep(order())?.step === "send_tu" && !order().tuUnanswered}>
-                  <button
-                    type="button"
-                    disabled={locked()}
-                    onClick={() =>
-                      void write(
-                        ApiClient.use((api) => api.handoffToCourier({ orderIds: [orderId()] })),
-                        close,
-                      )
-                    }
-                    class={button({ wide: true })}
-                  >
-                    <WalkIcon class="size-4" />
-                    Өөрсдөө аваачиж өгөх
-                  </button>
-                </Show>
-                <Failed failure={failed()} />
-                <Show when={isOwner() && editable(order())}>
-                  <button
-                    type="button"
-                    onClick={() => open("cancel")}
-                    class={cx(button({ wide: true }), "bg-bad-soft text-bad")}
-                  >
-                    Захиалга цуцлах
-                  </button>
-                </Show>
-              </div>
-            </Drawer>
-
-            <PaySheet
-              open={sheet() === "pay"}
-              balance={order().balance}
-              busy={locked()}
-              failed={failed()}
-              onClose={close}
-              onSave={(amount, method) =>
-                void write(
-                  ApiClient.use((api) => api.recordPayment({ orderId: orderId(), amount, method })),
-                  close,
-                )
-              }
-            />
-
-            <EditSheet
-              open={sheet() === "edit"}
-              order={order()}
-              busy={locked()}
-              failed={failed()}
-              onClose={close}
-              onSave={edit}
-            />
-
-            <CancelSheet
-              open={sheet() === "cancel"}
-              busy={locked()}
-              failed={failed()}
-              onClose={close}
-              onCancel={() =>
-                void write(
-                  ApiClient.use((api) => api.cancelOrder({ orderId: orderId() })),
-                  close,
-                )
-              }
-            />
+            <span class="num ml-auto text-[13px] whitespace-nowrap text-ink-3">
+              {sourceText[order().source]} · {dayTitle(order().createdAt, now())}{" "}
+              {clock.format(order().createdAt)}
+            </span>
           </div>
-        </Loading>
-      </Errored>
+
+          <Show when={order().status !== "cancelled"}>
+            <div class="card">
+              <Stepper order={order()} />
+            </div>
+          </Show>
+
+          <Show when={order().tuUnanswered}>
+            <TuUnanswered
+              number={order().number}
+              busy={locked()}
+              failed={failed()}
+              onArrived={() =>
+                send(
+                  (api) => api.markShipped({ orderId: orderId() }),
+                  () => forgetFailure(orderId()),
+                )
+              }
+              onMissing={() =>
+                send(
+                  (api) => api.releaseTuDispatch({ orderId: orderId() }),
+                  () => forgetFailure(orderId()),
+                )
+              }
+            />
+          </Show>
+
+          <Customer order={order()} onEdit={() => open("edit")} />
+          <Lines order={order()} />
+          <Payment
+            order={order()}
+            now={now()}
+            busy={locked()}
+            failed={failed()}
+            payLink={payLink()}
+            linkCopied={linkCopied()}
+            onPay={() => open("pay")}
+            onCreateLink={makePaymentLink}
+            onCopyLink={(url) => void copyLink(url)}
+          />
+        </div>
+
+        <Show
+          when={
+            !order().tuUnanswered &&
+            (nextStep(order()) !== undefined || failure(order().id) !== undefined)
+          }
+        >
+          <Dock>
+            <Failed failure={failure(order().id)} />
+            <StepButton order={order()} locked={locked()} reload={reload} wide />
+          </Dock>
+        </Show>
+
+        <Drawer open={sheet() === "menu"} title={`#${order().number}`} onClose={close}>
+          <div class="grid gap-2.5">
+            <button
+              type="button"
+              disabled={!editable(order())}
+              onClick={() => open("edit")}
+              class={buttonClasses({ wide: true })}
+            >
+              Хаяг, тэмдэглэл засах
+            </button>
+            <Show when={nextStep(order())?.step === "send_tu" && !order().tuUnanswered}>
+              <button
+                type="button"
+                disabled={locked()}
+                onClick={() =>
+                  send((api) => api.handoffToCourier({ orderIds: [orderId()] }), close)
+                }
+                class={buttonClasses({ wide: true })}
+              >
+                <WalkIcon class="size-4" />
+                Өөрсдөө аваачиж өгөх
+              </button>
+            </Show>
+            <Failed failure={failed()} />
+            <Show when={isOwner() && editable(order())}>
+              <button
+                type="button"
+                onClick={() => open("cancel")}
+                class={cx(buttonClasses({ wide: true }), "bg-bad-soft text-bad")}
+              >
+                Захиалга цуцлах
+              </button>
+            </Show>
+          </div>
+        </Drawer>
+
+        <PaySheet
+          open={sheet() === "pay"}
+          balance={order().balance}
+          busy={locked()}
+          failed={failed()}
+          onClose={close}
+          onSave={(amount, method) =>
+            send((api) => api.recordPayment({ orderId: orderId(), amount, method }), close)
+          }
+        />
+
+        <EditSheet
+          open={sheet() === "edit"}
+          order={order()}
+          busy={locked()}
+          failed={failed()}
+          onClose={close}
+          onSave={edit}
+        />
+
+        <CancelSheet
+          open={sheet() === "cancel"}
+          busy={locked()}
+          failed={failed()}
+          onClose={close}
+          onCancel={() => send((api) => api.cancelOrder({ orderId: orderId() }), close)}
+        />
+      </Loaded>
     </div>
   );
 }
@@ -289,7 +266,7 @@ function TuUnanswered(props: {
           type="button"
           disabled={props.busy}
           onClick={() => props.onArrived()}
-          class={button({ tone: "primary", wide: true })}
+          class={buttonClasses({ variant: "primary", wide: true })}
         >
           Орсон
         </button>
@@ -297,7 +274,7 @@ function TuUnanswered(props: {
           type="button"
           disabled={props.busy}
           onClick={() => props.onMissing()}
-          class={button({ wide: true })}
+          class={buttonClasses({ wide: true })}
         >
           Ороогүй
         </button>
@@ -311,8 +288,7 @@ function Customer(props: { order: OrderDetail; onEdit: () => void }) {
   const { copied, copy } = createCopied();
 
   return (
-    <section>
-      <h2 class="label mb-1.5 px-1">Захиалагч</h2>
+    <Section title="Захиалагч">
       <div class="card divide overflow-hidden">
         <Show when={props.order.customerPhone}>
           {(digits) => (
@@ -352,7 +328,10 @@ function Customer(props: { order: OrderDetail; onEdit: () => void }) {
                 type="button"
                 aria-label="Хаяг хуулах"
                 onClick={() => void copy(address())}
-                class={cx(round({ tone: "ghost" }), copied() === "copied" && "text-ok")}
+                class={cx(
+                  "btn btn-icon btn-round btn-sm btn-ghost",
+                  copied() === "copied" && "text-ok",
+                )}
               >
                 <Show when={copied() === "copied"} fallback={<CopyIcon class="size-4" />}>
                   <CheckIcon class="size-4" />
@@ -375,7 +354,7 @@ function Customer(props: { order: OrderDetail; onEdit: () => void }) {
           )}
         </Show>
       </div>
-    </section>
+    </Section>
   );
 }
 
@@ -387,42 +366,17 @@ function Lines(props: { order: OrderDetail }) {
     );
 
   return (
-    <section>
-      <h2 class="label mb-1.5 flex items-baseline px-1">
-        <span>Бараа</span>
-        <span class="num ml-auto">{pieceCount()} ш</span>
-      </h2>
+    <Section title="Бараа" note={`${pieceCount()} ш`}>
       <div class="card divide overflow-hidden">
         <For each={props.order.lines} keyed={(line) => line.productId}>
           {(line) => (
-            <div class="flex items-center gap-3 px-4 py-3">
+            <LineRow line={line()}>
               <Tile product={line()} size={48} still framed />
-              <div class="min-w-0 flex-1">
-                <b class="clamp-2 block text-[15px] font-semibold">{line().name}</b>
-                <span class="num block text-[13px] text-ink-3">
-                  {line().quantity} × {money(line().unitPrice)}
-                </span>
-              </div>
-              <b class="num text-[15px] font-bold whitespace-nowrap">
-                {money(line().unitPrice * line().quantity)}
-              </b>
-            </div>
+            </LineRow>
           )}
         </For>
         <For each={props.order.unlinkedLines}>
-          {(line) => (
-            <div class="flex items-center gap-3 px-4 py-3">
-              <div class="min-w-0 flex-1">
-                <b class="clamp-2 block text-[15px] font-semibold">{line.name}</b>
-                <span class="num block text-[13px] text-ink-3">
-                  {line.quantity} × {money(line.unitPrice)} · хуучин дэлгүүрийн нэр
-                </span>
-              </div>
-              <b class="num text-[15px] font-bold whitespace-nowrap">
-                {money(line.unitPrice * line.quantity)}
-              </b>
-            </div>
-          )}
+          {(line) => <LineRow line={line} note=" · хуучин дэлгүүрийн нэр" />}
         </For>
         <div class="flex items-center gap-3 px-4 py-3">
           <div class="flex-1">
@@ -436,7 +390,29 @@ function Lines(props: { order: OrderDetail }) {
           <b class="num text-[20px] font-bold">{money(props.order.total)}</b>
         </div>
       </div>
-    </section>
+    </Section>
+  );
+}
+
+function LineRow(props: {
+  line: { name: string; quantity: number; unitPrice: number };
+  note?: string;
+  children?: JSX.Element;
+}) {
+  return (
+    <div class="flex items-center gap-3 px-4 py-3">
+      {props.children}
+      <div class="min-w-0 flex-1">
+        <b class="clamp-2 block text-[15px] font-semibold">{props.line.name}</b>
+        <span class="num block text-[13px] text-ink-3">
+          {props.line.quantity} × {money(props.line.unitPrice)}
+          {props.note}
+        </span>
+      </div>
+      <b class="num text-[15px] font-bold whitespace-nowrap">
+        {money(props.line.unitPrice * props.line.quantity)}
+      </b>
+    </div>
   );
 }
 
@@ -453,8 +429,7 @@ function Payment(props: {
 }) {
   return (
     <Show when={props.order.payments.length > 0 || owing(props.order)}>
-      <section>
-        <h2 class="label mb-1.5 px-1">Төлбөр</h2>
+      <Section title="Төлбөр">
         <div class="card divide overflow-hidden">
           <For each={props.order.payments} keyed={(paid) => paid.id}>
             {(paid) => (
@@ -488,7 +463,7 @@ function Payment(props: {
                 type="button"
                 disabled={props.busy}
                 onClick={() => props.onPay()}
-                class={cx(button({ tone: "plain" }), "flex-1")}
+                class={cx(buttonClasses(), "flex-1")}
               >
                 Мөнгө бүртгэх
               </button>
@@ -496,7 +471,7 @@ function Payment(props: {
                 type="button"
                 disabled={props.busy}
                 onClick={() => props.onCreateLink()}
-                class={cx(button({ tone: "line" }), "flex-1")}
+                class={cx(buttonClasses({ variant: "outline" }), "flex-1")}
               >
                 <LinkIcon class="size-4" />
                 Төлбөрийн линк
@@ -518,7 +493,7 @@ function Payment(props: {
             </Show>
           </div>
         </Show>
-      </section>
+      </Section>
     </Show>
   );
 }
@@ -537,14 +512,14 @@ function CancelSheet(props: {
       </p>
       <Failed failure={props.failed} />
       <div class="flex gap-2.5">
-        <button type="button" onClick={() => props.onClose()} class={button({ wide: true })}>
+        <button type="button" onClick={() => props.onClose()} class={buttonClasses({ wide: true })}>
           Үгүй
         </button>
         <button
           type="button"
           disabled={props.busy}
           onClick={() => props.onCancel()}
-          class={button({ tone: "bad", wide: true })}
+          class={buttonClasses({ variant: "danger", wide: true })}
         >
           Цуцлах
         </button>

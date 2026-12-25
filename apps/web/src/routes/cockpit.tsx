@@ -1,5 +1,8 @@
 import { LOW_STOCK } from "@amerik/contracts";
-import { createMemo, Errored, For, Loading, Show } from "solid-js";
+import type { ProductRow } from "@amerik/contracts";
+import type { JSX } from "@solidjs/web";
+import { createMemo, For, Show } from "solid-js";
+import type { Accessor } from "solid-js";
 import BankIcon from "~icons/ph/bank-bold";
 import CaretRightIcon from "~icons/ph/caret-right-bold";
 import ChartLineUpIcon from "~icons/ph/chart-line-up-bold";
@@ -9,13 +12,14 @@ import TruckIcon from "~icons/ph/truck-bold";
 import WarningIcon from "~icons/ph/warning-circle-fill";
 
 import { ApiClient, dayRange, money, runEffect } from "@amerik/sdk";
+import { cx } from "@amerik/ui";
 
 import { Tile } from "../components/Photos";
 import { PageHead } from "../components/Shell";
 import { HomeSkeleton } from "../components/Skeletons";
-import { Pill, Problem } from "../components/Ui";
+import { Loaded, Meter, Pill } from "../components/Ui";
+import type { Icon } from "../components/Ui";
 import { marginLabel } from "../features/products/ProductsView";
-import { cx } from "../lib/styles";
 
 const runwayDays = (stock: number, sold30: number) =>
   sold30 <= 0 ? null : Math.max(0, Math.round((stock / sold30) * 30));
@@ -56,12 +60,7 @@ export default function CockpitPage() {
   const shortageLines = createMemo(() =>
     queue().orders.flatMap((order) =>
       order.lines
-        .filter(
-          (line) =>
-            line.tick?.shortageQty !== null &&
-            line.tick?.shortageQty !== undefined &&
-            line.tick.shortageQty > 0,
-        )
+        .filter((line) => (line.tick?.shortageQty ?? 0) > 0)
         .map((line) => ({
           orderId: order.id,
           number: order.number,
@@ -121,322 +120,307 @@ export default function CockpitPage() {
         }
       />
 
-      <Errored fallback={(error) => <Problem error={error()} />}>
-        <Loading fallback={<HomeSkeleton />}>
-          <div class="enter grid gap-4 lg:max-w-[1160px] lg:gap-5">
-            <section class="card overflow-hidden" aria-label="Анхаарах зүйлс">
-              <div class="px-pad flex items-center gap-2 pt-[var(--pad)] pb-2.5">
-                <Show
-                  when={hasExceptions()}
-                  fallback={<CheckCircleIcon class="size-[18px] text-ok" />}
-                >
-                  <WarningIcon class="size-[18px] text-bad" />
-                </Show>
-                <h2 class="h-sec flex-1">Эхэлж шийдэх асуудлууд</h2>
-                <Show when={!hasExceptions()}>
-                  <Pill tone="ok">Цэвэр</Pill>
-                </Show>
-              </div>
+      <Loaded skeleton={<HomeSkeleton />} class="grid gap-4 lg:max-w-[1160px] lg:gap-5">
+        <section class="card overflow-hidden" aria-label="Анхаарах зүйлс">
+          <div class="px-pad flex items-center gap-2 pt-[var(--pad)] pb-2.5">
+            <Show when={hasExceptions()} fallback={<CheckCircleIcon class="size-[18px] text-ok" />}>
+              <WarningIcon class="size-[18px] text-bad" />
+            </Show>
+            <h2 class="h-sec flex-1">Эхэлж шийдэх асуудлууд</h2>
+            <Show when={!hasExceptions()}>
+              <Pill tone="ok">Цэвэр</Pill>
+            </Show>
+          </div>
 
-              <Show
-                when={hasExceptions()}
-                fallback={
-                  <p class="hair-t px-pad py-3.5 text-[14px] text-ink-2">
-                    Холбогдоогүй SMS, дутагдсан сав, шийдэгдээгүй хуучин мөр болон хасах үлдэгдэл
-                    алга.
-                  </p>
+          <Show
+            when={hasExceptions()}
+            fallback={
+              <p class="hair-t px-pad py-3.5 text-[14px] text-ink-2">
+                Холбогдоогүй SMS, дутагдсан сав, шийдэгдээгүй хуучин мөр болон хасах үлдэгдэл алга.
+              </p>
+            }
+          >
+            <div class="divide hair-t">
+              <Show when={khanCredits().length > 0}>
+                <Exception
+                  href="/orders?view=khan"
+                  tone="wait"
+                  icon={BankIcon}
+                  title={`${khanCredits().length} холбогдоогүй Хаан 7435 SMS`}
+                  note="Захиалгатай холбож савлах дараалал руу оруулна уу"
+                  badge="Шалгах"
+                />
+              </Show>
+
+              <For each={shortageLines()} keyed={(item) => `${item.orderId}-${item.productId}`}>
+                {(item) => (
+                  <Exception
+                    href={`/orders/${item().orderId}`}
+                    icon={PackageIcon}
+                    title={`#${item().number} · ${item().name}`}
+                    note={`Тавиур дээр ${item().shortageQty} ш дутуу тэмдэглэсэн`}
+                    badge="Дутуу"
+                  />
+                )}
+              </For>
+
+              <For each={legacyBlockedOrders()} keyed={(order) => order.id}>
+                {(order) => (
+                  <Exception
+                    href={`/orders/${order().id}`}
+                    icon={WarningIcon}
+                    title={`#${order().number} · Шийдэгдээгүй хуучин мөр`}
+                    note={`${order().unresolvedLegacyLines.length} мөр холбогдоогүй тул савлах түгжигдсэн`}
+                    badge="Блок"
+                  />
+                )}
+              </For>
+
+              <For each={negativeStockProducts()} keyed={(product) => product.id}>
+                {(product) => (
+                  <Exception
+                    href={`/products/${product().id}`}
+                    product={product()}
+                    title={product().nameMn}
+                    note="Хэт зарагдсан / хасах үлдэгдэл"
+                    badge={`${product().stock} ш`}
+                  />
+                )}
+              </For>
+            </div>
+          </Show>
+        </section>
+
+        <section class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Мөнгө ба ашиг">
+          <Figure
+            label="Өнөөдөр орсон"
+            value={money(home().paidToday)}
+            tone="text-ok"
+            note={`${counts().awaitingPayment} төлбөр хүлээж буй`}
+          />
+          <Figure
+            label="Илгээсэн, төлөөгүй"
+            value={money(home().codToCollect)}
+            tone="text-bad"
+            note={`${home().codOrders} захиалга`}
+          />
+          <Figure
+            label="Дундаж ашиг (өртөгтэй бараа)"
+            value={avgMarginPct() === null ? "—" : `${avgMarginPct()}%`}
+            tone="text-ink"
+            note={`${costedProducts().length} / ${activeProducts().length} бараа өртөгтэй`}
+          />
+          <Figure
+            label="Захиалгын төлөв"
+            value={String(counts().toShip)}
+            tone="text-ink"
+            note={`савлах · ${counts().shipped} хүргэлтэд`}
+          />
+        </section>
+
+        <div class="grid gap-4 lg:grid-cols-2 lg:items-start lg:gap-5">
+          <Panel
+            label="Их зарагддаг"
+            icon={ChartLineUpIcon}
+            title="Хурдан эргэлттэй (30 хоног)"
+            href="/products?view=top"
+            items={fastMovers()}
+            keyOf={(product) => product.id}
+            empty="Сүүлийн 30 хоногт борлуулалт бүртгэгдээгүй байна."
+          >
+            {(product) => (
+              <ProductLink
+                product={product()}
+                note={
+                  <>
+                    {money(product().price)}
+                    <span class="sep">ашиг {marginLabel(product().price, product().cost)}</span>
+                  </>
                 }
               >
-                <div class="divide hair-t">
-                  <Show when={khanCredits().length > 0}>
-                    <a
-                      href="/orders?view=khan"
-                      class="px-pad flex items-center gap-3 py-3 transition-colors hover:bg-warn-soft/50"
-                    >
-                      <span class="grid size-9 flex-none place-items-center rounded-full bg-warn-soft text-warn">
-                        <BankIcon class="size-[18px]" />
-                      </span>
-                      <div class="min-w-0 flex-1">
-                        <div class="num text-[14.5px] font-bold text-ink">
-                          {khanCredits().length} холбогдоогүй Хаан 7435 SMS
-                        </div>
-                        <div class="text-[13px] text-ink-2">
-                          Захиалгатай холбож савлах дараалал руу оруулна уу
-                        </div>
-                      </div>
-                      <Pill tone="wait">Шалгах</Pill>
-                      <CaretRightIcon class="size-4 flex-none text-ink-3" />
-                    </a>
-                  </Show>
+                <div class="text-right">
+                  <div class="num text-[14.5px] font-bold text-ink">{product().sold30} ш</div>
+                  <div class="num text-[12px] text-ink-3">үлдсэн {product().stock ?? "—"}</div>
+                </div>
+              </ProductLink>
+            )}
+          </Panel>
 
-                  <For each={shortageLines()} keyed={(item) => `${item.orderId}-${item.productId}`}>
-                    {(item) => (
-                      <a
-                        href={`/orders/${item().orderId}`}
-                        class="px-pad flex items-center gap-3 py-3 transition-colors hover:bg-bad-soft/40"
-                      >
-                        <span class="grid size-9 flex-none place-items-center rounded-full bg-bad-soft text-bad">
-                          <PackageIcon class="size-[18px]" />
-                        </span>
-                        <div class="min-w-0 flex-1">
-                          <div class="clamp-2 text-[14.5px] font-semibold text-ink">
-                            #{item().number} · {item().name}
-                          </div>
-                          <div class="num text-[13px] text-ink-2">
-                            Тавиур дээр {item().shortageQty} ш дутуу тэмдэглэсэн
-                          </div>
-                        </div>
-                        <Pill tone="owe">Дутуу</Pill>
-                        <CaretRightIcon class="size-4 flex-none text-ink-3" />
-                      </a>
-                    )}
-                  </For>
+          <div class="flex flex-col gap-4 lg:gap-5">
+            <Panel
+              label="Дуусах хугацаа"
+              title={`Дуусах эрсдэлтэй (≤${LOW_STOCK} ш)`}
+              href="/products?view=attention"
+              items={lowRunway()}
+              keyOf={(product) => product.id}
+              empty="Хурдан зарагддаг бараанууд хангалттай нөөцтэй."
+            >
+              {(product) => {
+                const stock = () => product().stock ?? 0;
+                const days = () => runwayDays(stock(), product().sold30);
 
-                  <For each={legacyBlockedOrders()} keyed={(order) => order.id}>
-                    {(order) => (
-                      <a
-                        href={`/orders/${order().id}`}
-                        class="px-pad flex items-center gap-3 py-3 transition-colors hover:bg-bad-soft/40"
-                      >
-                        <span class="grid size-9 flex-none place-items-center rounded-full bg-bad-soft text-bad">
-                          <WarningIcon class="size-[18px]" />
-                        </span>
-                        <div class="min-w-0 flex-1">
-                          <div class="num text-[14.5px] font-semibold text-ink">
-                            #{order().number} · Шийдэгдээгүй хуучин мөр
-                          </div>
-                          <div class="num text-[13px] text-ink-2">
-                            {order().unresolvedLegacyLines.length} мөр холбогдоогүй тул савлах
-                            түгжигдсэн
-                          </div>
-                        </div>
-                        <Pill tone="owe">Блок</Pill>
-                        <CaretRightIcon class="size-4 flex-none text-ink-3" />
-                      </a>
-                    )}
-                  </For>
+                return (
+                  <ProductLink
+                    product={product()}
+                    note={
+                      <>
+                        сард {product().sold30} ш
+                        <Show when={days() !== null && stock() > 0}>
+                          <span class="sep">~{days()} хоног</span>
+                        </Show>
+                      </>
+                    }
+                  >
+                    <Pill tone={stock() <= 0 ? "owe" : "wait"}>
+                      <span class="num">{stock() <= 0 ? "Дууссан" : `${stock()} ш`}</span>
+                    </Pill>
+                  </ProductLink>
+                );
+              }}
+            </Panel>
 
-                  <For each={negativeStockProducts()} keyed={(product) => product.id}>
-                    {(product) => (
-                      <a
-                        href={`/products/${product().id}`}
-                        class="px-pad flex items-center gap-3 py-3 transition-colors hover:bg-bad-soft/40"
-                      >
-                        <Tile product={product()} size={40} still framed />
-                        <div class="min-w-0 flex-1">
-                          <div class="clamp-2 text-[14.5px] font-semibold text-ink">
-                            {product().nameMn}
-                          </div>
-                          <div class="text-[13px] text-ink-2">Хэт зарагдсан / хасах үлдэгдэл</div>
-                        </div>
-                        <Pill tone="owe">
-                          <span class="num">{product().stock} ш</span>
-                        </Pill>
-                        <CaretRightIcon class="size-4 flex-none text-ink-3" />
-                      </a>
-                    )}
-                  </For>
-                </div>
-              </Show>
-            </section>
-
-            <section class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Мөнгө ба ашиг">
-              <div class="card pad">
-                <div class="label">Өнөөдөр орсон</div>
-                <div class="num mt-1.5 text-[26px] leading-none font-bold tracking-tight text-ok">
-                  {money(home().paidToday)}
-                </div>
-                <div class="num mt-2 text-[12.5px] text-ink-3">
-                  {counts().awaitingPayment} төлбөр хүлээж буй
-                </div>
-              </div>
-
-              <div class="card pad">
-                <div class="label">Илгээсэн, төлөөгүй</div>
-                <div class="num mt-1.5 text-[26px] leading-none font-bold tracking-tight text-bad">
-                  {money(home().codToCollect)}
-                </div>
-                <div class="num mt-2 text-[12.5px] text-ink-3">{home().codOrders} захиалга</div>
-              </div>
-
-              <div class="card pad">
-                <div class="label">Дундаж ашиг (өртөгтэй бараа)</div>
-                <div class="num mt-1.5 text-[26px] leading-none font-bold tracking-tight text-ink">
-                  {avgMarginPct() === null ? "—" : `${avgMarginPct()}%`}
-                </div>
-                <div class="num mt-2 text-[12.5px] text-ink-3">
-                  {costedProducts().length} / {activeProducts().length} бараа өртөгтэй
-                </div>
-              </div>
-
-              <div class="card pad">
-                <div class="label">Захиалгын төлөв</div>
-                <div class="num mt-1.5 text-[26px] leading-none font-bold tracking-tight text-ink">
-                  {counts().toShip}
-                </div>
-                <div class="num mt-2 text-[12.5px] text-ink-3">
-                  савлах · {counts().shipped} хүргэлтэд
-                </div>
-              </div>
-            </section>
-
-            <div class="grid gap-4 lg:grid-cols-2 lg:items-start lg:gap-5">
-              <section class="card overflow-hidden" aria-label="Их зарагддаг">
-                <div class="px-pad flex items-center gap-2 pt-[var(--pad)] pb-2.5">
-                  <ChartLineUpIcon class="size-[18px] text-ink-2" />
-                  <h2 class="h-sec flex-1">Хурдан эргэлттэй (30 хоног)</h2>
-                  <a href="/products?view=top" class="text-[13.5px] font-semibold text-accent-text">
-                    Бүгд
-                  </a>
-                </div>
-                <Show
-                  when={fastMovers().length > 0}
-                  fallback={
-                    <p class="hair-t px-pad py-4 text-[14px] text-ink-3">
-                      Сүүлийн 30 хоногт борлуулалт бүртгэгдээгүй байна.
-                    </p>
-                  }
+            <Panel
+              label="Ирж буй ачаа"
+              icon={TruckIcon}
+              title="Нээлттэй ачаа"
+              href="/arrivals"
+              items={openBatches()}
+              keyOf={(batch) => batch.from}
+              empty="Тоолоогүй ачаа алга."
+            >
+              {(batch) => (
+                <a
+                  href={`/arrivals/${batch().from}`}
+                  class="px-pad block py-3 transition-colors hover:bg-sunk/40"
                 >
-                  <div class="divide hair-t">
-                    <For each={fastMovers()} keyed={(product) => product.id}>
-                      {(product) => (
-                        <a
-                          href={`/products/${product().id}`}
-                          class="px-pad flex items-center gap-3 py-2.5 transition-colors hover:bg-sunk/40"
-                        >
-                          <Tile product={product()} size={48} still framed />
-                          <div class="min-w-0 flex-1">
-                            <div class="clamp-2 text-[14px] leading-snug font-semibold text-ink">
-                              {product().nameMn}
-                            </div>
-                            <div class="num text-[12.5px] text-ink-3">
-                              {money(product().price)}
-                              <span class="sep">
-                                ашиг {marginLabel(product().price, product().cost)}
-                              </span>
-                            </div>
-                          </div>
-                          <div class="text-right">
-                            <div class="num text-[14.5px] font-bold text-ink">
-                              {product().sold30} ш
-                            </div>
-                            <div class="num text-[12px] text-ink-3">
-                              үлдсэн {product().stock === null ? "—" : product().stock}
-                            </div>
-                          </div>
-                        </a>
-                      )}
-                    </For>
+                  <div class="flex items-center gap-2">
+                    <b class="num text-[14.5px] font-bold">{dayRange(batch().from, batch().to)}</b>
+                    <span class="num ml-auto text-[13.5px] font-semibold text-ink-2">
+                      {batch().received} / {batch().ordered} ш
+                    </span>
+                    <CaretRightIcon class="size-4 flex-none text-ink-3" />
                   </div>
-                </Show>
-              </section>
-
-              <div class="flex flex-col gap-4 lg:gap-5">
-                <section class="card overflow-hidden" aria-label="Дуусах хугацаа">
-                  <div class="px-pad flex items-center pt-[var(--pad)] pb-2.5">
-                    <h2 class="h-sec flex-1">Дуусах эрсдэлтэй (≤{LOW_STOCK} ш)</h2>
-                    <a
-                      href="/products?view=attention"
-                      class="text-[13.5px] font-semibold text-accent-text"
-                    >
-                      Бүгд
-                    </a>
-                  </div>
-                  <Show
-                    when={lowRunway().length > 0}
-                    fallback={
-                      <p class="hair-t px-pad py-4 text-[14px] text-ink-3">
-                        Хурдан зарагддаг бараанууд хангалттай нөөцтэй.
-                      </p>
-                    }
-                  >
-                    <div class="divide hair-t">
-                      <For each={lowRunway()} keyed={(product) => product.id}>
-                        {(product) => {
-                          const stock = () => product().stock ?? 0;
-                          const days = () => runwayDays(stock(), product().sold30);
-
-                          return (
-                            <a
-                              href={`/products/${product().id}`}
-                              class="px-pad flex items-center gap-3 py-2.5 transition-colors hover:bg-sunk/40"
-                            >
-                              <Tile product={product()} size={48} still framed />
-                              <div class="min-w-0 flex-1">
-                                <div class="clamp-2 text-[14px] leading-snug font-semibold text-ink">
-                                  {product().nameMn}
-                                </div>
-                                <div class="num text-[12.5px] text-ink-3">
-                                  сард {product().sold30} ш
-                                  <Show when={days() !== null && stock() > 0}>
-                                    <span class="sep">~{days()} хоног</span>
-                                  </Show>
-                                </div>
-                              </div>
-                              <Pill tone={stock() <= 0 ? "owe" : "wait"}>
-                                <span class="num">{stock() <= 0 ? "Дууссан" : `${stock()} ш`}</span>
-                              </Pill>
-                            </a>
-                          );
-                        }}
-                      </For>
-                    </div>
-                  </Show>
-                </section>
-
-                <section class="card overflow-hidden" aria-label="Ирж буй ачаа">
-                  <div class="px-pad flex items-center gap-2 pt-[var(--pad)] pb-2.5">
-                    <TruckIcon class="size-[18px] text-ink-2" />
-                    <h2 class="h-sec flex-1">Нээлттэй ачаа</h2>
-                    <a href="/arrivals" class="text-[13.5px] font-semibold text-accent-text">
-                      Бүгд
-                    </a>
-                  </div>
-                  <Show
-                    when={openBatches().length > 0}
-                    fallback={
-                      <p class="hair-t px-pad py-4 text-[14px] text-ink-3">Тоолоогүй ачаа алга.</p>
-                    }
-                  >
-                    <div class="divide hair-t">
-                      <For each={openBatches()} keyed={(batch) => batch.from}>
-                        {(batch) => {
-                          const ratio = () =>
-                            batch().ordered > 0
-                              ? Math.min(1, batch().received / batch().ordered)
-                              : 0;
-
-                          return (
-                            <a
-                              href={`/arrivals/${batch().from}`}
-                              class="px-pad block py-3 transition-colors hover:bg-sunk/40"
-                            >
-                              <div class="flex items-center gap-2">
-                                <b class="num text-[14.5px] font-bold">
-                                  {dayRange(batch().from, batch().to)}
-                                </b>
-                                <span
-                                  class={cx("num ml-auto text-[13.5px] font-semibold text-ink-2")}
-                                >
-                                  {batch().received} / {batch().ordered} ш
-                                </span>
-                                <CaretRightIcon class="size-4 flex-none text-ink-3" />
-                              </div>
-                              <div class="meter mt-2">
-                                <i style={{ transform: `scaleX(${ratio()})` }} />
-                              </div>
-                            </a>
-                          );
-                        }}
-                      </For>
-                    </div>
-                  </Show>
-                </section>
-              </div>
-            </div>
+                  <Meter class="mt-2" done={batch().received} total={batch().ordered} />
+                </a>
+              )}
+            </Panel>
           </div>
-        </Loading>
-      </Errored>
+        </div>
+      </Loaded>
     </div>
+  );
+}
+
+function Exception(props: {
+  href: string;
+  tone?: "wait";
+  icon?: Icon;
+  product?: ProductRow;
+  title: string;
+  note: string;
+  badge: string;
+}) {
+  return (
+    <a
+      href={props.href}
+      class={cx(
+        "px-pad flex items-center gap-3 py-3 transition-colors",
+        props.tone === "wait" ? "hover:bg-warn-soft/50" : "hover:bg-bad-soft/40",
+      )}
+    >
+      <Show when={props.product}>
+        {(product) => <Tile product={product()} size={40} still framed />}
+      </Show>
+      <Show when={props.icon}>
+        {(icon) => (
+          <span
+            class={cx(
+              "grid size-9 flex-none place-items-center rounded-full",
+              props.tone === "wait" ? "bg-warn-soft text-warn" : "bg-bad-soft text-bad",
+            )}
+          >
+            {icon()({ class: "size-[18px]" })}
+          </span>
+        )}
+      </Show>
+      <div class="min-w-0 flex-1">
+        <div
+          class={cx(
+            "num clamp-2 text-[14.5px] text-ink",
+            props.tone === "wait" ? "font-bold" : "font-semibold",
+          )}
+        >
+          {props.title}
+        </div>
+        <div class="num text-[13px] text-ink-2">{props.note}</div>
+      </div>
+      <Pill tone={props.tone ?? "owe"}>
+        <span class="num">{props.badge}</span>
+      </Pill>
+      <CaretRightIcon class="size-4 flex-none text-ink-3" />
+    </a>
+  );
+}
+
+function Figure(props: { label: string; value: string; tone: string; note: string }) {
+  return (
+    <div class="card pad">
+      <div class="label">{props.label}</div>
+      <div class={cx("num mt-1.5 text-[26px] leading-none font-bold tracking-tight", props.tone)}>
+        {props.value}
+      </div>
+      <div class="num mt-2 text-[12.5px] text-ink-3">{props.note}</div>
+    </div>
+  );
+}
+
+function Panel<T>(props: {
+  label: string;
+  icon?: Icon;
+  title: string;
+  href: string;
+  items: ReadonlyArray<T>;
+  keyOf: (item: T) => string;
+  empty: string;
+  children: (item: Accessor<T>) => JSX.Element;
+}) {
+  return (
+    <section class="card overflow-hidden" aria-label={props.label}>
+      <div class="px-pad flex items-center gap-2 pt-[var(--pad)] pb-2.5">
+        <Show when={props.icon}>{(icon) => icon()({ class: "size-[18px] text-ink-2" })}</Show>
+        <h2 class="h-sec flex-1">{props.title}</h2>
+        <a href={props.href} class="text-[13.5px] font-semibold text-accent-text">
+          Бүгд
+        </a>
+      </div>
+      <Show
+        when={props.items.length > 0}
+        fallback={<p class="hair-t px-pad py-4 text-[14px] text-ink-3">{props.empty}</p>}
+      >
+        <div class="divide hair-t">
+          <For each={props.items} keyed={props.keyOf}>
+            {props.children}
+          </For>
+        </div>
+      </Show>
+    </section>
+  );
+}
+
+function ProductLink(props: { product: ProductRow; note: JSX.Element; children: JSX.Element }) {
+  return (
+    <a
+      href={`/products/${props.product.id}`}
+      class="px-pad flex items-center gap-3 py-2.5 transition-colors hover:bg-sunk/40"
+    >
+      <Tile product={props.product} size={48} still framed />
+      <div class="min-w-0 flex-1">
+        <div class="clamp-2 text-[14px] leading-snug font-semibold text-ink">
+          {props.product.nameMn}
+        </div>
+        <div class="num text-[12.5px] text-ink-3">{props.note}</div>
+      </div>
+      {props.children}
+    </a>
   );
 }

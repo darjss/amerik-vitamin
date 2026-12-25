@@ -9,42 +9,15 @@ import type {
 import { ApiClient, createWrite, responsiveImageProps } from "@amerik/sdk";
 import type { Failure } from "@amerik/sdk";
 import { ProductImage } from "@amerik/ui";
-import { createSignal, For, Show, untrack } from "solid-js";
+import { createSignal, createStore, For, Show, untrack } from "solid-js";
 import ArrowLeftIcon from "~icons/ph/arrow-left-bold";
 import ArrowRightIcon from "~icons/ph/arrow-right-bold";
 import CameraIcon from "~icons/ph/camera";
 import CloseIcon from "~icons/ph/x-bold";
 
-import { Drawer, Failed, SaveButton } from "../../components/Ui";
+import { Drawer, Failed, Field, SaveButton } from "../../components/Ui";
+import { toJpeg } from "../../lib/jpeg";
 import { formText } from "../../lib/words";
-
-const fileToJpegBase64 = (file: File): Promise<string | undefined> =>
-  createImageBitmap(file)
-    .then((bitmap) => {
-      const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.round(bitmap.width * scale);
-      canvas.height = Math.round(bitmap.height * scale);
-      const ctx = canvas.getContext("2d");
-
-      const encoded =
-        ctx === null
-          ? undefined
-          : (() => {
-              ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-              const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
-
-              return dataUrl.slice(dataUrl.indexOf(",") + 1);
-            })();
-
-      bitmap.close();
-
-      return encoded;
-    })
-    .then(
-      (encoded) => encoded,
-      () => undefined,
-    );
 
 const parseImageLines = (raw: string): ReadonlyArray<string> =>
   raw
@@ -59,84 +32,62 @@ const moveItem = <T,>(items: ReadonlyArray<T>, from: number, to: number): Readon
   return moved === undefined ? items : (next.splice(to, 0, moved), next);
 };
 
-const toNull = (value: string) => {
-  const trimmed = value.trim();
+const asText = (value: string | number | null) => String(value ?? "");
 
-  return trimmed.length === 0 ? null : trimmed;
-};
+const toNull = (value: string) => value.trim() || null;
 
 const toIntOrNull = (value: string) => {
-  const trimmed = value.trim();
-  const parsed = Number(trimmed);
+  const parsed = Number(value.trim());
 
-  return trimmed.length > 0 && Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
 };
 
-export function EditProductSheet(props: {
-  open: boolean;
+type FormProps = {
   product: ProductDetail;
   options: CatalogOptions;
   allProducts: ReadonlyArray<ProductRow>;
   busy: boolean;
   failed: Failure | undefined;
-  onClose: () => void;
   onSave: (input: UpdateProduct) => void;
-}) {
+};
+
+export function EditProductSheet(props: FormProps & { open: boolean; onClose: () => void }) {
   return (
     <Drawer open={props.open} title="Бараа засах" side="right" onClose={props.onClose}>
       <Show when={props.open}>
-        <EditProductForm
-          product={props.product}
-          options={props.options}
-          allProducts={props.allProducts}
-          busy={props.busy}
-          failed={props.failed}
-          onSave={props.onSave}
-        />
+        <EditProductForm {...props} />
       </Show>
     </Drawer>
   );
 }
 
-function EditProductForm(props: {
-  product: ProductDetail;
-  options: CatalogOptions;
-  allProducts: ReadonlyArray<ProductRow>;
-  busy: boolean;
-  failed: Failure | undefined;
-  onSave: (input: UpdateProduct) => void;
-}) {
+function EditProductForm(props: FormProps) {
   const initial = untrack(() => props.product);
-  const [name, setName] = createSignal(initial.name);
-  const [nameMn, setNameMn] = createSignal(initial.nameMn);
-  const [brand, setBrand] = createSignal(initial.brand);
-  const [category, setCategory] = createSignal(initial.categorySlug);
-  const [potency, setPotency] = createSignal(initial.potency ?? "");
-  const [count, setCount] = createSignal(String(initial.count));
+
+  const [draft, setDraft] = createStore({
+    name: initial.name,
+    nameMn: initial.nameMn,
+    brand: initial.brand,
+    category: asText(initial.categorySlug),
+    potency: asText(initial.potency),
+    count: asText(initial.count),
+    flavor: asText(initial.flavor),
+    base: asText(initial.base),
+    weightGrams: asText(initial.weightGrams),
+    gtin: asText(initial.gtin),
+    asin: asText(initial.asin),
+    servingSize: asText(initial.servingSize),
+    servings: asText(initial.servings),
+    dailyUnits: asText(initial.dailyUnits),
+    description: asText(initial.description),
+  });
+
+  const write = (key: keyof typeof draft) => (value: string) =>
+    setDraft((next) => {
+      next[key] = value;
+    });
+
   const [form, setForm] = createSignal<ProductForm>(initial.form);
-  const [flavor, setFlavor] = createSignal(initial.flavor ?? "");
-  const [base, setBase] = createSignal(initial.base ?? "");
-
-  const [weightGrams, setWeightGrams] = createSignal(
-    initial.weightGrams === null ? "" : String(initial.weightGrams),
-  );
-
-  const [gtin, setGtin] = createSignal(initial.gtin ?? "");
-  const [asin, setAsin] = createSignal(initial.asin ?? "");
-
-  const [servingSize, setServingSize] = createSignal(
-    initial.servingSize === null ? "" : String(initial.servingSize),
-  );
-
-  const [servings, setServings] = createSignal(
-    initial.servings === null ? "" : String(initial.servings),
-  );
-
-  const [dailyUnits, setDailyUnits] = createSignal(
-    initial.dailyUnits === null ? "" : String(initial.dailyUnits),
-  );
-
-  const [description, setDescription] = createSignal(initial.description ?? "");
   const [images, setImages] = createSignal<ReadonlyArray<string>>([...initial.images]);
   const [rawUrls, setRawUrls] = createSignal(initial.images.join("\n"));
   const [uploadingBatch, setUploadingBatch] = createSignal(false);
@@ -169,7 +120,10 @@ function EditProductForm(props: {
   };
 
   const uploadSingleFile = async (file: File, unreadable: Array<string>) => {
-    const data = await fileToJpegBase64(file);
+    const data = await toJpeg(file).then(
+      (encoded) => encoded,
+      () => undefined,
+    );
 
     return data === undefined
       ? void unreadable.push(file.name)
@@ -212,38 +166,32 @@ function EditProductForm(props: {
 
   const twinCandidates = () => props.allProducts.filter((item) => item.id !== props.product.id);
 
-  const parsedCount = () => Number(count().trim());
-
   const canSave = () =>
     !props.busy &&
     !isUploading() &&
-    name().trim().length > 0 &&
-    nameMn().trim().length > 0 &&
-    brand().trim().length > 0 &&
-    category().trim().length > 0 &&
-    Number.isSafeInteger(parsedCount()) &&
-    parsedCount() > 0;
+    [draft.name, draft.nameMn, draft.brand, draft.category].every((text) => text.trim() !== "") &&
+    toIntOrNull(draft.count) !== null;
 
   const submit = () => {
     props.onSave({
       productId: props.product.id,
-      name: name().trim(),
-      nameMn: nameMn().trim(),
-      brand: brand().trim(),
-      category: category().trim(),
-      potency: toNull(potency()),
-      count: parsedCount(),
+      name: draft.name.trim(),
+      nameMn: draft.nameMn.trim(),
+      brand: draft.brand.trim(),
+      category: draft.category.trim(),
+      potency: toNull(draft.potency),
+      count: Number(draft.count),
       form: form(),
-      flavor: toNull(flavor()),
-      base: toNull(base()),
-      description: toNull(description()),
+      flavor: toNull(draft.flavor),
+      base: toNull(draft.base),
+      description: toNull(draft.description),
       images: [...images()],
-      weightGrams: toIntOrNull(weightGrams()),
-      gtin: toNull(gtin()),
-      asin: toNull(asin()),
-      servingSize: toIntOrNull(servingSize()),
-      servings: toIntOrNull(servings()),
-      dailyUnits: toIntOrNull(dailyUnits()),
+      weightGrams: toIntOrNull(draft.weightGrams),
+      gtin: toNull(draft.gtin),
+      asin: toNull(draft.asin),
+      servingSize: toIntOrNull(draft.servingSize),
+      servings: toIntOrNull(draft.servings),
+      dailyUnits: toIntOrNull(draft.dailyUnits),
       active: active(),
       twinProductIds: [...twinIds()],
     });
@@ -255,46 +203,23 @@ function EditProductForm(props: {
         Үлдэгдэл эндээс өөрчлөгдөхгүй. Тоолох/Ирсэн цонх ашиглана.
       </p>
 
-      <label class="grid gap-1">
-        <span class="label">Монгол нэр</span>
-        <input
-          class="input"
-          value={nameMn()}
-          onInput={(event) => setNameMn(event.currentTarget.value)}
-        />
-      </label>
-
-      <label class="grid gap-1">
-        <span class="label">Англи нэр</span>
-        <input
-          class="input"
-          value={name()}
-          onInput={(event) => setName(event.currentTarget.value)}
-        />
-      </label>
+      <Field label="Монгол нэр" value={draft.nameMn} onInput={write("nameMn")} />
+      <Field label="Англи нэр" value={draft.name} onInput={write("name")} />
 
       <div class="grid grid-cols-2 gap-2.5">
-        <label class="grid gap-1">
-          <span class="label">Брэнд</span>
-          <input
-            class="input"
-            list="edit-brand-options"
-            value={brand()}
-            onInput={(event) => setBrand(event.currentTarget.value)}
-          />
-          <datalist id="edit-brand-options">
-            <For each={props.options.brands} keyed={false}>
-              {(item) => <option value={item()} />}
-            </For>
-          </datalist>
-        </label>
+        <Field
+          label="Брэнд"
+          list={props.options.brands}
+          value={draft.brand}
+          onInput={write("brand")}
+        />
 
         <label class="grid gap-1">
           <span class="label">Ангилал</span>
           <select
             class="input"
-            value={category()}
-            onChange={(event) => setCategory(event.currentTarget.value)}
+            value={draft.category}
+            onChange={(event) => write("category")(event.currentTarget.value)}
           >
             <For each={props.options.categories} keyed={(item) => item.slug}>
               {(item) => <option value={item().slug}>{item().name}</option>}
@@ -304,15 +229,7 @@ function EditProductForm(props: {
       </div>
 
       <div class="grid grid-cols-3 gap-2.5">
-        <label class="grid gap-1">
-          <span class="label">Ширхэг</span>
-          <input
-            class="input num"
-            inputmode="numeric"
-            value={count()}
-            onInput={(event) => setCount(event.currentTarget.value)}
-          />
-        </label>
+        <Field label="Ширхэг" numeric value={draft.count} onInput={write("count")} />
 
         <label class="grid gap-1">
           <span class="label">Хэлбэр</span>
@@ -331,99 +248,37 @@ function EditProductForm(props: {
           </select>
         </label>
 
-        <label class="grid gap-1">
-          <span class="label">Жин (г)</span>
-          <input
-            class="input num"
-            inputmode="numeric"
-            value={weightGrams()}
-            onInput={(event) => setWeightGrams(event.currentTarget.value)}
-          />
-        </label>
+        <Field label="Жин (г)" numeric value={draft.weightGrams} onInput={write("weightGrams")} />
       </div>
 
       <div class="grid grid-cols-3 gap-2.5">
-        <label class="grid gap-1">
-          <span class="label">Тун</span>
-          <input
-            class="input"
-            value={potency()}
-            onInput={(event) => setPotency(event.currentTarget.value)}
-          />
-        </label>
-        <label class="grid gap-1">
-          <span class="label">Амт</span>
-          <input
-            class="input"
-            value={flavor()}
-            onInput={(event) => setFlavor(event.currentTarget.value)}
-          />
-        </label>
-        <label class="grid gap-1">
-          <span class="label">Суурь тос</span>
-          <input
-            class="input"
-            value={base()}
-            onInput={(event) => setBase(event.currentTarget.value)}
-          />
-        </label>
+        <Field label="Тун" value={draft.potency} onInput={write("potency")} />
+        <Field label="Амт" value={draft.flavor} onInput={write("flavor")} />
+        <Field label="Суурь тос" value={draft.base} onInput={write("base")} />
       </div>
 
       <div class="grid grid-cols-2 gap-2.5">
-        <label class="grid gap-1">
-          <span class="label">GTIN / Бар код</span>
-          <input
-            class="input num"
-            value={gtin()}
-            onInput={(event) => setGtin(event.currentTarget.value)}
-          />
-        </label>
-        <label class="grid gap-1">
-          <span class="label">ASIN</span>
-          <input
-            class="input num"
-            value={asin()}
-            onInput={(event) => setAsin(event.currentTarget.value)}
-          />
-        </label>
+        <Field label="GTIN / Бар код" num value={draft.gtin} onInput={write("gtin")} />
+        <Field label="ASIN" num value={draft.asin} onInput={write("asin")} />
       </div>
 
       <div class="grid grid-cols-3 gap-2.5">
-        <label class="grid gap-1">
-          <span class="label">1 удаагийн</span>
-          <input
-            class="input num"
-            inputmode="numeric"
-            value={servingSize()}
-            onInput={(event) => setServingSize(event.currentTarget.value)}
-          />
-        </label>
-        <label class="grid gap-1">
-          <span class="label">Хэдэн удаа</span>
-          <input
-            class="input num"
-            inputmode="numeric"
-            value={servings()}
-            onInput={(event) => setServings(event.currentTarget.value)}
-          />
-        </label>
-        <label class="grid gap-1">
-          <span class="label">Өдөрт</span>
-          <input
-            class="input num"
-            inputmode="numeric"
-            value={dailyUnits()}
-            onInput={(event) => setDailyUnits(event.currentTarget.value)}
-          />
-        </label>
+        <Field
+          label="1 удаагийн"
+          numeric
+          value={draft.servingSize}
+          onInput={write("servingSize")}
+        />
+        <Field label="Хэдэн удаа" numeric value={draft.servings} onInput={write("servings")} />
+        <Field label="Өдөрт" numeric value={draft.dailyUnits} onInput={write("dailyUnits")} />
       </div>
 
       <label class="grid gap-1">
         <span class="label">Тайлбар</span>
         <textarea
           class="input min-h-[88px] py-2"
-          value={description()}
-          onInput={(event) => setDescription(event.currentTarget.value)}
+          value={draft.description}
+          onInput={(event) => write("description")(event.currentTarget.value)}
         />
       </label>
 
@@ -477,16 +332,7 @@ function EditProductForm(props: {
                 return (
                   <div class="card relative flex flex-col gap-1.5 bg-white p-2">
                     <div class="relative aspect-square w-full">
-                      <ProductImage
-                        src={attrs().src}
-                        srcset={attrs().srcset}
-                        sizes={attrs().sizes}
-                        alt={`Зураг ${index + 1}`}
-                        width={120}
-                        height={120}
-                        loading="lazy"
-                        class="h-full w-full"
-                      />
+                      <ProductImage {...attrs()} alt={`Зураг ${index + 1}`} class="h-full w-full" />
                       <Show when={index === 0}>
                         <span class="absolute top-0 left-0 rounded bg-ink px-1.5 py-0.5 text-[10px] font-semibold text-surface">
                           Үндсэн

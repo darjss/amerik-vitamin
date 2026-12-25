@@ -3,9 +3,6 @@ import { Loading, Show } from "solid-js";
 import CaretLeftIcon from "~icons/ph/caret-left-bold";
 import MoreIcon from "~icons/ph/dots-three-bold";
 
-import { BottomTabBar } from "./Shell";
-import { cx } from "../lib/styles";
-
 export function NavBar(props: {
   back: string;
   backLabel: string;
@@ -38,10 +35,6 @@ export function NavBar(props: {
   );
 }
 
-export function StickyBar(props: { children: JSX.Element }) {
-  return <div class="space-y-2 py-2">{props.children}</div>;
-}
-
 export function Tabs(props: { current: string; children: JSX.Element }) {
   return (
     <nav class="stabs" aria-label={props.current}>
@@ -50,30 +43,15 @@ export function Tabs(props: { current: string; children: JSX.Element }) {
   );
 }
 
-const countTones = {
-  owe: "text-bad",
-  wait: "text-warn",
-} as const;
-
-export function Tab(props: {
-  href: string;
-  current: boolean;
-  label: string;
-  count?: number;
-  tone?: keyof typeof countTones;
-}) {
+export function Tab(props: { href: string; current: boolean; label: string; count: number }) {
   return (
     <a href={props.href} aria-selected={props.current ? "true" : "false"}>
       {props.label}
       <Loading fallback={null}>
-        <Show when={props.count !== undefined && props.count > 0}>
-          <span class={cx("n", props.tone && countTones[props.tone])}>{props.count}</span>
+        <Show when={props.count > 0}>
+          <span class="n">{props.count}</span>
         </Show>
       </Loading>
     </a>
   );
-}
-
-export function TabBar() {
-  return <BottomTabBar />;
 }
