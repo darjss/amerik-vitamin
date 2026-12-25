@@ -234,11 +234,12 @@ const logAt = {
   error: Effect.logError,
 };
 
-const makeAuth = Effect.fn("Auth.make")(function* makeAuth(settings: AuthSettings) {
-  const database = yield* promiseDatabase;
-  const runSync = Effect.runSyncWith(yield* Effect.context<never>());
-
-  return betterAuth({
+const buildAuth = (
+  settings: AuthSettings,
+  database: Effect.Success<typeof promiseDatabase>,
+  runSync: <A, E>(effect: Effect.Effect<A, E>) => A,
+) =>
+  betterAuth({
     appName: "Amerik Vitamin",
     baseURL: settings.baseURL,
     basePath: "/api/auth",
@@ -269,6 +270,12 @@ const makeAuth = Effect.fn("Auth.make")(function* makeAuth(settings: AuthSetting
       user: { create: { before: async (user) => isAllowedAdmin(settings, user) } },
     },
   });
+
+const makeAuth = Effect.fn("Auth.make")(function* makeAuth(settings: AuthSettings) {
+  const database = yield* promiseDatabase;
+  const runSync = Effect.runSyncWith(yield* Effect.context<never>());
+
+  return buildAuth(settings, database, runSync);
 });
 
 export const authRoute = Effect.fn("Auth.route")(function* authRoute(settings: AuthSettings) {
@@ -292,7 +299,8 @@ export const AuthenticatedLive = (settings: AuthSettings) =>
   Layer.effect(
     Authenticated,
     Effect.gen(function* authenticated() {
-      const auth = yield* makeAuth(settings);
+      const database = yield* promiseDatabase;
+      const runSync = Effect.runSyncWith(yield* Effect.context<never>());
 
       return Authenticated.of(
         Effect.fn("Authenticated")(function* authenticate(effect, { headers, rpc, payload }) {
@@ -309,7 +317,7 @@ export const AuthenticatedLive = (settings: AuthSettings) =>
             servicePrincipal !== null
               ? servicePrincipal
               : yield* nativeCall(() =>
-                  auth.api.getSession({
+                  buildAuth(settings, database, runSync).api.getSession({
                     headers: new Headers(headers),
                     query: { disableRefresh: true, disableCookieCache: true },
                   }),
