@@ -1,5 +1,5 @@
 import { responsiveImageProps } from "@amerik/sdk/format";
-import { createSignal, Show } from "solid-js";
+import { createSignal, onSettled, Show } from "solid-js";
 
 export function StoreImage(props: {
   src: string | undefined;
@@ -10,9 +10,16 @@ export function StoreImage(props: {
   priority?: boolean;
   eager?: boolean;
   class?: string;
+  hasPlaceholder?: boolean;
   onLoad?: () => void;
 }) {
-  const [fallbackMode, setFallbackMode] = createSignal(false);
+  const [failedSrc, setFailedSrc] = createSignal<string>();
+  const [brokenSrc, setBrokenSrc] = createSignal<string>();
+  let element: HTMLImageElement | undefined;
+
+  const fallbackMode = () => props.src !== undefined && failedSrc() === props.src;
+
+  const isBroken = () => props.src !== undefined && brokenSrc() === props.src;
 
   const image = () =>
     props.src === undefined
@@ -26,9 +33,31 @@ export function StoreImage(props: {
           eager: props.eager,
         });
 
+  const handleError = () => {
+    const current = props.src;
+    const attrs = image();
+
+    const canFallback =
+      attrs !== undefined && (attrs.srcset !== undefined || attrs.src !== current);
+
+    const _next =
+      current === undefined
+        ? undefined
+        : !fallbackMode() && canFallback
+          ? setFailedSrc(current)
+          : setBrokenSrc(current);
+  };
+
+  onSettled(() => {
+    const _missed =
+      element && element.complete && element.naturalWidth === 0 && element.currentSrc.length > 0
+        ? handleError()
+        : undefined;
+  });
+
   return (
     <Show
-      when={image()}
+      when={isBroken() && !props.hasPlaceholder ? undefined : image()}
       fallback={
         <div class="flex h-full w-full items-center justify-center bg-surface text-sm text-ink-muted">
           Зураггүй
@@ -37,6 +66,9 @@ export function StoreImage(props: {
     >
       {(attrs) => (
         <img
+          ref={(node) => {
+            element = node;
+          }}
           src={fallbackMode() ? props.src : attrs().src}
           srcset={fallbackMode() ? undefined : attrs().srcset}
           sizes={attrs().sizes}
@@ -47,10 +79,12 @@ export function StoreImage(props: {
           fetchpriority={attrs().fetchpriority}
           decoding={attrs().decoding}
           onLoad={() => props.onLoad?.()}
-          onError={() => {
-            setFallbackMode(true);
-          }}
-          class={props.class ?? "h-full w-full object-contain"}
+          onError={handleError}
+          class={[
+            props.class ?? "h-full w-full object-contain",
+            "text-transparent",
+            isBroken() ? "opacity-0" : undefined,
+          ]}
         />
       )}
     </Show>
