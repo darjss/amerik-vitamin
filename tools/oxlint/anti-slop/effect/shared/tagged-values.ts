@@ -1,6 +1,7 @@
 import type { ESTree } from "@oxlint/plugins";
 
-const equalityOperators = new Set(["==", "===", "!=", "!=="]);
+import { equalityOperators } from "../../shared/ast.ts";
+
 const broadEffectCatchMethods = new Set(["catch", "catchAll", "catchIf"]);
 
 export const isStringLiteral = (
@@ -8,16 +9,17 @@ export const isStringLiteral = (
 ): node is ESTree.StringLiteral =>
 	node?.type === "Literal" && typeof node.value === "string";
 
-export const isTagMember = (
-	node: ESTree.Node | null | undefined,
+const isMemberNamed = (
+	node: ESTree.Node,
+	name: string,
 ): node is ESTree.MemberExpression =>
-	node?.type === "MemberExpression" &&
-	((!node.computed &&
-		node.property.type === "Identifier" &&
-		node.property.name === "_tag") ||
-		(node.computed &&
-			isStringLiteral(node.property) &&
-			node.property.value === "_tag"));
+	node.type === "MemberExpression" &&
+	(node.computed
+		? isStringLiteral(node.property) && node.property.value === name
+		: node.property.type === "Identifier" && node.property.name === name);
+
+export const isTagMember = (node: ESTree.Node): node is ESTree.MemberExpression =>
+	isMemberNamed(node, "_tag");
 
 export const tagMemberFromComparison = (
 	node: ESTree.BinaryExpression,
@@ -40,8 +42,8 @@ const isBroadEffectCatchCall = (
 	broadEffectCatchMethods.has(node.callee.property.name);
 
 export const isInsideBroadEffectHandler = (node: ESTree.Node): boolean => {
-	let current: ESTree.Node | null | undefined = node.parent;
-	while (current !== null && current !== undefined) {
+	let current = node.parent;
+	while (current !== null) {
 		if (
 			current.type === "ArrowFunctionExpression" ||
 			current.type === "FunctionExpression"
@@ -57,13 +59,7 @@ export const isInsideBroadEffectHandler = (node: ESTree.Node): boolean => {
 };
 
 export const isReasonTagMember = (node: ESTree.MemberExpression): boolean =>
-	node.object.type === "MemberExpression" &&
-	((!node.object.computed &&
-		node.object.property.type === "Identifier" &&
-		node.object.property.name === "reason") ||
-		(node.object.computed &&
-			isStringLiteral(node.object.property) &&
-			node.object.property.value === "reason"));
+	isMemberNamed(node.object, "reason");
 
 export const propertyName = (
 	property: ESTree.ObjectProperty,
@@ -71,13 +67,7 @@ export const propertyName = (
 	if (!property.computed && property.key.type === "Identifier") {
 		return property.key.name;
 	}
-	if (
-		property.key.type === "Literal" &&
-		typeof property.key.value === "string"
-	) {
-		return property.key.value;
-	}
-	return undefined;
+	return isStringLiteral(property.key) ? property.key.value : undefined;
 };
 
 export const isMatchPatternObject = (node: ESTree.ObjectExpression): boolean => {

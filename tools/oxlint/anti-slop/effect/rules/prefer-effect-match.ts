@@ -1,6 +1,6 @@
 import { defineRule, type ESTree } from "@oxlint/plugins";
 
-const equalityOperators = new Set(["==", "===", "!=", "!=="]);
+import { equalityOperators } from "../../shared/ast.ts";
 
 export const preferEffectMatchRule = defineRule({
 	meta: {

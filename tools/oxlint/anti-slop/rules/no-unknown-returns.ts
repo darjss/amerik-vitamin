@@ -2,20 +2,8 @@ import { defineRule } from "@oxlint/plugins";
 
 import type { ESTree } from "@oxlint/plugins";
 
-import {
-  createTypeAliasEnvironment,
-  resolvedTypeMatches,
-  type TypeAliasEnvironment,
-} from "../shared/type-alias-resolution.ts";
-
-type FunctionWithReturnType =
-  | ESTree.ArrowFunctionExpression
-  | ESTree.Function
-  | ESTree.TSCallSignatureDeclaration
-  | ESTree.TSConstructSignatureDeclaration
-  | ESTree.TSConstructorType
-  | ESTree.TSFunctionType
-  | ESTree.TSMethodSignature;
+import { onEverySignature, typeReferenceName } from "../shared/ast.ts";
+import { resolvedTypeMatches, typeEnvironment } from "../shared/type-alias-resolution.ts";
 
 /** Ban function contracts that return unknown instead of a parsed domain type. */
 export const noUnknownReturnsRule = defineRule({
@@ -31,52 +19,20 @@ export const noUnknownReturnsRule = defineRule({
     },
   },
   createOnce(context) {
-    let environment: TypeAliasEnvironment | null = null;
-
     const resolvesToUnknown = (type: ESTree.TSType): boolean =>
-      environment !== null &&
-      resolvedTypeMatches(type, environment, (resolved, matches) => {
+      resolvedTypeMatches(type, typeEnvironment(context.sourceCode), (resolved, matches) => {
         if (resolved.type === "TSUnknownKeyword") return true;
-        if (resolved.type === "TSParenthesizedType") {
-          return matches(resolved.typeAnnotation);
-        }
-        if (resolved.type === "TSUnionType") return resolved.types.some(matches);
-        if (
-          resolved.type !== "TSTypeReference" ||
-          resolved.typeName.type !== "Identifier" ||
-          (resolved.typeName.name !== "Promise" &&
-            resolved.typeName.name !== "PromiseLike")
-        ) {
-          return false;
-        }
+        if (resolved.type !== "TSTypeReference") return false;
+        const name = typeReferenceName(resolved);
+        if (name !== "Promise" && name !== "PromiseLike") return false;
         const value = resolved.typeArguments?.params[0];
         return value !== undefined && matches(value);
       });
 
-    const checkReturnType = (node: FunctionWithReturnType) => {
-      const annotation = node.returnType;
-      if (annotation === null || annotation === undefined) return;
-      if (!resolvesToUnknown(annotation.typeAnnotation)) return;
-      context.report({ node: annotation.typeAnnotation, messageId: "unknownReturn" });
-    };
-
-    return {
-      Program(node) {
-        environment = createTypeAliasEnvironment(
-          node,
-          context.sourceCode.visitorKeys,
-        );
-      },
-      ArrowFunctionExpression: checkReturnType,
-      FunctionDeclaration: checkReturnType,
-      FunctionExpression: checkReturnType,
-      TSCallSignatureDeclaration: checkReturnType,
-      TSConstructSignatureDeclaration: checkReturnType,
-      TSConstructorType: checkReturnType,
-      TSDeclareFunction: checkReturnType,
-      TSEmptyBodyFunctionExpression: checkReturnType,
-      TSFunctionType: checkReturnType,
-      TSMethodSignature: checkReturnType,
-    };
+    return onEverySignature(({ returnType }) => {
+      if (returnType === null || returnType === undefined) return;
+      if (!resolvesToUnknown(returnType.typeAnnotation)) return;
+      context.report({ node: returnType.typeAnnotation, messageId: "unknownReturn" });
+    });
   },
 });

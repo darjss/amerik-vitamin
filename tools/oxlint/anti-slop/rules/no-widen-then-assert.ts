@@ -1,34 +1,37 @@
 import { defineRule } from "@oxlint/plugins";
 import type { ESTree, Variable } from "@oxlint/plugins";
 
+import {
+  enclosingFunction,
+  isTypeAssertion,
+  typeReferenceName,
+  unwrapParentheses,
+  type FunctionNode,
+  type TypeAssertion,
+} from "../shared/ast.ts";
+import { isReassigned } from "../shared/scope.ts";
+
 type BroadTypeKind = "top" | "object" | "record";
 
 type KnownValueEvidence = {
   readonly type: ESTree.TSType | null;
 };
 
-const functionBoundaryTypes = new Set([
+const untypedEvidence = new Set([
+  "ArrayExpression",
   "ArrowFunctionExpression",
-  "FunctionDeclaration",
+  "ClassExpression",
   "FunctionExpression",
-  "TSDeclareFunction",
-  "TSEmptyBodyFunctionExpression",
+  "Literal",
+  "NewExpression",
+  "ObjectExpression",
+  "TemplateLiteral",
 ]);
-
-function unwrapExpressionParentheses(expression: ESTree.Expression): ESTree.Expression {
-  let current = expression;
-  while (current.type === "ParenthesizedExpression") current = current.expression;
-  return current;
-}
 
 function unwrapTypeParentheses(type: ESTree.TSType): ESTree.TSType {
   let current = type;
   while (current.type === "TSParenthesizedType") current = current.typeAnnotation;
   return current;
-}
-
-function typeReferenceName(type: ESTree.TSTypeReference): string | null {
-  return type.typeName.type === "Identifier" ? type.typeName.name : null;
 }
 
 function isUnknownOrAnyType(type: ESTree.TSType): boolean {
@@ -88,21 +91,6 @@ function broadTypeKind(type: ESTree.TSType): BroadTypeKind | null {
   return isBroadRecordType(unwrapped) ? "record" : null;
 }
 
-function assertedExpression(
-  node: ESTree.TSAsExpression | ESTree.TSTypeAssertion,
-): ESTree.Expression {
-  return unwrapExpressionParentheses(node.expression);
-}
-
-function assertionFromExpression(
-  expression: ESTree.Expression,
-): ESTree.TSAsExpression | ESTree.TSTypeAssertion | null {
-  const unwrapped = unwrapExpressionParentheses(expression);
-  return unwrapped.type === "TSAsExpression" || unwrapped.type === "TSTypeAssertion"
-    ? unwrapped
-    : null;
-}
-
 function normalizedTypeText(sourceText: string, type: ESTree.TSType): string {
   return sourceText.slice(type.start, type.end).replaceAll(/\s+/gu, "");
 }
@@ -159,15 +147,6 @@ function isDefinitelyNarrowerRecordType(type: ESTree.TSType): boolean {
   );
 }
 
-function functionBoundary(node: ESTree.Node): ESTree.Node | null {
-  let current = node.parent;
-  while (current !== null && current.type !== "Program") {
-    if (functionBoundaryTypes.has(current.type)) return current;
-    current = current.parent;
-  }
-  return null;
-}
-
 function resolvedVariableForIdentifier(
   scopes: readonly {
     readonly references: readonly {
@@ -197,33 +176,29 @@ function variableDeclarator(variable: Variable): ESTree.VariableDeclarator | nul
   return null;
 }
 
+function constDeclarator(variable: Variable): ESTree.VariableDeclarator | null {
+  const declarator = variableDeclarator(variable);
+  return declarator?.parent.type === "VariableDeclaration" &&
+    declarator.parent.kind === "const" &&
+    !isReassigned(variable)
+    ? declarator
+    : null;
+}
+
 function knownValueEvidence(
   expression: ESTree.Expression,
   scopes: Parameters<typeof resolvedVariableForIdentifier>[0],
-  boundary: ESTree.Node | null,
+  boundary: FunctionNode | null,
   visitedVariables: ReadonlySet<Variable>,
 ): KnownValueEvidence | null {
-  const unwrapped = unwrapExpressionParentheses(expression);
+  const unwrapped = unwrapParentheses(expression);
 
-  if (unwrapped.type === "TSAsExpression" || unwrapped.type === "TSTypeAssertion") {
+  if (isTypeAssertion(unwrapped)) {
     if (broadTypeKind(unwrapped.typeAnnotation) !== null) return null;
     return { type: unwrapped.typeAnnotation };
   }
 
-  if (unwrapped.type === "Literal" || unwrapped.type === "TemplateLiteral") {
-    return { type: null };
-  }
-
-  if (
-    unwrapped.type === "ArrayExpression" ||
-    unwrapped.type === "ArrowFunctionExpression" ||
-    unwrapped.type === "ClassExpression" ||
-    unwrapped.type === "FunctionExpression" ||
-    unwrapped.type === "NewExpression" ||
-    unwrapped.type === "ObjectExpression"
-  ) {
-    return { type: null };
-  }
+  if (untypedEvidence.has(unwrapped.type)) return { type: null };
 
   if (unwrapped.type !== "Identifier") return null;
   const variable = resolvedVariableForIdentifier(scopes, unwrapped);
@@ -234,23 +209,14 @@ function knownValueEvidence(
   );
   const annotation = annotatedIdentifier?.typeAnnotation?.typeAnnotation;
   if (annotation !== undefined && annotatedIdentifier !== undefined) {
-    if (functionBoundary(annotatedIdentifier) !== boundary || broadTypeKind(annotation) !== null) {
+    if (enclosingFunction(annotatedIdentifier) !== boundary || broadTypeKind(annotation) !== null) {
       return null;
     }
     return { type: annotation };
   }
 
-  const declarator = variableDeclarator(variable);
-  if (
-    declarator === null ||
-    declarator.parent.type !== "VariableDeclaration" ||
-    declarator.parent.kind !== "const" ||
-    declarator.init === null ||
-    variable.references.some((reference) => reference.isWrite() && !reference.init) ||
-    functionBoundary(declarator) !== boundary
-  ) {
-    return null;
-  }
+  const declarator = constDeclarator(variable);
+  if (!declarator?.init || enclosingFunction(declarator) !== boundary) return null;
 
   return knownValueEvidence(
     declarator.init,
@@ -267,33 +233,25 @@ function widenedBinding(
   readonly broadKind: BroadTypeKind;
   readonly evidence: KnownValueEvidence;
   readonly declaredAt: number;
-  readonly boundary: ESTree.Node | null;
+  readonly boundary: FunctionNode | null;
 } | null {
-  const declarator = variableDeclarator(variable);
-  if (
-    declarator === null ||
-    declarator.parent.type !== "VariableDeclaration" ||
-    declarator.parent.kind !== "const" ||
-    declarator.id.type !== "Identifier" ||
-    declarator.init === null ||
-    variable.references.some((reference) => reference.isWrite() && !reference.init)
-  ) {
-    return null;
-  }
+  const declarator = constDeclarator(variable);
+  if (!declarator?.init || declarator.id.type !== "Identifier") return null;
 
-  const boundary = functionBoundary(declarator);
+  const boundary = enclosingFunction(declarator);
   const declaredType = declarator.id.typeAnnotation?.typeAnnotation;
-  const initializerAssertion = assertionFromExpression(declarator.init);
-  const initializerBroadKind =
-    initializerAssertion === null ? null : broadTypeKind(initializerAssertion.typeAnnotation);
+  const initializer = unwrapParentheses(declarator.init);
+  const initializerBroadKind = isTypeAssertion(initializer)
+    ? broadTypeKind(initializer.typeAnnotation)
+    : null;
   const declaredBroadKind = declaredType === undefined ? null : broadTypeKind(declaredType);
   const broadKind = declaredBroadKind ?? initializerBroadKind;
   if (broadKind === null) return null;
 
   const originalExpression =
-    initializerAssertion !== null && initializerBroadKind !== null
-      ? assertedExpression(initializerAssertion)
-      : declarator.init;
+    isTypeAssertion(initializer) && initializerBroadKind !== null
+      ? initializer.expression
+      : initializer;
   const evidence = knownValueEvidence(originalExpression, scopes, boundary, new Set([variable]));
   return evidence === null ? null : { broadKind, evidence, declaredAt: declarator.end, boundary };
 }
@@ -327,8 +285,8 @@ export const noWidenThenAssertRule = defineRule({
   createOnce(context) {
     let scopes: Parameters<typeof resolvedVariableForIdentifier>[0] = [];
 
-    const checkAssertion = (node: ESTree.TSAsExpression | ESTree.TSTypeAssertion) => {
-      const expression = assertedExpression(node);
+    const checkAssertion = (node: TypeAssertion) => {
+      const expression = unwrapParentheses(node.expression);
       if (expression.type !== "Identifier") return;
 
       const variable = resolvedVariableForIdentifier(scopes, expression);
@@ -337,7 +295,7 @@ export const noWidenThenAssertRule = defineRule({
       if (
         widened === null ||
         node.start <= widened.declaredAt ||
-        functionBoundary(node) !== widened.boundary ||
+        enclosingFunction(node) !== widened.boundary ||
         !assertionIsNarrower(
           context.sourceCode.text,
           widened.broadKind,
