@@ -1,10 +1,8 @@
 import { BrandId, CategoryId, ProductId } from "@amerik/contracts";
 import { Database, schema } from "@amerik/db";
-import { testDatabase } from "@amerik/db/testing";
-import * as Context from "effect/Context";
+import { LEGACY_TABLES, testDatabase } from "@amerik/db/testing";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
 import { describe, expect, it } from "vite-plus/test";
 
 import { importAndVerifyLegacySnapshot, verifyLegacyParity } from "./verify-legacy-import.ts";
@@ -32,13 +30,6 @@ const SETUP_LEGACY_DDL = [
     name text NOT NULL,
     slug text NOT NULL UNIQUE
   )`,
-  `CREATE TABLE public.ecom_vit_customer (
-    id integer PRIMARY KEY,
-    phone text,
-    address text,
-    created_at timestamp without time zone NOT NULL,
-    deleted_at timestamp without time zone
-  )`,
   `CREATE TABLE public.ecom_vit_product (
     id integer PRIMARY KEY,
     slug text NOT NULL UNIQUE,
@@ -57,45 +48,6 @@ const SETUP_LEGACY_DDL = [
     potency text,
     description text,
     deleted_at timestamp without time zone
-  )`,
-  `CREATE TABLE public.ecom_vit_order (
-    id integer PRIMARY KEY,
-    order_number varchar(8) NOT NULL UNIQUE,
-    customer_phone text NOT NULL,
-    status text NOT NULL,
-    source text,
-    delivery_provider text NOT NULL,
-    address text,
-    notes text,
-    total integer NOT NULL,
-    created_at timestamp without time zone NOT NULL,
-    updated_at timestamp without time zone NOT NULL,
-    deleted_at timestamp without time zone
-  )`,
-  `CREATE TABLE public.ecom_vit_order_detail (
-    id integer PRIMARY KEY,
-    order_id integer NOT NULL,
-    product_id integer NOT NULL REFERENCES public.ecom_vit_product(id),
-    quantity integer NOT NULL,
-    price integer,
-    deleted_at timestamp without time zone
-  )`,
-  `CREATE TABLE public.ecom_vit_payment (
-    id integer PRIMARY KEY,
-    order_id integer NOT NULL,
-    amount integer NOT NULL,
-    provider text NOT NULL,
-    invoice_id text,
-    payment_number text,
-    status text NOT NULL,
-    created_at timestamp without time zone NOT NULL,
-    updated_at timestamp without time zone NOT NULL,
-    deleted_at timestamp without time zone
-  )`,
-  `CREATE TABLE public.ecom_vit_khan_bank_credit (
-    id integer PRIMARY KEY,
-    payment_number text NOT NULL,
-    fingerprint text NOT NULL
   )`,
 ];
 
@@ -199,23 +151,14 @@ const seedScenarioDb = Effect.fn("Scenario02Test.seedScenarioDb")(function* seed
     },
   ]);
 
-  yield* Effect.forEach(SETUP_LEGACY_DDL, (statement) => db.$client.unsafe(statement));
+  yield* Effect.forEach([...SETUP_LEGACY_DDL, ...LEGACY_TABLES], (statement) =>
+    db.$client.unsafe(statement),
+  );
   yield* Effect.forEach(SEED_LEGACY_ROWS, (statement) => db.$client.unsafe(statement));
 });
 
 const withTestDb = <A, E>(effect: Effect.Effect<A, E, Database>) =>
-  Effect.runPromise(
-    Effect.scoped(
-      Effect.gen(function* runInTestDb() {
-        const ctx = yield* Layer.build(testDatabase);
-        const db = Context.get(ctx, Database);
-
-        yield* seedScenarioDb().pipe(Effect.provideService(Database, db));
-
-        return yield* effect.pipe(Effect.provideService(Database, db));
-      }),
-    ),
-  );
+  Effect.runPromise(seedScenarioDb().pipe(Effect.andThen(effect), Effect.provide(testDatabase)));
 
 describe("Scenario 02 — legacy import parity (Postgres 17)", () => {
   it("passes Scenario 02 double-import parity with exact counts and tugrik sums", async () => {

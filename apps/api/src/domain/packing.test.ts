@@ -1,15 +1,9 @@
-import { BrandId, CategoryId, CustomerId, newId, OrderId, ProductId } from "@amerik/contracts";
-import { Database, listCustomersQuery, schema } from "@amerik/db";
-import { testDatabase } from "@amerik/db/testing";
+import { IncompletePackingLines } from "@amerik/contracts";
+import { listCustomersQuery, schema } from "@amerik/db";
 import { and, eq } from "drizzle-orm";
-import * as Context from "effect/Context";
-import * as DateTime from "effect/DateTime";
-import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
-import * as Layer from "effect/Layer";
-import * as Scope from "effect/Scope";
-import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
+import { CUSTOMER_ID, openTestShop, utcDate } from "../test-shop.ts";
 import { listBrands, listCategories, saveBrand, saveCategory } from "./catalog.ts";
 import { getCustomer } from "./customers.ts";
 import { getProduct, updateProduct } from "./products.ts";
@@ -24,299 +18,106 @@ import {
   setPackingTick,
 } from "./packing.ts";
 
-const { brands, categories, customers, orderLines, orders, outbox, products, storeConfig } = schema;
-
-const { packingTicks } = schema;
-
-const YESTERDAY_MS = 1_766_200_000_000;
-
-const TODAY_MS = 1_766_300_000_000;
-
-const YESTERDAY_DATE = DateTime.toDateUtc(DateTime.makeUnsafe(YESTERDAY_MS));
-
-const TODAY_DATE = DateTime.toDateUtc(DateTime.makeUnsafe(TODAY_MS));
+const { orderEvents, orderLines, outbox, packingTicks, products, restockWaitlists, storeConfig } =
+  schema;
 
 describe("cross-midnight Postgres packing queue and ticks", () => {
-  let scope: Scope.Closeable;
-  let db: typeof Database.Service;
-  let dbLayer: Layer.Layer<Database>;
-  let feeFromConfig: number;
-  let customerId: CustomerId;
-  let brandId: BrandId;
-  let categoryId: CategoryId;
-
-  const createProduct = async (slug: string, stock: number, price: number) => {
-    const productId = await Effect.runPromise(newId(ProductId));
-
-    await Effect.runPromise(
-      db.insert(products).values({
-        id: productId,
-        brandId,
-        categoryId,
-        line: slug,
-        count: 120,
-        form: "softgel",
-        name: `Packing ${slug}`,
-        nameMn: `Савлах ${slug}`,
-        slug,
-        price,
-        stock,
-        cost: 25_000,
-        createdAt: TODAY_DATE,
-      }),
-    );
-
-    return productId;
-  };
-
-  beforeAll(async () => {
-    scope = await Effect.runPromise(Scope.make());
-
-    const context = await Effect.runPromise(Layer.buildWithScope(testDatabase, scope));
-
-    db = Context.get(context, Database);
-    dbLayer = Layer.succeed(Database, db);
-
-    const [configRow] = await Effect.runPromise(
-      db
-        .select({ deliveryFee: storeConfig.deliveryFee })
-        .from(storeConfig)
-        .where(eq(storeConfig.id, 1)),
-    );
-
-    feeFromConfig = configRow.deliveryFee;
-
-    customerId = await Effect.runPromise(newId(CustomerId));
-    brandId = await Effect.runPromise(newId(BrandId));
-    categoryId = await Effect.runPromise(newId(CategoryId));
-
-    await Effect.runPromise(
-      db.insert(customers).values({
-        id: customerId,
-        phone: "99445566",
-        name: "Саран",
-        address: "БГД 3-р хороолол",
-        createdAt: YESTERDAY_DATE,
-      }),
-    );
-
-    await Effect.runPromise(
-      db.insert(brands).values({
-        id: brandId,
-        name: "Packing Test Brand",
-        slug: "packing-test-brand",
-        createdAt: YESTERDAY_DATE,
-      }),
-    );
-
-    await Effect.runPromise(
-      db.insert(categories).values({
-        id: categoryId,
-        name: "Packing Test Category",
-        slug: "packing-test-category",
-        position: 1,
-        createdAt: YESTERDAY_DATE,
-      }),
-    );
-  });
-
-  afterAll(async () => {
-    await Effect.runPromise(Scope.close(scope, Exit.void));
-  });
+  const shop = openTestShop();
 
   it("includes yesterday's paid order in cross-midnight queue ordered oldest-first", async () => {
-    const productId = await createProduct("pack-xm-1", 10, 40_000);
-    const yesterdayOrderId = await Effect.runPromise(newId(OrderId));
-    const todayOrderId = await Effect.runPromise(newId(OrderId));
+    const productId = await shop.createProduct("pack-xm-1", { price: 40_000, stock: 10 });
+    const line = { productId, quantity: 1, unitPrice: 40_000 };
 
-    await Effect.runPromise(
-      db.insert(orders).values([
-        {
-          id: yesterdayOrderId,
-          customerId,
-          status: "paid",
-          terms: "prepay",
-          source: "web",
-          fulfillment: "courier",
-          address: "БГД 3-р хороолол",
-          deliveryFee: feeFromConfig,
-          total: 40_000 + feeFromConfig,
-          createdAt: YESTERDAY_DATE,
-        },
-        {
-          id: todayOrderId,
-          customerId,
-          status: "paid",
-          terms: "prepay",
-          source: "web",
-          fulfillment: "courier",
-          address: "БГД 4-р хороолол",
-          deliveryFee: feeFromConfig,
-          total: 40_000 + feeFromConfig,
-          createdAt: TODAY_DATE,
-        },
-      ]),
+    const today = await shop.insertOrder(
+      { status: "paid", createdAt: utcDate("2025-12-21T06:53:20Z") },
+      line,
     );
 
-    await Effect.runPromise(
-      db.insert(orderLines).values([
-        { orderId: yesterdayOrderId, productId, quantity: 1, unitPrice: 40_000 },
-        { orderId: todayOrderId, productId, quantity: 1, unitPrice: 40_000 },
-      ]),
+    const yesterday = await shop.insertOrder(
+      { status: "paid", createdAt: utcDate("2025-12-20T03:06:40Z") },
+      line,
     );
 
-    const queue = await Effect.runPromise(listPackingQueue().pipe(Effect.provide(dbLayer)));
+    const [config] = await shop.query((db) => db.select().from(storeConfig));
+    const queue = await shop.run(listPackingQueue());
 
-    expect(queue.config?.deliveryFee).toBe(feeFromConfig);
-    expect(queue.orders.map((order) => order.id)).toEqual([yesterdayOrderId, todayOrderId]);
+    expect(queue.config?.deliveryFee).toBe(config.deliveryFee);
+    expect(queue.orders.map((order) => order.id)).toEqual([yesterday.orderId, today.orderId]);
   });
 
   it("deducts stock once on markOrderReadyToPack for COD and does not double-deduct on handoffToCourier", async () => {
-    const productId = await createProduct("pack-cod-once", 6, 45_000);
-    const orderId = await Effect.runPromise(newId(OrderId));
+    const productId = await shop.createProduct("pack-cod-once", { price: 45_000, stock: 6 });
+    const { orderId } = await shop.insertOrder({ terms: "cod", source: "messenger_human" });
 
-    await Effect.runPromise(
-      db.insert(orders).values({
-        id: orderId,
-        customerId,
-        status: "new",
-        terms: "cod",
-        source: "messenger_human",
-        fulfillment: "courier",
-        address: "ЧД 5-р хороо",
-        deliveryFee: feeFromConfig,
-        total: 90_000 + feeFromConfig,
-        createdAt: TODAY_DATE,
-      }),
+    expect(await shop.failureOf(markOrderReadyToPack(orderId, "mom"))).toBeInstanceOf(
+      IncompletePackingLines,
+    );
+    await shop.query((db) =>
+      db.insert(orderLines).values({ orderId, productId, quantity: 2, unitPrice: 45_000 }),
     );
 
-    const empty = await Effect.runPromiseExit(
-      markOrderReadyToPack(orderId, "mom").pipe(Effect.provide(dbLayer)),
-    );
-
-    expect(Exit.isFailure(empty) ? String(empty.cause) : "").toContain("IncompletePackingLines");
-    await Effect.runPromise(
-      db.insert(orderLines).values({
-        orderId,
-        productId,
-        quantity: 2,
-        unitPrice: 45_000,
-      }),
-    );
-
-    const ready = await Effect.runPromise(
-      markOrderReadyToPack(orderId, "mom").pipe(Effect.provide(dbLayer)),
-    );
+    const ready = await shop.run(markOrderReadyToPack(orderId, "mom"));
 
     expect(ready.status).toBe("ready_to_pack");
     expect(ready.stockDeducted).toBe(true);
+    expect(await shop.stockOf(productId)).toBe(4);
 
-    const [stockAfterReady] = await Effect.runPromise(
-      db.select({ stock: products.stock }).from(products).where(eq(products.id, productId)),
-    );
-
-    expect(stockAfterReady?.stock).toBe(4);
-
-    const readyReplay = await Effect.runPromise(
-      markOrderReadyToPack(orderId, "mom").pipe(Effect.provide(dbLayer)),
-    );
+    const readyReplay = await shop.run(markOrderReadyToPack(orderId, "mom"));
 
     expect(readyReplay.idempotent).toBe(true);
     expect(readyReplay.stockDeducted).toBe(false);
 
-    const events = await Effect.runPromise(
-      db.select().from(schema.orderEvents).where(eq(schema.orderEvents.orderId, orderId)),
+    const events = await shop.query((db) =>
+      db.select().from(orderEvents).where(eq(orderEvents.orderId, orderId)),
     );
 
     expect(events.map((event) => event.type)).toEqual(["ready_to_pack"]);
 
-    await Effect.runPromise(handoffToCourier([orderId], "mom").pipe(Effect.provide(dbLayer)));
-
-    const [stockAfterHandoff] = await Effect.runPromise(
-      db.select({ stock: products.stock }).from(products).where(eq(products.id, productId)),
-    );
-
-    expect(stockAfterHandoff?.stock).toBe(4);
+    await shop.run(handoffToCourier([orderId], "mom"));
+    expect(await shop.stockOf(productId)).toBe(4);
   });
 
   it("keeps a single active subscription for a sold-out product", async () => {
-    const productId = await createProduct("waitlist", 0, 40_000);
+    const productId = await shop.createProduct("waitlist", { price: 40_000, stock: 0 });
+    const subscribe = subscribeRestockWaitlist({ productId, phone: "99110011" });
 
-    const subscribe = subscribeRestockWaitlist({ productId, phone: "99110011" }).pipe(
-      Effect.provideService(Database, db),
-    );
-
-    await Effect.runPromise(subscribe);
-    await Effect.runPromise(subscribe);
-    expect(await Effect.runPromise(db.select().from(schema.restockWaitlists))).toHaveLength(1);
-    await Effect.runPromise(
+    await shop.run(subscribe);
+    await shop.run(subscribe);
+    expect(await shop.query((db) => db.select().from(restockWaitlists))).toHaveLength(1);
+    await shop.query((db) =>
       db.update(products).set({ stock: 1 }).where(eq(products.id, productId)),
     );
-    expect(Exit.isFailure(await Effect.runPromiseExit(subscribe))).toBe(true);
+    expect(await shop.failureOf(subscribe)).toBeDefined();
   });
 
   it("persists packing ticks and shortage flags + outbox row in Postgres", async () => {
-    const productId = await createProduct("pack-tick-1", 3, 50_000);
-    const orderId = await Effect.runPromise(newId(OrderId));
+    const productId = await shop.createProduct("pack-tick-1", { price: 50_000, stock: 3 });
 
-    await Effect.runPromise(
-      db.insert(orders).values({
-        id: orderId,
-        customerId,
-        status: "paid",
-        terms: "prepay",
-        source: "web",
-        fulfillment: "courier",
-        address: "СБД 2-р хороо",
-        deliveryFee: feeFromConfig,
-        total: 100_000 + feeFromConfig,
-        createdAt: TODAY_DATE,
-      }),
+    const { orderId } = await shop.insertOrder(
+      { status: "paid" },
+      { productId, quantity: 2, unitPrice: 50_000 },
     );
 
-    await Effect.runPromise(
-      db.insert(orderLines).values({
-        orderId,
-        productId,
-        quantity: 2,
-        unitPrice: 50_000,
-      }),
-    );
+    await shop.run(setPackingTick({ orderId, productId, pickedQty: 1, bagged: false }, "mom"));
 
-    await Effect.runPromise(
-      setPackingTick({ orderId, productId, pickedQty: 1, bagged: false }, "mom").pipe(
-        Effect.provide(dbLayer),
-      ),
-    );
-
-    const updatedTick = await Effect.runPromise(
-      setPackingTick({ orderId, productId, pickedQty: 2, bagged: true }, "mom").pipe(
-        Effect.provide(dbLayer),
-      ),
+    const updatedTick = await shop.run(
+      setPackingTick({ orderId, productId, pickedQty: 2, bagged: true }, "mom"),
     );
 
     expect(updatedTick?.pickedQty).toBe(2);
     expect(updatedTick?.bagged).toBe(true);
 
-    const queue = await Effect.runPromise(listPackingQueue().pipe(Effect.provide(dbLayer)));
+    const queue = await shop.run(listPackingQueue());
     const foundOrder = queue.orders.find((row) => row.id === orderId);
 
     expect(foundOrder?.lines[0]?.tick?.pickedQty).toBe(2);
     expect(foundOrder?.lines[0]?.tick?.bagged).toBe(true);
 
-    await Effect.runPromise(
-      flagPackingShortage({ orderId, productId, shortageQty: 1 }, "mom").pipe(
-        Effect.provide(dbLayer),
-      ),
-    );
+    const flag = flagPackingShortage({ orderId, productId, shortageQty: 1 }, "mom");
+    await shop.run(flag);
+    await shop.run(flag);
 
-    await Effect.runPromise(
-      flagPackingShortage({ orderId, productId, shortageQty: 1 }, "mom").pipe(
-        Effect.provide(dbLayer),
-      ),
-    );
-
-    const [tickRow] = await Effect.runPromise(
+    const [tickRow] = await shop.query((db) =>
       db
         .select()
         .from(packingTicks)
@@ -326,7 +127,7 @@ describe("cross-midnight Postgres packing queue and ticks", () => {
     expect(tickRow?.shortageQty).toBe(1);
     expect(tickRow?.shortageFlaggedAt).not.toBeNull();
 
-    const shortageOutbox = await Effect.runPromise(
+    const shortageOutbox = await shop.query((db) =>
       db
         .select()
         .from(outbox)
@@ -338,16 +139,16 @@ describe("cross-midnight Postgres packing queue and ticks", () => {
   });
 
   it("updates product without overwriting stock, runs pg_trgm MN/EN search, and serves admin views", async () => {
-    const primaryId = await createProduct("mag-primary", 7, 65_000);
-    const twinId = await createProduct("mag-twin", 3, 75_000);
+    const primaryId = await shop.createProduct("mag-primary", { price: 65_000, stock: 7 });
+    const twinId = await shop.createProduct("mag-twin", { price: 75_000, stock: 3 });
 
-    await Effect.runPromise(
+    await shop.run(
       updateProduct({
         productId: primaryId,
         name: "Magnesium Glycinate 400mg",
         nameMn: "Магни Глицинат 400мг",
-        brand: "Packing Test Brand",
-        category: "packing-test-category",
+        brand: "Test Brand",
+        category: "test-category",
         potency: "400mg",
         count: 120,
         form: "capsule",
@@ -363,65 +164,41 @@ describe("cross-midnight Postgres packing queue and ticks", () => {
         dailyUnits: 2,
         active: true,
         twinProductIds: [twinId],
-      }).pipe(Effect.provide(dbLayer)),
+      }),
     );
 
-    const detail = await Effect.runPromise(getProduct(primaryId).pipe(Effect.provide(dbLayer)));
+    const detail = await shop.run(getProduct(primaryId));
     expect(detail.stock).toBe(7);
     expect(detail.weightGrams).toBe(180);
-    expect(detail.categorySlug).toBe("packing-test-category");
+    expect(detail.categorySlug).toBe("test-category");
     expect(detail.twinProductIds).toEqual([twinId]);
 
-    const mnResults = await Effect.runPromise(
-      searchStoreProducts("магни").pipe(Effect.provide(dbLayer)),
-    );
-
+    const mnResults = await shop.run(searchStoreProducts("магни"));
     expect(mnResults.some((row) => row.id === primaryId)).toBe(true);
 
-    const typoResults = await Effect.runPromise(
-      searchStoreProducts("magnezium").pipe(Effect.provide(dbLayer)),
-    );
-
+    const typoResults = await shop.run(searchStoreProducts("magnezium"));
     expect(typoResults.some((row) => row.id === primaryId)).toBe(true);
 
-    const customersFound = await Effect.runPromise(
-      listCustomersQuery({ query: "9944" }).pipe(Effect.provide(dbLayer)),
-    );
+    const customersFound = await shop.run(listCustomersQuery({ query: "9944" }));
+    expect(customersFound.some((row) => row.id === CUSTOMER_ID)).toBe(true);
 
-    expect(customersFound.some((row) => row.id === customerId)).toBe(true);
-
-    const customerDetail = await Effect.runPromise(
-      getCustomer(customerId).pipe(Effect.provide(dbLayer)),
-    );
-
-    expect(customerDetail.id).toBe(customerId);
+    const customerDetail = await shop.run(getCustomer(CUSTOMER_ID));
+    expect(customerDetail.id).toBe(CUSTOMER_ID);
     expect(customerDetail.orders.length).toBeGreaterThanOrEqual(1);
 
-    const createdBrandId = await Effect.runPromise(
-      saveBrand({ name: "NOW Foods Test", logo: null }).pipe(Effect.provide(dbLayer)),
-    );
-
-    const brandList = await Effect.runPromise(listBrands().pipe(Effect.provide(dbLayer)));
+    const createdBrandId = await shop.run(saveBrand({ name: "NOW Foods Test", logo: null }));
+    const brandList = await shop.run(listBrands());
     expect(brandList.some((row) => row.id === createdBrandId)).toBe(true);
 
-    const createdCategoryId = await Effect.runPromise(
-      saveCategory({ name: "Vitamins Test", position: 10 }).pipe(Effect.provide(dbLayer)),
-    );
-
-    const categoryList = await Effect.runPromise(listCategories().pipe(Effect.provide(dbLayer)));
+    const createdCategoryId = await shop.run(saveCategory({ name: "Vitamins Test", position: 10 }));
+    const categoryList = await shop.run(listCategories());
     expect(categoryList.some((row) => row.id === createdCategoryId)).toBe(true);
 
-    const waitlistActive = await Effect.runPromise(
-      listRestockWaitlist({ filter: "active" }).pipe(Effect.provide(dbLayer)),
-    );
-
+    const waitlistActive = await shop.run(listRestockWaitlist({ filter: "active" }));
     expect(waitlistActive.length).toBeGreaterThanOrEqual(1);
     expect(waitlistActive.every((row) => row.notifiedAt === null)).toBe(true);
 
-    const waitlistNotified = await Effect.runPromise(
-      listRestockWaitlist({ filter: "notified" }).pipe(Effect.provide(dbLayer)),
-    );
-
+    const waitlistNotified = await shop.run(listRestockWaitlist({ filter: "notified" }));
     expect(waitlistNotified).toHaveLength(0);
   });
 });

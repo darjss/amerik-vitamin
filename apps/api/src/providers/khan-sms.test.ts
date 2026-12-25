@@ -1,223 +1,95 @@
 import {
-  BrandId,
-  CategoryId,
+  InvalidOrder,
   type OrderId,
-  ProductId,
+  type PlaceOrder,
+  type ProductId,
   QPayInvoiceId,
   QPayUnavailable,
   WeSendUnavailable,
 } from "@amerik/contracts";
-import { Database, notify, schema } from "@amerik/db";
-import { testDatabase } from "@amerik/db/testing";
+import { MetaCapiPort, QPayPort, TelegramPort, WeSendPort } from "@amerik/core";
+import { notify, schema } from "@amerik/db";
 import { eq } from "drizzle-orm";
-import * as Context from "effect/Context";
-import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
-import * as Scope from "effect/Scope";
-import * as TestClock from "effect/testing/TestClock";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
+import * as Redacted from "effect/Redacted";
+import { beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 
+import { markShipped, placeOrder, recordPayment } from "../domain/orders.ts";
+import { cancelExpiredPrepayOrders } from "../domain/unpaid-orders.ts";
+import { openTestShop, utcDate, withPorts } from "../test-shop.ts";
 import {
   assignKhanCredit,
   checkIphoneHeartbeat,
   ingestKhanSms,
   recordDeviceHeartbeat,
 } from "./khan-sms.ts";
-import { markShipped, placeOrder, recordPayment } from "../domain/orders.ts";
-import { cancelExpiredPrepayOrders } from "../domain/unpaid-orders.ts";
 import { dispatchOutbox, metaCapiLayer, telegramLayer, wesendLayer } from "./outbox.ts";
 import { sweepQPayInvoices } from "./qpay.ts";
-import { MetaCapiPort, QPayPort, TelegramPort, WeSendPort } from "@amerik/core";
-import * as Redacted from "effect/Redacted";
 
-const { brands, categories, orderLines, orders, outbox, payments, products } = schema;
-
-const { deviceHeartbeats, khanBankCredits } = schema;
+const { khanBankCredits, orders, outbox, payments, products, storeConfig } = schema;
 
 const FIXED_ISO = "2026-12-21T06:00:00.000Z";
 
 const FIXED_NIGHT_ISO = "2026-12-20T19:00:00.000Z";
 
 describe("khan-sms, heartbeat, outbox dispatcher, and v2.2 order rules", () => {
-  let scope: Scope.Closeable;
-  let db: typeof Database.Service;
-  let brandId: BrandId;
-  let categoryId: CategoryId;
+  const { run, failureOf, query, createProduct, stockOf, orderOf, clearOrders } =
+    openTestShop(FIXED_ISO);
+
   let productId: ProductId;
-  let config: typeof schema.storeConfig.$inferSelect;
+  let config: typeof storeConfig.$inferSelect;
 
-  const run = <A, E>(
-    effect: Effect.Effect<A, E, Database>,
-    isoTime: string = FIXED_ISO,
-  ): Promise<A> =>
-    Effect.runPromise(
-      Effect.gen(function* runAt() {
-        yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe(isoTime)));
-
-        return yield* effect;
-      }).pipe(Effect.provide(Layer.mergeAll(Layer.succeed(Database, db), TestClock.layer()))),
+  const place = (order: Partial<PlaceOrder>) =>
+    placeOrder(
+      {
+        source: "phone",
+        terms: "prepay",
+        fulfillment: "courier",
+        deliveryFee: config.deliveryFee,
+        lines: [{ productId, quantity: 1 }],
+        ...order,
+      },
+      "mom",
     );
 
-  const runExit = <A, E>(
-    effect: Effect.Effect<A, E, Database>,
-    isoTime: string = FIXED_ISO,
-  ): Promise<Exit.Exit<A, E>> =>
-    Effect.runPromiseExit(
-      Effect.gen(function* runAt() {
-        yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe(isoTime)));
+  const dispatchWith = (ports: Layer.Layer<never>, time?: string) =>
+    run(withPorts(dispatchOutbox(), ports), time);
 
-        return yield* effect;
-      }).pipe(Effect.provide(Layer.mergeAll(Layer.succeed(Database, db), TestClock.layer()))),
-    );
-
-  const dispatchWith = (ports: Layer.Layer<never>, isoTime: string = FIXED_ISO) =>
-    Effect.runPromise(
-      Effect.gen(function* runDispatch() {
-        yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe(isoTime)));
-
-        return yield* dispatchOutbox();
-      }).pipe(
-        Effect.provide(Layer.mergeAll(Layer.succeed(Database, db), TestClock.layer(), ports)),
-      ),
-    );
+  const outboxRows = () => query((db) => db.select().from(outbox));
 
   beforeAll(async () => {
-    scope = await Effect.runPromise(Scope.make());
-    const context = await Effect.runPromise(Layer.buildWithScope(testDatabase, scope));
-    db = Context.get(context, Database);
-    [config] = await Effect.runPromise(db.select().from(schema.storeConfig));
-
-    brandId = BrandId.make("01940000-1000-7123-8000-000000000001");
-    categoryId = CategoryId.make("01940000-1000-7123-8000-000000000002");
-    productId = ProductId.make("01940000-1000-7123-8000-000000000003");
-    const createdAt = DateTime.toDateUtc(DateTime.makeUnsafe(FIXED_ISO));
-
-    await Effect.runPromise(
-      db.insert(brands).values({
-        id: brandId,
-        name: "Khan Test Brand",
-        slug: "khan-test-brand",
-        createdAt,
-      }),
-    );
-
-    await Effect.runPromise(
-      db.insert(categories).values({
-        id: categoryId,
-        name: "Khan Test Category",
-        slug: "khan-test-category",
-        position: 1,
-        createdAt,
-      }),
-    );
-
-    await Effect.runPromise(
-      db.insert(products).values({
-        id: productId,
-        brandId,
-        categoryId,
-        line: "Omega-3",
-        count: 90,
-        form: "softgel",
-        name: "Omega-3 90",
-        nameMn: "Омега-3 90",
-        slug: "khan-omega-3-90",
-        price: 55000,
-        stock: 20,
-        cost: 28000,
-        createdAt,
-      }),
-    );
+    [config] = await query((db) => db.select().from(storeConfig));
+    productId = await createProduct("khan-omega-3-90", { price: 55_000, stock: 20 });
   });
 
   beforeEach(async () => {
-    await Effect.runPromise(db.delete(khanBankCredits));
-    await Effect.runPromise(db.delete(deviceHeartbeats));
-    await Effect.runPromise(db.delete(outbox));
-    await Effect.runPromise(db.delete(payments));
-    await Effect.runPromise(db.delete(schema.orderEvents));
-    await Effect.runPromise(db.delete(orderLines));
-    await Effect.runPromise(db.delete(schema.qpayInvoices));
-    await Effect.runPromise(db.delete(schema.stockMoves));
-    await Effect.runPromise(db.delete(orders));
-    await Effect.runPromise(
-      db.update(products).set({ stock: 20 }).where(eq(products.id, productId)),
-    );
-  });
-
-  afterAll(async () => {
-    await Effect.runPromise(Scope.close(scope, Exit.void));
+    await clearOrders();
+    await query((db) => db.update(products).set({ stock: 20 }).where(eq(products.id, productId)));
   });
 
   it("enforces v2.2 order source/COD rules and silences unpaid web notifications", async () => {
-    const webCodExit = await runExit(
-      placeOrder(
-        {
-          source: "web",
-          terms: "cod",
-          fulfillment: "courier",
-          deliveryFee: config.deliveryFee,
-          lines: [{ productId, quantity: 1 }],
-        },
-        "store",
-      ),
+    expect(await failureOf(place({ source: "web", terms: "cod" }))).toEqual(
+      new InvalidOrder({ reason: "cod_not_allowed" }),
     );
 
-    expect(Exit.isFailure(webCodExit)).toBe(true);
-
-    const webPrepay = await run(
-      placeOrder(
-        {
-          source: "web",
-          terms: "prepay",
-          fulfillment: "courier",
-          deliveryFee: config.deliveryFee,
-          lines: [{ productId, quantity: 1 }],
-        },
-        "store",
-      ),
-    );
+    const webPrepay = await run(place({ source: "web" }));
 
     expect(webPrepay.total).toBe(62000);
+    expect(await outboxRows()).toHaveLength(0);
 
-    const webOutbox = await Effect.runPromise(db.select().from(outbox));
-    expect(webOutbox).toHaveLength(0);
-
-    const botCod = await run(
-      placeOrder(
-        {
-          source: "messenger_bot",
-          terms: "cod",
-          fulfillment: "courier",
-          deliveryFee: config.deliveryFee,
-          lines: [{ productId, quantity: 1 }],
-        },
-        "bot",
-      ),
-    );
+    const botCod = await run(place({ source: "messenger_bot", terms: "cod" }));
 
     expect(botCod.total).toBe(62000);
 
-    const botOutbox = await Effect.runPromise(db.select().from(outbox));
+    const botOutbox = await outboxRows();
     expect(botOutbox).toHaveLength(1);
     expect(botOutbox[0]?.kind).toBe("order_placed");
   });
 
   it("auto-matches a unique order, writes order_paid + capi_purchase, deduplicates SHA-256, and deducts stock once", async () => {
     const placed = await run(
-      placeOrder(
-        {
-          source: "web",
-          terms: "prepay",
-          fulfillment: "courier",
-          deliveryFee: config.deliveryFee,
-          phone: "99112233",
-          lines: [{ productId, quantity: 2 }],
-        },
-        "store",
-      ),
+      place({ source: "web", phone: "99112233", lines: [{ productId, quantity: 2 }] }),
     );
 
     const rawSms = `Dans: 500300${config.khanAccount} Orlogo: +117,000.00 Utga: zahialga ${placed.number}`;
@@ -227,15 +99,15 @@ describe("khan-sms, heartbeat, outbox dispatcher, and v2.2 order rules", () => {
     const duplicate = await run(ingestKhanSms({ rawSms, happenedAt: FIXED_ISO }));
     expect(duplicate.status).toBe("duplicate");
 
-    const orderPayments = await Effect.runPromise(
+    const orderPayments = await query((db) =>
       db.select().from(payments).where(eq(payments.orderId, placed.orderId)),
     );
 
     expect(orderPayments).toHaveLength(1);
     expect(orderPayments[0]?.amount).toBe(placed.total);
 
-    const outboxRows = await Effect.runPromise(db.select().from(outbox));
-    expect(outboxRows.map((row) => row.kind).toSorted()).toEqual([
+    const messages = await outboxRows();
+    expect(messages.map((row) => row.kind).toSorted()).toEqual([
       "capi_purchase",
       "order_paid",
       "wesend_sms",
@@ -243,27 +115,11 @@ describe("khan-sms, heartbeat, outbox dispatcher, and v2.2 order rules", () => {
 
     await run(markShipped(placed.orderId, "mom"));
 
-    const [product] = await Effect.runPromise(
-      db.select({ stock: products.stock }).from(products).where(eq(products.id, productId)),
-    );
-
-    expect(product?.stock).toBe(18);
+    expect(await stockOf(productId)).toBe(18);
   });
 
   it("attaches SMS to an existing manual transfer without double-counting", async () => {
-    const placed = await run(
-      placeOrder(
-        {
-          source: "phone",
-          terms: "prepay",
-          fulfillment: "courier",
-          deliveryFee: config.deliveryFee,
-          phone: "88112233",
-          lines: [{ productId, quantity: 1 }],
-        },
-        "mom",
-      ),
-    );
+    const placed = await run(place({ phone: "88112233" }));
 
     const manual = await run(
       recordPayment({ orderId: placed.orderId, amount: 62000, method: "transfer" }, "mom"),
@@ -278,7 +134,7 @@ describe("khan-sms, heartbeat, outbox dispatcher, and v2.2 order rules", () => {
       paymentId: manual.paymentId,
     });
 
-    const orderPayments = await Effect.runPromise(
+    const orderPayments = await query((db) =>
       db.select().from(payments).where(eq(payments.orderId, placed.orderId)),
     );
 
@@ -287,63 +143,27 @@ describe("khan-sms, heartbeat, outbox dispatcher, and v2.2 order rules", () => {
   });
 
   it("queues ambiguous matches as unmatched and supports manual assignKhanCredit", async () => {
-    const orderA = await run(
-      placeOrder(
-        {
-          source: "phone",
-          terms: "prepay",
-          fulfillment: "courier",
-          deliveryFee: config.deliveryFee,
-          phone: "99000011",
-          lines: [{ productId, quantity: 1 }],
-        },
-        "mom",
-      ),
-    );
+    const orderA = await run(place({ phone: "99000011" }));
 
-    await run(
-      placeOrder(
-        {
-          source: "phone",
-          terms: "prepay",
-          fulfillment: "courier",
-          deliveryFee: config.deliveryFee,
-          phone: "99000022",
-          lines: [{ productId, quantity: 1 }],
-        },
-        "mom",
-      ),
-    );
+    await run(place({ phone: "99000022" }));
 
     const rawSms = `Dans: 500300${config.khanAccount} Orlogo: 62,000 Utga: amjilt`;
     const result = await run(ingestKhanSms({ rawSms, happenedAt: FIXED_ISO }));
     expect(result.status).toBe("unmatched");
 
-    const outboxRows = await Effect.runPromise(db.select().from(outbox));
-    expect(outboxRows.some((row) => row.kind === "unmatched_transfer")).toBe(true);
+    const messages = await outboxRows();
+    expect(messages.some((row) => row.kind === "unmatched_transfer")).toBe(true);
 
-    const [credit] = await Effect.runPromise(db.select().from(khanBankCredits));
+    const [credit] = await query((db) => db.select().from(khanBankCredits));
 
     const assigned = await run(assignKhanCredit(credit.id, orderA.orderId, "mom"));
     expect(assigned.attachedToManual).toBe(false);
 
-    const doubleAssign = await runExit(assignKhanCredit(credit.id, orderA.orderId, "mom"));
-    expect(Exit.isFailure(doubleAssign)).toBe(true);
+    expect(await failureOf(assignKhanCredit(credit.id, orderA.orderId, "mom"))).toBeDefined();
   });
 
   it("requires a token and backs a partial manual transfer with an earlier SMS", async () => {
-    const order = await run(
-      placeOrder(
-        {
-          source: "phone",
-          terms: "prepay",
-          fulfillment: "courier",
-          deliveryFee: 0,
-          lines: [{ productId, quantity: 1 }],
-        },
-        "mom",
-      ),
-    );
+    const order = await run(place({ deliveryFee: 0 }));
 
     const bare = await run(
       ingestKhanSms({ rawSms: `Dans: ${config.khanAccount} Orlogo: ${order.total} Utga: thanks` }),
@@ -358,7 +178,7 @@ describe("khan-sms, heartbeat, outbox dispatcher, and v2.2 order rules", () => {
       recordPayment({ orderId: order.orderId, amount: 500, method: "transfer" }, "mom"),
     );
 
-    const [credit] = await Effect.runPromise(
+    const [credit] = await query((db) =>
       db.select().from(khanBankCredits).where(eq(khanBankCredits.rawSms, rawSms)),
     );
 
@@ -366,22 +186,9 @@ describe("khan-sms, heartbeat, outbox dispatcher, and v2.2 order rules", () => {
   });
 
   it("uses the current account and both matching windows from store config", async () => {
-    const order = await run(
-      placeOrder(
-        {
-          source: "phone",
-          terms: "prepay",
-          fulfillment: "courier",
-          deliveryFee: 0,
-          phone: "99121212",
-          lines: [{ productId, quantity: 1 }],
-        },
-        "mom",
-      ),
-    );
+    const order = await run(place({ deliveryFee: 0, phone: "99121212" }));
 
-    const { storeConfig } = schema;
-    await run(
+    await query((db) =>
       db
         .update(storeConfig)
         .set({ smsWindowAfterMinutes: 0, smsWindowBeforeDays: 1, khanAccount: "1234" })
@@ -395,7 +202,7 @@ describe("khan-sms, heartbeat, outbox dispatcher, and v2.2 order rules", () => {
     );
 
     const matched = await run(ingestKhanSms({ rawSms: raw + " now", happenedAt: FIXED_ISO }));
-    await run(
+    await query((db) =>
       db
         .update(storeConfig)
         .set({
@@ -413,22 +220,11 @@ describe("khan-sms, heartbeat, outbox dispatcher, and v2.2 order rules", () => {
     await run(
       recordPayment({ orderId: order.orderId, amount: order.total, method: "transfer" }, "mom"),
     );
-    expect(await run(db.select().from(payments))).toHaveLength(1);
+    expect(await query((db) => db.select().from(payments))).toHaveLength(1);
   });
 
   it("serializes concurrent credits for the last balance", async () => {
-    const order = await run(
-      placeOrder(
-        {
-          source: "web",
-          terms: "prepay",
-          fulfillment: "courier",
-          deliveryFee: 0,
-          lines: [{ productId, quantity: 1 }],
-        },
-        "store",
-      ),
-    );
+    const order = await run(place({ source: "web", deliveryFee: 0 }));
 
     const credits = await Promise.all(
       ["a", "b"].map((tag) =>
@@ -441,7 +237,7 @@ describe("khan-sms, heartbeat, outbox dispatcher, and v2.2 order rules", () => {
     );
 
     expect(credits.map((credit) => credit.status).toSorted()).toEqual(["matched", "unmatched"]);
-    expect(await Effect.runPromise(db.select().from(payments))).toHaveLength(1);
+    expect(await query((db) => db.select().from(payments))).toHaveLength(1);
   });
 
   it("leaves unconfigured sinks unclaimed", async () => {
@@ -457,7 +253,7 @@ describe("khan-sms, heartbeat, outbox dispatcher, and v2.2 order rules", () => {
         dispatchOutbox().pipe(Effect.provideService(TelegramPort, { send: () => Effect.void })),
       ),
     ).toEqual({ claimed: 0, sent: 0 });
-    const queued = await Effect.runPromise(db.select().from(outbox));
+    const queued = await outboxRows();
     expect(queued).toHaveLength(3);
     expect(
       queued.every((row) => row.claimedUntil === null && row.sentAt === null && row.attempts === 0),
@@ -465,25 +261,14 @@ describe("khan-sms, heartbeat, outbox dispatcher, and v2.2 order rules", () => {
   });
 
   const invoicedOrder = async (invoice: string, invoicedAt: string) => {
-    const placed = await run(
-      placeOrder(
-        {
-          source: "web",
-          terms: "prepay",
-          fulfillment: "courier",
-          deliveryFee: config.deliveryFee,
-          lines: [{ productId, quantity: 1 }],
-        },
-        "store",
-      ),
-    );
+    const placed = await run(place({ source: "web" }));
 
-    await Effect.runPromise(
+    await query((db) =>
       db.insert(schema.qpayInvoices).values({
         id: QPayInvoiceId.make(invoice),
         orderId: placed.orderId,
         amount: placed.total,
-        createdAt: DateTime.toDateUtc(DateTime.makeUnsafe(invoicedAt)),
+        createdAt: utcDate(invoicedAt),
       }),
     );
 
@@ -515,11 +300,7 @@ describe("khan-sms, heartbeat, outbox dispatcher, and v2.2 order rules", () => {
     return { checked, port };
   };
 
-  const statusOf = async (orderId: OrderId) => {
-    const [row] = await Effect.runPromise(db.select().from(orders).where(eq(orders.id, orderId)));
-
-    return row?.status;
-  };
+  const statusOf = async (orderId: OrderId) => (await orderOf(orderId)).status;
 
   it("sweeps an old invoice once an hour, past a failing one, and records its payment", async () => {
     const lost = await invoicedOrder("inv-lost", FIXED_ISO);
@@ -542,7 +323,7 @@ describe("khan-sms, heartbeat, outbox dispatcher, and v2.2 order rules", () => {
     const unpaid = await invoicedOrder("inv-unpaid", FIXED_ISO);
     const legacy = await invoicedOrder("inv-legacy", FIXED_ISO);
 
-    await Effect.runPromise(
+    await query((db) =>
       db.update(orders).set({ legacyId: 4242 }).where(eq(orders.id, legacy.orderId)),
     );
 
@@ -663,8 +444,8 @@ describe("khan-sms, heartbeat, outbox dispatcher, and v2.2 order rules", () => {
     const alert = await run(checkIphoneHeartbeat(), FIXED_ISO);
     expect(alert).toEqual({ alerted: true });
 
-    const outboxRows = await Effect.runPromise(db.select().from(outbox));
-    expect(outboxRows.some((row) => row.kind === "iphone_heartbeat_alert")).toBe(true);
+    const messages = await outboxRows();
+    expect(messages.some((row) => row.kind === "iphone_heartbeat_alert")).toBe(true);
   });
 
   it("routes outbox rows to Telegram, MetaCapiPort, and WeSendPort by kind", async () => {

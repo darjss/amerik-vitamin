@@ -1,23 +1,19 @@
 import {
   Api,
   Authenticated,
-  BrandId,
-  CategoryId,
   CurrentUser,
   Phone,
-  ProductId,
+  type ProductId,
   QPayUnavailable,
   StoreCatalog,
   TuDeliveryUnavailable,
 } from "@amerik/contracts";
 import { QPayPort, TelegramPort, TuDeliveryPort } from "@amerik/core";
 import { Database, moveStock, schema } from "@amerik/db";
-import { testDatabase } from "@amerik/db/testing";
 import { RuntimeContext } from "alchemy";
 import { isNotNull } from "drizzle-orm";
 import * as Context from "effect/Context";
 import * as Data from "effect/Data";
-import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
@@ -37,8 +33,7 @@ import {
 import * as RpcClient from "effect/rpc/RpcClient";
 import * as RpcSerialization from "effect/rpc/RpcSerialization";
 import * as RpcServer from "effect/rpc/RpcServer";
-import * as TestClock from "effect/testing/TestClock";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { Drafts, servePhoto } from "../providers/drafts.ts";
 import {
@@ -62,6 +57,7 @@ import {
   productCacheTag,
   withServerTiming,
 } from "./edge-cache.ts";
+import { openTestShop } from "../test-shop.ts";
 import { paymentLinkRoute } from "./payment-links.ts";
 import { ApiHandlers, HideDefectsLive, domainServices } from "./rpc.ts";
 import {
@@ -114,84 +110,56 @@ interface CapturedExchange {
 }
 
 describe("edge-cache, binary RPC, and storefront perf", () => {
-  let scope: Scope.Closeable;
+  const { run, query, createProduct } = openTestShop(FIXED_ISO);
   let db: typeof Database.Service;
   let d3Id: ProductId;
-  let d3LargeId: ProductId;
   let magId: ProductId;
 
-  const runDb = <A, E>(effect: Effect.Effect<A, E, Database>): Promise<A> =>
-    Effect.runPromise(
-      Effect.gen(function* runAt() {
-        yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe(FIXED_ISO)));
-
-        return yield* effect;
-      }).pipe(Effect.provide(Layer.mergeAll(Layer.succeed(Database, db), TestClock.layer()))),
-    );
-
   beforeAll(async () => {
-    scope = await Effect.runPromise(Scope.make());
-    const context = await Effect.runPromise(Layer.buildWithScope(testDatabase, scope));
-    db = Context.get(context, Database);
+    db = await run(Database);
 
-    const brandId = BrandId.make("01940000-4000-7123-8000-000000000001");
-    const categoryId = CategoryId.make("01940000-4000-7123-8000-000000000002");
-    d3Id = ProductId.make("01940000-4000-7123-8000-000000000003");
-    d3LargeId = ProductId.make("01940000-4000-7123-8000-000000000004");
-    magId = ProductId.make("01940000-4000-7123-8000-000000000005");
-    const omegaId = ProductId.make("01940000-4000-7123-8000-000000000006");
-    const createdAt = DateTime.toDateUtc(DateTime.makeUnsafe(FIXED_ISO));
-
-    await Effect.runPromise(
-      Effect.all([
-        db
-          .insert(schema.brands)
-          .values({ id: brandId, name: "NOW Foods", slug: "now-foods", createdAt }),
-        db
-          .insert(schema.categories)
-          .values({ id: categoryId, name: "Витамин", slug: "vitamins", position: 1, createdAt }),
-      ]),
-    );
-
-    const makeProduct = (
-      id: ProductId,
+    const createNowProduct = (
       line: string,
       potency: string,
       count: number,
-      form: "softgel" | "tablet",
       slug: string,
       price: number,
       stock: number,
-    ) => ({
-      id,
-      brandId,
-      categoryId,
-      line,
-      potency,
-      count,
-      form,
-      name: `NOW Foods ${line} ${potency} ${count}`,
-      nameMn: `NOW Foods ${line} ${potency} ${count} ширхэг`,
-      slug,
-      price,
-      stock,
-      description: `${line} ${potency} хүнсний нэмэлт бүтээгдэхүүн`,
-      images: [`https://img.amerikvitamin.mn/${slug}.jpg`],
-      createdAt,
-    });
+    ) =>
+      createProduct(slug, {
+        line,
+        potency,
+        count,
+        name: `NOW Foods ${line} ${potency} ${count}`,
+        nameMn: `NOW Foods ${line} ${potency} ${count} ширхэг`,
+        price,
+        stock,
+        description: `${line} ${potency} хүнсний нэмэлт бүтээгдэхүүн`,
+        images: [`https://img.amerikvitamin.mn/${slug}.jpg`],
+      });
 
-    const rows: ReadonlyArray<Parameters<typeof makeProduct>> = [
-      [d3Id, "Vitamin D-3", "5000 IU", 120, "softgel", "now-d3-5000-120", 45000, 16],
-      [d3LargeId, "Vitamin D-3", "5000 IU", 240, "softgel", "now-d3-5000-240", 78000, 8],
-      [magId, "Magnesium Glycinate", "200 mg", 180, "tablet", "now-magnesium-180", 62000, 8],
-      [omegaId, "Omega-3 Fish Oil", "1000 mg", 200, "softgel", "now-omega-3-200", 54000, 5],
-    ];
+    d3Id = await createNowProduct("Vitamin D-3", "5000 IU", 120, "now-d3-5000-120", 45000, 16);
 
-    await Effect.runPromise(
-      db.insert(schema.products).values(rows.map((args) => makeProduct(...args))),
+    const d3LargeId = await createNowProduct(
+      "Vitamin D-3",
+      "5000 IU",
+      240,
+      "now-d3-5000-240",
+      78000,
+      8,
     );
 
-    await Effect.runPromise(
+    magId = await createNowProduct(
+      "Magnesium Glycinate",
+      "200 mg",
+      180,
+      "now-magnesium-180",
+      62000,
+      8,
+    );
+    await createNowProduct("Omega-3 Fish Oil", "1000 mg", 200, "now-omega-3-200", 54000, 5);
+
+    await query(() =>
       Effect.all([
         db.insert(schema.slugHistory).values({ slug: "old-now-d3-slug", productId: d3Id }),
         db
@@ -199,7 +167,7 @@ describe("edge-cache, binary RPC, and storefront perf", () => {
           .values({ productId: d3Id, twinProductId: d3LargeId, priority: 1 }),
       ]),
     );
-    await runDb(
+    await run(
       Effect.all([
         moveStock({ productId: d3Id, change: -4, reason: "sale", actor: "test" }),
         moveStock({ productId: d3LargeId, change: -2, reason: "sale", actor: "test" }),
@@ -207,8 +175,8 @@ describe("edge-cache, binary RPC, and storefront perf", () => {
     );
   });
 
-  beforeEach(async () => {
-    await Effect.runPromise(
+  beforeEach(() =>
+    query(() =>
       Effect.all([
         db.delete(schema.stockMoves).where(isNotNull(schema.stockMoves.orderId)),
         db.delete(schema.orderEvents),
@@ -218,12 +186,8 @@ describe("edge-cache, binary RPC, and storefront perf", () => {
         db.delete(schema.orders),
         db.delete(schema.outbox),
       ]),
-    );
-  });
-
-  afterAll(async () => {
-    await Effect.runPromise(Scope.close(scope, Exit.void));
-  });
+    ),
+  );
 
   const makeWebHandler = (memoryCache: ReturnType<typeof makeMemoryEdgeCache>) => {
     const baseLayer = Layer.mergeAll(Layer.succeed(Database, db), StubServices, memoryCache.layer);
@@ -364,7 +328,7 @@ describe("edge-cache, binary RPC, and storefront perf", () => {
     );
 
   it("reads through Workers Cache loopback with SchemaBinary, tracks HIT/MISS, and falls back on outage", async () => {
-    const catalog = await runDb(listStoreCatalog());
+    const catalog = await run(listStoreCatalog());
 
     const encodedCatalog = await Effect.runPromise(
       Schema.encodeEffect(catalogBinaryCodec)(catalog),
@@ -579,7 +543,7 @@ describe("edge-cache, binary RPC, and storefront perf", () => {
       expect(missingPayRes.status).toBe(404);
       expect(missingPayRes.headers.get("cache-control")).toBe(PRIVATE_NO_STORE_CACHE_CONTROL);
 
-      const placed = await runDb(
+      const placed = await run(
         placeStoreOrder(
           {
             name: "Сарнай",
@@ -655,10 +619,10 @@ describe("edge-cache, binary RPC, and storefront perf", () => {
   });
 
   it("computes accurate sold30, twins, and slug redirects after SQL query optimization", async () => {
-    const catalog = await runDb(listStoreCatalog());
+    const catalog = await run(listStoreCatalog());
     expect(catalog.products.find((p) => p.id === d3Id)?.sold30).toBe(4);
 
-    const detail = await runDb(getStoreProduct("now-d3-5000-120"));
+    const detail = await run(getStoreProduct("now-d3-5000-120"));
     expect(
       Match.valueTags(detail, {
         Product: ({ product, twins }) => ({
@@ -674,7 +638,7 @@ describe("edge-cache, binary RPC, and storefront perf", () => {
       }),
     ).toEqual({ sold30: 4, twinSlugs: ["now-d3-5000-240"], twinSold30: [2] });
 
-    const redirect = await runDb(getStoreProduct("old-now-d3-slug"));
+    const redirect = await run(getStoreProduct("old-now-d3-slug"));
     expect(
       Match.valueTags(redirect, { Product: () => null, Redirect: ({ targetSlug }) => targetSlug }),
     ).toBe("now-d3-5000-120");

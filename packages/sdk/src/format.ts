@@ -63,55 +63,36 @@ const cfTransform = (path: string, width: number, height: number) =>
 export const responsiveImageProps = (input: ResponsiveImageInput): ResponsiveImageAttrs => {
   const height = input.height ?? input.width;
   const priority = input.priority ?? false;
-  const eager = input.eager ?? false;
-  const loading: "eager" | "lazy" = priority || eager ? "eager" : "lazy";
-  const fetchpriority: "high" | undefined = priority ? "high" : undefined;
+
+  const attrs: ResponsiveImageAttrs = {
+    src: input.src,
+    srcset: undefined,
+    sizes: input.sizes,
+    width: input.width,
+    height,
+    loading: priority || (input.eager ?? false) ? "eager" : "lazy",
+    decoding: "async",
+    fetchpriority: priority ? "high" : undefined,
+  };
+
+  const path = input.src.slice(imageOrigin.length);
+  const ratio = height / input.width;
 
   return input.src.startsWith(imageOrigin)
-    ? (() => {
-        const path = input.src.slice(imageOrigin.length);
-        const breakpoints = input.breakpoints ?? defaultBreakpoints(input.width);
-        const ratio = height / input.width;
-
-        const srcset = breakpoints
-          .map((bp) => `${cfTransform(path, bp, Math.round(bp * ratio))} ${bp}w`)
-          .join(",\n");
-
-        return {
-          src: cfTransform(path, input.width, height),
-          srcset: srcset.length > 0 ? srcset : undefined,
-          sizes: input.sizes ?? `(min-width: ${input.width}px) ${input.width}px, 100vw`,
-          width: input.width,
-          height,
-          loading,
-          decoding: "async",
-          fetchpriority,
-        };
-      })()
-    : {
-        src: input.src,
-        srcset: undefined,
-        sizes: input.sizes,
-        width: input.width,
-        height,
-        loading,
-        decoding: "async",
-        fetchpriority,
-      };
+    ? {
+        ...attrs,
+        src: cfTransform(path, input.width, height),
+        srcset:
+          (input.breakpoints ?? defaultBreakpoints(input.width))
+            .map((bp) => `${cfTransform(path, bp, Math.round(bp * ratio))} ${bp}w`)
+            .join(",\n") || undefined,
+        sizes: input.sizes ?? `(min-width: ${input.width}px) ${input.width}px, 100vw`,
+      }
+    : attrs;
 };
 
 export const imageUrl = (url: string, width: number) =>
   responsiveImageProps({ src: url, width, breakpoints: [width] }).src;
-
-export const imageSrcset = (url: string, width: number) =>
-  responsiveImageProps({
-    src: url,
-    width,
-    breakpoints: [width, Math.min(1200, width * 2)],
-  }).srcset;
-
-export const devImageFallback = (url: string) =>
-  url.startsWith(imageOrigin) ? `/img/${url.slice(imageOrigin.length)}` : url;
 
 export const phone = (digitsValue: string) => digitsValue.replace(/^(\d{4})(\d{4})$/u, "$1 $2");
 

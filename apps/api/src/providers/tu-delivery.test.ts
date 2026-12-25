@@ -1,29 +1,28 @@
 import { TuDeliveryPort } from "@amerik/core";
-import { TuDeliveryUnavailable, type TuDispatchRequest, TuExternalId } from "@amerik/contracts";
 import {
-  BrandId,
-  CategoryId,
-  CustomerId,
+  InvalidTuWebhookSignature,
   newId,
-  OrderId,
+  type OrderId,
+  OrderUnpaidForTu,
   PaymentId,
-  ProductId,
+  type ProductId,
+  TuDeliveryUnavailable,
+  type TuDispatchRequest,
+  TuExternalId,
+  TuWebhookTimestampExpired,
+  TuZoneNotConfigured,
 } from "@amerik/contracts";
 import { Database, schema } from "@amerik/db";
-import { testDatabase } from "@amerik/db/testing";
 import { and, eq } from "drizzle-orm";
-import * as Context from "effect/Context";
-import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
-import * as Scope from "effect/Scope";
-import { TestClock } from "effect/testing";
-import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { markDelivered, markShipped } from "../domain/orders.ts";
+import { openTestShop, utcDate, withPorts } from "../test-shop.ts";
 import {
   classifyDeliveryZone,
   dispatchTuBatch,
@@ -34,25 +33,13 @@ import {
   verifyTuWebhookSignature,
 } from "./tu-delivery.ts";
 
-const {
-  brands,
-  categories,
-  customers,
-  orderEvents,
-  orders,
-  outbox,
-  payments,
-  products,
-  storeConfig,
-} = schema;
+const { deliveryDispatches, orderEvents, outbox, payments, storeConfig } = schema;
 
-const { deliveryDispatches } = schema;
+const FIXED_ISO = "2025-12-21T06:53:20.000Z";
 
-const FIXED_MS = 1_766_300_000_000;
+const FIXED_SECONDS = utcDate(FIXED_ISO).getTime() / 1000;
 
-const FIXED_DATE = DateTime.toDateUtc(DateTime.makeUnsafe(FIXED_MS));
-
-const FIXED_SECONDS = Math.floor(FIXED_MS / 1000);
+const UNIT_PRICE = 55_000;
 
 const WEBHOOK_SECRET = "tu-webhook-test-secret";
 
@@ -73,14 +60,9 @@ const signBody = async (secret: string, timestamp: string, rawBody: string): Pro
 };
 
 describe("TU Delivery v3.2", () => {
-  let scope: Scope.Closeable;
-  let db: typeof Database.Service;
-  let dbLayer: Layer.Layer<Database>;
-  let feeFromConfig: number;
-  let customerId: CustomerId;
-  let brandId: BrandId;
-  let categoryId: CategoryId;
+  const shop = openTestShop();
   let productId: ProductId;
+  let total: number;
 
   const makeMockClient = () => {
     const calls: Array<TuDispatchRequest> = [];
@@ -98,128 +80,58 @@ describe("TU Delivery v3.2", () => {
     return { calls, layer };
   };
 
-  const insertOrder = async (opts: {
-    readonly terms: "prepay" | "cod";
-    readonly status: "new" | "paid" | "ready_to_pack" | "shipped";
-    readonly paidAmount: number;
-    readonly address?: string;
-    readonly aimagName?: string | null;
-  }) => {
-    const orderId = await Effect.runPromise(newId(OrderId));
-    const unitPrice = 55_000;
-    const total = unitPrice + feeFromConfig;
-
-    const [inserted] = await Effect.runPromise(
-      db
-        .insert(orders)
-        .values({
-          id: orderId,
-          customerId,
-          status: opts.status,
-          terms: opts.terms,
-          source: opts.terms === "cod" ? "messenger_human" : "web",
-          fulfillment: "courier",
-          address: opts.address ?? "СБД 1-р хороолол 5-р байр",
-          aimagName: opts.aimagName ?? null,
-          deliveryFee: feeFromConfig,
-          total,
-          createdAt: FIXED_DATE,
-        })
-        .returning({ number: orders.number }),
+  const insertOrder = async (
+    terms: "prepay" | "cod",
+    status: "paid" | "ready_to_pack",
+    paidAmount: number,
+    address?: string,
+  ) => {
+    const order = await shop.insertOrder(
+      {
+        terms,
+        status,
+        source: terms === "cod" ? "messenger_human" : "web",
+        address: address ?? "СБД 1-р хороолол 5-р байр",
+      },
+      { productId, quantity: 1, unitPrice: UNIT_PRICE },
     );
 
-    await Effect.runPromise(
-      db.insert(schema.orderLines).values({ orderId, productId, quantity: 1, unitPrice }),
-    );
-    await Effect.runPromise(
+    const payment = {
+      id: await shop.run(newId(PaymentId)),
+      orderId: order.orderId,
+      amount: paidAmount,
+      method: "qpay" as const,
+      providerRef: `qpay-${order.orderId}`,
+      actor: "test",
+      createdAt: utcDate(FIXED_ISO),
+    };
+
+    await shop.query((db) =>
       db
         .insert(payments)
-        .values({
-          id: await Effect.runPromise(newId(PaymentId)),
-          orderId,
-          amount: opts.paidAmount,
-          method: "qpay",
-          providerRef: `qpay-${orderId}`,
-          actor: "test",
-          createdAt: FIXED_DATE,
-        })
-        .pipe(Effect.when(Effect.succeed(opts.paidAmount > 0))),
+        .values(payment)
+        .pipe(Effect.when(Effect.succeed(paidAmount > 0))),
     );
 
-    return { orderId, orderNumber: inserted.number, total };
+    return order;
   };
 
-  beforeAll(async () => {
-    scope = await Effect.runPromise(Scope.make());
+  const dispatch = (client: Layer.Layer<TuDeliveryPort>, ...orderIds: ReadonlyArray<OrderId>) =>
+    withPorts(dispatchTuBatch(orderIds, "mom"), client);
 
-    const context = await Effect.runPromise(Layer.buildWithScope(testDatabase, scope));
-
-    db = Context.get(context, Database);
-    dbLayer = Layer.succeed(Database, db);
-
-    const [configRow] = await Effect.runPromise(
+  const dispatchesOf = (orderId: OrderId) =>
+    shop.query((db) =>
       db
-        .select({ deliveryFee: storeConfig.deliveryFee })
-        .from(storeConfig)
-        .where(eq(storeConfig.id, 1)),
+        .select()
+        .from(deliveryDispatches)
+        .where(eq(deliveryDispatches.orderId, orderId))
+        .orderBy(deliveryDispatches.status),
     );
 
-    feeFromConfig = configRow.deliveryFee;
-
-    customerId = await Effect.runPromise(newId(CustomerId));
-    brandId = await Effect.runPromise(newId(BrandId));
-    categoryId = await Effect.runPromise(newId(CategoryId));
-    productId = await Effect.runPromise(newId(ProductId));
-
-    await Effect.runPromise(
-      db.insert(customers).values({
-        id: customerId,
-        phone: "99112233",
-        name: "Туул",
-        address: "СБД 1-р хороолол",
-        createdAt: FIXED_DATE,
-      }),
-    );
-
-    await Effect.runPromise(
-      db.insert(brands).values({
-        id: brandId,
-        name: "TU Test Brand",
-        slug: "tu-test-brand",
-        createdAt: FIXED_DATE,
-      }),
-    );
-
-    await Effect.runPromise(
-      db.insert(categories).values({
-        id: categoryId,
-        name: "TU Test Category",
-        slug: "tu-test-category",
-        position: 1,
-        createdAt: FIXED_DATE,
-      }),
-    );
-
-    await Effect.runPromise(
-      db.insert(products).values({
-        id: productId,
-        brandId,
-        categoryId,
-        line: "Omega-3",
-        count: 90,
-        form: "softgel",
-        name: "Omega-3 90",
-        nameMn: "Омега-3 90",
-        slug: "tu-omega-3-90",
-        price: 55_000,
-        stock: 10,
-        createdAt: FIXED_DATE,
-      }),
-    );
-  });
-
-  afterAll(async () => {
-    await Effect.runPromise(Scope.close(scope, Exit.void));
+  beforeAll(async () => {
+    productId = await shop.createProduct("tu-omega-3-90", { price: UNIT_PRICE, stock: 10 });
+    const [config] = await shop.query((db) => db.select().from(storeConfig));
+    total = UNIT_PRICE + config.deliveryFee;
   });
 
   it("classifies UB green/yellow/red zones and aimag cargo", () => {
@@ -241,61 +153,27 @@ describe("TU Delivery v3.2", () => {
 
   it("sends an unpaid cash-on-delivery order to TU with nothing to collect", async () => {
     const mock = makeMockClient();
-    const order = await insertOrder({ terms: "cod", status: "ready_to_pack", paidAmount: 0 });
-
-    const results = await Effect.runPromise(
-      dispatchTuBatch([order.orderId], "mom").pipe(
-        Effect.provide(Layer.mergeAll(dbLayer, mock.layer)),
-      ),
-    );
+    const { orderId } = await insertOrder("cod", "ready_to_pack", 0);
+    const results = await shop.run(dispatch(mock.layer, orderId));
 
     expect(results.map((result) => result.status)).toEqual(["dispatched"]);
     expect(mock.calls).toHaveLength(1);
-
-    const [dispatch] = await Effect.runPromise(
-      db.select().from(deliveryDispatches).where(eq(deliveryDispatches.orderId, order.orderId)),
-    );
-
-    expect(dispatch?.getMoney).toBe(0);
-
-    const [after] = await Effect.runPromise(
-      db.select().from(orders).where(eq(orders.id, order.orderId)),
-    );
-
-    expect(after?.status).toBe("shipped");
+    expect((await dispatchesOf(orderId))[0]?.getMoney).toBe(0);
+    expect((await shop.orderOf(orderId)).status).toBe("shipped");
   });
 
   it("rejects unpaid prepay orders from TU Delivery dispatch", async () => {
     const mock = makeMockClient();
-    const order = await insertOrder({ terms: "prepay", status: "paid", paidAmount: 10_000 });
+    const { orderId } = await insertOrder("prepay", "paid", 10_000);
 
-    const exit = await Effect.runPromiseExit(
-      dispatchTuBatch([order.orderId], "mom").pipe(
-        Effect.provide(Layer.mergeAll(dbLayer, mock.layer)),
-      ),
-    );
-
-    expect(Exit.isFailure(exit)).toBe(true);
-    expect(Exit.isFailure(exit) ? String(exit.cause) : "").toContain("OrderUnpaidForTu");
+    expect(await shop.failureOf(dispatch(mock.layer, orderId))).toBeInstanceOf(OrderUnpaidForTu);
     expect(mock.calls).toHaveLength(0);
   });
 
   it("dispatches paid prepay order with getMoney: 0 and replays idempotently", async () => {
     const mock = makeMockClient();
-    const total = 55_000 + feeFromConfig;
-
-    const order = await insertOrder({
-      terms: "prepay",
-      status: "paid",
-      paidAmount: total,
-      address: "СБД 1-р хороолол 5-р байр",
-    });
-
-    const first = await Effect.runPromise(
-      dispatchTuBatch([order.orderId], "mom").pipe(
-        Effect.provide(Layer.mergeAll(dbLayer, mock.layer)),
-      ),
-    );
+    const { orderId, orderNumber } = await insertOrder("prepay", "paid", total);
+    const first = await shop.run(dispatch(mock.layer, orderId));
 
     expect(first).toHaveLength(1);
     expect(first[0]?.getMoney).toBe(0);
@@ -303,35 +181,21 @@ describe("TU Delivery v3.2", () => {
     expect(first[0]?.idempotent).toBe(false);
     expect(mock.calls).toHaveLength(1);
     expect(mock.calls[0]?.getMoney).toBe(0);
-    expect(mock.calls[0]?.externalOrderNumber).toBe(`AU-${order.orderNumber}`);
+    expect(mock.calls[0]?.externalOrderNumber).toBe(`AU-${orderNumber}`);
 
-    const second = await Effect.runPromise(
-      dispatchTuBatch([order.orderId], "mom").pipe(
-        Effect.provide(Layer.mergeAll(dbLayer, mock.layer)),
-      ),
-    );
+    const second = await shop.run(dispatch(mock.layer, orderId));
 
     expect(second).toHaveLength(1);
     expect(second[0]?.idempotent).toBe(true);
     expect(second[0]?.dispatchId).toBe(first[0]?.dispatchId);
     expect(mock.calls).toHaveLength(1);
 
-    const dispatches = await Effect.runPromise(
-      db
-        .select()
-        .from(deliveryDispatches)
-        .where(
-          and(
-            eq(deliveryDispatches.orderId, order.orderId),
-            eq(deliveryDispatches.provider, "tu_delivery"),
-          ),
-        ),
-    );
+    const dispatches = await dispatchesOf(orderId);
 
-    expect(dispatches).toHaveLength(1);
+    expect(dispatches.map((row) => row.provider)).toEqual(["tu_delivery"]);
     expect(dispatches[0]?.getMoney).toBe(0);
 
-    const dispatchedOutbox = await Effect.runPromise(
+    const dispatchedOutbox = await shop.query((db) =>
       db.select().from(outbox).where(eq(outbox.kind, "order_dispatched")),
     );
 
@@ -343,63 +207,30 @@ describe("TU Delivery v3.2", () => {
     const ts = String(FIXED_SECONDS);
     const validSig = await signBody(WEBHOOK_SECRET, ts, rawBody);
 
-    const ok = await Effect.runPromise(
-      Effect.gen(function* run() {
-        yield* TestClock.setTime(FIXED_MS);
+    const verify = (body: string) =>
+      verifyTuWebhookSignature({
+        secret: WEBHOOK_SECRET,
+        timestampHeader: ts,
+        rawBody: body,
+        signatureHeader: validSig,
+      });
 
-        return yield* verifyTuWebhookSignature({
-          secret: WEBHOOK_SECRET,
-          timestampHeader: ts,
-          rawBody,
-          signatureHeader: validSig,
-        });
-      }).pipe(Effect.provide(TestClock.layer())),
-    );
-
-    expect(ok).toBe(true);
-
-    const tamperedExit = await Effect.runPromiseExit(
-      Effect.gen(function* run() {
-        yield* TestClock.setTime(FIXED_MS);
-
-        return yield* verifyTuWebhookSignature({
-          secret: WEBHOOK_SECRET,
-          timestampHeader: ts,
-          rawBody: JSON.stringify({ orderNumber: "AU-10001", status: "cancelled" }),
-          signatureHeader: validSig,
-        });
-      }).pipe(Effect.provide(TestClock.layer())),
-    );
-
-    expect(Exit.isFailure(tamperedExit)).toBe(true);
-    expect(Exit.isFailure(tamperedExit) ? String(tamperedExit.cause) : "").toContain(
-      "InvalidTuWebhookSignature",
-    );
-
-    const expiredExit = await Effect.runPromiseExit(
-      Effect.gen(function* run() {
-        yield* TestClock.setTime(FIXED_MS + 6 * 60 * 1000);
-
-        return yield* verifyTuWebhookSignature({
-          secret: WEBHOOK_SECRET,
-          timestampHeader: ts,
-          rawBody,
-          signatureHeader: validSig,
-        });
-      }).pipe(Effect.provide(TestClock.layer())),
-    );
-
-    expect(Exit.isFailure(expiredExit)).toBe(true);
-    expect(Exit.isFailure(expiredExit) ? String(expiredExit.cause) : "").toContain(
-      "TuWebhookTimestampExpired",
+    expect(await shop.run(verify(rawBody), FIXED_ISO)).toBe(true);
+    expect(
+      await shop.failureOf(
+        verify(JSON.stringify({ orderNumber: "AU-10001", status: "cancelled" })),
+        FIXED_ISO,
+      ),
+    ).toBeInstanceOf(InvalidTuWebhookSignature);
+    expect(await shop.failureOf(verify(rawBody), "2025-12-21T06:59:20.000Z")).toBeInstanceOf(
+      TuWebhookTimestampExpired,
     );
   });
 
   it("commits pending claims before calling TU and confirms successful siblings independently", async () => {
-    const paidAmount = 55_000 + feeFromConfig;
-    const first = await insertOrder({ terms: "prepay", status: "paid", paidAmount });
-    const second = await insertOrder({ terms: "prepay", status: "paid", paidAmount });
-    const ids = [first.orderId, second.orderId];
+    const first = await insertOrder("prepay", "paid", total);
+    const second = await insertOrder("prepay", "paid", total);
+    const db = await shop.run(Database);
 
     const client = Layer.succeed(TuDeliveryPort, {
       validateZone: () => Effect.void,
@@ -425,49 +256,28 @@ describe("TU Delivery v3.2", () => {
         }),
     });
 
-    const batch = await Effect.runPromise(
-      dispatchTuBatch(ids, "mom").pipe(Effect.provide(Layer.merge(dbLayer, client))),
-    );
+    const batch = await shop.run(dispatch(client, first.orderId, second.orderId));
 
     expect(batch.find((row) => row.orderId === first.orderId)?.status).toBe("pending");
     expect(batch.find((row) => row.orderId === second.orderId)?.status).toBe("dispatched");
+    expect((await shop.orderOf(second.orderId)).status).toBe("shipped");
 
-    const [order] = await Effect.runPromise(
-      db.select().from(orders).where(eq(orders.id, second.orderId)),
-    );
+    const statuses = async () => (await dispatchesOf(first.orderId)).map((row) => row.status);
 
-    expect(order.status).toBe("shipped");
-
-    const unanswered = [first.orderId] as const;
-
-    const statuses = () =>
-      Effect.runPromise(
-        db
-          .select({ status: deliveryDispatches.status })
-          .from(deliveryDispatches)
-          .where(eq(deliveryDispatches.orderId, first.orderId))
-          .orderBy(deliveryDispatches.status),
-      ).then((rows) => rows.map((row) => row.status));
-
-    await Effect.runPromise(releaseTuDispatch(first.orderId).pipe(Effect.provide(dbLayer)));
-    await Effect.runPromise(
-      dispatchTuBatch(unanswered, "mom").pipe(Effect.provide(Layer.merge(dbLayer, client))),
-    );
+    await shop.run(releaseTuDispatch(first.orderId));
+    await shop.run(dispatch(client, first.orderId));
     expect(await statuses()).toEqual(["cancelled", "pending"]);
 
-    await Effect.runPromise(markShipped(first.orderId, "mom").pipe(Effect.provide(dbLayer)));
+    await shop.run(markShipped(first.orderId, "mom"));
     expect(await statuses()).toEqual(["cancelled", "dispatched"]);
 
-    await Effect.runPromise(markDelivered(first.orderId, "mom").pipe(Effect.provide(dbLayer)));
+    await shop.run(markDelivered(first.orderId, "mom"));
     expect(await statuses()).toEqual(["cancelled", "delivered"]);
   });
 
   it("confirms once when the delivered webhook beats the HTTP response", async () => {
-    const order = await insertOrder({
-      terms: "prepay",
-      status: "paid",
-      paidAmount: 55_000 + feeFromConfig,
-    });
+    const { orderId } = await insertOrder("prepay", "paid", total);
+    const db = await shop.run(Database);
 
     const client = Layer.succeed(TuDeliveryPort, {
       validateZone: () => Effect.void,
@@ -479,95 +289,56 @@ describe("TU Delivery v3.2", () => {
         ),
     });
 
-    const [result] = await Effect.runPromise(
-      dispatchTuBatch([order.orderId], "mom").pipe(Effect.provide(Layer.merge(dbLayer, client))),
-    );
+    const [result] = await shop.run(dispatch(client, orderId));
 
     expect(result.status).toBe("delivered");
     expect(result.externalId).toBe("early");
 
-    const events = await Effect.runPromise(
-      db.select().from(orderEvents).where(eq(orderEvents.orderId, order.orderId)),
+    const events = await shop.query((db) =>
+      db.select().from(orderEvents).where(eq(orderEvents.orderId, orderId)),
     );
 
     expect(events.map((event) => event.type).toSorted()).toEqual(["delivered", "shipped"]);
   });
 
   it("handles AU-prefixed delivered webhook idempotently", async () => {
-    const mock = makeMockClient();
-    const total = 55_000 + feeFromConfig;
+    const { orderId, orderNumber } = await insertOrder("prepay", "paid", total);
+    await shop.run(dispatch(makeMockClient().layer, orderId));
 
-    const order = await insertOrder({
-      terms: "prepay",
-      status: "paid",
-      paidAmount: total,
-    });
+    const deliver = (reference: string) =>
+      shop.run(
+        handleTuWebhook({ orderNumber: reference, status: "delivered", externalId: "tu-wh-1" }),
+      );
 
-    await Effect.runPromise(
-      dispatchTuBatch([order.orderId], "mom").pipe(
-        Effect.provide(Layer.mergeAll(dbLayer, mock.layer)),
-      ),
-    );
-
-    const first = await Effect.runPromise(
-      handleTuWebhook({
-        orderNumber: `AU-${order.orderNumber}`,
-        status: "delivered",
-        externalId: "tu-wh-1",
-      }).pipe(Effect.provide(dbLayer)),
-    );
+    const first = await deliver(`AU-${orderNumber}`);
 
     expect(first.ok).toBe(true);
     expect(first.idempotent).toBe(false);
 
-    const replay = await Effect.runPromise(
-      handleTuWebhook({
-        orderNumber: `au-${order.orderNumber}`,
-        status: "delivered",
-        externalId: "tu-wh-1",
-      }).pipe(Effect.provide(dbLayer)),
-    );
+    const replay = await deliver(`au-${orderNumber}`);
 
-    const stale = await Effect.runPromise(
-      handleTuWebhook({ orderNumber: String(order.orderNumber), status: "on_transit" }).pipe(
-        Effect.provide(dbLayer),
-      ),
+    const stale = await shop.run(
+      handleTuWebhook({ orderNumber: String(orderNumber), status: "on_transit" }),
     );
 
     expect(stale.status).toBe("delivered");
     expect(replay.ok).toBe(true);
     expect(replay.idempotent).toBe(true);
+    expect((await shop.orderOf(orderId)).status).toBe("delivered");
 
-    const [updatedOrder] = await Effect.runPromise(
-      db.select().from(orders).where(eq(orders.id, order.orderId)),
-    );
-
-    expect(updatedOrder?.status).toBe("delivered");
-
-    const deliveredEvents = await Effect.runPromise(
+    const deliveredEvents = await shop.query((db) =>
       db
         .select()
         .from(orderEvents)
-        .where(and(eq(orderEvents.orderId, order.orderId), eq(orderEvents.type, "delivered"))),
+        .where(and(eq(orderEvents.orderId, orderId), eq(orderEvents.type, "delivered"))),
     );
 
     expect(deliveredEvents).toHaveLength(1);
   });
 
   it("rolls back claimBatch with TuZoneNotConfigured and leaves zero stuck pending rows", async () => {
-    const greenOrder = await insertOrder({
-      terms: "prepay",
-      status: "paid",
-      paidAmount: 55_000 + feeFromConfig,
-      address: "СБД 1-р хороолол 5-р байр",
-    });
-
-    const redOrder = await insertOrder({
-      terms: "prepay",
-      status: "paid",
-      paidAmount: 55_000 + feeFromConfig,
-      address: "Налайх дүүрэг 2-р хороо",
-    });
+    const green = await insertOrder("prepay", "paid", total);
+    const red = await insertOrder("prepay", "paid", total, "Налайх дүүрэг 2-р хороо");
 
     const partialZoneLayer = tuLayer({
       url: "https://tu.example.test",
@@ -582,27 +353,10 @@ describe("TU Delivery v3.2", () => {
       },
     });
 
-    const exit = await Effect.runPromiseExit(
-      dispatchTuBatch([greenOrder.orderId, redOrder.orderId], "mom").pipe(
-        Effect.provide(Layer.mergeAll(dbLayer, partialZoneLayer)),
-      ),
-    );
-
-    expect(Exit.isFailure(exit)).toBe(true);
-    expect(Exit.isFailure(exit) ? String(exit.cause) : "").toContain("TuZoneNotConfigured");
-
-    const greenRows = await Effect.runPromise(
-      db
-        .select()
-        .from(deliveryDispatches)
-        .where(eq(deliveryDispatches.orderId, greenOrder.orderId)),
-    );
-
-    const redRows = await Effect.runPromise(
-      db.select().from(deliveryDispatches).where(eq(deliveryDispatches.orderId, redOrder.orderId)),
-    );
-
-    expect(greenRows).toHaveLength(0);
-    expect(redRows).toHaveLength(0);
+    expect(
+      await shop.failureOf(dispatch(partialZoneLayer, green.orderId, red.orderId)),
+    ).toBeInstanceOf(TuZoneNotConfigured);
+    expect(await dispatchesOf(green.orderId)).toHaveLength(0);
+    expect(await dispatchesOf(red.orderId)).toHaveLength(0);
   });
 });
