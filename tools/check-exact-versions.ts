@@ -1,5 +1,5 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { globSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
 
@@ -8,15 +8,9 @@ const EXACT_SEMVER = /^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z
 const NPM_ALIAS = /^npm:.+@([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)$/u;
 
 const isAllowedSpec = (spec: string, inCatalog: boolean): boolean => {
-  if (spec === "catalog:") return !inCatalog;
+  if (spec === "catalog:" || spec === "workspace:*") return !inCatalog;
 
-  if (spec === "workspace:*") return !inCatalog;
-
-  if (EXACT_SEMVER.test(spec)) return true;
-
-  const alias = NPM_ALIAS.exec(spec);
-
-  return alias !== null;
+  return EXACT_SEMVER.test(spec) || NPM_ALIAS.test(spec);
 };
 
 const stripQuotes = (raw: string): string => {
@@ -61,29 +55,7 @@ const parseCatalogEntries = (yaml: string): Array<{ name: string; spec: string; 
   return entries;
 };
 
-const findWorkspacePackages = (): Array<string> => {
-  const files = [join(root, "package.json")];
-
-  for (const group of ["apps", "packages"]) {
-    const dir = join(root, group);
-
-    if (!existsSync(dir)) continue;
-
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
-
-      const pkgPath = join(dir, entry.name, "package.json");
-
-      if (existsSync(pkgPath)) files.push(pkgPath);
-    }
-  }
-
-  const infraPkg = join(root, "infra", "package.json");
-
-  if (existsSync(infraPkg)) files.push(infraPkg);
-
-  return files;
-};
+const workspacePackages = globSync("{.,apps/*,packages/*,infra}/package.json", { cwd: root });
 
 const extractDependencyMap = (
   raw: string,
@@ -108,9 +80,7 @@ const extractDependencyMap = (
 
 const violations: Array<string> = [];
 
-const workspaceYamlPath = join(root, "pnpm-workspace.yaml");
-
-const workspaceYaml = readFileSync(workspaceYamlPath, "utf8");
+const workspaceYaml = readFileSync(join(root, "pnpm-workspace.yaml"), "utf8");
 
 for (const entry of parseCatalogEntries(workspaceYaml)) {
   if (!isAllowedSpec(entry.spec, true)) {
@@ -120,9 +90,8 @@ for (const entry of parseCatalogEntries(workspaceYaml)) {
   }
 }
 
-for (const pkgPath of findWorkspacePackages()) {
-  const rel = relative(root, pkgPath);
-  const raw = readFileSync(pkgPath, "utf8");
+for (const rel of workspacePackages) {
+  const raw = readFileSync(join(root, rel), "utf8");
 
   for (const dep of extractDependencyMap(raw)) {
     if (!isAllowedSpec(dep.spec, false)) {

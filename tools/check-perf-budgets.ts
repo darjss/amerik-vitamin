@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { gzipSync } from "node:zlib";
 
 const root = process.cwd();
@@ -20,6 +20,14 @@ const rawBytes = (filePath: string) => statSync(filePath).size;
 
 const STATIC_IMPORT_RE = /(?:\bfrom|\bimport)\s*["']\.\/([^"']+\.js)["']/gu;
 
+const folderFiles = (folder: string, suffix: string) =>
+  readdirSync(folder)
+    .filter((name) => name.endsWith(suffix))
+    .map((name) => join(folder, name));
+
+const totalBytes = (files: ReadonlyArray<string>, size: (file: string) => number) =>
+  files.reduce((sum, file) => sum + size(file), 0);
+
 const eagerJsFiles = (entry: string) => {
   const files = new Set([entry]);
 
@@ -33,36 +41,18 @@ const eagerJsFiles = (entry: string) => {
 };
 
 const findAsset = (prefix: string, suffix: string) => {
-  const match = readdirSync(storeAssets).find(
-    (name) => name.startsWith(prefix) && name.endsWith(suffix),
-  );
+  const match = folderFiles(storeAssets, suffix).find((file) => basename(file).startsWith(prefix));
 
   if (!match) {
     throw new Error(`Missing built asset matching ${prefix}*${suffix} in ${storeAssets}`);
   }
 
-  return join(storeAssets, match);
+  return match;
 };
 
-const sumFontBytes = () => {
-  const fromFonts = existsSync(storeFonts)
-    ? readdirSync(storeFonts)
-        .filter((name) => name.endsWith(".woff2"))
-        .reduce((sum, name) => sum + rawBytes(join(storeFonts, name)), 0)
-    : 0;
-
-  const fromAssets = readdirSync(storeAssets)
-    .filter((name) => name.endsWith(".woff2"))
-    .reduce((sum, name) => sum + rawBytes(join(storeAssets, name)), 0);
-
-  return fromFonts + fromAssets;
-};
-
-type BudgetCheck = {
-  readonly name: string;
-  readonly actual: number;
-  readonly limit: number;
-};
+const fonts = [storeFonts, storeAssets]
+  .filter((folder) => existsSync(folder))
+  .flatMap((folder) => folderFiles(folder, ".woff2"));
 
 const entryCss = findAsset("virtual_solid-ssr-entry-client-", ".css");
 
@@ -74,25 +64,22 @@ const heroArt = join(storeClient, "sewn/meadow-tall.avif");
 
 const wideHeroArt = join(storeClient, "sewn/meadow-wide.avif");
 
-const folderFiles = (folder: string, suffix: string) =>
-  readdirSync(join(storeClient, folder))
-    .filter((name) => name.endsWith(suffix))
-    .map((name) => join(storeClient, folder, name));
-
 const largest = (files: ReadonlyArray<string>) => Math.max(...files.map(rawBytes));
 
-const bankLogos = folderFiles("banks", "");
+const bankLogos = folderFiles(join(storeClient, "banks"), "");
 
-const artwork = folderFiles("sewn", ".avif").filter((file) => file !== wideHeroArt);
+const artwork = folderFiles(join(storeClient, "sewn"), ".avif").filter(
+  (file) => file !== wideHeroArt,
+);
 
 const hasStoreServer = existsSync(storeServer);
 
-const checks: ReadonlyArray<BudgetCheck> = [
+const checks = [
   { name: "store entry CSS (gz)", actual: gzipBytes(entryCss), limit: 13 * 1024 },
-  { name: "store fonts total (raw)", actual: sumFontBytes(), limit: 50 * 1024 },
+  { name: "store fonts total (raw)", actual: totalBytes(fonts, rawBytes), limit: 50 * 1024 },
   {
     name: `store eager JS (${eagerJs.length} chunks, gz)`,
-    actual: eagerJs.reduce((sum, file) => sum + gzipBytes(file), 0),
+    actual: totalBytes(eagerJs, gzipBytes),
     limit: 80 * 1024,
   },
   { name: "store logo-mark.webp (raw)", actual: rawBytes(logoMark), limit: 5 * 1024 },
