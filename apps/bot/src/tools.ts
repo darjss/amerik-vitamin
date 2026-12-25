@@ -1,4 +1,4 @@
-import { ChatOperationId, OrderNumber, ProductId } from "@amerik/contracts";
+import { ADDRESS_NOTE_SEPARATOR, ChatOperationId, OrderNumber, ProductId } from "@amerik/contracts";
 import type { OrderStatus, ProductDetail } from "@amerik/contracts";
 import { defineTool } from "@earendil-works/pi-durable";
 import type { ToolRegistration } from "@earendil-works/pi-durable";
@@ -37,7 +37,7 @@ import {
 import {
   customerWroteAddress,
   customerWrotePhone,
-  isCountrysideAddress,
+  markCountryside,
   isPhone,
   normalizePhone,
 } from "./customer-text";
@@ -145,14 +145,17 @@ const setDelivery = Effect.fn("tool.setDelivery")(function* setDelivery(input: {
 
   const written = addressProblem === undefined ? input.address : undefined;
 
-  const marked =
-    written !== undefined && input.countryside === true && !isCountrysideAddress(written)
-      ? `${written} (орон нутаг)`
-      : written;
+  const known = written ?? basket.address;
 
-  const base = marked ?? basket.address;
+  const isCountryside = addressProblem === undefined && input.countryside === true;
+  const base = known !== null && isCountryside ? markCountryside(known) : known;
   const note = input.note?.trim() ?? "";
-  const address = base === null || note === "" || base.includes(note) ? base : `${base} · ${note}`;
+
+  const address =
+    base === null || note === "" || base.includes(note)
+      ? base
+      : `${base}${ADDRESS_NOTE_SEPARATOR}${note}`;
+
   const savedPhone = phoneProblem === undefined ? (phone ?? basket.phone) : basket.phone;
   yield* saveBasket({ ...basket, phone: savedPhone, address, quotedTotal: null });
 

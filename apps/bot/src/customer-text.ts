@@ -1,3 +1,5 @@
+import { withoutAddressNote } from "@amerik/contracts";
+
 const PHONE = /^[6-9]\d{7}$/u;
 
 const COUNTRYSIDE =
@@ -25,7 +27,13 @@ export const normalizePhone = (raw: string) =>
 
 export const isPhone = (phone: string) => PHONE.test(phone);
 
-export const isCountrysideAddress = (address: string) => COUNTRYSIDE.test(address);
+export const isCountrysideAddress = (address: string) =>
+  COUNTRYSIDE.test(withoutAddressNote(address));
+
+export const markCountryside = (address: string) =>
+  isCountrysideAddress(address)
+    ? address
+    : address.replace(withoutAddressNote(address), (place) => `${place} (орон нутаг)`);
 
 export const isIncompleteUbAddress = (address: string) =>
   !isCountrysideAddress(address) &&

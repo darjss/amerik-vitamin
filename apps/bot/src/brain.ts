@@ -35,7 +35,7 @@ import type { BotServices } from "./tools";
 
 const MODEL_ID = "gpt-6.1-terra";
 
-const REQUEST_TIMEOUT_MS = 45_000;
+const REQUEST_TIMEOUT_MS = 25_000;
 
 const ANSWER_TIMEOUT_MS = 4 * 60_000;
 
