@@ -36,7 +36,8 @@ import {
 import {
   customerWroteAddress,
   customerWrotePhone,
-  isCountrysideAddress,
+  markCountryside,
+  NOTE_SEPARATOR,
   isPhone,
   normalizePhone,
 } from "./customer-text";
@@ -146,14 +147,13 @@ const setDelivery = Effect.fn("tool.setDelivery")(function* setDelivery(input: {
 
   const written = addressProblem === undefined ? input.address : undefined;
 
-  const marked =
-    written !== undefined && input.countryside === true && !isCountrysideAddress(written)
-      ? `${written} (орон нутаг)`
-      : written;
-
-  const base = marked ?? basket.address;
+  const known = written ?? basket.address;
+  const base = known !== null && input.countryside === true ? markCountryside(known) : known;
   const note = input.note?.trim() ?? "";
-  const address = base === null || note === "" || base.includes(note) ? base : `${base} · ${note}`;
+
+  const address =
+    base === null || note === "" || base.includes(note) ? base : `${base}${NOTE_SEPARATOR}${note}`;
+
   const savedPhone = phoneProblem === undefined ? (phone ?? basket.phone) : basket.phone;
   yield* saveBasket({ ...basket, phone: savedPhone, address, quotedTotal: null });
 

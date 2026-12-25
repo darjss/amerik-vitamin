@@ -23,7 +23,16 @@ export const normalizePhone = (raw: string) =>
 
 export const isPhone = (phone: string) => PHONE.test(phone);
 
-export const isCountrysideAddress = (address: string) => COUNTRYSIDE.test(address);
+export const NOTE_SEPARATOR = " · ";
+
+const withoutNote = (address: string) => address.split(NOTE_SEPARATOR, 1).join("");
+
+export const isCountrysideAddress = (address: string) => COUNTRYSIDE.test(withoutNote(address));
+
+export const markCountryside = (address: string) =>
+  isCountrysideAddress(address)
+    ? address
+    : address.replace(withoutNote(address), (place) => `${place} (орон нутаг)`);
 
 export const isIncompleteUbAddress = (address: string) =>
   !isCountrysideAddress(address) &&
