@@ -179,7 +179,8 @@ export const authorizePrincipal = (
 ): Effect.Effect<CurrentPrincipal, Forbidden> =>
   principal.scopes !== undefined && !principal.scopes.has(rpcTag)
     ? Effect.fail(new Forbidden({ reason: "scope_denied" }))
-    : principal.role === "packer" && (OWNER_ONLY_RPCS.has(rpcTag) || isRefund)
+    : principal.role === "packer" &&
+        (isRefund || (principal.scopes === undefined && OWNER_ONLY_RPCS.has(rpcTag)))
       ? Effect.fail(new Forbidden({ reason: "owner_required" }))
       : Effect.succeed(principal);
 
