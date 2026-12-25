@@ -31,9 +31,17 @@ const webRoot = new URL("../apps/web", import.meta.url).pathname;
 
 const storeRoot = new URL("../apps/store", import.meta.url).pathname;
 
-const postgresPassword = (password: Redacted.Redacted<string>) => ({
-  POSTGRES_PASSWORD: Redacted.value(password),
-});
+const siteRuntime = {
+  compatibility: {
+    date: "2026-09-08",
+    flags: ["nodejs_compat"],
+  },
+  observability: {
+    enabled: true,
+    logs: { enabled: true, invocationLogs: true },
+    traces: { enabled: true },
+  },
+};
 
 const localPostgres = Effect.gen(function* start() {
   const origin = yield* localDatabase;
@@ -42,7 +50,7 @@ const localPostgres = Effect.gen(function* start() {
     environment: {
       POSTGRES_DB: origin.database,
       POSTGRES_USER: origin.user,
-      ...postgresPassword(origin.password),
+      POSTGRES_PASSWORD: Redacted.value(origin.password),
     },
     healthcheck: {
       cmd: `pg_isready -U ${origin.user} -d ${origin.database}`,
@@ -75,19 +83,11 @@ export default Alchemy.Stack(
     const api = yield* ApiWorker;
 
     const web = yield* Cloudflare.Website.Vite("Web", {
-      compatibility: {
-        date: "2026-09-08",
-        flags: ["nodejs_compat"],
-      },
+      ...siteRuntime,
       dev: { port: devWebPort },
       domain: stage === "production" ? productionHost : undefined,
       env: {
         API: api,
-      },
-      observability: {
-        enabled: true,
-        logs: { enabled: true, invocationLogs: true },
-        traces: { enabled: true },
       },
       rootDir: webRoot,
     });
@@ -95,22 +95,14 @@ export default Alchemy.Stack(
     const purgeSecret = yield* storeCachePurgeSecret;
 
     const store = yield* Cloudflare.Website.Vite("Store", {
+      ...siteRuntime,
       cache: { enabled: true },
-      compatibility: {
-        date: "2026-09-08",
-        flags: ["nodejs_compat"],
-      },
       dev: { port: devStorePort },
       domain: stage === "production" ? storeBetaHost : undefined,
       env: {
         API: api,
         API_PUBLIC_URL: stage === "production" ? `https://${apiHostname}` : "",
         STORE_CACHE_PURGE_SECRET: purgeSecret,
-      },
-      observability: {
-        enabled: true,
-        logs: { enabled: true, invocationLogs: true },
-        traces: { enabled: true },
       },
       rootDir: storeRoot,
     });
