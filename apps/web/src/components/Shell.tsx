@@ -3,7 +3,7 @@ import { Button, cx } from "@amerik/ui";
 import { ApiClient, createWrite } from "@amerik/sdk";
 import { useLocation, usePreloadRoute } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
-import { createContext, createSignal, For, onSettled, Show, useContext } from "solid-js";
+import { createContext, createSignal, Errored, For, onSettled, Show, useContext } from "solid-js";
 import BellIcon from "~icons/ph/bell";
 import BellFillIcon from "~icons/ph/bell-fill";
 import ChartLineUpIcon from "~icons/ph/chart-line-up";
@@ -293,16 +293,20 @@ export function PageHead(props: {
             <Show when={props.art}>{(art) => <Art name={art()} />}</Show>
             <h1 class="display truncate text-[24px] leading-tight lg:text-[32px]">{props.title}</h1>
           </div>
-          <Show when={props.sub}>
-            {(sub) => (
-              <div class="truncate text-[13px] font-medium text-ink-2 lg:text-[14px]">{sub()}</div>
-            )}
-          </Show>
+          <Errored fallback={null}>
+            <Show when={props.sub}>
+              {(sub) => (
+                <div class="truncate text-[13px] font-medium text-ink-2 lg:text-[14px]">
+                  {sub()}
+                </div>
+              )}
+            </Show>
+          </Errored>
         </div>
         {props.action}
         <MobileMenuButton />
       </div>
-      {props.children}
+      <Errored fallback={null}>{props.children}</Errored>
     </header>
   );
 }

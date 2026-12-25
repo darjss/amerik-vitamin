@@ -3,7 +3,7 @@ import type { BrowseProducts, ProductId, ProductRow } from "@amerik/contracts";
 import { useSearchParams } from "@solidjs/router";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { createOptimistic, createSignal, For, Loading, Show, useContext } from "solid-js";
+import { createOptimistic, createSignal, Errored, For, Loading, Show, useContext } from "solid-js";
 import ChevronRightIcon from "~icons/ph/caret-right-bold";
 import CoinsIcon from "~icons/ph/coins";
 import MinusIcon from "~icons/ph/minus-bold";
@@ -130,9 +130,11 @@ export default function Products() {
                   aria-pressed={input().view === candidate.key && !input().query ? "true" : "false"}
                 >
                   {candidate.label}
-                  <Loading fallback={null}>
-                    <span class="chip-n">{list().counts[candidate.key]}</span>
-                  </Loading>
+                  <Errored fallback={null}>
+                    <Loading fallback={null}>
+                      <span class="chip-n">{list().counts[candidate.key]}</span>
+                    </Loading>
+                  </Errored>
                 </a>
               )}
             </For>
