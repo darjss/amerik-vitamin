@@ -70,6 +70,10 @@ _Avoid_: inventory adjustment, stock update
 
 ## Messenger
 
+**Chat**:
+One person's Messenger conversation with one of our pages. It exists before that person is a customer.
+_Avoid_: thread, conversation
+
 **Handoff**:
-The bot giving a chat to a human. The bot stays silent until an admin gives the chat back.
+Mom writing in a chat herself. The bot stays silent until 5 minutes after her last message, then takes the chat back.
 _Avoid_: escalation, takeover, pause

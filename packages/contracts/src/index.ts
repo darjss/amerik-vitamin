@@ -13,11 +13,16 @@ export {
   BrandId,
   BundleId,
   CategoryId,
+  ChatId,
+  ChatMessageId,
+  ChatOperationId,
   CustomerId,
   DeliveryDispatchId,
   KhanBankCreditId,
   LegacyOrderLineId,
+  MessengerEventId,
   MessengerIdentityId,
+  MessengerPageId,
   newId,
   OrderEventId,
   OrderId,
@@ -138,6 +143,8 @@ export {
   ShopProduct,
   SupplierOrderInput,
 } from "./supply.ts";
+
+export * from "./chat.ts";
 
 export * from "./packing.ts";
 

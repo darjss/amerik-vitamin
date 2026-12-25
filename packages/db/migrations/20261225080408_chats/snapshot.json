@@ -1,0 +1,904 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "a8f31184-25bc-45f7-a170-83171d256fc0",
+  "prevIds": [
+    "294c21fc-fd85-49f2-b546-e3d9b85ba439"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "shop",
+        "chat_send_status"
+      ],
+      "writes": [
+        "s|enum|shop.chat_send_status",
+        "n|enum|shop.chat_send_status",
+        "e|enum|shop.chat_send_status",
+        "n|type|shop.chat_send_status"
+      ],
+      "reads": [
+        "n|sch|shop"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "shop",
+        "chat_sender"
+      ],
+      "writes": [
+        "s|enum|shop.chat_sender",
+        "n|enum|shop.chat_sender",
+        "e|enum|shop.chat_sender",
+        "n|type|shop.chat_sender"
+      ],
+      "reads": [
+        "n|sch|shop"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "shop",
+        "chats"
+      ],
+      "writes": [
+        "s|tbl|shop.chats",
+        "n|tbl|shop.chats",
+        "e|tbl|shop.chats",
+        "n|rel|shop.chats",
+        "n|type|shop.chats",
+        "n|rel|shop.chats_pkey",
+        "n|rel|shop.chats_page_psid_key"
+      ],
+      "reads": [
+        "n|sch|shop"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "shop",
+        "chat_messages"
+      ],
+      "writes": [
+        "s|tbl|shop.chat_messages",
+        "n|tbl|shop.chat_messages",
+        "e|tbl|shop.chat_messages",
+        "n|rel|shop.chat_messages",
+        "n|type|shop.chat_messages",
+        "n|rel|shop.chat_messages_pkey",
+        "n|rel|shop.chat_messages_chat_event_key",
+        "n|rel|shop.chat_messages_chat_operation_key"
+      ],
+      "reads": [
+        "n|sch|shop",
+        "n|enum|shop.chat_sender",
+        "n|enum|shop.chat_send_status"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "shop",
+        "orders",
+        "chat_id"
+      ],
+      "writes": [
+        "s|col|shop.orders.chat_id",
+        "n|col|shop.orders.chat_id",
+        "e|col|shop.orders.chat_id"
+      ],
+      "reads": [
+        "n|tbl|shop.orders",
+        "n|sch|shop"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "shop",
+        "store_config",
+        "chat_delivery_fee"
+      ],
+      "writes": [
+        "s|col|shop.store_config.chat_delivery_fee",
+        "n|col|shop.store_config.chat_delivery_fee",
+        "e|col|shop.store_config.chat_delivery_fee"
+      ],
+      "reads": [
+        "n|tbl|shop.store_config",
+        "n|sch|shop"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "shop",
+        "orders",
+        "orders_chat_idx"
+      ],
+      "writes": [
+        "s|idx|shop.orders_chat_idx",
+        "n|idx|shop.orders_chat_idx",
+        "e|idx|shop.orders_chat_idx",
+        "n|rel|shop.orders_chat_idx"
+      ],
+      "reads": [
+        "n|tbl|shop.orders",
+        "n|sch|shop",
+        "n|col|shop.orders.chat_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "shop",
+        "chat_messages",
+        "chat_messages_chat_written_idx"
+      ],
+      "writes": [
+        "s|idx|shop.chat_messages_chat_written_idx",
+        "n|idx|shop.chat_messages_chat_written_idx",
+        "e|idx|shop.chat_messages_chat_written_idx",
+        "n|rel|shop.chat_messages_chat_written_idx"
+      ],
+      "reads": [
+        "n|tbl|shop.chat_messages",
+        "n|sch|shop",
+        "n|col|shop.chat_messages.chat_id",
+        "n|col|shop.chat_messages.written_at",
+        "n|col|shop.chat_messages.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "shop",
+        "chat_messages",
+        "chat_messages_customer_written_idx"
+      ],
+      "writes": [
+        "s|idx|shop.chat_messages_customer_written_idx",
+        "n|idx|shop.chat_messages_customer_written_idx",
+        "e|idx|shop.chat_messages_customer_written_idx",
+        "n|rel|shop.chat_messages_customer_written_idx"
+      ],
+      "reads": [
+        "n|tbl|shop.chat_messages",
+        "n|sch|shop",
+        "n|col|shop.chat_messages.written_at"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "shop",
+        "orders"
+      ],
+      "writes": [
+        "s|fk|shop.orders.orders_chat_id_chats_id_fkey",
+        "n|fk|shop.orders.orders_chat_id_chats_id_fkey",
+        "e|fk|shop.orders.orders_chat_id_chats_id_fkey",
+        "n|con|shop.orders.orders_chat_id_chats_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|shop.orders",
+        "n|sch|shop",
+        "n|tbl|shop.chats",
+        "n|sch|shop",
+        "n|col|shop.orders.chat_id",
+        "n|col|shop.chats.id",
+        "e|uniqueness|shop.chats.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "shop",
+        "chat_messages"
+      ],
+      "writes": [
+        "s|fk|shop.chat_messages.chat_messages_chat_id_chats_id_fkey",
+        "n|fk|shop.chat_messages.chat_messages_chat_id_chats_id_fkey",
+        "e|fk|shop.chat_messages.chat_messages_chat_id_chats_id_fkey",
+        "n|con|shop.chat_messages.chat_messages_chat_id_chats_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|shop.chat_messages",
+        "n|sch|shop",
+        "n|tbl|shop.chats",
+        "n|sch|shop",
+        "n|col|shop.chat_messages.chat_id",
+        "n|col|shop.chats.id",
+        "e|uniqueness|shop.chats.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "shop",
+        "chat_messages"
+      ],
+      "writes": [
+        "s|fk|shop.chat_messages.chat_messages_answers_id_chat_messages_id_fkey",
+        "n|fk|shop.chat_messages.chat_messages_answers_id_chat_messages_id_fkey",
+        "e|fk|shop.chat_messages.chat_messages_answers_id_chat_messages_id_fkey",
+        "n|con|shop.chat_messages.chat_messages_answers_id_chat_messages_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|shop.chat_messages",
+        "n|sch|shop",
+        "n|tbl|shop.chat_messages",
+        "n|sch|shop",
+        "n|col|shop.chat_messages.answers_id",
+        "n|col|shop.chat_messages.id",
+        "e|uniqueness|shop.chat_messages.id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "shop",
+        "store_config"
+      ],
+      "writes": [
+        "s|ck|shop.store_config.store_config_chat_delivery_fee_check",
+        "n|ck|shop.store_config.store_config_chat_delivery_fee_check",
+        "e|ck|shop.store_config.store_config_chat_delivery_fee_check",
+        "n|con|shop.store_config.store_config_chat_delivery_fee_check"
+      ],
+      "reads": [
+        "n|tbl|shop.store_config",
+        "n|sch|shop",
+        "n|col|shop.store_config.chat_delivery_fee"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "name": "chats",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "name": "chat_messages",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "name": "chat_send_status",
+        "values": [
+          "reserved",
+          "sent",
+          "uncertain"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "name": "chat_sender",
+        "values": [
+          "customer",
+          "bot",
+          "mom"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "chats",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "chats",
+        "name": "page_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "chats",
+        "name": "psid",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "chats",
+        "name": "basket",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'[]'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "chats",
+        "name": "phone",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "chats",
+        "name": "address",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "chats",
+        "name": "quoted_total",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "chats",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "orders",
+        "name": "chat_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "store_config",
+        "name": "chat_delivery_fee",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "5000",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "chat_messages",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "chat_messages",
+        "name": "chat_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "chat_messages",
+        "name": "sender",
+        "type": "chat_sender",
+        "typeSchema": "shop",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "chat_messages",
+        "name": "event_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "chat_messages",
+        "name": "operation_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "chat_messages",
+        "name": "send_status",
+        "type": "chat_send_status",
+        "typeSchema": "shop",
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "chat_messages",
+        "name": "answers_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "chat_messages",
+        "name": "text",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "chat_messages",
+        "name": "attachments",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "chat_messages",
+        "name": "written_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "orders",
+        "name": "orders_chat_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "chat_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "chat_messages",
+        "name": "chat_messages_chat_written_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "chat_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "written_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "chat_messages",
+        "name": "chat_messages_customer_written_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "written_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "sender = 'customer'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "orders",
+        "name": "orders_chat_id_chats_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "chat_id"
+        ],
+        "schemaTo": "shop",
+        "tableTo": "chats",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "chat_messages",
+        "name": "chat_messages_chat_id_chats_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "chat_id"
+        ],
+        "schemaTo": "shop",
+        "tableTo": "chats",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "chat_messages",
+        "name": "chat_messages_answers_id_chat_messages_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "answers_id"
+        ],
+        "schemaTo": "shop",
+        "tableTo": "chat_messages",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "chats",
+        "name": "chats_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "chat_messages",
+        "name": "chat_messages_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "chats",
+        "name": "chats_page_psid_key",
+        "nameExplicit": true,
+        "columns": [
+          "page_id",
+          "psid"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "chat_messages",
+        "name": "chat_messages_chat_event_key",
+        "nameExplicit": true,
+        "columns": [
+          "chat_id",
+          "event_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "chat_messages",
+        "name": "chat_messages_chat_operation_key",
+        "nameExplicit": true,
+        "columns": [
+          "chat_id",
+          "operation_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "chats",
+        "name": "chats_phone_check",
+        "value": "\"phone\" ~ '^[0-9]{8}$'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "chats",
+        "name": "chats_quoted_total_check",
+        "value": "\"quoted_total\" >= 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "store_config",
+        "name": "store_config_chat_delivery_fee_check",
+        "value": "\"chat_delivery_fee\" >= 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "chat_messages",
+        "name": "chat_messages_send_check",
+        "value": "(\"operation_id\" IS NULL) = (\"send_status\" IS NULL) AND (\"operation_id\" IS NULL OR \"sender\" = 'bot')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "chat_messages",
+        "name": "chat_messages_known_check",
+        "value": "\"event_id\" IS NOT NULL OR \"operation_id\" IS NOT NULL",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

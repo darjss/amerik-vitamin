@@ -417,11 +417,17 @@ describe("payment-links", () => {
       Exit.isSuccess(await Effect.runPromiseExit(authorizePrincipal(...request)));
 
     expect(await allowed(botPrincipal!, "placeStoreOrder")).toBe(true);
+    expect(await allowed(botPrincipal!, "placeChatOrder")).toBe(true);
 
     for (const denied of [
       "archiveProduct",
       "setPrice",
       "cancelOrder",
+      "createPaymentLink",
+      "editOrder",
+      "getOrder",
+      "listOrders",
+      "placeOrder",
       "recordPayment",
       "countStock",
       "assignKhanCredit",

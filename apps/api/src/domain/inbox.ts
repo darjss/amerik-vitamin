@@ -16,6 +16,7 @@ import {
   or,
   sum,
 } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
@@ -128,29 +129,22 @@ const unlinkedLines = Effect.fn("unlinkedLines")(function* unlinkedLines(
   );
 });
 
-export const listOrders = Effect.fn("listOrders")(function* listOrders(input: ListOrders) {
+export const orderSummaries = Effect.fn("orderSummaries")(function* orderSummaries(
+  condition: SQL | undefined,
+  page: { readonly limit: number; readonly offset: number },
+) {
   const db = yield* Database;
-  const pageLimit = Math.min(Math.max(input.limit ?? 100, 1), 5000);
-  const pageOffset = Math.max(input.offset ?? 0, 0);
 
   const rows = yield* db
     .select(summary)
     .from(orders)
     .leftJoin(customers, eq(customers.id, orders.customerId))
     .leftJoin(payments, eq(payments.orderId, orders.id))
-    .where(
-      and(
-        input.queue === undefined ? undefined : inQueue(input.queue),
-        input.status === undefined ? undefined : eq(orders.status, input.status),
-        input.today === true ? gte(orders.createdAt, yield* startOfToday) : undefined,
-        input.phone === undefined ? undefined : like(customers.phone, `%${input.phone}%`),
-        input.number === undefined ? undefined : eq(orders.number, input.number),
-      ),
-    )
+    .where(condition)
     .groupBy(orders.id, customers.id)
     .orderBy(desc(orders.createdAt))
-    .limit(pageLimit)
-    .offset(pageOffset)
+    .limit(page.limit)
+    .offset(page.offset)
     .pipe(dieOnDatabaseError);
 
   const orderIds = rows.map((row) => row.id);
@@ -162,6 +156,22 @@ export const listOrders = Effect.fn("listOrders")(function* listOrders(input: Li
     lines: lines.get(row.id) ?? [],
     unlinkedLines: unlinked.get(row.id) ?? [],
   }));
+});
+
+export const listOrders = Effect.fn("listOrders")(function* listOrders(input: ListOrders) {
+  return yield* orderSummaries(
+    and(
+      input.queue === undefined ? undefined : inQueue(input.queue),
+      input.status === undefined ? undefined : eq(orders.status, input.status),
+      input.today === true ? gte(orders.createdAt, yield* startOfToday) : undefined,
+      input.phone === undefined ? undefined : like(customers.phone, `%${input.phone}%`),
+      input.number === undefined ? undefined : eq(orders.number, input.number),
+    ),
+    {
+      limit: Math.min(Math.max(input.limit ?? 100, 1), 5000),
+      offset: Math.max(input.offset ?? 0, 0),
+    },
+  );
 });
 
 export const getOrder = Effect.fn("getOrder")(function* getOrder(orderId: OrderId) {

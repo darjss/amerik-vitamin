@@ -91,6 +91,26 @@ export const MessengerIdentityId = uuidV7("MessengerIdentityId");
 
 export type MessengerIdentityId = typeof MessengerIdentityId.Type;
 
+export const ChatId = uuidV7("ChatId");
+
+export type ChatId = typeof ChatId.Type;
+
+export const ChatMessageId = uuidV7("ChatMessageId");
+
+export type ChatMessageId = typeof ChatMessageId.Type;
+
+export const ChatOperationId = Schema.NonEmptyString.pipe(Schema.brand("ChatOperationId"));
+
+export type ChatOperationId = typeof ChatOperationId.Type;
+
+export const MessengerEventId = Schema.NonEmptyString.pipe(Schema.brand("MessengerEventId"));
+
+export type MessengerEventId = typeof MessengerEventId.Type;
+
+export const MessengerPageId = Schema.NonEmptyString.pipe(Schema.brand("MessengerPageId"));
+
+export type MessengerPageId = typeof MessengerPageId.Type;
+
 export const OrderKey = Schema.String.check(Schema.isUUID(4)).pipe(Schema.brand("OrderKey"));
 
 export type OrderKey = typeof OrderKey.Type;
