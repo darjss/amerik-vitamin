@@ -169,6 +169,8 @@ const setDelivery = Effect.fn("tool.setDelivery")(function* setDelivery(input: {
 
 const NOT_IN_CHAT = "энэ чатад ийм захиалга алга";
 
+const MOMS_ORDER = "дэлгүүрийн эзэн өөрөө тохирсон захиалга, зөвхөн эзэн цуцална";
+
 const findOrder = Effect.fn("tool.findOrder")(function* findOrder(number: OrderNumber | undefined) {
   const orders = yield* listOrders();
 
@@ -335,10 +337,14 @@ const reply = Effect.fn("tool.reply")(function* reply(
 const confirm = Effect.fn("tool.confirm")(function* confirm(cause: Cause) {
   const asked = (yield* catchUp).find(({ id }) => id === cause.answersId);
 
+  const { basket } = yield* getChat();
+  const wanted = new Set(basket.lines.map(({ productId }) => productId));
+
   const sold = (yield* listOrders()).find(
     (order) =>
       order.source === "messenger_human" &&
       isOpen(order) &&
+      order.lines.some(({ productId }) => wanted.has(productId)) &&
       asked !== undefined &&
       order.createdAt > asked.writtenAt,
   );
@@ -468,13 +474,16 @@ export const shopTools = (run: RunTool): ReadonlyArray<ToolRegistration> => {
           Option.match({
             onNone: () => Effect.succeed(goOn({ applied: false, reason: NOT_IN_CHAT })),
             onSome: (order) =>
-              Match.value({ action, status: order.status }).pipe(
+              Match.value({ action, status: order.status, source: order.source }).pipe(
                 Match.when({ action: "cancel", status: "cancelled" }, () =>
                   Effect.succeed(goOn({ applied: true, status: "цуцалсан" })),
                 ),
                 Match.when(
                   () => !isOpen(order),
                   () => Effect.succeed(goOn({ applied: false, reason: orderStatusLine(order) })),
+                ),
+                Match.when({ action: "cancel", source: "messenger_human" }, () =>
+                  Effect.succeed(goOn({ applied: false, reason: MOMS_ORDER })),
                 ),
                 Match.when({ action: "cancel" }, () => cancel(order)),
                 Match.orElse(() => changeAddress(order, address ?? "", cause)),

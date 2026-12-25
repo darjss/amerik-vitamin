@@ -297,9 +297,16 @@ const saveOrder = Effect.fn("chatOrders.saveOrder")(function* saveOrder(
     })
     .onConflictDoNothing({ target: [messengerIdentities.pageId, messengerIdentities.psid] });
 
+  const sold = new Set(lines.map(({ productId }) => productId));
+  const basket = chat.basket.filter(({ productId }) => !sold.has(productId));
+
   yield* db
     .update(chats)
-    .set({ basket: [], quotedTotal: null, phone, address: address ?? chat.address })
+    .set(
+      basket.length === 0
+        ? { basket, quotedTotal: null, phone, address: address ?? chat.address }
+        : { basket, quotedTotal: basket.length === chat.basket.length ? chat.quotedTotal : null },
+    )
     .where(eq(chats.id, chat.id));
 
   return placed;

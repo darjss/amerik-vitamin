@@ -69,13 +69,12 @@ const priceSale = (
 ) => {
   const goods = sumOf(lines, ({ saidPrice, shopPrice }) => saidPrice ?? shopPrice);
   const usualFee = sale.pickup ? 0 : fees.chat;
-  const possibleFees = sale.pickup ? [0] : [fees.chat, fees.website];
+  const possibleFees = sale.pickup ? [0] : [fees.chat, fees.website, 0];
 
   const deliveryFee =
     sale.deliveryFee ?? possibleFees.find((fee) => goods + fee === sale.total) ?? usualFee;
 
-  const isGoodsOnly = sale.total === null || (sale.deliveryFee === null && sale.total === goods);
-  const total = isGoodsOnly ? goods + deliveryFee : (sale.total ?? 0);
+  const total = sale.total ?? goods + deliveryFee;
   const shopTotal = sumOf(lines, ({ shopPrice }) => shopPrice) + usualFee;
 
   return Match.value({
@@ -179,8 +178,12 @@ const saidInChat = ({ items, total, phone, address, pickup }: ReadSale) =>
     ...(pickup ? ["Ирж авна"] : address === null ? [] : [`Хаяг ${address}`]),
   ].join("\n");
 
-const contentKey = ({ items, total }: ReadSale) =>
-  [...items.map(({ product, quantity }) => `${product}x${quantity}`), total].join(",");
+const contentKey = ({ items, total, address }: ReadSale) =>
+  [
+    ...items.map(({ product, quantity }) => `${product}x${quantity}`),
+    total,
+    address?.replaceAll(/\D+/gu, "-"),
+  ].join(",");
 
 const tellUnclear = Effect.fn("sales.tellUnclear")(function* tellUnclear(
   operationId: ChatOperationId,
@@ -231,12 +234,20 @@ const isSameAsOrder = (sale: ReadSale, order: Order, { catalog }: SaleContext) =
   return hasSameLines && [null, goods, order.total].includes(sale.total);
 };
 
+const isMoved = ({ address }: ReadSale, order: Order, { page }: SaleContext) =>
+  address !== null &&
+  !customerWroteAddress(address, [order.address ?? ""]) &&
+  page.some(({ writtenAt }) => writtenAt > order.createdAt);
+
 const compareWithOrder = (sale: ReadSale, order: Order, context: SaleContext, agreedAt: Date) =>
   sale.cancelled
     ? tellCancelled(order.number).pipe(Effect.when(Effect.succeed(isOpen(order))))
     : tellDiffers(order.number, sale).pipe(
         Effect.when(
-          Effect.succeed(agreedAt > order.createdAt && !isSameAsOrder(sale, order, context)),
+          Effect.succeed(
+            isMoved(sale, order, context) ||
+              (agreedAt > order.createdAt && !isSameAsOrder(sale, order, context)),
+          ),
         ),
       );
 
@@ -370,9 +381,9 @@ export const recordSales = Effect.fn("sales.recordSales")(function* recordSales(
 
 const nextLook = (page: ReadonlyArray<StoredMessage>, now: number) => {
   const quietFor = now - (page.at(-1)?.writtenAt.getTime() ?? 0);
-  const wait = Math.max(FIRST_LOOK_MS, quietFor);
+  const wait = Math.max(FIRST_LOOK_MS, Math.min(quietFor, DAY_MS - quietFor));
 
-  return quietFor + wait <= DAY_MS ? { rescheduleAt: now + wait } : undefined;
+  return quietFor < DAY_MS ? { rescheduleAt: now + wait } : undefined;
 };
 
 const lookAtChat = Effect.fn("sales.lookAtChat")(function* lookAtChat(now: number) {
