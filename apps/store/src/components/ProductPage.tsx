@@ -26,6 +26,11 @@ import { LoadProblem, Problem } from "./Problem";
 import { StoreImage } from "./StoreImage";
 import { forgetFrames, readProductFrame } from "../frames/reads";
 import { subscribeWaitlistAction } from "../frames/store-actions";
+import {
+  PRODUCT_GALLERY_BREAKPOINTS,
+  PRODUCT_GALLERY_SIZES,
+  PRODUCT_GALLERY_WIDTH,
+} from "../lib/seo";
 import { toCartProductSeed, useCart } from "../lib/cart";
 import {
   bundleQuote,
@@ -42,7 +47,9 @@ import { Patch } from "../ui/Patch";
 import { PhotoPatch } from "../ui/Photo";
 import { Heading } from "../ui/Text";
 
-const CARD_PHOTO_WIDTH = 480;
+const CARD_PHOTO_WIDTH = 360;
+
+const GALLERY_WARM_DELAY_MS = 2000;
 
 const BUNDLE_COUNTS = [1, 2, 3] as const;
 
@@ -68,7 +75,26 @@ function RedirectToSlug(props: { targetSlug: string }) {
 
 function ProductGallery(props: { images: ReadonlyArray<string>; alt: string }) {
   const [selectedIndex, setSelectedIndex] = createSignal(0);
+  const [galleryReady, setGalleryReady] = createSignal(false);
   let track: HTMLDivElement | undefined;
+
+  onSettled(() => {
+    let timer: number | undefined;
+
+    const schedule = () => {
+      timer = window.setTimeout(() => setGalleryReady(true), GALLERY_WARM_DELAY_MS);
+    };
+
+    const _wait =
+      document.readyState === "complete"
+        ? schedule()
+        : window.addEventListener("load", schedule, { once: true });
+
+    return () => {
+      window.removeEventListener("load", schedule);
+      window.clearTimeout(timer);
+    };
+  });
 
   const photos = () => (props.images.length > 0 ? props.images : [undefined]);
 
@@ -77,7 +103,12 @@ function ProductGallery(props: { images: ReadonlyArray<string>; alt: string }) {
   const cardPhoto = (src: string | undefined, index: number) =>
     arrivedByTap && src && index === 0 ? `url("${imageUrl(src, CARD_PHOTO_WIDTH)}")` : undefined;
 
-  const show = (index: number) => track?.scrollTo({ left: index * track.clientWidth });
+  const activate = () => setGalleryReady(true);
+
+  const show = (index: number) => {
+    activate();
+    track?.scrollTo({ left: index * track.clientWidth });
+  };
 
   return (
     <div class="min-w-0 lg:sticky lg:top-20 lg:self-start">
@@ -86,11 +117,14 @@ function ProductGallery(props: { images: ReadonlyArray<string>; alt: string }) {
           <div
             ref={track}
             class="no-scrollbar flex h-[max(160px,calc(60svh-234px))] snap-x snap-mandatory overflow-x-auto md:h-full"
-            onScroll={(event) =>
+            onPointerDown={activate}
+            onTouchStart={activate}
+            onScroll={(event) => {
               setSelectedIndex(
                 Math.round(event.currentTarget.scrollLeft / event.currentTarget.clientWidth),
-              )
-            }
+              );
+              const _warmed = event.currentTarget.scrollLeft > 0 ? activate() : undefined;
+            }}
           >
             <For each={photos()} keyed={false}>
               {(src, index) => (
@@ -98,14 +132,19 @@ function ProductGallery(props: { images: ReadonlyArray<string>; alt: string }) {
                   class="block w-full flex-none snap-center bg-(image:--card-photo) bg-contain bg-center bg-no-repeat"
                   style={{ "--card-photo": cardPhoto(src(), index) }}
                 >
-                  <StoreImage
-                    src={src()}
-                    alt={props.alt}
-                    width={640}
-                    breakpoints={[360, 480, 640, 960]}
-                    sizes="(max-width: 768px) 92vw, 620px"
-                    priority={index === 0}
-                  />
+                  <Show
+                    when={index === 0 || galleryReady()}
+                    fallback={<span class="block h-full w-full" aria-hidden="true" />}
+                  >
+                    <StoreImage
+                      src={src()}
+                      alt={props.alt}
+                      width={PRODUCT_GALLERY_WIDTH}
+                      breakpoints={PRODUCT_GALLERY_BREAKPOINTS}
+                      sizes={PRODUCT_GALLERY_SIZES}
+                      priority={index === 0}
+                    />
+                  </Show>
                 </span>
               )}
             </For>
