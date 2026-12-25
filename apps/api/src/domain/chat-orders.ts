@@ -1,6 +1,7 @@
 import {
   ChatBasketIncomplete,
   ChatOrderChanged,
+  InvalidOrder,
   MessengerIdentityId,
   MomNotInChat,
   newId,
@@ -10,6 +11,8 @@ import type {
   ChangeChatOrderAddress,
   ChatAction,
   ChatOrderAction,
+  OrderSource,
+  PaymentTerms,
   PlaceChatOrder,
 } from "@amerik/contracts";
 import { customerByPhone, Database, notify, schema, transaction } from "@amerik/db";
@@ -23,6 +26,7 @@ import type * as Redacted from "effect/Redacted";
 import { sha256Hex } from "../http/crypto";
 import { createPaymentLinkInTx } from "../http/payment-links";
 import { tugrik } from "../providers/outbox";
+import { classifyDeliveryZone } from "../providers/tu-delivery";
 import { chatDriver, lockChat } from "./chats";
 import { orderSummaries } from "./inbox";
 import {
@@ -64,6 +68,20 @@ const requireMomInChat = Effect.fn("chatOrders.requireMomInChat")(function* requ
     Mom: () => Effect.void,
   });
 });
+
+const requireCountrysidePrepay = (
+  { source, terms }: { readonly source: OrderSource; readonly terms: PaymentTerms },
+  address: string | undefined,
+) =>
+  Effect.fail(new InvalidOrder({ reason: "cod_not_allowed" })).pipe(
+    Effect.when(
+      Effect.succeed(
+        source === "messenger_bot" &&
+          terms === "cod" &&
+          classifyDeliveryZone(address ?? "") === "aimag",
+      ),
+    ),
+  );
 
 const priceBasket = Effect.fn("chatOrders.priceBasket")(function* priceBasket(
   lines: LockedChat["basket"],
@@ -110,6 +128,7 @@ const saveOrder = Effect.fn("chatOrders.saveOrder")(function* saveOrder(
   const source = closedBy === "mom" ? "messenger_human" : "messenger_bot";
 
   yield* checkLines(source, lines);
+  yield* requireCountrysidePrepay({ source, terms }, address);
   yield* requireMomInChat(chat).pipe(Effect.when(Effect.succeed(closedBy === "mom")));
 
   const deliveryFee = fulfillment === "pickup" ? 0 : (yield* loadStoreConfig()).chatDeliveryFee;
@@ -197,6 +216,7 @@ export const changeChatOrderAddress = Effect.fn("changeChatOrderAddress")(
 
     yield* Effect.gen(function* change() {
       yield* ensureMutable(order);
+      yield* requireCountrysidePrepay(order, input.address);
       yield* db.update(orders).set({ address: input.address }).where(eq(orders.id, order.id));
       yield* logEvent(order.id, "edited", actor);
     }).pipe(Effect.when(Effect.succeed(order.address !== input.address)));

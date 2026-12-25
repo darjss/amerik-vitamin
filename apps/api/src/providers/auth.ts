@@ -55,6 +55,7 @@ const OWNER_ONLY_RPCS: ReadonlySet<string> = new Set([
   "saveCategory",
   "assignKhanCredit",
   "cancelOrder",
+  "cancelChatOrder",
   "receiveBatch",
   "closeBatch",
 ]);

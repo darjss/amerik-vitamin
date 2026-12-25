@@ -5,6 +5,7 @@ import {
   type ChatSender,
   ChatStep,
   InvalidCourierCashAmount,
+  InvalidOrder,
   MessengerEventId,
   MessengerPageId,
   MomHasChat,
@@ -264,6 +265,8 @@ describe("Messenger chats and their orders", () => {
       }),
     );
 
+    const payFirst = new InvalidOrder({ reason: "cod_not_allowed" });
+
     const total = 45_000 + config.chatDeliveryFee;
 
     const order = {
@@ -309,6 +312,11 @@ describe("Messenger chats and their orders", () => {
 
     const link = await shop.run(createChatPaymentLink({ chatId, orderId }, secret));
     expect((await shop.run(resolvePaymentLink(link.code, secret))).order.id).toBe(orderId);
+    expect(
+      await shop.failureOf(
+        changeChatOrderAddress({ chatId, orderId, address: "Дархан-Уул аймаг" }, "bot"),
+      ),
+    ).toEqual(payFirst);
     await shop.run(changeChatOrderAddress({ chatId, orderId, address: "ХУД" }, "bot"));
     await shop.run(cancelChatOrder({ chatId, orderId }, "bot"));
     await shop.run(cancelChatOrder({ chatId, orderId }, "bot"));

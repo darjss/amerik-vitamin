@@ -350,7 +350,10 @@ const Chats = RpcGroup.make(
     success: PaymentLinkView,
     error: OrderNotFound,
   }),
-  Rpc.make("changeChatOrderAddress", { payload: ChangeChatOrderAddress, error: OrderWrite }),
+  Rpc.make("changeChatOrderAddress", {
+    payload: ChangeChatOrderAddress,
+    error: Schema.Union([OrderNotFound, WrongOrderStatus, InvalidOrder]),
+  }),
   Rpc.make("cancelChatOrder", { payload: ChatOrderAction, error: OrderWrite }),
 ).middleware(Authenticated);
 
