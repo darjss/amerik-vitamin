@@ -1,15 +1,16 @@
 import type { ProductId, StoreConfigView } from "@amerik/contracts";
+import { clock } from "@amerik/sdk/clock";
 import { money } from "@amerik/sdk/format";
-import { createSignal, For, Show } from "solid-js";
+import { createEffect, createSignal, For, Show } from "solid-js";
 
 import type { CartProductSeed } from "../lib/cart";
 import { useCart } from "../lib/cart";
-import { bundleQuote } from "../lib/store-format";
+import { bundleQuote, leavesToday } from "../lib/store-format";
 import { BagFront, BagLines, BagMouth, BagSun, LEAVING, toBottle } from "../ui/Bag";
 import { ButtonLink } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { Heading } from "../ui/Text";
-import { CartTotals } from "./CartLines";
+import { CartTotals, rememberCheckoutConfig } from "./CartLines";
 import { QuantityStepper } from "./QuantityStepper";
 
 const HOP = [
@@ -52,6 +53,19 @@ export function CartDrawer(props: { config?: StoreConfigView }) {
   const [picked, setPicked] = createSignal<ProductId>();
   const summary = () => (props.config ? cart.totals(props.config) : undefined);
   const filled = () => cart.state.items.length > 0;
+
+  createEffect(
+    () => ({ open: cart.state.open, filled: filled(), config: props.config }),
+    ({ open, filled: hasItems, config }) => {
+      const _warm =
+        open && hasItems
+          ? (void import("../routes/checkout"),
+            config
+              ? rememberCheckoutConfig(config, leavesToday(config, clock.format()))
+              : undefined)
+          : undefined;
+    },
+  );
 
   let bag!: HTMLDivElement;
   let front!: HTMLDivElement;
@@ -191,7 +205,16 @@ export function CartDrawer(props: { config?: StoreConfigView }) {
                 <Show when={summary()}>{(totals) => <CartTotals tight totals={totals()} />}</Show>
                 <ButtonLink
                   href="/checkout"
-                  onClick={() => (cart.trackCheckout(props.config), close())}
+                  onClick={() => (
+                    props.config
+                      ? rememberCheckoutConfig(
+                          props.config,
+                          leavesToday(props.config, clock.format()),
+                        )
+                      : undefined,
+                    cart.trackCheckout(props.config),
+                    close()
+                  )}
                 >
                   Захиалах
                 </ButtonLink>

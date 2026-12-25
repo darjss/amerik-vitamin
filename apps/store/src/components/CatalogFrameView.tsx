@@ -8,6 +8,7 @@ import { parseCartProductSeedJson, useCart } from "../lib/cart";
 import { hasUnpaidOrders } from "../lib/device-store";
 import { searchWords } from "../lib/search-words";
 import { sewAndHop } from "../lib/quick-add";
+import { prefetchCartDrawer } from "./BagButton";
 import { CartBar } from "./CartBar";
 import { Header } from "./Header";
 import { Button } from "../ui/Button";
@@ -62,6 +63,12 @@ function UnpaidNotice() {
     </Show>
   );
 }
+
+export const warmCartIfAdder = (event: Event) => {
+  const origin = event.target instanceof Element ? event.target : undefined;
+
+  return origin?.closest("[data-cart-seed]") ? prefetchCartDrawer() : undefined;
+};
 
 export const useQuickAdd = () => {
   const cart = useCart();
@@ -129,6 +136,8 @@ export function CatalogFrameView(props: { activeCategorySlug?: string; activeBra
   return (
     <div
       data-searching={activeQuery() ? "true" : undefined}
+      onPointerOver={warmCartIfAdder}
+      onTouchStart={warmCartIfAdder}
       onClick={(event) => {
         quickAdd(event);
         jumpSun(event);

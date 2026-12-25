@@ -395,10 +395,12 @@ const runJourneyOnce = (cdp, profile, url = "https://beta.amerikvitamin.mn/") =>
         const t0 = now();
         const before = steps.length === 0 ? zero : snap(t);
         const ok = await fn();
+        const interactiveMs = Math.round(now() - t0);
         await waitQuiet(t);
         steps.push({
           step,
           ok: Boolean(ok),
+          interactiveMs,
           durationMs: Math.round(now() - t0),
           ...delta(before, snap(t)),
         });
@@ -446,6 +448,7 @@ const runJourneyOnce = (cdp, profile, url = "https://beta.amerikvitamin.mn/") =>
         url,
         profile: profile.id,
         totalMs: Math.round(now() - start),
+        interactiveTotalMs: steps.reduce((sum, step) => sum + step.interactiveMs, 0),
         totalWireKb: kb(t.totalBytes),
         totalReqs: t.reqCount,
         cachedReqs: t.cachedReqs,
@@ -466,6 +469,7 @@ const summarizeJourney = (profile, trials) => {
     profile: profile.id,
     runs: trials.length,
     totalMs: medF(trials, (t) => t.totalMs),
+    interactiveTotalMs: medF(trials, (t) => t.interactiveTotalMs),
     totalWireKb: med1(trials, (t) => t.totalWireKb),
     totalReqs: medF(trials, (t) => t.totalReqs),
     cachedReqs: medF(trials, (t) => t.cachedReqs),
@@ -474,6 +478,7 @@ const summarizeJourney = (profile, trials) => {
     steps: (trials[0]?.steps ?? []).map((step, i) => ({
       step: step.step,
       ok: trials.every((t) => t.steps[i]?.ok),
+      interactiveMs: medF(trials, (t) => t.steps[i]?.interactiveMs),
       durationMs: medF(trials, (t) => t.steps[i]?.durationMs),
       wireKb: med1(trials, (t) => t.steps[i]?.wireKb),
       scriptKb: med1(trials, (t) => t.steps[i]?.scriptKb),
@@ -578,7 +583,7 @@ const printTable = (report) => {
     if (b.journey) {
       const j = b.journey;
       console.log(
-        `\n[journey] total=${j.totalMs}ms wire=${j.totalWireKb}KB reqs=${j.totalReqs} cached=${j.cachedReqs} errs=${j.consoleErrors}`,
+        `\n[journey] interactive=${j.interactiveTotalMs}ms total=${j.totalMs}ms wire=${j.totalWireKb}KB reqs=${j.totalReqs} cached=${j.cachedReqs} errs=${j.consoleErrors}`,
       );
       console.table(j.steps);
     }
@@ -645,7 +650,7 @@ const runLocal = async (opts) => {
           const sample = await runJourneyOnce(cdp, profile);
           journeyTrials.push(sample);
           process.stderr.write(
-            `[${pid}/journey #${run + 1}] total=${sample.totalMs}ms wire=${sample.totalWireKb}KB reqs=${sample.totalReqs} cached=${sample.cachedReqs}\n`,
+            `[${pid}/journey #${run + 1}] interactive=${sample.interactiveTotalMs}ms total=${sample.totalMs}ms wire=${sample.totalWireKb}KB reqs=${sample.totalReqs} cached=${sample.cachedReqs}\n`,
           );
         }
 
