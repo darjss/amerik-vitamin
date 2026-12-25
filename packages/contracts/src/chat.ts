@@ -81,6 +81,7 @@ export const ChatView = Schema.Struct({
   driver: ChatDriver,
   next: ChatStep,
   basket: ChatBasket,
+  isAddressUnserved: Schema.Boolean,
   deliveryFee: Tugrik,
 });
 

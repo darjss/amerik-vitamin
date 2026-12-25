@@ -70,6 +70,7 @@ cancel:  from new, paid, or ready_to_pack. Never after shipped.
 - **The bot reserves a send before it sends.** One operation id gets one reservation, and none while mom has the chat.
 - **One operation id makes one chat order**, from the chat's saved basket, at the total the customer agreed to. A different total, or a product that is short, saves nothing and returns the new total.
 - **A sale mom closed is saved at zero stock.** The API accepts this only in a chat she has written in.
+- **An address the courier doesn't serve gets one warning before the summary** (summer-house areas, Налайх, Багануур and the like). The customer can write another address, choose the countryside bus or keep the address. The places are `UNSERVED_KEYWORDS` in `tu-delivery.ts`.
 - **The bot reaches an order only through its own chat** (`orders.chat_id`).
 - **A handoff gets one reminder.** If mom hasn't written in the chat 15 minutes after it, Telegram repeats the note once, 09:00–21:00 UB only.
 - **Mom hears about a product a customer wanted and couldn't get**, once per product per chat. The customer is promised nothing.

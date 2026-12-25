@@ -15,6 +15,7 @@ import * as Option from "effect/Option";
 import { BotSettings } from "./settings";
 import { Chat } from "./chat-memory";
 import {
+  ADDRESS_UNSERVED,
   CART_CHANGED,
   CART_EMPTY,
   CONFIRM_PROMPT,
@@ -122,6 +123,19 @@ const missingDetail = ({ lines, phone, address }: Basket) =>
     Match.orElse(() => undefined),
   );
 
+const warnUnserved = Effect.fn("bot.warnUnserved")(function* warnUnserved(
+  address: string,
+  { operationId }: Cause,
+) {
+  const { memory } = yield* Chat;
+  const warned = memory.get("warned");
+
+  const isKnown = warned?.address === address && warned.operationId !== operationId;
+  memory.put("warned", isKnown ? warned : { address, operationId });
+
+  return isKnown ? undefined : ADDRESS_UNSERVED;
+});
+
 const priceBasket = Effect.fn("bot.priceBasket")(function* priceBasket({ lines }: Basket) {
   const found = yield* Effect.forEach(
     lines,
@@ -150,7 +164,7 @@ export const sendSummary = Effect.fn("bot.sendSummary")(function* sendSummary(
   cause: Cause,
   picked = "",
 ) {
-  const { basket, deliveryFee } = yield* getChat();
+  const { basket, deliveryFee, isAddressUnserved } = yield* getChat();
   const priced = yield* priceBasket(basket);
   const short = priced.filter(({ available, quantity }) => available < quantity);
 
@@ -178,8 +192,13 @@ export const sendSummary = Effect.fn("bot.sendSummary")(function* sendSummary(
     unanswering(step(cause, "short")),
   ).pipe(Effect.when(Effect.succeed(short.length > 0)));
 
-  const missing = missingDetail(quoted);
   const { phone, address } = quoted;
+
+  const missing =
+    missingDetail(quoted) ??
+    (address !== null && isAddressUnserved && !isCountrysideAddress(address)
+      ? yield* warnUnserved(address, cause)
+      : undefined);
 
   return yield* missing !== undefined || phone === null || address === null
     ? say(`${picked}${missing ?? NEEDS_DELIVERY}`, step(cause, "need")).pipe(

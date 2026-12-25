@@ -52,6 +52,7 @@ type Memory = {
   readonly tries: number;
   readonly handoffs: ReadonlyArray<Handoff>;
   readonly advertised: ReadonlyArray<ProductId>;
+  readonly warned: { readonly address: string; readonly operationId: ChatOperationId };
 };
 
 const OUTLIVES_REBUILD: ReadonlySet<string> = new Set<keyof Memory>(["place", "tries", "handoffs"]);

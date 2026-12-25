@@ -7,6 +7,7 @@ import {
   ChatSendTaken,
   MomHasChat,
   newId,
+  withoutAddressNote,
 } from "@amerik/contracts";
 import type {
   ChatAction,
@@ -45,6 +46,7 @@ import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 
+import { isUnservedAddress } from "../providers/tu-delivery";
 import { loadStoreConfig } from "./store";
 
 const { chatMessages, chats } = schema;
@@ -185,6 +187,7 @@ export const getChat = Effect.fn("getChat")(function* getChat({ chatId }: ChatAc
     driver,
     next: nextStep(driver, yield* DateTime.now),
     basket: { lines: basket, phone, address, quotedTotal },
+    isAddressUnserved: isUnservedAddress(withoutAddressNote(address ?? "")),
     deliveryFee: chatDeliveryFee,
   };
 }, dieOnDatabaseError);

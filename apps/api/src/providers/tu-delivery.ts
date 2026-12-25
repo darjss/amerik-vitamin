@@ -86,22 +86,42 @@ const AIMAG_KEYWORDS = [
   "umnugovi",
 ];
 
-const RED_ZONE_KEYWORDS = [
+const UNSERVED_KEYWORDS = [
+  "зуслан",
   "багануур",
   "багахангай",
   "налайх",
   "гачуурт",
   "шаргаморьт",
-  "толгойт",
+  "шарга морьт",
+  "бэлх",
+  "сэлх",
   "өлзийт",
-  "жаргалант",
   "биокомбинат",
+  "шувуун фабрик",
+  "эмээлт",
+  "тэрэлж",
+  "зуунмод",
+  "хөшигийн",
+  "zuslan",
   "baganuur",
   "bagakhangai",
   "nalaikh",
+  "nalaih",
   "gachuurt",
-  "tolgoit",
+  "sharga morit",
+  "belkh",
+  "belh",
+  "selkh",
+  "selh",
+  "olziit",
+  "ulziit",
+  "emeelt",
+  "terelj",
+  "zuunmod",
 ];
+
+const RED_ZONE_KEYWORDS = [...UNSERVED_KEYWORDS, "толгойт", "жаргалант", "tolgoit"];
 
 const GREEN_ZONE_KEYWORDS = [
   "сүхбаатар дүүрэг",
@@ -180,6 +200,10 @@ export const classifyDeliveryZone = (address: string, aimagName?: string | null)
     Match.orElse(() => "yellow"),
   );
 };
+
+export const isUnservedAddress = (address: string) =>
+  classifyDeliveryZone(address) === "red" &&
+  UNSERVED_KEYWORDS.some((word) => address.toLowerCase().includes(word));
 
 export const stripAuPrefix = (raw: string) => {
   const cleaned = raw.trim().replace(/^au-/iu, "");
