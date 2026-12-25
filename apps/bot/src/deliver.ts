@@ -75,7 +75,7 @@ const settle = Effect.fn("bot.settle")(function* settle(
     .pipe(Effect.catchTags({ ChatNotFound: Effect.die, ChatSendNotFound: Effect.die }));
 });
 
-export const readThread = Effect.fn("bot.readThread")(function* readThread() {
+const readThread = Effect.fn("bot.readThread")(function* readThread() {
   const { memory, thread } = yield* Chat;
   const shop = yield* Shop;
   const messenger = yield* Messenger;

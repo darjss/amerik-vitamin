@@ -74,7 +74,7 @@ class ChatUnknown extends Data.TaggedError("ChatUnknown") {}
 
 export const MOM_ANSWERS_WITHIN_MS = 15 * 60_000;
 
-export type RemindAt = (time: number) => Promise<void>;
+type RemindAt = (time: number) => Promise<void>;
 
 const makeChat = Effect.fn("bot.makeChat")(function* makeChat(
   kv: SyncKvStorage,
