@@ -12,6 +12,7 @@ import {
   WrongOrderStatus,
 } from "@amerik/contracts";
 import type {
+  CustomerId,
   EditOrder,
   OrderEventData,
   OrderEventType,
@@ -60,21 +61,19 @@ type Lines = PlaceOrder["lines"];
 
 const now = DateTime.now.pipe(Effect.map(DateTime.toDateUtc));
 
-const checkLines = (source: OrderSource, lines: Lines) =>
-  Effect.gen(function* checkLines() {
-    yield* Effect.fail(new InvalidOrder({ reason: "duplicate_line" })).pipe(
-      Effect.when(
-        Effect.succeed(new Set(lines.map((line) => line.productId)).size !== lines.length),
-      ),
-    );
-    yield* Effect.fail(new InvalidOrder({ reason: "price_override" })).pipe(
-      Effect.when(
-        Effect.succeed(
-          SELF_SERVE.has(source) && lines.some((line) => line.unitPrice !== undefined),
-        ),
-      ),
-    );
-  });
+export const checkLines = Effect.fn("orders.checkLines")(function* checkLines(
+  source: OrderSource,
+  lines: ReadonlyArray<Lines[number]>,
+) {
+  yield* Effect.fail(new InvalidOrder({ reason: "duplicate_line" })).pipe(
+    Effect.when(Effect.succeed(new Set(lines.map((line) => line.productId)).size !== lines.length)),
+  );
+  yield* Effect.fail(new InvalidOrder({ reason: "price_override" })).pipe(
+    Effect.when(
+      Effect.succeed(SELF_SERVE.has(source) && lines.some((line) => line.unitPrice !== undefined)),
+    ),
+  );
+});
 
 const priceLines = Effect.fn("priceLines")(function* priceLines(
   lines: Lines,
@@ -108,8 +107,10 @@ const priceLines = Effect.fn("priceLines")(function* priceLines(
   });
 });
 
-const totalOf = (lines: ReadonlyArray<{ quantity: number; unitPrice: number }>, fee: number) =>
-  lines.reduce((total, line) => total + line.quantity * line.unitPrice, fee);
+export const totalOf = (
+  lines: ReadonlyArray<{ quantity: number; unitPrice: number }>,
+  fee: number,
+) => lines.reduce((total, line) => total + line.quantity * line.unitPrice, fee);
 
 export const lockOrder = Effect.fn("lockOrder")(function* lockOrder(orderId: OrderId) {
   const db = yield* Database;
@@ -169,7 +170,7 @@ export const unansweredByTu = Effect.fn("orders.unansweredByTu")(function* unans
   );
 });
 
-const ensureMutable = Effect.fn("orders.ensureMutable")(function* ensureMutable(
+export const ensureMutable = Effect.fn("orders.ensureMutable")(function* ensureMutable(
   order: LockedOrder,
 ) {
   const db = yield* Database;
@@ -233,7 +234,7 @@ export const paidSum = Effect.fn("paidSum")(function* paidSum(orderId: OrderId) 
 export const owed = (order: { readonly id: OrderId; readonly total: number }) =>
   Effect.map(paidSum(order.id), (paid) => order.total - paid);
 
-const logEvent = Effect.fn("logEvent")(function* logEvent(
+export const logEvent = Effect.fn("logEvent")(function* logEvent(
   orderId: OrderId,
   type: OrderEventType,
   actor: string,
@@ -390,12 +391,47 @@ const settle = Effect.fn("settle")(function* settle(
   return status;
 });
 
+export const insertOrder = Effect.fn("orders.insertOrder")(function* insertOrder(
+  details: Pick<
+    typeof orders.$inferInsert,
+    | "source"
+    | "terms"
+    | "fulfillment"
+    | "address"
+    | "notes"
+    | "deliveryFee"
+    | "placementKey"
+    | "chatId"
+  >,
+  buyer: { readonly customerId: CustomerId | undefined },
+  lines: ReadonlyArray<Effect.Success<ReturnType<typeof priceLines>>[number]>,
+  actor: string,
+) {
+  const db = yield* Database;
+  const id = yield* newId(OrderId);
+  const total = totalOf(lines, details.deliveryFee);
+
+  const [inserted] = yield* db
+    .insert(orders)
+    .values({ ...details, ...buyer, id, status: "new", total, createdAt: yield* now })
+    .returning({ number: orders.number });
+
+  const order = yield* Effect.fromNullishOr(inserted).pipe(Effect.orDie);
+
+  yield* db.insert(orderLines).values(lines.map((line) => ({ ...line, orderId: id })));
+  yield* logEvent(id, "placed", actor);
+
+  yield* notify("order_placed", `Шинэ захиалга #${order.number}: ${tugrik(total)}`).pipe(
+    Effect.when(Effect.succeed(!WEB_PREPAY_ONLY.has(details.source))),
+  );
+
+  return { orderId: id, number: order.number, total };
+});
+
 export const placeOrder = Effect.fn("placeOrder")(function* placeOrder(
   input: PlaceOrder,
   actor: string,
 ) {
-  const db = yield* Database;
-
   yield* checkLines(input.source, input.lines);
 
   yield* Effect.fail(new InvalidOrder({ reason: "cod_not_allowed" })).pipe(
@@ -410,42 +446,19 @@ export const placeOrder = Effect.fn("placeOrder")(function* placeOrder(
       ? (yield* loadStoreConfig()).deliveryFee
       : input.deliveryFee;
 
-  const total = totalOf(lines, deliveryFee);
-
   const customerId =
     input.phone === undefined
       ? undefined
       : yield* customerByPhone({ phone: input.phone, name: input.name, address: input.address });
 
-  const id = yield* newId(OrderId);
+  const { source, terms, fulfillment, address, notes } = input;
 
-  const [inserted] = yield* db
-    .insert(orders)
-    .values({
-      id,
-      customerId,
-      status: "new",
-      terms: input.terms,
-      source: input.source,
-      fulfillment: input.fulfillment,
-      address: input.address,
-      notes: input.notes,
-      deliveryFee,
-      total,
-      createdAt: yield* now,
-    })
-    .returning({ number: orders.number });
-
-  const order = yield* Effect.fromNullishOr(inserted).pipe(Effect.orDie);
-
-  yield* db.insert(orderLines).values(lines.map((line) => ({ ...line, orderId: id })));
-  yield* logEvent(id, "placed", actor);
-
-  yield* notify("order_placed", `Шинэ захиалга #${order.number}: ${tugrik(total)}`).pipe(
-    Effect.when(Effect.succeed(!WEB_PREPAY_ONLY.has(input.source))),
+  return yield* insertOrder(
+    { source, terms, fulfillment, address, notes, deliveryFee },
+    { customerId },
+    lines,
+    actor,
   );
-
-  return { orderId: id, number: order.number, total };
 }, transaction);
 
 export const editOrder = Effect.fn("editOrder")(function* editOrder(

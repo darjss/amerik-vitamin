@@ -61,7 +61,16 @@ cancel:  from new, paid, or ready_to_pack. Never after shipped.
 - **Marked paid by hand, then the bank SMS shows up.** If Mom marks an order paid from a screenshot (a `transfer` payment with no provider ref) and the Khan `7435` SMS arrives later with the order's number/phone and same amount, the SMS attaches its fingerprint to her manual payment. It never double-counts.
 - **QPay counts what QPay says was paid.** The callback body is never trusted: re-check the order's invoices directly with QPay and record each `PAID` payment for QPay's amount. On `visibilitychange`, `/pay/:order` polls every 2 seconds for 1 minute. Cron re-checks unpaid invoices in case a callback never arrives: every 5 minutes for 2 hours, then hourly until 96 hours, a day past auto-cancel.
 - **Meta CAPI Purchase attribution:** `PaymentService.confirm` writes `capi.purchase` to `shop.outbox` in the **same Postgres transaction** when an order's balance clears — covering QPay, Khan `7435` SMS, and COD cash collections recorded via `/courier`.
-- **Refunds are manual.** Customers can't cancel from the storefront or the bot. A bot cancel request is an immediate human handoff + Telegram ping. Cancelling a paid order returns stock and shows "refund X₮". Mom/Owner sends money back manually, then taps `Буцаасан`, recording a negative payment.
+- **Refunds are manual.** Customers can't cancel from the storefront. The bot can cancel an unshipped order from its own chat, and every such cancel pings Telegram with the amount to refund. Cancelling a paid order returns stock and shows "refund X₮". Mom/Owner sends money back manually, then taps `Буцаасан`, recording a negative payment.
+
+## Messenger chats
+
+- **A message counts once.** `chat_messages` is unique on the chat and the Messenger event id.
+- **Mom keeps a chat for 5 minutes after her last message.** Then the bot takes it back. `nextStep` in `packages/core` is the only place that decides.
+- **The bot reserves a send before it sends.** One operation id gets one reservation, and none while mom has the chat.
+- **One operation id makes one chat order**, from the chat's saved basket, at the total the customer agreed to. A different total, or a product that is short, saves nothing and returns the new total.
+- **A sale mom closed is saved at zero stock.** The API accepts this only in a chat she has written in.
+- **The bot reaches an order only through its own chat** (`orders.chat_id`).
 
 ## Notifications (`shop.outbox`)
 
@@ -96,7 +105,7 @@ Every outbound message is written to `shop.outbox` inside the **same Postgres tr
 ## Prices, delivery fee, and bundles
 
 - **Prices are whole integers in `₮`.** Supplier prices are integers in USD cents, with the FX rate stored on the supplier order.
-- **Delivery fee:** **flat `7,000₮` on ALL deliveries** — both Ulaanbaatar and aimag (aimag parcels go to _замын унаа_). **No free delivery threshold.** Read from `shop.store_config` (never hardcoded).
+- **Delivery fee:** **flat `7,000₮` for website orders and `5,000₮` for orders from a Messenger chat** — both Ulaanbaatar and aimag (aimag parcels go to _замын унаа_). **No free delivery threshold.** Read from `shop.store_config` (`delivery_fee`, `chat_delivery_fee`), never hardcoded.
 - **Cutoff time:** `11:00` Ulaanbaatar time, read from `shop.store_config`.
 - **Storefront bundles:** 2 bottles **`8% off`**, 3-month supply **`12% off`**.
 - **A line keeps the price it was ordered at.** Changing a product's price later never touches old orders.

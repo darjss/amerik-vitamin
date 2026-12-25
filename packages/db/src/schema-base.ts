@@ -13,7 +13,10 @@ import type {
   BankTransactionId,
   BrandId,
   CategoryId,
+  ChatBasketLine,
+  ChatId,
   CustomerId,
+  MessengerPageId,
   OrderEventData,
   OrderEventId,
   OrderId,
@@ -197,6 +200,7 @@ export const storeConfig = shop.table(
   {
     id: integer("id").primaryKey().default(1),
     deliveryFee: integer("delivery_fee").notNull(),
+    chatDeliveryFee: integer("chat_delivery_fee").notNull().default(5000),
     cutoffHourUb: integer("cutoff_hour_ub").notNull(),
     cutoffMinuteUb: integer("cutoff_minute_ub").notNull(),
     autoCancelPrepayHours: integer("auto_cancel_prepay_hours").notNull().default(24),
@@ -215,6 +219,7 @@ export const storeConfig = shop.table(
     check("sms_window_after_minutes_nonnegative", sql`${table.smsWindowAfterMinutes} >= 0`),
     check("store_config_singleton_check", sql`${table.id} = 1`),
     check("store_config_delivery_fee_check", sql`${table.deliveryFee} >= 0`),
+    check("store_config_chat_delivery_fee_check", sql`${table.chatDeliveryFee} >= 0`),
     check("store_config_cutoff_hour_ub_check", sql`${table.cutoffHourUb} BETWEEN 0 AND 23`),
     check("store_config_cutoff_minute_ub_check", sql`${table.cutoffMinuteUb} BETWEEN 0 AND 59`),
   ],
@@ -239,6 +244,25 @@ export const customers = shop.table(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
   },
   (table) => [check("customers_phone_check", sql`${table.phone} ~ '^[0-9]{8}$'`)],
+);
+
+export const chats = shop.table(
+  "chats",
+  {
+    id: uuid("id").$type<ChatId>().primaryKey(),
+    pageId: text("page_id").$type<MessengerPageId>().notNull(),
+    psid: text("psid").notNull(),
+    basket: jsonb("basket").$type<ReadonlyArray<ChatBasketLine>>().notNull().default([]),
+    phone: text("phone"),
+    address: text("address"),
+    quotedTotal: integer("quoted_total"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    unique("chats_page_psid_key").on(table.pageId, table.psid),
+    check("chats_phone_check", sql`${table.phone} ~ '^[0-9]{8}$'`),
+    check("chats_quoted_total_check", sql`${table.quotedTotal} >= 0`),
+  ],
 );
 
 export const orders = shop.table(
@@ -268,11 +292,15 @@ export const orders = shop.table(
     legacyId: integer("legacy_id").unique(),
     legacyNumber: text("legacy_number").unique(),
     placementKey: text("placement_key").unique(),
+    chatId: uuid("chat_id")
+      .$type<ChatId>()
+      .references(() => chats.id),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
   },
   (table) => [
     index("orders_status_created_idx").on(table.status, table.createdAt),
     index("orders_customer_idx").on(table.customerId),
+    index("orders_chat_idx").on(table.chatId),
     check(
       "orders_delivery_zone_check",
       sql`${table.deliveryZone} IS NULL OR ${table.deliveryZone} IN ('green', 'yellow', 'red', 'aimag')`,

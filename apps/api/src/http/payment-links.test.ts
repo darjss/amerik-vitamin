@@ -417,11 +417,17 @@ describe("payment-links", () => {
       Exit.isSuccess(await Effect.runPromiseExit(authorizePrincipal(...request)));
 
     expect(await allowed(botPrincipal!, "placeStoreOrder")).toBe(true);
+    expect(await allowed(botPrincipal!, "placeChatOrder")).toBe(true);
 
     for (const denied of [
       "archiveProduct",
       "setPrice",
       "cancelOrder",
+      "createPaymentLink",
+      "editOrder",
+      "getOrder",
+      "listOrders",
+      "placeOrder",
       "recordPayment",
       "countStock",
       "assignKhanCredit",
@@ -479,6 +485,7 @@ describe("payment-links", () => {
     expect(await allowed(packer, "recordPayment", true)).toBe(false);
     expect(await allowed(packer, "setPrice")).toBe(false);
     expect(await allowed(packer, "cancelOrder")).toBe(false);
+    expect(await allowed(packer, "cancelChatOrder")).toBe(false);
     expect(await allowed(packer, "uploadProductImage")).toBe(false);
   });
 

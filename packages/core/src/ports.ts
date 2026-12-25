@@ -47,6 +47,10 @@ export class SupplyService extends Context.Service<SupplyService, SupplyServiceP
   "amerik/SupplyService",
 ) {}
 
+export class ChatService extends Context.Service<ChatService, ChatServicePort>()(
+  "amerik/ChatService",
+) {}
+
 type Operations = RpcGroup.Rpcs<typeof Api>;
 
 type DomainMethods<Names extends Operations["_tag"]> = {
@@ -69,6 +73,21 @@ export type OrderServicePort = DomainMethods<
   | "markOrderReadyToPack"
   | "setPackingTick"
   | "flagPackingShortage"
+>;
+
+export type ChatServicePort = DomainMethods<
+  | "recordChatMessage"
+  | "getChat"
+  | "reserveChatSend"
+  | "settleChatSend"
+  | "listUnansweredMessages"
+  | "listChatMessages"
+  | "saveChatBasket"
+  | "placeChatOrder"
+  | "listChatOrders"
+  | "createChatPaymentLink"
+  | "changeChatOrderAddress"
+  | "cancelChatOrder"
 >;
 
 export type PaymentServicePort = DomainMethods<

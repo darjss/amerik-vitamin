@@ -1,4 +1,6 @@
-export { Api, DatabaseUnavailable, HideDefects } from "./api.ts";
+export { Api, HideDefects } from "./api.ts";
+
+export { DatabaseUnavailable, StoreApi } from "./store-api.ts";
 
 export type { DashboardError } from "./api.ts";
 
@@ -13,11 +15,16 @@ export {
   BrandId,
   BundleId,
   CategoryId,
+  ChatId,
+  ChatMessageId,
+  ChatOperationId,
   CustomerId,
   DeliveryDispatchId,
   KhanBankCreditId,
   LegacyOrderLineId,
+  MessengerEventId,
   MessengerIdentityId,
+  MessengerPageId,
   newId,
   OrderEventId,
   OrderId,
@@ -138,6 +145,8 @@ export {
   ShopProduct,
   SupplierOrderInput,
 } from "./supply.ts";
+
+export * from "./chat.ts";
 
 export * from "./packing.ts";
 

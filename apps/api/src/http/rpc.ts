@@ -1,4 +1,5 @@
 import {
+  ChatService,
   OrderService,
   PaymentService,
   StockService,
@@ -10,6 +11,22 @@ import {
 import { Database, listCustomersQuery } from "@amerik/db";
 import type * as Redacted from "effect/Redacted";
 import * as Context from "effect/Context";
+import {
+  cancelChatOrder,
+  changeChatOrderAddress,
+  createChatPaymentLink,
+  listChatOrders,
+  placeChatOrder,
+} from "../domain/chat-orders";
+import {
+  getChat,
+  listChatMessages,
+  listUnansweredMessages,
+  recordChatMessage,
+  reserveChatSend,
+  saveChatBasket,
+  settleChatSend,
+} from "../domain/chats";
 import { handoffToCourier, collectCourierCash } from "../domain/courier";
 import {
   listPackingQueue,
@@ -91,6 +108,23 @@ export const domainServices = (secret: Redacted.Redacted<string>) =>
             markOrderReadyToPack: run((input, actor) => markOrderReadyToPack(input.orderId, actor)),
             setPackingTick: run(setPackingTick),
             flagPackingShortage: run(flagPackingShortage),
+          }),
+        ),
+        Context.add(
+          ChatService,
+          ChatService.of({
+            recordChatMessage: run(recordChatMessage),
+            getChat: run(getChat),
+            reserveChatSend: run(reserveChatSend),
+            settleChatSend: run(settleChatSend),
+            listUnansweredMessages: run(listUnansweredMessages),
+            listChatMessages: run(listChatMessages),
+            saveChatBasket: run(saveChatBasket),
+            placeChatOrder: run(placeChatOrder),
+            listChatOrders: run(listChatOrders),
+            createChatPaymentLink: run((input) => createChatPaymentLink(input, secret)),
+            changeChatOrderAddress: run(changeChatOrderAddress),
+            cancelChatOrder: run(cancelChatOrder),
           }),
         ),
         Context.add(
@@ -246,6 +280,20 @@ export const ApiHandlers = Api.toLayer({
   closeBatch: withActor(using(SupplyService, (supply) => supply.closeBatch)),
   startDraft: withActor(({ source }) => startDraft(source)),
   getDraft: withActor(({ draftId }) => getDraft(draftId)),
+  recordChatMessage: withActor(using(ChatService, (chats) => chats.recordChatMessage)),
+  getChat: withActor(using(ChatService, (chats) => chats.getChat)),
+  reserveChatSend: withActor(using(ChatService, (chats) => chats.reserveChatSend)),
+  settleChatSend: withActor(using(ChatService, (chats) => chats.settleChatSend)),
+  listUnansweredMessages: withActor(using(ChatService, (chats) => chats.listUnansweredMessages)),
+  listChatMessages: withActor(using(ChatService, (chats) => chats.listChatMessages)),
+  saveChatBasket: withActor(using(ChatService, (chats) => chats.saveChatBasket)),
+  placeChatOrder: withCatalogPurge(withActor(using(ChatService, (chats) => chats.placeChatOrder))),
+  listChatOrders: withActor(using(ChatService, (chats) => chats.listChatOrders)),
+  createChatPaymentLink: withActor(using(ChatService, (chats) => chats.createChatPaymentLink)),
+  changeChatOrderAddress: withActor(using(ChatService, (chats) => chats.changeChatOrderAddress)),
+  cancelChatOrder: withCatalogPurge(
+    withActor(using(ChatService, (chats) => chats.cancelChatOrder)),
+  ),
   storeConfig: () => loadStoreConfig(),
   subscribeRestockWaitlist: (input) => subscribeRestockWaitlist(input),
   listStoreCatalog: () =>

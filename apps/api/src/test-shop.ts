@@ -179,6 +179,8 @@ export const openTestShop = (defaultTime?: string) => {
       schema.orderEvents,
       orderLines,
       orders,
+      schema.chatMessages,
+      schema.chats,
     ]) {
       await query((db) => db.delete(table));
     }

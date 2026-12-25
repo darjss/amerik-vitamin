@@ -3,6 +3,7 @@
 import * as Match from "effect/Match";
 
 import type { StoreCatalog, StoreConfigView, StoreProductCard } from "@amerik/contracts";
+import { StoreClient } from "../api/binding";
 import { toCartProductSeed } from "../lib/cart";
 import type { ShelfSort } from "../lib/collections";
 import {
@@ -17,7 +18,6 @@ import {
   sortShelf,
   TYPE_ROWS,
 } from "../lib/collections";
-import { ApiClient } from "@amerik/sdk";
 import { getRequestEvent } from "@solidjs/web";
 import type { Slot } from "@solidjs/web/frames/server";
 import { For, Show } from "solid-js";
@@ -172,7 +172,9 @@ export async function catalogResultsFrame(input: CatalogResultsFrameInput) {
   const baseProducts =
     trimmed.length === 0
       ? (await fetchStoreCatalog()).products
-      : await runServerEffect(ApiClient.use((api) => api.searchStoreProducts({ query: trimmed })));
+      : await runServerEffect(
+          StoreClient.use((api) => api.searchStoreProducts({ query: trimmed })),
+        );
 
   const filteredProducts = filterProducts(
     baseProducts,
