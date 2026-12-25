@@ -143,7 +143,6 @@ function ProductGallery(props: { images: ReadonlyArray<string>; alt: string }) {
                       breakpoints={PRODUCT_GALLERY_BREAKPOINTS}
                       sizes={PRODUCT_GALLERY_SIZES}
                       priority={index === 0}
-                      hasPlaceholder={Boolean(cardPhoto(src(), index))}
                     />
                   </Show>
                 </span>

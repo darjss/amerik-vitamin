@@ -10,7 +10,6 @@ export function StoreImage(props: {
   priority?: boolean;
   eager?: boolean;
   class?: string;
-  hasPlaceholder?: boolean;
   onLoad?: () => void;
 }) {
   const [failedSrc, setFailedSrc] = createSignal<string>();
@@ -57,9 +56,12 @@ export function StoreImage(props: {
 
   return (
     <Show
-      when={isBroken() && !props.hasPlaceholder ? undefined : image()}
+      when={isBroken() ? undefined : image()}
       fallback={
         <div class="flex h-full w-full items-center justify-center bg-surface text-sm text-ink-muted">
+          <Show when={props.alt}>
+            <span class="sr-only">{props.alt}</span>
+          </Show>
           Зураггүй
         </div>
       }
@@ -80,11 +82,7 @@ export function StoreImage(props: {
           decoding={attrs().decoding}
           onLoad={() => props.onLoad?.()}
           onError={handleError}
-          class={[
-            props.class ?? "h-full w-full object-contain",
-            "text-transparent",
-            isBroken() ? "opacity-0" : undefined,
-          ]}
+          class={[props.class ?? "h-full w-full object-contain", "text-transparent"]}
         />
       )}
     </Show>
