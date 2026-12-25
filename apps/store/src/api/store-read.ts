@@ -1,5 +1,4 @@
 import { StoreCatalog, StoreProductLookup, StoreProductNotFound } from "@amerik/contracts";
-import { ApiClient } from "@amerik/sdk";
 import { getRequestEvent } from "@solidjs/web";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
@@ -9,7 +8,7 @@ import { SchemaBinary } from "effect/encoding";
 import type { RpcClientError } from "effect/rpc/RpcClientError";
 
 import { FRAME_CACHE_CONTROL } from "../lib/seo";
-import { devApiUrl, loadWorkerEnv } from "./binding";
+import { StoreClient, devApiUrl, loadWorkerEnv } from "./binding";
 import { runServerEffect, runServerExit } from "./server-rpc";
 
 class StoreBinaryFetchError extends Data.TaggedError("StoreBinaryFetchError")<{
@@ -111,7 +110,7 @@ export const fetchStoreCatalog = async (): Promise<StoreCatalog> => {
   const fetched = await fetchStoreResponse("/store/catalog.bin");
 
   return fetched === undefined
-    ? await runServerEffect(ApiClient.use((api) => api.listStoreCatalog())).then(timed("rpc"))
+    ? await runServerEffect(StoreClient.use((api) => api.listStoreCatalog())).then(timed("rpc"))
     : fetched.response.status === 200
       ? await decodeBinaryResponse(fetched.response, catalogBinaryCodec).then(timed(fetched.source))
       : await Promise.reject(
@@ -142,7 +141,9 @@ export const fetchStoreProduct = async (
   const fetched = await fetchStoreResponse(`/store/products/${encodeURIComponent(slug)}.bin`);
 
   return fetched === undefined
-    ? await runServerExit(ApiClient.use((api) => api.getStoreProduct({ slug }))).then(timed("rpc"))
+    ? await runServerExit(StoreClient.use((api) => api.getStoreProduct({ slug }))).then(
+        timed("rpc"),
+      )
     : timed(fetched.source)(
         fetched.response.status === 200
           ? Exit.succeed(await decodeBinaryResponse(fetched.response, productBinaryCodec))

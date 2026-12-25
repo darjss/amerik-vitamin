@@ -14,7 +14,7 @@ import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
-import { ApiClient } from "@amerik/sdk";
+import { StoreClient } from "../api/binding";
 import { describeFailure, runServerExit } from "../api/server-rpc";
 import { cacheFrame, fetchCatalogIfUp, fetchStoreCatalog } from "../api/store-read";
 import { filledGoals, inCollection } from "../lib/collections";
@@ -38,7 +38,7 @@ export async function subscribeWaitlistAction(input: typeof WaitlistSubscribeInp
   const exit = await runServerExit(
     Effect.gen(function* subscribe() {
       const decoded = yield* Schema.decodeUnknownEffect(WaitlistSubscribeInput)(input);
-      yield* ApiClient.use((api) => api.subscribeRestockWaitlist(decoded));
+      yield* StoreClient.use((api) => api.subscribeRestockWaitlist(decoded));
     }),
   );
 
@@ -119,7 +119,7 @@ export async function placeStoreOrderAction(input: PlaceStoreOrderActionInput) {
     Effect.gen(function* submitOrder() {
       const decoded = yield* Schema.decodeUnknownEffect(PlaceStoreOrder)(payload);
 
-      return yield* ApiClient.use((api) => api.placeStoreOrder(decoded));
+      return yield* StoreClient.use((api) => api.placeStoreOrder(decoded));
     }),
   );
 
@@ -140,7 +140,7 @@ export async function placeStoreOrderAction(input: PlaceStoreOrderActionInput) {
 export async function resolvePaymentLinkAction(code: string) {
   const exit = await runServerExit(
     Effect.gen(function* loadPaymentLink() {
-      const data = yield* ApiClient.use((api) => api.resolvePaymentLink({ code }));
+      const data = yield* StoreClient.use((api) => api.resolvePaymentLink({ code }));
       const beforeCutoff = isBeforeCutoffNow(data.storeConfig);
       const expired = yield* isIsoExpiredNow(data.expiresAt);
 
@@ -201,7 +201,7 @@ export async function isUnpaidOrderCurrentAction(
 }
 
 export async function createQPayForLinkAction(code: string) {
-  const exit = await runServerExit(ApiClient.use((api) => api.createQPayForLink({ code })));
+  const exit = await runServerExit(StoreClient.use((api) => api.createQPayForLink({ code })));
 
   return Exit.isSuccess(exit) ? { ok: true as const, invoice: exit.value } : failed(exit.cause);
 }
@@ -231,7 +231,7 @@ export async function loadPayPageAction(code: string) {
 }
 
 export async function resolveOrderTrackingAction(token: string) {
-  const exit = await runServerExit(ApiClient.use((api) => api.resolveOrderTracking({ token })));
+  const exit = await runServerExit(StoreClient.use((api) => api.resolveOrderTracking({ token })));
 
   return Exit.isSuccess(exit) ? { ok: true as const, data: exit.value } : failed(exit.cause);
 }

@@ -1,15 +1,5 @@
+import { KhanCreditSummary, PaymentLinkView, KhanCreditUnavailable } from "./payment.ts";
 import {
-  KhanCreditSummary,
-  PaymentLinkView,
-  KhanCreditUnavailable,
-  OrderAlreadySettled,
-  PaymentLinkExpired,
-  PaymentLinkNotFound,
-  QPayUnavailable,
-  TrackingNotFound,
-} from "./payment.ts";
-import {
-  StoreConfigView,
   PackingQueueResponse,
   ReadyToPack,
   SetPackingTick,
@@ -17,7 +7,6 @@ import {
   PackingTick,
   IncompletePackingLines,
   InvalidPackingQuantity,
-  WaitlistSubscribeInput,
 } from "./packing.ts";
 import {
   InvalidCourierCashAmount,
@@ -125,20 +114,6 @@ import {
   UploadProductImage,
 } from "./product.ts";
 import {
-  InsufficientStock,
-  LogStoreSearch,
-  PlaceStoreOrder,
-  PlaceStoreOrderResult,
-  PriceChanged,
-  QPayInvoiceView,
-  ResolvedOrderTracking,
-  ResolvedPaymentLink,
-  StoreCatalog,
-  StoreProductCard,
-  StoreProductLookup,
-  StoreProductNotFound,
-} from "./storefront.ts";
-import {
   Batch,
   BatchDetail,
   BatchNotFound,
@@ -147,11 +122,7 @@ import {
   NothingOpen,
   ReceiveBatch,
 } from "./supply.ts";
-
-export class DatabaseUnavailable extends Schema.TaggedError<
-  DatabaseUnavailable,
-  { readonly brand: unique symbol }
->()("DatabaseUnavailable", {}) {}
+import { StoreApi } from "./store-api.ts";
 
 export class HideDefects extends RpcMiddleware.Service<HideDefects>()("amerik/HideDefects") {}
 
@@ -357,54 +328,4 @@ const Chats = RpcGroup.make(
   Rpc.make("cancelChatOrder", { payload: ChatOrderAction, error: OrderWrite }),
 ).middleware(Authenticated);
 
-export class Api extends RpcGroup.make(
-  Rpc.make("storeConfig", { success: StoreConfigView }),
-  Rpc.make("subscribeRestockWaitlist", {
-    payload: WaitlistSubscribeInput,
-    error: ProductUnavailable,
-  }),
-  Rpc.make("listStoreCatalog", { success: StoreCatalog }),
-  Rpc.make("getStoreProduct", {
-    payload: { slug: Schema.String },
-    success: StoreProductLookup,
-    error: StoreProductNotFound,
-  }),
-  Rpc.make("searchStoreProducts", {
-    payload: { query: Schema.String },
-    success: Schema.Array(StoreProductCard),
-  }),
-  Rpc.make("logStoreSearch", { payload: LogStoreSearch }),
-  Rpc.make("placeStoreOrder", {
-    payload: PlaceStoreOrder,
-    success: PlaceStoreOrderResult,
-    error: Schema.Union([InvalidOrder, ProductUnavailable, InsufficientStock, PriceChanged]),
-  }),
-  Rpc.make("resolvePaymentLink", {
-    payload: { code: Schema.String },
-    success: ResolvedPaymentLink,
-    error: Schema.Union([PaymentLinkNotFound, PaymentLinkExpired]),
-  }),
-  Rpc.make("resolveOrderTracking", {
-    payload: { token: Schema.String },
-    success: ResolvedOrderTracking,
-    error: TrackingNotFound,
-  }),
-  Rpc.make("createQPayForLink", {
-    payload: { code: Schema.String },
-    success: QPayInvoiceView,
-    error: Schema.Union([
-      PaymentLinkNotFound,
-      PaymentLinkExpired,
-      OrderAlreadySettled,
-      WrongOrderStatus,
-      QPayUnavailable,
-    ]),
-  }),
-  Rpc.make("health", {
-    error: DatabaseUnavailable,
-    success: Schema.Struct({ database: Schema.Literal("ok") }),
-  }),
-)
-  .merge(Dashboard)
-  .merge(Chats)
-  .middleware(HideDefects) {}
+export class Api extends StoreApi.merge(Dashboard).merge(Chats).middleware(HideDefects) {}

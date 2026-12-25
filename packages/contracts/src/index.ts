@@ -1,4 +1,6 @@
-export { Api, DatabaseUnavailable, HideDefects } from "./api.ts";
+export { Api, HideDefects } from "./api.ts";
+
+export { DatabaseUnavailable, StoreApi } from "./store-api.ts";
 
 export type { DashboardError } from "./api.ts";
 
