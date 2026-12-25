@@ -82,6 +82,7 @@ export const MESSENGER_BOT_SCOPES: ReadonlySet<string> = new Set([
   "createChatPaymentLink",
   "changeChatOrderAddress",
   "cancelChatOrder",
+  "tellMom",
 ]);
 
 export const OPS_CLI_SCOPES: ReadonlySet<string> = new Set([

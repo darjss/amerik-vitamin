@@ -59,6 +59,7 @@ import {
   ReserveChatSend,
   SaveChatBasket,
   SettleChatSend,
+  TellMom,
   UnansweredMessage,
 } from "./chat.ts";
 import { Home } from "./home.ts";
@@ -326,6 +327,7 @@ const Chats = RpcGroup.make(
     error: Schema.Union([OrderNotFound, WrongOrderStatus, InvalidOrder]),
   }),
   Rpc.make("cancelChatOrder", { payload: ChatOrderAction, error: OrderWrite }),
+  Rpc.make("tellMom", { payload: TellMom, error: ChatNotFound }),
 ).middleware(Authenticated);
 
 export class Api extends StoreApi.merge(Dashboard).merge(Chats).middleware(HideDefects) {}
