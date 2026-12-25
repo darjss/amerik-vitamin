@@ -10,7 +10,9 @@ const ADDRESS_DETAIL =
   /(?:байр|тоот|орц|давхар|гудамж|хашаа|тоотын|bair|toot|orts|davhar|gudamj|hashaa|apt|door|block|блок|дэлгүүр|delguur|маркет|market|оффис|office|тауэр|tower|төв|tuv|буудал|buudal|эмнэлэг|emneleg|сургууль|surguuli|цэцэрлэг|tsetserleg|яам|yaam|ажил|ajil|үүд|uud|хаалга|haalga|ресепшн|reception|харуул|haruul|жижүүр|jijuur|банк|bank|үлдээ|uldee|залга|zalga|байр\s*тоот\s*байхгүй|bair\s*toot\s*baihgui|\d)/iu;
 
 const AFFIRMATIVE =
-  /^(?:(?:за|za|яг|yag|тийм|тийм\s*ээ|tiim|tiimee|ок|ok|болно|bolno|авъя|авья|avya|авна|avna|зөв|zuv|захиал(?:ъя|ья|на)|zahial(?:ya|na)|явуулаарай)(?:[\s,.!]+|$))+$/u;
+  /^(?:(?:за|заа|za|zaa|тэгье|tegye|tegii|яг|yag|тийм|тийм\s*ээ|tiim|tiimee|ок|ok|болно|bolno|авъя|авья|avya|авна|avna|зөв|zuv|захиал(?:ъя|ья|на)|zahial(?:ya|na)|явуулаарай)(?:[\s,.!]+|$))+$/u;
+
+const THUMBS_UP = /👍[\p{Emoji_Modifier}\uFE0F]*/gu;
 
 const withoutCountryCode = (digits: string) =>
   digits.length === 11 && digits.startsWith("976") ? digits.slice(3) : digits;
@@ -30,7 +32,7 @@ export const isIncompleteUbAddress = (address: string) =>
   !ADDRESS_DETAIL.test(address.replaceAll(COMPLEX_NUMBERS, " ").trim());
 
 export const isAffirmativeConfirm = (text: string) => {
-  const trimmed = text.trim();
+  const trimmed = text.replaceAll(THUMBS_UP, " за ").trim();
 
   const cleaned = trimmed
     .toLowerCase()

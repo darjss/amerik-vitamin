@@ -57,6 +57,7 @@ const photosOf = ({ attachments }: StoredMessage) =>
 
 const MEDIA_LABELS = new Map([
   ["sticker", "[стикер]"],
+  ["thumbs_up", "👍"],
   ["image", "[зураг]"],
   ["template", "[карт]"],
   ["video", "[видео]"],
@@ -230,8 +231,8 @@ const summaryBefore = (message: StoredMessage, page: ReadonlyArray<StoredMessage
 };
 
 const isPlainYes = (message: StoredMessage) =>
-  message.attachments.every(({ type }) => type === "quote") &&
-  isAffirmativeConfirm(message.text ?? "");
+  message.attachments.every(({ type }) => type === "quote" || type === "thumbs_up") &&
+  isAffirmativeConfirm(plainText(message));
 
 const findAdvertised = Effect.fn("bot.findAdvertised")(function* findAdvertised(adId: AdId) {
   const { memory } = yield* Chat;
