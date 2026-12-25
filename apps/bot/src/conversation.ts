@@ -136,14 +136,17 @@ const seedMemory = Effect.fn("bot.seedMemory")(function* seedMemory(
 
 const RETRY_CAP_MINUTES = 60;
 
+const TRIES_BEFORE_MOM = 3;
+
 const recover = Effect.fn("bot.recover")(function* recover(run: Run, failure: string) {
   const { memory, thread } = yield* Chat;
   const { chatId } = yield* thread;
   const now = yield* DateTime.now;
-  const tries = (memory.get("failed")?.tries ?? 0) + 1;
+  const tries = (memory.get("tries") ?? 0) + 1;
   const waitMinutes = Math.min(2 ** (tries - 1), RETRY_CAP_MINUTES);
 
   yield* Effect.logError("The model did not answer", { chatId, failure, tries });
+  memory.put("tries", tries);
   memory.put("failed", { run, tries, retryAt: DateTime.toEpochMillis(now) + waitMinutes * 60_000 });
 
   yield* say(HANDOFF, {
@@ -155,6 +158,11 @@ const recover = Effect.fn("bot.recover")(function* recover(run: Run, failure: st
     ChatOperationId.make(`model-down:${DateTime.formatIso(now).slice(0, 13)}`),
     `бот хариулж чадахгүй байна (${failure.slice(0, 100)}). Чатуудаа шалгаарай, бот дахин оролдож байгаа.`,
   );
+
+  yield* tellMom(
+    ChatOperationId.make(`${chatId}:stuck:${run.answersId}`),
+    "бот 3 удаа оролдоод хариулж чадсангүй. Энэ чатад өөрөө хариулаарай.",
+  ).pipe(Effect.when(Effect.succeed(tries === TRIES_BEFORE_MOM)));
 });
 
 const finish = Effect.fn("bot.finish")(function* finish(run: Run, outcome: RunOutcome) {
@@ -168,7 +176,7 @@ const finish = Effect.fn("bot.finish")(function* finish(run: Run, outcome: RunOu
   }).pipe(Effect.when(Effect.sync(() => !isAnswered() && text !== "")));
 
   yield* isAnswered()
-    ? Effect.sync(() => memory.forget("failed"))
+    ? Effect.sync(() => [memory.forget("failed"), memory.forget("tries")])
     : recover(run, outcome.failure ?? "хариу бичсэнгүй");
 
   memory.forget("run");

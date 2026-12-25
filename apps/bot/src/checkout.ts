@@ -54,7 +54,10 @@ export const askMom = Effect.fn("bot.askMom")(function* askMom(
     Match.orElse(() => HANDOFF),
   );
 
-  yield* tellMom(step(cause, "mom").operationId, [reason, note].filter(Boolean).join("\n"));
+  const { operationId } = step(cause, "mom");
+  const request = [reason, note].filter(Boolean).join("\n");
+  yield* tellMom(operationId, request);
+  yield* (yield* Chat).awaitMom({ operationId, note: request });
   const outcome = yield* say(text, step(cause, "text"));
 
   return { outcome, text };
