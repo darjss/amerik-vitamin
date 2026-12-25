@@ -245,6 +245,7 @@ const sayOrder = Effect.fn("bot.sayOrder")(function* sayOrder(orderId: OrderId, 
       : orderStatusLine(order);
 
   yield* say(text, step(cause, "placed"));
+  (yield* Chat).memory.forget("advertised");
 });
 
 const keepAvailable = Effect.fn("bot.keepAvailable")(function* keepAvailable(
@@ -267,6 +268,28 @@ const keepAvailable = Effect.fn("bot.keepAvailable")(function* keepAvailable(
 const changedSummary = Effect.fn("bot.changedSummary")(function* changedSummary(cause: Cause) {
   yield* say(CART_CHANGED, unanswering(step(cause, "changed")));
   yield* sendSummary(step(cause, "again"));
+});
+
+export const editBasket = Effect.fn("bot.editBasket")(function* editBasket(
+  {
+    summaryKey,
+    changes,
+    reply,
+  }: {
+    readonly summaryKey: string;
+    readonly changes: Partial<Basket>;
+    readonly reply: string;
+  },
+  cause: Cause,
+) {
+  const { basket } = yield* getChat();
+  const [hash] = summaryKey.split(":");
+
+  yield* (yield* basketHash(basket)) === hash
+    ? saveBasket({ ...basket, ...changes, quotedTotal: null }).pipe(
+        Effect.andThen(say(reply, cause)),
+      )
+    : changedSummary(cause);
 });
 
 export const confirmOrder = Effect.fn("bot.confirmOrder")(function* confirmOrder(

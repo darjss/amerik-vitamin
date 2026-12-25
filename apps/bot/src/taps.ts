@@ -7,6 +7,7 @@ import * as Schema from "effect/Schema";
 import { Chat } from "./chat-memory";
 import {
   confirmOrder,
+  editBasket,
   findProduct,
   getChat,
   saveBasket,
@@ -84,26 +85,25 @@ export const handleTap = Effect.fn("bot.handleTap")(function* handleTap(
         Outgoing.Text({
           text: EDIT_PROMPT,
           quickReplies: [
-            { title: "📍 Хаяг солих", payload: "delivery_change" },
-            { title: "🗑 Сагс хоослох", payload: "cart_clear" },
+            { title: "📍 Хаяг солих", payload: `delivery_change:${argument}` },
+            { title: "🗑 Сагс хоослох", payload: `cart_clear:${argument}` },
           ],
         }),
         cause,
       ),
     ),
     Match.when("delivery_change", () =>
-      getChat().pipe(
-        Effect.flatMap(({ basket }) =>
-          saveBasket({ ...basket, phone: null, address: null, quotedTotal: null }),
-        ),
-        Effect.andThen(say(NEEDS_DELIVERY, cause)),
+      editBasket(
+        {
+          summaryKey: argument,
+          changes: { phone: null, address: null },
+          reply: NEEDS_DELIVERY,
+        },
+        cause,
       ),
     ),
     Match.when("cart_clear", () =>
-      getChat().pipe(
-        Effect.flatMap(({ basket }) => saveBasket({ ...basket, lines: [], quotedTotal: null })),
-        Effect.andThen(say(CART_EMPTY, cause)),
-      ),
+      editBasket({ summaryKey: argument, changes: { lines: [] }, reply: CART_EMPTY }, cause),
     ),
     Match.when("ice", () =>
       argument === "delivery"

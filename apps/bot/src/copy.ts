@@ -154,11 +154,16 @@ export const orderCreated = (order: Order, bank: Bank, payUrl: string | undefine
         ...paymentLinkLine(payUrl),
       ].join("\n");
 
+const amountDue = (order: Order) =>
+  order.balance < order.total
+    ? `${itemsInline(order.lines)} · үлдэгдэл ${mnt(order.balance)}`
+    : orderPrice(order);
+
 export const orderDue = (order: Order, bank: Bank, payUrl: string | undefined) =>
   [
     order.status === "delivered"
-      ? `Бараа очлоо. ${orderPrice(order)}`
-      : `${orderPrice(order)} шилжүүлээрэй`,
+      ? `Бараа очлоо. ${amountDue(order)}`
+      : `${amountDue(order)} шилжүүлээрэй`,
     bankLine(bank),
     `Утга: ${order.customerPhone} · баримтаа явуулаарай`,
     ...paymentLinkLine(payUrl),

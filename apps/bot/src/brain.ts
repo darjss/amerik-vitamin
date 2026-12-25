@@ -57,8 +57,7 @@ const currentState = Effect.gen(function* currentState() {
   const orders = yield* listOrders();
   const advertised = memory.get("advertised") ?? [];
 
-  const isAdOnly =
-    orders.length === 0 && basket.lines.every(({ productId }) => advertised.includes(productId));
+  const isAdOnly = basket.lines.every(({ productId }) => advertised.includes(productId));
 
   const wanted = [...new Set([...basket.lines.map(({ productId }) => productId), ...advertised])];
 
