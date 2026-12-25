@@ -1,11 +1,10 @@
 import type { ProductId, StoreConfigView } from "@amerik/contracts";
-import { clock } from "@amerik/sdk/clock";
 import { money } from "@amerik/sdk/format";
 import { createEffect, createSignal, For, Show } from "solid-js";
 
 import type { CartProductSeed } from "../lib/cart";
 import { useCart } from "../lib/cart";
-import { bundleQuote, leavesToday } from "../lib/store-format";
+import { bundleQuote } from "../lib/store-format";
 import { BagFront, BagLines, BagMouth, BagSun, LEAVING, toBottle } from "../ui/Bag";
 import { ButtonLink } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
@@ -59,10 +58,7 @@ export function CartDrawer(props: { config?: StoreConfigView }) {
     ({ open, filled: hasItems, config }) => {
       const _warm =
         open && hasItems
-          ? (void import("../routes/checkout"),
-            config
-              ? rememberCheckoutConfig(config, leavesToday(config, clock.format()))
-              : undefined)
+          ? (void import("../routes/checkout"), config ? rememberCheckoutConfig(config) : undefined)
           : undefined;
     },
   );
@@ -206,12 +202,7 @@ export function CartDrawer(props: { config?: StoreConfigView }) {
                 <ButtonLink
                   href="/checkout"
                   onClick={() => (
-                    props.config
-                      ? rememberCheckoutConfig(
-                          props.config,
-                          leavesToday(props.config, clock.format()),
-                        )
-                      : undefined,
+                    props.config ? rememberCheckoutConfig(props.config) : undefined,
                     cart.trackCheckout(props.config),
                     close()
                   )}

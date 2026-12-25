@@ -1,4 +1,5 @@
 import type { StoreConfigView } from "@amerik/contracts";
+import { clock } from "@amerik/sdk/clock";
 import { digits, money } from "@amerik/sdk/format";
 import { useNavigate } from "@solidjs/router";
 import { isServer } from "@solidjs/web";
@@ -42,6 +43,7 @@ import {
   setField,
 } from "../lib/checkout-form";
 import { resolveDeliveryZone } from "../lib/mongolia";
+import { leavesToday } from "../lib/store-format";
 import {
   currentOrderKey,
   findSameUnpaidOrder,
@@ -332,7 +334,12 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
 
 export default function CheckoutPage() {
   const cached = !isServer && !isHydrating() ? readCachedCheckoutConfig() : undefined;
-  const payload = createMemo(() => cached ?? getStoreConfigAction());
+
+  const payload = createMemo(() =>
+    cached
+      ? { config: cached, beforeCutoff: leavesToday(cached, clock.format()) }
+      : getStoreConfigAction(),
+  );
 
   return (
     <Errored fallback={(_error, retry) => <LoadProblem retry={() => recover(retry)} />}>

@@ -13,25 +13,23 @@ const CHECKOUT_CONFIG_TTL_MS = 300_000;
 
 type CachedCheckoutConfig = {
   readonly config: StoreConfigView;
-  readonly beforeCutoff: boolean;
   readonly expiresAt: number;
 };
 
 let cachedCheckoutConfig: CachedCheckoutConfig | undefined;
 
-export const rememberCheckoutConfig = (config: StoreConfigView, beforeCutoff: boolean) => {
+export const rememberCheckoutConfig = (config: StoreConfigView) => {
   const _saved = isServer
     ? undefined
     : (cachedCheckoutConfig = {
         config,
-        beforeCutoff,
         expiresAt: performance.now() + CHECKOUT_CONFIG_TTL_MS,
       });
 };
 
 export const readCachedCheckoutConfig = () =>
   !isServer && cachedCheckoutConfig && cachedCheckoutConfig.expiresAt > performance.now()
-    ? cachedCheckoutConfig
+    ? cachedCheckoutConfig.config
     : undefined;
 
 export function CartLines(props: { config: StoreConfigView }) {

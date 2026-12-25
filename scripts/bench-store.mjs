@@ -377,8 +377,39 @@ const measureOnce = (cdp, url, profile, cacheDisabled) =>
     };
   });
 
-const clickWait = async (cdp, sid, clickJs, readyJs) =>
-  (await evalVal(cdp, sid, clickJs)) ? waitFor(cdp, sid, readyJs) : false;
+const FIND_POINT = `const visible=el=>{if(!el)return false;const r=el.getBoundingClientRect();const cs=getComputedStyle(el);return r.width>0&&r.height>0&&cs.visibility!=='hidden'&&cs.display!=='none';};const pointOf=el=>{if(!visible(el))return null;el.scrollIntoView({block:'center',inline:'center',behavior:'instant'});const r=el.getBoundingClientRect();return r.width>0&&r.height>0?{x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2)}:null;};`;
+
+const dispatchTap = async (cdp, sid, profile, { x, y }) => {
+  const send = (method, params) => cdp.send(method, params, sid);
+
+  const steps = profile.mobile
+    ? [
+        ["Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] }],
+        ["Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }],
+      ]
+    : [
+        ["Input.dispatchMouseEvent", { type: "mouseMoved", x, y }],
+        ["Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", clickCount: 1 }],
+        [
+          "Input.dispatchMouseEvent",
+          { type: "mouseReleased", x, y, button: "left", clickCount: 1 },
+        ],
+      ];
+
+  for (const [i, [method, params]] of steps.entries()) {
+    if (i > 0) await sleep(20);
+    await send(method, params);
+  }
+};
+
+const tapWait = async (cdp, sid, profile, findBody, readyJs) => {
+  const pt = await evalVal(cdp, sid, `(()=>{${FIND_POINT}${findBody}})()`);
+
+  if (!pt) return false;
+  await dispatchTap(cdp, sid, profile, pt);
+
+  return waitFor(cdp, sid, readyJs);
+};
 
 const runJourneyOnce = (cdp, profile, url = "https://beta.amerikvitamin.mn/") =>
   withTab(
@@ -418,28 +449,31 @@ const runJourneyOnce = (cdp, profile, url = "https://beta.amerikvitamin.mn/") =>
       });
 
       await runStep("pdp", () =>
-        clickWait(
+        tapWait(
           cdp,
           sid,
-          `(()=>{const s=Array.from(document.querySelectorAll('article.product-card')).find(c=>c.querySelector('button[data-cart-seed]')||c.textContent.includes('+ Сагс'));const a=(s||document).querySelector('a[href^="/p/"]');if(!a)return false;a.click();return true;})()`,
+          profile,
+          `const s=Array.from(document.querySelectorAll('article.product-card')).find(c=>c.querySelector('button[data-cart-seed]')||c.textContent.includes('+ Сагс'));const a=(s||document).querySelector('a[href^="/p/"]');return pointOf(a);`,
           `location.pathname.startsWith('/p/')&&Boolean(document.querySelector('h1'))`,
         ),
       );
 
       await runStep("cart", () =>
-        clickWait(
+        tapWait(
           cdp,
           sid,
-          `(()=>{const add=Array.from(document.querySelectorAll('button')).find(b=>b.textContent.includes('Сагс')&&!b.hasAttribute('data-bag'));if(add)add.click();const open=document.querySelector('button[data-bag]');if(!open)return false;open.click();return true;})()`,
+          profile,
+          `const add=Array.from(document.querySelectorAll('button')).find(b=>visible(b)&&b.textContent.includes('Сагс')&&!b.hasAttribute('data-bag'));return pointOf(add||document.querySelector('button[data-bag]'));`,
           `Boolean(document.querySelector('a[href="/checkout"]'))`,
         ),
       );
 
       await runStep("checkout", () =>
-        clickWait(
+        tapWait(
           cdp,
           sid,
-          `(()=>{const a=document.querySelector('a[href="/checkout"]');if(!a)return false;a.click();return true;})()`,
+          profile,
+          `const a=Array.from(document.querySelectorAll('a[href="/checkout"]')).find(visible);return pointOf(a);`,
           `location.pathname==='/checkout'&&Boolean(document.querySelector('form input'))`,
         ),
       );
