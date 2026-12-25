@@ -2,7 +2,7 @@ import type { BrandRow, CategoryRow } from "@amerik/contracts";
 import { ApiClient, runEffect } from "@amerik/sdk";
 import type { Failure } from "@amerik/sdk";
 import type { JSX } from "@solidjs/web";
-import { createMemo, createSignal, Loading, Show, untrack } from "solid-js";
+import { createMemo, createSignal, Errored, Loading, Show, untrack } from "solid-js";
 import PencilIcon from "~icons/ph/pencil-simple";
 import PlusIcon from "~icons/ph/plus-bold";
 
@@ -136,9 +136,11 @@ function CountedTab(props: {
       onClick={() => props.onSelect()}
     >
       {props.label}
-      <Loading fallback={null}>
-        <span class="n">{props.count}</span>
-      </Loading>
+      <Errored fallback={null}>
+        <Loading fallback={null}>
+          <span class="n">{props.count}</span>
+        </Loading>
+      </Errored>
     </button>
   );
 }

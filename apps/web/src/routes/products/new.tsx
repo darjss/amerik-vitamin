@@ -26,6 +26,7 @@ import PencilIcon from "~icons/ph/pencil-simple";
 import SparkleIcon from "~icons/ph/sparkle";
 
 import { ApiClient, createWrite, runEffect } from "@amerik/sdk";
+import type { Failure } from "@amerik/sdk";
 import { buttonClasses, cx } from "@amerik/ui";
 
 import { NavBar } from "../../components/Bars";
@@ -34,11 +35,16 @@ import { Failed, Note, Problem } from "../../components/Ui";
 import { blank, DraftForm } from "../../features/products/ProductForm";
 import { toJpeg } from "../../lib/jpeg";
 
+const UNREADABLE_PHOTO: Failure = {
+  text: "Зургийг уншиж чадсангүй. Өөр зураг сонгоно уу.",
+  action: "none",
+};
+
 export default function NewProductPage() {
   const [params, setParams] = useSearchParams<{ draft?: string; manual?: string; url?: string }>();
   const options = createMemo(() => runEffect(ApiClient.use((api) => api.catalogOptions())));
   const [url, setUrl] = createSignal(untrack(() => params.url ?? ""));
-  const { write, busy, failed } = createWrite();
+  const { write, busy, failed, setFailed } = createWrite();
 
   const draftId = () => Option.getOrUndefined(Schema.decodeUnknownOption(DraftId)(params.draft));
 
@@ -48,8 +54,11 @@ export default function NewProductPage() {
       (draft) => setParams({ draft, manual: undefined }),
     );
 
-  const pickPhoto = async (file: File | undefined) =>
-    file === undefined ? undefined : await start(PhotoSource.make({ jpeg: await toJpeg(file) }));
+  const readPhoto = (file: File) =>
+    toJpeg(file).then(
+      (jpeg) => start(PhotoSource.make({ jpeg })),
+      () => setFailed(UNREADABLE_PHOTO),
+    );
 
   return (
     <div class="pb-28 lg:max-w-[700px]">
@@ -83,7 +92,11 @@ export default function NewProductPage() {
                       accept="image/*"
                       capture="environment"
                       disabled={busy()}
-                      onChange={(event) => void pickPhoto(event.currentTarget.files?.[0])}
+                      onChange={(event) => {
+                        const [file] = event.currentTarget.files ?? [];
+                        event.currentTarget.value = "";
+                        void (file && readPhoto(file));
+                      }}
                       class="sr-only"
                     />
                   </label>

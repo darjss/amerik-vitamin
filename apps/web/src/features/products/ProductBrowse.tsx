@@ -1,6 +1,6 @@
 import { cx } from "@amerik/ui";
 import type { CatalogOptions } from "@amerik/contracts";
-import { createSignal, For, Loading, onCleanup, onSettled, Show } from "solid-js";
+import { createSignal, Errored, For, Loading, onCleanup, onSettled, Show } from "solid-js";
 import SearchIcon from "~icons/ph/magnifying-glass";
 
 export const PRODUCTS_PER_LOAD = 30;
@@ -81,27 +81,32 @@ export function ProductFilters(props: {
 }) {
   return (
     <div class="flex gap-1.5">
-      <Loading
-        fallback={
-          <>
-            <div class="skeleton h-11 flex-1 rounded-[var(--radius)]" />
-            <div class="skeleton h-11 flex-1 rounded-[var(--radius)]" />
-          </>
-        }
-      >
-        <Choice
-          label="Ангилал"
-          value={props.category}
-          options={props.options.categories.map(({ slug, name }) => ({ value: slug, label: name }))}
-          onChange={props.onCategory}
-        />
-        <Choice
-          label="Брэнд"
-          value={props.brand}
-          options={props.options.brands.map((brand) => ({ value: brand, label: brand }))}
-          onChange={props.onBrand}
-        />
-      </Loading>
+      <Errored fallback={null}>
+        <Loading
+          fallback={
+            <>
+              <div class="skeleton h-11 flex-1 rounded-[var(--radius)]" />
+              <div class="skeleton h-11 flex-1 rounded-[var(--radius)]" />
+            </>
+          }
+        >
+          <Choice
+            label="Ангилал"
+            value={props.category}
+            options={props.options.categories.map(({ slug, name }) => ({
+              value: slug,
+              label: name,
+            }))}
+            onChange={props.onCategory}
+          />
+          <Choice
+            label="Брэнд"
+            value={props.brand}
+            options={props.options.brands.map((brand) => ({ value: brand, label: brand }))}
+            onChange={props.onBrand}
+          />
+        </Loading>
+      </Errored>
       <Show when={props.onSort}>
         {(onSort) => (
           <Choice

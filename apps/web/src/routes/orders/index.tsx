@@ -8,6 +8,7 @@ import * as Schema from "effect/Schema";
 import {
   createMemo,
   createSignal,
+  Errored,
   For,
   isPending,
   Loading,
@@ -170,20 +171,22 @@ export default function Orders() {
                   aria-selected={view().key === candidate.key ? "true" : "false"}
                 >
                   {candidate.label}
-                  <Loading fallback={null}>
-                    <Show
-                      when={candidate.key === "khan"}
-                      fallback={
-                        <Show when={candidate.count && counts()[candidate.count]}>
-                          {(num) => <span class="n">{num()}</span>}
+                  <Errored fallback={null}>
+                    <Loading fallback={null}>
+                      <Show
+                        when={candidate.key === "khan"}
+                        fallback={
+                          <Show when={candidate.count && counts()[candidate.count]}>
+                            {(num) => <span class="n">{num()}</span>}
+                          </Show>
+                        }
+                      >
+                        <Show when={khanCredits().length > 0}>
+                          <span class="n text-warn">{khanCredits().length}</span>
                         </Show>
-                      }
-                    >
-                      <Show when={khanCredits().length > 0}>
-                        <span class="n text-warn">{khanCredits().length}</span>
                       </Show>
-                    </Show>
-                  </Loading>
+                    </Loading>
+                  </Errored>
                 </a>
               )}
             </For>
