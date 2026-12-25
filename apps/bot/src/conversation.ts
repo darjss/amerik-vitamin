@@ -47,6 +47,8 @@ const CONFIRM_TTL_MS = 30 * 60_000;
 
 const HISTORY_LINES = 20;
 
+const BURST_QUIET = "2500 millis";
+
 const PROMPT_OPERATION = /:prompt:([0-9a-f]+:[0-9a-f]+)$/u;
 
 const attachmentOf = (message: StoredMessage, type: string) =>
@@ -251,12 +253,10 @@ const findAdvertised = Effect.fn("bot.findAdvertised")(function* findAdvertised(
   );
 });
 
-const answerNext = Effect.fn("bot.answerNext")(function* answerNext(
-  brain: Brain,
+const readWaiting = Effect.fn("bot.readWaiting")(function* readWaiting(
   page: ReadonlyArray<StoredMessage>,
 ) {
-  const { memory, thread } = yield* Chat;
-  const { chatId } = yield* thread;
+  const { memory } = yield* Chat;
   const since = memory.get("since")?.getTime() ?? 0;
   const handled = new Set<ChatMessageId>(memory.get("handled"));
 
@@ -264,7 +264,31 @@ const answerNext = Effect.fn("bot.answerNext")(function* answerNext(
     ({ id, writtenAt }) => writtenAt.getTime() >= since && !handled.has(id),
   );
 
-  const asked = waiting.filter(({ sender }) => sender === "customer");
+  return { waiting, asked: waiting.filter(({ sender }) => sender === "customer") };
+});
+
+const untilQuiet = Effect.gen(function* untilQuiet() {
+  const shop = yield* Shop;
+  const { chatId } = yield* (yield* Chat).thread;
+
+  const countAsked = shop.listChatMessages({ chatId, limit: 100 }).pipe(
+    Effect.flatMap(readWaiting),
+    Effect.map(({ asked }) => asked.length),
+  );
+
+  const before = yield* countAsked;
+  yield* Effect.sleep(BURST_QUIET);
+
+  return (yield* countAsked) > before;
+}).pipe(Effect.repeat({ while: (isStillWriting) => isStillWriting }));
+
+const answerNext = Effect.fn("bot.answerNext")(function* answerNext(
+  brain: Brain,
+  page: ReadonlyArray<StoredMessage>,
+) {
+  const { memory, thread } = yield* Chat;
+  const { chatId } = yield* thread;
+  const { waiting, asked } = yield* readWaiting(page);
   const adIds = asked.flatMap((message) => attachmentOf(message, "ad") ?? []).slice(-1);
 
   yield* Effect.forEach(adIds, (adId) => findAdvertised(AdId.make(adId)), { discard: true }).pipe(
@@ -337,12 +361,23 @@ const retryFailed = Effect.fn("bot.retryFailed")(function* retryFailed(brain: Br
 
 const takeTurn = Effect.fn("bot.takeTurn")(function* takeTurn(brain: Brain) {
   const { memory } = yield* Chat;
-  const page = yield* catchUp();
-  yield* seedMemory(brain, page).pipe(
+  const first = yield* catchUp();
+  yield* seedMemory(brain, first).pipe(
     Effect.when(Effect.sync(() => memory.get("handled") === undefined)),
   );
-  const { next } = yield* getChat();
   const run = memory.get("run");
+  const { asked } = yield* readWaiting(first);
+
+  const mayWriteMore =
+    run === undefined &&
+    asked.length > 0 &&
+    asked.every((message) => attachmentOf(message, "tap") === undefined);
+
+  const page = yield* mayWriteMore
+    ? untilQuiet.pipe(Effect.andThen(catchUp()))
+    : Effect.succeed(first);
+
+  const { next } = yield* getChat();
 
   return yield* Match.valueTags(next, {
     WakeAt: () => Effect.succeed(false),
