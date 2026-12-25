@@ -1,5 +1,7 @@
 export { Api, HideDefects } from "./api.ts";
 
+export { BotApi } from "./chat-api.ts";
+
 export { DatabaseUnavailable, StoreApi } from "./store-api.ts";
 
 export type { DashboardError } from "./api.ts";

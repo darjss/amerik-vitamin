@@ -37,36 +37,11 @@ import {
   SaveCategory,
 } from "./admin.ts";
 import { Authenticated, SessionUser } from "./auth.ts";
-import {
-  ChangeChatOrderAddress,
-  ChatAction,
-  ChatBasketIncomplete,
-  ChatMessage,
-  ChatNotFound,
-  ChatOrder,
-  ChatOrderAction,
-  ChatOrderChanged,
-  ChatSendNotFound,
-  ChatSendTaken,
-  ChatView,
-  ListChatMessages,
-  ListUnansweredMessages,
-  MomHasChat,
-  MomNotInChat,
-  PlaceChatOrder,
-  RecordChatMessage,
-  RecordedChatMessage,
-  ReserveChatSend,
-  SaveChatBasket,
-  SettleChatSend,
-  TellMom,
-  UnansweredMessage,
-} from "./chat.ts";
+import { ChatApi, getProduct } from "./chat-api.ts";
 import { Home } from "./home.ts";
 import {
   BrandId,
   CategoryId,
-  ChatMessageId,
   CustomerId,
   KhanBankCreditId,
   OrderId,
@@ -105,7 +80,6 @@ import {
   DuplicateProduct,
   InvalidImage,
   NewProduct,
-  ProductDetail,
   ProductList,
   ProductRow,
   ProductUnavailable,
@@ -222,11 +196,7 @@ const Dashboard = RpcGroup.make(
     success: Schema.Struct({ stock: Schema.Int, change: Schema.Int }),
     error: ProductUnavailable,
   }),
-  Rpc.make("getProduct", {
-    payload: { productId: ProductId },
-    success: ProductDetail,
-    error: ProductUnavailable,
-  }),
+  getProduct,
   Rpc.make("receiveStock", {
     payload: ReceiveStock,
     success: Schema.Struct({ stock: Schema.Int }),
@@ -287,47 +257,4 @@ const Dashboard = RpcGroup.make(
 
 export type DashboardError = Rpc.Error<RpcGroup.Rpcs<typeof Dashboard>>;
 
-const Chats = RpcGroup.make(
-  Rpc.make("recordChatMessage", { payload: RecordChatMessage, success: RecordedChatMessage }),
-  Rpc.make("getChat", { payload: ChatAction, success: ChatView, error: ChatNotFound }),
-  Rpc.make("reserveChatSend", {
-    payload: ReserveChatSend,
-    success: Schema.Struct({ messageId: ChatMessageId }),
-    error: Schema.Union([ChatNotFound, ChatSendTaken, MomHasChat]),
-  }),
-  Rpc.make("settleChatSend", {
-    payload: SettleChatSend,
-    error: Schema.Union([ChatNotFound, ChatSendNotFound]),
-  }),
-  Rpc.make("listUnansweredMessages", {
-    payload: ListUnansweredMessages,
-    success: Schema.Array(UnansweredMessage),
-  }),
-  Rpc.make("listChatMessages", { payload: ListChatMessages, success: Schema.Array(ChatMessage) }),
-  Rpc.make("saveChatBasket", { payload: SaveChatBasket, error: ChatNotFound }),
-  Rpc.make("placeChatOrder", {
-    payload: PlaceChatOrder,
-    success: Schema.Struct({ orderId: OrderId, number: OrderNumber, total: Schema.Int }),
-    error: Schema.Union([
-      ChatNotFound,
-      ChatBasketIncomplete,
-      ChatOrderChanged,
-      InvalidOrder,
-      MomNotInChat,
-    ]),
-  }),
-  Rpc.make("listChatOrders", { payload: ChatAction, success: Schema.Array(ChatOrder) }),
-  Rpc.make("createChatPaymentLink", {
-    payload: ChatOrderAction,
-    success: PaymentLinkView,
-    error: OrderNotFound,
-  }),
-  Rpc.make("changeChatOrderAddress", {
-    payload: ChangeChatOrderAddress,
-    error: Schema.Union([OrderNotFound, WrongOrderStatus, InvalidOrder]),
-  }),
-  Rpc.make("cancelChatOrder", { payload: ChatOrderAction, error: OrderWrite }),
-  Rpc.make("tellMom", { payload: TellMom, error: ChatNotFound }),
-).middleware(Authenticated);
-
-export class Api extends StoreApi.merge(Dashboard).merge(Chats).middleware(HideDefects) {}
+export class Api extends StoreApi.merge(Dashboard).merge(ChatApi).middleware(HideDefects) {}
