@@ -26,7 +26,7 @@ cancel:  from new, paid, or ready_to_pack. Never after shipped.
 
 **Checkout:** **100% guest checkout** on the storefront with signed `/pay/:order` and `/order/:token` links. No buyer accounts, no OTP login.
 
-**Auto-cancel:** unpaid prepay orders still `new` after **72 hours** get cancelled, but only after QPay answers that nothing was paid. If QPay is down, the order waits for the next run. Stock never moved, so it's harmless. **COD orders never auto-cancel**, and neither do orders mirrored from vit-store, whose invoices this API cannot check.
+**Auto-cancel:** unpaid prepay orders still `new` after `store_config.auto_cancel_prepay_hours` (**24 hours**) get cancelled, but only after QPay answers that nothing was paid. If QPay is down, the order waits for the next run. Stock never moved, so it's harmless. **COD orders never auto-cancel**, and neither do orders mirrored from vit-store, whose invoices this API cannot check.
 
 **Status only moves forward.** Whether an order is paid up is its **balance**, not its status (see Payments).
 
@@ -48,7 +48,7 @@ cancel:  from new, paid, or ready_to_pack. Never after shipped.
 - **Pressing order twice makes one order.** Checkout sends an `orderKey` with the order. The same key with the same details returns the first order; changed details make a new one. The key is stored only as a hash (`orders.placement_key`, unique).
 - **Nobody pays a total they did not see.** Checkout sends the total it showed as `expectedTotal`. A different total fails with `PriceChanged` and places nothing.
 - **A `new` prepay order becomes `paid` (and enters `Савлах`) when its balance reaches zero or below**, from a payment or from an edit that lowers the total.
-- **Money is recorded whatever the status.** A QPay or Khan `7435` payment that lands after 72h auto-cancel still happened. It shows on the cancelled order as a refund owed.
+- **Money is recorded whatever the status.** A QPay or Khan `7435` payment that lands after auto-cancel still happened. It shows on the cancelled order as a refund owed.
 - **A refund can't exceed what the order was paid.**
 - **Every payment has a method:** `qpay`, `transfer`, or `cash`.
 - **A provider transaction is counted once.** QPay payment IDs and Khan `7435` SMS `sha256` fingerprints are stored and unique in SQL. Cash payments have none.
