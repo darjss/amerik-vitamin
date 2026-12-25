@@ -10,7 +10,15 @@ import {
   waitQuiet,
   withTab,
 } from "./cdp.mjs";
-import { BETA_ORIGIN, kb, medFixed, medNullableRound, medRound, now } from "./config.mjs";
+import {
+  BETA_ORIGIN,
+  PDP_READY,
+  kb,
+  medFixed,
+  medNullableRound,
+  medRound,
+  now,
+} from "./config.mjs";
 import { OBSERVER_SCRIPT, readPerf, resetStepPerf } from "./metrics.mjs";
 
 export const runJourneyOnce = (cdp, profile, url = BETA_ORIGIN) =>
@@ -24,6 +32,7 @@ export const runJourneyOnce = (cdp, profile, url = BETA_ORIGIN) =>
       const start = now();
       const zero = { totalBytes: 0, scriptBytes: 0, reqCount: 0, cachedReqs: 0 };
       const steps = [];
+      let perfReadMs = 0;
 
       const runStep = async (step, fn) => {
         if (steps.length > 0) await resetStepPerf(cdp, sid);
@@ -32,14 +41,18 @@ export const runJourneyOnce = (cdp, profile, url = BETA_ORIGIN) =>
         const ok = await fn();
         const interactiveMs = Math.round(now() - t0);
         await waitQuiet(t);
+        const durationMs = Math.round(now() - t0);
+        const wire = delta(before, snap(t));
+        const readStart = now();
         const perf = await readPerf(cdp, sid);
+        perfReadMs += now() - readStart;
         steps.push({
           step,
           ok: Boolean(ok),
           interactiveMs,
           inpMs: perf.stepInpMs,
-          durationMs: Math.round(now() - t0),
-          ...delta(before, snap(t)),
+          durationMs,
+          ...wire,
         });
       };
 
@@ -60,7 +73,7 @@ export const runJourneyOnce = (cdp, profile, url = BETA_ORIGIN) =>
           sid,
           profile,
           `const s=Array.from(document.querySelectorAll('article.product-card')).find(c=>c.querySelector('button[data-cart-seed]')||c.textContent.includes('+ Сагс'));const a=(s||document).querySelector('a[href^="/p/"]');return pointOf(a);`,
-          `location.pathname.startsWith('/p/')&&Boolean(document.querySelector('h1'))`,
+          PDP_READY,
         ),
       );
 
@@ -80,16 +93,17 @@ export const runJourneyOnce = (cdp, profile, url = BETA_ORIGIN) =>
           sid,
           profile,
           `const a=Array.from(document.querySelectorAll('a[href="/checkout"]')).find(visible);return pointOf(a);`,
-          `location.pathname==='/checkout'&&Boolean(document.querySelector('form input'))`,
+          `location.pathname==='/checkout'&&!document.querySelector('[data-photo="gallery"]')&&Boolean(document.querySelector('main input[type="tel"]'))`,
         ),
       );
 
+      const totalMs = Math.round(now() - start - perfReadMs);
       const finalPerf = await readPerf(cdp, sid);
 
       return {
         url,
         profile: profile.id,
-        totalMs: Math.round(now() - start),
+        totalMs,
         interactiveTotalMs: steps.reduce((sum, step) => sum + step.interactiveMs, 0),
         inpMs: finalPerf.inpMs,
         maxInteractionMs: finalPerf.maxInteractionMs,

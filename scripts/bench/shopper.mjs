@@ -15,7 +15,16 @@ import {
   waitQuiet,
   withTab,
 } from "./cdp.mjs";
-import { BETA_ORIGIN, kb, medFixed, medNullableRound, medRound, now, sleep } from "./config.mjs";
+import {
+  BETA_ORIGIN,
+  PDP_READY,
+  kb,
+  medFixed,
+  medNullableRound,
+  medRound,
+  now,
+  sleep,
+} from "./config.mjs";
 import { OBSERVER_SCRIPT, readPerf } from "./metrics.mjs";
 
 const SEARCH_QUERY = "магни";
@@ -23,6 +32,12 @@ const SEARCH_QUERY = "магни";
 const SCROLL_DISTANCE_PX = 2400;
 
 const SCROLL_DURATION_MS = 1500;
+
+const FRAME_BUDGET_MS = 1000 / 60;
+
+const ALL_RESULTS_LINK = `dialog[open] a[href="/c/all?q=${encodeURIComponent(SEARCH_QUERY)}"]`;
+
+const PAGE_TWO_READY = `location.pathname === '/c/all' && location.search.includes('page=2') && Boolean(document.querySelector('nav[aria-label="Хуудаслалт"] [aria-current="page"]')?.textContent.trim().startsWith('2 '))`;
 
 const openHomeReady = async (cdp, sid, tracker, url) => {
   const loaded = onLoadOnce(cdp, sid);
@@ -135,7 +150,7 @@ const runSearchOnce = (cdp, profile, baseUrl = BETA_ORIGIN) =>
         ? await waitFor(
             cdp,
             sid,
-            `document.querySelectorAll('dialog[open] a[href^="/p/"]').length > 0`,
+            `Boolean(document.querySelector(${JSON.stringify(ALL_RESULTS_LINK)})) && document.querySelectorAll('dialog[open] a[href^="/p/"]').length > 0`,
             15000,
             25,
           )
@@ -165,7 +180,7 @@ const runSearchOnce = (cdp, profile, baseUrl = BETA_ORIGIN) =>
             sid,
             profile,
             `return pointOf(document.querySelector('dialog[open] a[href^="/p/"]'));`,
-            `location.pathname.startsWith('/p/') && Boolean(document.querySelector('h1'))`,
+            PDP_READY,
             15000,
           )
         : false;
@@ -245,7 +260,7 @@ const runBrowseOnce = (cdp, profile, baseUrl = BETA_ORIGIN) =>
             sid,
             profile,
             `return pointOf(document.querySelector('a[rel="next"]'));`,
-            `location.search.includes('page=2') && document.querySelectorAll('article.product-card').length > 0`,
+            PAGE_TWO_READY,
           )
         : false;
 
@@ -260,7 +275,7 @@ const runBrowseOnce = (cdp, profile, baseUrl = BETA_ORIGIN) =>
             sid,
             profile,
             `return pointOf(document.querySelector('article.product-card a[href^="/p/"]'));`,
-            `location.pathname.startsWith('/p/') && Boolean(document.querySelector('h1'))`,
+            PDP_READY,
           )
         : false;
 
@@ -272,13 +287,7 @@ const runBrowseOnce = (cdp, profile, baseUrl = BETA_ORIGIN) =>
 
       const backOk = pdpOk
         ? (await evalVal(cdp, sid, `window.history.back()`),
-          await waitFor(
-            cdp,
-            sid,
-            `location.pathname === '/c/all' && location.search.includes('page=2') && document.querySelectorAll('article.product-card').length > 0`,
-            15000,
-            25,
-          ))
+          await waitFor(cdp, sid, PAGE_TWO_READY, 15000, 25))
         : false;
 
       const backMs = backOk ? Math.round(now() - tBack) : null;
@@ -362,7 +371,7 @@ const runMenuOnce = (cdp, profile, baseUrl = BETA_ORIGIN) =>
         ? await waitFor(
             cdp,
             sid,
-            `location.pathname === ${JSON.stringify(goalPath)} && document.querySelectorAll('article.product-card').length > 0`,
+            `location.pathname === ${JSON.stringify(goalPath)} && Boolean(document.querySelector('main a[href^="' + ${JSON.stringify(goalPath)} + '?sort="]')) && document.querySelectorAll('main article.product-card').length > 0`,
             15000,
             25,
           )
@@ -476,7 +485,7 @@ const runScrollOnce = (cdp, profile, baseUrl = BETA_ORIGIN) =>
               if (loafObserver) loafObserver.disconnect();
               const totalMs = Math.max(1, deltas.reduce((a, b) => a + b, 0));
               const avgFps = Number(((deltas.length * 1000) / totalMs).toFixed(1));
-              const droppedFrames = deltas.filter((d) => d > 34).length;
+              const droppedFrames = deltas.reduce((missed, d) => missed + Math.max(0, Math.round(d / ${FRAME_BUDGET_MS}) - 1), 0);
               const maxFrameMs = deltas.length ? Math.round(Math.max(...deltas)) : null;
               const loafCount = loafSupported && loafObserver ? loafs.length : null;
               const loafMaxMs = loafCount !== null ? (loafs.length ? Math.round(Math.max(...loafs)) : 0) : null;

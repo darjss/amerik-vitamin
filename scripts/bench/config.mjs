@@ -2,6 +2,8 @@ import { parseArgs } from "node:util";
 
 export const BETA_ORIGIN = "https://beta.amerikvitamin.mn/";
 
+export const PDP_READY = `location.pathname.startsWith('/p/') && Boolean(document.querySelector('[data-photo="gallery"]'))`;
+
 export const DEFAULT_TARGETS = [
   "beta-home|beta|home|https://beta.amerikvitamin.mn/",
   "old-home|old|home|https://amerikvitamin.mn/",
@@ -124,7 +126,14 @@ export const readOptions = () => {
 
   if (!Number.isSafeInteger(runs) || runs < 1) fail(`Invalid --runs: ${values.runs}`);
 
-  return { ...values, runs, sites: new Set(values.sites.split(",")) };
+  const sites = new Set(values.sites.split(","));
+  const modes = expandModes(values.mode);
+  const measuresPages = modes.has("cold") || modes.has("warm");
+
+  if (!sites.has("beta") && !(measuresPages && sites.has("old")))
+    fail(`--mode ${values.mode} has nothing to run on --sites ${values.sites}`);
+
+  return { ...values, runs, sites };
 };
 
 export const fetchTrace = async () => {
