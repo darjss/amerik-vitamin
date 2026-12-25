@@ -40,6 +40,8 @@ const ANSWER_TIMEOUT_MS = 4 * 60_000;
 
 const TURNS_IN_CONTEXT = 15;
 
+const TURNS_WITH_PHOTOS = 3;
+
 const NO_USAGE: Usage = {
   input: 0,
   output: 0,
@@ -95,10 +97,12 @@ const recentWithState = (messages: ReadonlyArray<Message>, state: string) => {
   const asked = messages.flatMap(({ role }, index) => (role === "user" ? [index] : []));
   const last = asked.at(-1) ?? messages.length;
   const start = asked.at(-TURNS_IN_CONTEXT) ?? 0;
+  const photosFrom = asked.at(-TURNS_WITH_PHOTOS) ?? 0;
 
   return [
     ...messages.filter(({ role }, index) => index < start && role === "system"),
-    ...messages.slice(start, last).map(withoutPhotos),
+    ...messages.slice(start, photosFrom).map(withoutPhotos),
+    ...messages.slice(photosFrom, last),
     { role: "user" as const, content: state, timestamp: messages[last]?.timestamp ?? 0 },
     ...messages.slice(last),
   ];
