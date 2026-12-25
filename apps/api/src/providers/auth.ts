@@ -63,7 +63,6 @@ export const MESSENGER_BOT_SCOPES: ReadonlySet<string> = new Set([
   "listProducts",
   "getProduct",
   "catalogOptions",
-  "findCustomer",
   "storeConfig",
   "subscribeRestockWaitlist",
   "listStoreCatalog",

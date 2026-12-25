@@ -41,11 +41,11 @@ The digits a person sees and says for an order, like `#10234`. Customers also ty
 _Avoid_: order code, payment number, payment reference
 
 **Prepay**:
-Payment terms where money arrives before the order ships. Every bot and website order is prepay.
+Payment terms where money arrives before the order ships. Every website order is prepay, and so are chat orders to the countryside.
 _Avoid_: paid order, online order
 
 **COD**:
-Payment terms where an order ships unpaid and the money arrives on delivery. Admin orders and chat orders can be COD; bot and website orders never are.
+Payment terms where an order ships unpaid and the money arrives on or after delivery. Admin orders can be COD, and chat orders in Ulaanbaatar are; website orders never are.
 _Avoid_: pay later, cash order
 
 **Balance**:
