@@ -6,15 +6,7 @@ import {
   PriceChanged,
   WaitlistSubscribeInput,
 } from "@amerik/contracts";
-import type {
-  DeliveryZone,
-  PlaceStoreOrderResult,
-  ProductId,
-  QPayInvoiceView,
-  ResolvedOrderTracking,
-  ResolvedPaymentLink,
-  StoreConfigView,
-} from "@amerik/contracts";
+import type { DeliveryZone, ProductId, ResolvedPaymentLink } from "@amerik/contracts";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -23,40 +15,26 @@ import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
 import { ApiClient } from "@amerik/sdk";
-import { getRequestEvent } from "@solidjs/web";
 import { describeFailure, runServerExit } from "../api/server-rpc";
-import { fetchStoreCatalog } from "../api/store-read";
+import { cacheFrame, fetchCatalogIfUp, fetchStoreCatalog } from "../api/store-read";
 import { filledGoals, inCollection } from "../lib/collections";
 import { SHOP_LINKS } from "../lib/navigation";
-import { FRAME_CACHE_CONTROL } from "../lib/seo";
 import { bundleLineUnitPrice, isOrderPaid } from "../lib/store-format";
-import type { StoreFailure } from "../lib/store-failure";
 import { isLinkClosed } from "../lib/store-failure";
 import { isBeforeCutoffNow, isIsoExpiredNow } from "./server-time";
 
-export type StoreConfigPayload = {
-  readonly config: StoreConfigView;
-  readonly beforeCutoff: boolean;
-};
+const failed = async (...[cause]: Parameters<typeof describeFailure>) => ({
+  ok: false as const,
+  failure: await describeFailure(cause),
+});
 
-export async function getStoreConfigAction(): Promise<StoreConfigPayload> {
+export async function getStoreConfigAction() {
   const { storeConfig: config } = await fetchStoreCatalog();
 
   return { config, beforeCutoff: isBeforeCutoffNow(config) };
 }
 
-export type WaitlistActionInput = {
-  readonly productId: ProductId;
-  readonly phone: string;
-};
-
-export type WaitlistActionResult =
-  | { readonly ok: true }
-  | { readonly ok: false; readonly failure: StoreFailure };
-
-export async function subscribeWaitlistAction(
-  input: WaitlistActionInput,
-): Promise<WaitlistActionResult> {
+export async function subscribeWaitlistAction(input: typeof WaitlistSubscribeInput.Encoded) {
   const exit = await runServerExit(
     Effect.gen(function* subscribe() {
       const decoded = yield* Schema.decodeUnknownEffect(WaitlistSubscribeInput)(input);
@@ -64,9 +42,7 @@ export async function subscribeWaitlistAction(
     }),
   );
 
-  return Exit.isSuccess(exit)
-    ? { ok: true }
-    : { ok: false, failure: await describeFailure(exit.cause) };
+  return Exit.isSuccess(exit) ? { ok: true as const } : failed(exit.cause);
 }
 
 export async function orderPhotosAction(ids: ReadonlyArray<ProductId>) {
@@ -81,10 +57,8 @@ const PHOTO_SHELVES = ["b12", "zinc", "collagen", "kids"] as const;
 
 export async function menuShelves() {
   const { products } = await fetchStoreCatalog();
-  const headers = getRequestEvent()?.response.headers;
 
-  headers?.set("Cache-Tag", "catalog");
-  headers?.set("Cache-Control", FRAME_CACHE_CONTROL);
+  cacheFrame("catalog");
 
   const photoOf = (shelf: string) => ({
     href: `/c/${shelf}`,
@@ -115,26 +89,8 @@ export type PlaceStoreOrderActionInput = {
   }>;
 };
 
-export type PlaceStoreOrderActionResult =
-  | { readonly ok: true; readonly order: PlaceStoreOrderResult }
-  | {
-      readonly ok: false;
-      readonly message: string;
-      readonly failure: StoreFailure;
-      readonly changed?: {
-        readonly total: number;
-        readonly config: StoreConfigView | undefined;
-        readonly prices: ReadonlyArray<{ readonly id: ProductId; readonly price: number }>;
-      };
-    };
-
 const readChangedPrices = async (total: number, lines: PlaceStoreOrderActionInput["lines"]) => {
-  const catalog = await fetchStoreCatalog().catch((error) => {
-    console.warn("Changed prices could not be read", { error });
-
-    return undefined;
-  });
-
+  const catalog = await fetchCatalogIfUp("Changed prices could not be read");
   const ordered = new Set(lines.map(({ productId }) => productId));
 
   return {
@@ -146,9 +102,7 @@ const readChangedPrices = async (total: number, lines: PlaceStoreOrderActionInpu
   };
 };
 
-export async function placeStoreOrderAction(
-  input: PlaceStoreOrderActionInput,
-): Promise<PlaceStoreOrderActionResult> {
+export async function placeStoreOrderAction(input: PlaceStoreOrderActionInput) {
   const payload = {
     orderKey: input.orderKey,
     expectedTotal: input.expectedTotal,
@@ -169,13 +123,10 @@ export async function placeStoreOrderAction(
     }),
   );
 
-  const failed = (failure: StoreFailure) => ({ message: failure.text, failure });
-
   return Exit.isSuccess(exit)
-    ? { ok: true, order: exit.value }
+    ? { ok: true as const, order: exit.value }
     : {
-        ok: false,
-        ...failed(await describeFailure(exit.cause)),
+        ...(await failed(exit.cause)),
         changed: await Option.match(
           Option.filter(Cause.findErrorOption(exit.cause), Schema.is(PriceChanged)),
           {
@@ -186,23 +137,7 @@ export async function placeStoreOrderAction(
       };
 }
 
-export type ResolvePaymentLinkActionResult =
-  | {
-      readonly ok: true;
-      readonly data: ResolvedPaymentLink;
-      readonly beforeCutoff: boolean;
-      readonly expired: boolean;
-    }
-  | {
-      readonly ok: false;
-      readonly notFound: boolean;
-      readonly paidBeforeExpiry: number | undefined;
-      readonly failure: StoreFailure;
-    };
-
-export async function resolvePaymentLinkAction(
-  code: string,
-): Promise<ResolvePaymentLinkActionResult> {
+export async function resolvePaymentLinkAction(code: string) {
   const exit = await runServerExit(
     Effect.gen(function* loadPaymentLink() {
       const data = yield* ApiClient.use((api) => api.resolvePaymentLink({ code }));
@@ -214,14 +149,9 @@ export async function resolvePaymentLinkAction(
   );
 
   return Exit.isSuccess(exit)
-    ? {
-        ok: true,
-        data: exit.value.data,
-        beforeCutoff: exit.value.beforeCutoff,
-        expired: exit.value.expired,
-      }
+    ? { ok: true as const, ...exit.value }
     : {
-        ok: false,
+        ...(await failed(exit.cause)),
         notFound: Option.exists(
           Cause.findErrorOption(exit.cause),
           Predicate.or(
@@ -233,15 +163,12 @@ export async function resolvePaymentLinkAction(
           Option.filter(Cause.findErrorOption(exit.cause), Schema.is(PaymentLinkExpired)),
           { onNone: () => undefined, onSome: ({ paid }) => paid },
         ),
-        failure: await describeFailure(exit.cause),
       };
 }
 
-export type UnpaidOrderCheckInput = Pick<PlaceStoreOrderActionInput, "lines"> & {
-  readonly code: string;
-};
-
-export async function isUnpaidOrderCurrentAction(input: UnpaidOrderCheckInput): Promise<boolean> {
+export async function isUnpaidOrderCurrentAction(
+  input: Pick<PlaceStoreOrderActionInput, "lines"> & { readonly code: string },
+) {
   const [link, catalog] = await Promise.all([
     resolvePaymentLinkAction(input.code),
     fetchStoreCatalog(),
@@ -273,30 +200,13 @@ export async function isUnpaidOrderCurrentAction(input: UnpaidOrderCheckInput): 
   );
 }
 
-export type CreateQPayActionResult =
-  | { readonly ok: true; readonly invoice: QPayInvoiceView }
-  | { readonly ok: false; readonly failure: StoreFailure };
-
-export async function createQPayForLinkAction(code: string): Promise<CreateQPayActionResult> {
+export async function createQPayForLinkAction(code: string) {
   const exit = await runServerExit(ApiClient.use((api) => api.createQPayForLink({ code })));
 
-  return Exit.isSuccess(exit)
-    ? { ok: true, invoice: exit.value }
-    : { ok: false, failure: await describeFailure(exit.cause) };
+  return Exit.isSuccess(exit) ? { ok: true as const, invoice: exit.value } : failed(exit.cause);
 }
 
-export type LoadPayPageActionResult =
-  | {
-      readonly ok: true;
-      readonly data: ResolvedPaymentLink;
-      readonly beforeCutoff: boolean;
-      readonly expired: boolean;
-      readonly qpayInvoice: QPayInvoiceView | undefined;
-      readonly qpayFailure: StoreFailure | undefined;
-    }
-  | { readonly ok: false; readonly failure: StoreFailure };
-
-export async function loadPayPageAction(code: string): Promise<LoadPayPageActionResult> {
+export async function loadPayPageAction(code: string) {
   const resolved = await resolvePaymentLinkAction(code);
 
   const payable =
@@ -310,40 +220,18 @@ export async function loadPayPageAction(code: string): Promise<LoadPayPageAction
   const qpayFailure = qpayResult && !qpayResult.ok ? qpayResult.failure : undefined;
 
   return qpayFailure && isLinkClosed(qpayFailure)
-    ? { ok: false, failure: qpayFailure }
+    ? { ok: false as const, failure: qpayFailure }
     : resolved.ok
       ? {
-          ok: true,
-          data: resolved.data,
-          beforeCutoff: resolved.beforeCutoff,
-          expired: resolved.expired,
+          ...resolved,
           qpayInvoice: qpayResult?.ok ? qpayResult.invoice : undefined,
           qpayFailure,
         }
       : resolved;
 }
 
-export type ResolveOrderTrackingActionResult =
-  | {
-      readonly ok: true;
-      readonly data: ResolvedOrderTracking;
-      readonly beforeCutoff: boolean;
-    }
-  | { readonly ok: false; readonly failure: StoreFailure };
+export async function resolveOrderTrackingAction(token: string) {
+  const exit = await runServerExit(ApiClient.use((api) => api.resolveOrderTracking({ token })));
 
-export async function resolveOrderTrackingAction(
-  token: string,
-): Promise<ResolveOrderTrackingActionResult> {
-  const exit = await runServerExit(
-    Effect.gen(function* loadTracking() {
-      const data = yield* ApiClient.use((api) => api.resolveOrderTracking({ token }));
-      const beforeCutoff = isBeforeCutoffNow(data.storeConfig);
-
-      return { data, beforeCutoff };
-    }),
-  );
-
-  return Exit.isSuccess(exit)
-    ? { ok: true, data: exit.value.data, beforeCutoff: exit.value.beforeCutoff }
-    : { ok: false, failure: await describeFailure(exit.cause) };
+  return Exit.isSuccess(exit) ? { ok: true as const, data: exit.value } : failed(exit.cause);
 }

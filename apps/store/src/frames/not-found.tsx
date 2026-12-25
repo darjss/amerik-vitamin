@@ -3,6 +3,7 @@ import type { JSX } from "@solidjs/web";
 import { For, Show } from "solid-js";
 
 import { Art } from "../components/Art";
+import { Footer } from "../components/Footer";
 import { SearchForm } from "../components/SearchForm";
 import { SeoHead } from "../components/SeoHead";
 import { POPULAR_SLUGS } from "../lib/collections";
@@ -10,7 +11,7 @@ import { SHOP_LINKS } from "../lib/navigation";
 import { ButtonLink } from "../ui/Button";
 import { ChipLink } from "../ui/Form";
 import { Heading } from "../ui/Text";
-import { StaticFooter, StaticProductCard } from "./frame-helpers";
+import { ProductGrid } from "./frame-helpers";
 
 function StitchedNumber() {
   return (
@@ -83,18 +84,14 @@ export function NotFoundPage(props: {
         <Show when={popular().length > 0}>
           <section class="mt-14">
             <Heading>Их авдаг бараа</Heading>
-            <div class="mt-5 grid grid-cols-2 gap-x-3.5 gap-y-6.5 md:grid-cols-4 md:gap-x-6 md:gap-y-8.5">
-              <For each={popular()} keyed={(product) => product.id}>
-                {(product) => <StaticProductCard product={product()} />}
-              </For>
-            </div>
+            <ProductGrid class="mt-5" products={popular()} />
             <ButtonLink fit href="/">
               Нүүр хуудас
             </ButtonLink>
           </section>
         </Show>
       </main>
-      <StaticFooter config={props.catalog?.storeConfig} />
+      <Footer config={props.catalog?.storeConfig} />
       {props.cartDrawer}
     </div>
   );

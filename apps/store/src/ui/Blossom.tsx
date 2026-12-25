@@ -1,21 +1,10 @@
-const PLACES = {
-  corner: "absolute -top-2 -left-2 z-2 size-11",
-  middle: "absolute inset-0 m-auto size-16",
-  inline: "size-10 flex-none",
-} as const;
-
-export function Blossom(props: {
-  kind: number;
-  place?: keyof typeof PLACES;
-  motion?: "still" | "pop";
-}) {
+export function Blossom(props: { kind: number; pop?: boolean }) {
   return (
     <i
       aria-hidden="true"
       class={[
-        "blossom",
-        PLACES[props.place ?? "corner"],
-        props.motion === "pop" ? "animate-pop" : "",
+        "blossom absolute",
+        props.pop ? "inset-0 m-auto size-16 animate-pop" : "-top-2 -left-2 z-2 size-11",
       ]}
       style={{ "--blossom": String(props.kind % 8) }}
     />

@@ -35,9 +35,7 @@ export function SearchOverlay(props: { keyboard: HTMLInputElement; onClose: () =
         >
           <SearchBox>
             <input
-              ref={(element) => {
-                field = element;
-              }}
+              ref={field}
               type="search"
               name="q"
               aria-label="Бараа хайх"

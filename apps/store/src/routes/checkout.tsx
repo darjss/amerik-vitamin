@@ -36,6 +36,7 @@ import {
   emptyCheckoutForm,
   firstInvalidField,
   formattedAddress,
+  setField,
 } from "../lib/checkout-form";
 import { resolveDeliveryZone } from "../lib/mongolia";
 import {
@@ -58,7 +59,7 @@ const NO_ERRORS: Partial<CheckoutErrors> = {};
 
 const NO_REPLY = {
   ok: false as const,
-  message: "Холболт тасарлаа. Дахин дарна уу, захиалга давхардахгүй.",
+  failure: { text: "Холболт тасарлаа. Дахин дарна уу, захиалга давхардахгүй." },
   changed: undefined,
 };
 
@@ -137,10 +138,7 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
 
     const canReuse =
       unpaid !== undefined &&
-      (await isUnpaidOrderCurrentAction({
-        code: unpaid.code,
-        lines: ordered,
-      }).then(
+      (await isUnpaidOrderCurrentAction({ code: unpaid.code, lines: ordered }).then(
         (current) => current,
         () => false,
       ));
@@ -178,7 +176,7 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
 
     const _handled = result.ok
       ? navigate(`/pay/${result.code}?method=${sent.method}`)
-      : (setSubmitError(result.message),
+      : (setSubmitError(result.failure.text),
         result.changed
           ? (cart.updatePrices(result.changed.prices),
             setChanged({ ...result.changed, bag: shown.bag }))
@@ -261,12 +259,9 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
                     aria-invalid={shownErrors().phone ? "true" : undefined}
                     aria-describedby="checkout-phone-error"
                     placeholder="99112233"
-                    onInput={(event) => {
-                      const { value } = event.currentTarget;
-                      setForm((draft) => {
-                        draft.phone = digits(value);
-                      });
-                    }}
+                    onInput={(event) =>
+                      setField(setForm, "phone", digits(event.currentTarget.value))
+                    }
                   />
                 </Field>
 
@@ -283,12 +278,7 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
                     rows={3}
                     value={form.notes}
                     placeholder="Жишээ нь: 18 цагаас хойш хүргээрэй, эсвэл өөр хүн авна"
-                    onInput={(event) => {
-                      const { value } = event.currentTarget;
-                      setForm((draft) => {
-                        draft.notes = value;
-                      });
-                    }}
+                    onInput={(event) => setField(setForm, "notes", event.currentTarget.value)}
                   />
                 </Field>
 
@@ -298,12 +288,7 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
                     type="text"
                     autocomplete="name"
                     value={form.name}
-                    onInput={(event) => {
-                      const { value } = event.currentTarget;
-                      setForm((draft) => {
-                        draft.name = value;
-                      });
-                    }}
+                    onInput={(event) => setField(setForm, "name", event.currentTarget.value)}
                   />
                 </Field>
 
@@ -311,11 +296,7 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
                   <PayMethods
                     method={form.method}
                     transfer={props.config.khanAccountFull !== null}
-                    onSelect={(method) =>
-                      setForm((draft) => {
-                        draft.method = method;
-                      })
-                    }
+                    onSelect={(method) => setField(setForm, "method", method)}
                   />
                 </Field>
 

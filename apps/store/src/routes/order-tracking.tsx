@@ -2,8 +2,7 @@ import { InfoPage } from "../components/InfoPage";
 import { useNavigate } from "@solidjs/router";
 import { createSignal } from "solid-js";
 
-import { FACEBOOK_PAGE_URL } from "../lib/seo";
-import { Button, TextLink } from "../ui/Button";
+import { Button, FacebookLink } from "../ui/Button";
 import { Field, Input } from "../ui/Form";
 import { Patch } from "../ui/Patch";
 import { Heading } from "../ui/Text";
@@ -37,7 +36,6 @@ export default function OrderTrackingPage() {
     <InfoPage
       title="Захиалга хянах"
       lead="Messenger эсвэл SMS-ээр ирсэн холбоос эсвэл захиалгын кодоо оруулна уу"
-      seoTitle="Захиалга хянах | Amerik Vitamin"
       seoDescription={() =>
         "Amerik Vitamin - захиалгынхаа төлөвийг хянах. Messenger эсвэл SMS-ээр ирсэн холбоосоо оруулан шалгана уу."
       }
@@ -74,10 +72,7 @@ export default function OrderTrackingPage() {
             <p class="mt-2">
               Захиалга баталгаажсаны дараа бид таны Facebook Messenger эсвэл утсанд SMS-ээр захиалга
               хянах хувийн холбоос илгээдэг. Хэрэв холбоосоо алдсан бол{" "}
-              <TextLink href={FACEBOOK_PAGE_URL} target="_blank" rel="noopener noreferrer">
-                Facebook хуудсаар
-              </TextLink>{" "}
-              бидэнд мессеж бичээрэй.
+              <FacebookLink>Facebook хуудсаар</FacebookLink> бидэнд мессеж бичээрэй.
             </p>
           </Patch>
         </>

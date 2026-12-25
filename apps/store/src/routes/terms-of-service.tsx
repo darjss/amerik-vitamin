@@ -1,14 +1,10 @@
-import { InfoPage } from "../components/InfoPage";
+import type { StoreConfigView } from "@amerik/contracts";
 import { money } from "@amerik/sdk/format";
-import { For } from "solid-js";
 
-import { FACEBOOK_PAGE_URL, SUPPORT_EMAIL } from "../lib/seo";
+import { InfoPage, Policy } from "../components/InfoPage";
 import { formatCutoffTime } from "../lib/store-format";
-import { ButtonLink } from "../ui/Button";
-import { Patch } from "../ui/Patch";
-import { Heading } from "../ui/Text";
 
-const buildSections = (deliveryFeeText: string, cutoffText: string) =>
+const buildSections = (config: StoreConfigView) =>
   [
     {
       heading: "1. Ерөнхий нөхцөл",
@@ -28,7 +24,7 @@ const buildSections = (deliveryFeeText: string, cutoffText: string) =>
     },
     {
       heading: "5. Хүргэлт",
-      body: `Зөвхөн Монгол улсын дотоодод хүргэлт хийнэ. Стандарт хүргэлтийн хураамж ${deliveryFeeText}. Улаанбаатар хотод өдөр бүр ${cutoffText} цагаас хойш хүргэнэ. Хөдөө орон нутаг руу Замын Унаа-аар илгээдэг бөгөөд тээврийн зардлыг хүлээн авагч хариуцна.`,
+      body: `Зөвхөн Монгол улсын дотоодод хүргэлт хийнэ. Стандарт хүргэлтийн хураамж ${money(config.deliveryFee)}. Улаанбаатар хотод өдөр бүр ${formatCutoffTime(config)} цагаас хойш хүргэнэ. Хөдөө орон нутаг руу Замын Унаа-аар илгээдэг бөгөөд тээврийн зардлыг хүлээн авагч хариуцна.`,
     },
     {
       heading: "6. Буцаалт",
@@ -45,7 +41,6 @@ export default function TermsOfServicePage() {
     <InfoPage
       title="Үйлчилгээний нөхцөл"
       lead="Энэхүү нөхцөлийг зөвшөөрсний дараа захиалга хийх боломжтой"
-      seoTitle="Үйлчилгээний нөхцөл | Amerik Vitamin"
       seoDescription={() =>
         "Amerik Vitamin-ийн үйлчилгээний нөхцөл. Захиалга, төлбөр, хүргэлт, буцаалтын дүрэм."
       }
@@ -53,39 +48,13 @@ export default function TermsOfServicePage() {
       noindex
     >
       {(config) => (
-        <div class="space-y-4">
-          <For
-            each={buildSections(money(config.deliveryFee), formatCutoffTime(config))}
-            keyed={(section) => section.heading}
-          >
-            {(section) => (
-              <Patch>
-                <Heading size="label">{section().heading}</Heading>
-                <p class="mt-2 text-base leading-relaxed text-ink-muted">{section().body}</p>
-              </Patch>
-            )}
-          </For>
-
-          <Patch>
-            <Heading size="label">8. Холбоо барих</Heading>
-            <p class="mt-2 text-base leading-relaxed text-ink-muted">
-              Үйлчилгээний нөхцөлтэй холбоотой асуулт байвал бидэнтэй холбогдоно уу.
-            </p>
-            <div class="mt-4 flex flex-wrap gap-2">
-              <ButtonLink tone="ink" href={`mailto:${SUPPORT_EMAIL}`}>
-                {SUPPORT_EMAIL}
-              </ButtonLink>
-              <ButtonLink
-                tone="ink"
-                href={FACEBOOK_PAGE_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Facebook хуудас
-              </ButtonLink>
-            </div>
-          </Patch>
-        </div>
+        <Policy
+          sections={buildSections(config)}
+          contact={{
+            heading: "8. Холбоо барих",
+            body: "Үйлчилгээний нөхцөлтэй холбоотой асуулт байвал бидэнтэй холбогдоно уу.",
+          }}
+        />
       )}
     </InfoPage>
   );

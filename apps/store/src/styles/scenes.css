@@ -39,6 +39,7 @@
 }
 
 .dusk {
+  --move: dusk;
   inset: 0 0 auto;
   height: 170%;
   background: linear-gradient(#fdf1d600, #fdf1d6 24%, #ffdcae 46%, #ffc48f 70%, #ffd98a);
@@ -67,6 +68,7 @@
 }
 
 .plane {
+  --move: plane;
   z-index: 4;
   left: calc(50% - min(44cqw, 210px));
   top: 38%;
@@ -82,6 +84,7 @@
 }
 
 .hopper {
+  --move: hopper;
   z-index: 6;
   left: 50%;
   bottom: 96px;
@@ -94,6 +97,7 @@
 }
 
 .crate {
+  --move: crate;
   z-index: 5;
   left: 50%;
   bottom: 44px;
@@ -108,6 +112,7 @@
 }
 
 .crate .inside {
+  --move: inside;
   position: absolute;
   left: 50%;
   bottom: 20%;
@@ -125,6 +130,7 @@
 }
 
 .lowered {
+  --move: lowered;
   left: 72%;
   width: 124px;
   bottom: 64px;
@@ -142,12 +148,14 @@
 }
 
 .cloud {
+  --move: cloud1;
   z-index: 3;
   top: 30%;
   width: 190px;
 }
 
 .cloud + .cloud {
+  --move: cloud2;
   z-index: 5;
   top: 70%;
   width: 280px;
@@ -170,6 +178,7 @@
 }
 
 .route path + path {
+  --move: route;
   stroke: var(--color-thread);
   stroke-width: 5;
   stroke-dasharray: none;
@@ -250,32 +259,8 @@
       --move: usa;
     }
 
-    .hopper {
-      --move: hopper;
-    }
-
-    .crate {
-      --move: crate;
-    }
-
-    .pin .inside {
-      --move: inside;
-    }
-
     .lifted {
       --move: lifted;
-    }
-
-    .lowered {
-      --move: lowered;
-    }
-
-    .plane {
-      --move: plane;
-    }
-
-    .dusk {
-      --move: dusk;
     }
 
     .town {
@@ -293,18 +278,6 @@
 
     .say3 {
       --move: say3;
-    }
-
-    .route path + path {
-      --move: route;
-    }
-
-    .cloud {
-      --move: cloud1;
-    }
-
-    .cloud + .cloud {
-      --move: cloud2;
     }
 
     .band p {

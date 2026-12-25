@@ -17,25 +17,14 @@ export function StoreImage(props: {
   const image = () =>
     props.src === undefined
       ? undefined
-      : fallbackMode()
-        ? {
-            src: props.src,
-            srcset: undefined,
-            sizes: props.sizes,
-            width: props.width,
-            height: props.width,
-            loading: props.priority || props.eager ? ("eager" as const) : ("lazy" as const),
-            decoding: "async" as const,
-            fetchpriority: props.priority ? ("high" as const) : undefined,
-          }
-        : responsiveImageProps({
-            src: props.src,
-            width: props.width,
-            sizes: props.sizes,
-            breakpoints: props.breakpoints,
-            priority: props.priority,
-            eager: props.eager,
-          });
+      : responsiveImageProps({
+          src: props.src,
+          width: props.width,
+          sizes: props.sizes,
+          breakpoints: props.breakpoints,
+          priority: props.priority,
+          eager: props.eager,
+        });
 
   return (
     <Show
@@ -48,8 +37,8 @@ export function StoreImage(props: {
     >
       {(attrs) => (
         <img
-          src={attrs().src}
-          srcset={attrs().srcset}
+          src={fallbackMode() ? props.src : attrs().src}
+          srcset={fallbackMode() ? undefined : attrs().srcset}
           sizes={attrs().sizes}
           alt={props.alt}
           width={attrs().width}

@@ -1,39 +1,15 @@
 import type { APIEvent } from "filesystem-routing/api";
 import * as Predicate from "effect/Predicate";
 
-type PurgeResponseBody =
-  | { readonly ok: true; readonly purged: true; readonly tags: ReadonlyArray<string> }
-  | {
-      readonly ok: true;
-      readonly purged: false;
-      readonly reason: "cache_unavailable";
-      readonly tags: ReadonlyArray<string>;
-    }
-  | {
-      readonly ok: true;
-      readonly purged: false;
-      readonly reason: "purge_failed";
-      readonly errors: ReadonlyArray<{ readonly code: number; readonly message: string }>;
-      readonly tags: ReadonlyArray<string>;
-    }
-  | {
-      readonly ok: false;
-      readonly purged: false;
-      readonly reason: "purge_error";
-      readonly tags: ReadonlyArray<string>;
-    }
-  | { readonly ok: false; readonly error: "unauthorized" | "invalid_tags" };
-
 const encoder = new TextEncoder();
 
-const jsonResponse = (body: PurgeResponseBody, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      "content-type": "application/json; charset=utf-8",
-      "cache-control": "private, no-store",
-    },
-  });
+const privateJson = (status = 200) => ({
+  status,
+  headers: {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "private, no-store",
+  },
+});
 
 const constantTimeEqual = (a: string, b: string) => {
   const bytesA = encoder.encode(a);
@@ -107,15 +83,18 @@ export const POST = async (event: APIEvent) => {
         const cacheContext = workers?.cache;
 
         return tags === null
-          ? jsonResponse({ ok: false, error: "invalid_tags" }, 400)
+          ? Response.json({ ok: false, error: "invalid_tags" }, privateJson(400))
           : !Predicate.isObject(cacheContext) || !("purge" in cacheContext)
-            ? jsonResponse({ ok: true, purged: false, reason: "cache_unavailable", tags }, 200)
+            ? Response.json(
+                { ok: true, purged: false, reason: "cache_unavailable", tags },
+                privateJson(),
+              )
             : await cacheContext
                 .purge({ tags: [...tags] })
                 .then((result) =>
                   result.success
-                    ? jsonResponse({ ok: true, purged: true, tags }, 200)
-                    : jsonResponse(
+                    ? Response.json({ ok: true, purged: true, tags }, privateJson())
+                    : Response.json(
                         {
                           ok: true,
                           purged: false,
@@ -123,17 +102,17 @@ export const POST = async (event: APIEvent) => {
                           errors: result.errors,
                           tags,
                         },
-                        200,
+                        privateJson(),
                       ),
                 )
                 .catch((error) => {
                   console.debug("store workers cache purge failed", error);
 
-                  return jsonResponse(
+                  return Response.json(
                     { ok: false, purged: false, reason: "purge_error", tags },
-                    502,
+                    privateJson(502),
                   );
                 });
       })
-    : jsonResponse({ ok: false, error: "unauthorized" }, 401);
+    : Response.json({ ok: false, error: "unauthorized" }, privateJson(401));
 };

@@ -23,14 +23,15 @@ import type { Slot } from "@solidjs/web/frames/server";
 import { For, Show } from "solid-js";
 
 import { runServerEffect } from "../api/server-rpc";
-import { fetchStoreCatalog } from "../api/store-read";
+import { cacheFrame, fetchCatalogIfUp, fetchStoreCatalog } from "../api/store-read";
+import { Footer } from "../components/Footer";
 import { SeoHead } from "../components/SeoHead";
 import type { FinderPriority } from "../lib/finder";
 import { FINDER_TOPICS } from "../lib/finder";
-import { FRAME_CACHE_CONTROL, HOME_SHARE_IMAGE, SITE_ORIGIN } from "../lib/seo";
+import { HOME_SHARE_IMAGE, SITE_ORIGIN } from "../lib/seo";
 import { shelfShareImage } from "../lib/share-image";
 import { supply } from "../lib/store-format";
-import { applyResponseStatus, StaticFooter, StaticProductCard } from "./frame-helpers";
+import { applyResponseStatus, ProductGrid } from "./frame-helpers";
 import { ButtonLink } from "../ui/Button";
 import { Crumbs } from "../ui/Crumbs";
 import { ChipLink } from "../ui/Form";
@@ -121,11 +122,12 @@ const buildItemListJsonLd = (
     name: product.nameMn,
   }));
 
-  return JSON.stringify(
-    name
-      ? { "@context": "https://schema.org", "@type": "ItemList", name, itemListElement }
-      : { "@context": "https://schema.org", "@type": "ItemList", itemListElement },
-  );
+  return JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name,
+    itemListElement,
+  });
 };
 
 export async function finderPicks(input: {
@@ -188,16 +190,9 @@ export async function catalogResultsFrame(input: CatalogResultsFrameInput) {
   );
 }
 
-const cacheWithCatalog = () => {
-  const headers = getRequestEvent()?.response.headers;
-
-  headers?.set("Cache-Tag", "catalog");
-  headers?.set("Cache-Control", FRAME_CACHE_CONTROL);
-};
-
 const brandsFrame = async (catalog: StoreCatalog) => {
   const { BrandsPage } = await import("./brands");
-  cacheWithCatalog();
+  cacheFrame("catalog");
 
   return (props: CatalogFrameSlots) => (
     <BrandsPage
@@ -209,15 +204,12 @@ const brandsFrame = async (catalog: StoreCatalog) => {
 };
 
 const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
-  const [sections, { GuideText, GuideTop, SHELF_GUIDES }] = await Promise.all([
-    import("./home-sections"),
-    import("./shelf-guide"),
-  ]);
+  const [
+    { HomeBand, HomeHero, HomeJourney, HomeKinds, HomeLineup, HomePairs, HomeQuestions, homeShelf },
+    { GuideText, GuideTop, SHELF_GUIDES },
+  ] = await Promise.all([import("./home-sections"), import("./shelf-guide")]);
 
-  cacheWithCatalog();
-
-  const { HomeBand, HomeHero, HomeJourney, HomeKinds, HomeLineup, HomePairs, HomeQuestions } =
-    sections;
+  cacheFrame("catalog");
 
   const home = !input.activeCategorySlug && !input.activeBrandSlug;
   const sort = SHELF_SORTS.find((choice) => choice.sort === input.sort)?.sort;
@@ -229,7 +221,7 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
   const featured = POPULAR_SLUGS.flatMap((id) => map.get(id) ?? []).filter((p) => p.stock !== 0);
 
   const filteredProducts = home
-    ? sections.homeShelf(catalog.products)
+    ? homeShelf(catalog.products)
     : sortShelf(
         filterProducts(catalog.products, input.activeCategorySlug, input.activeBrandSlug),
         sort,
@@ -267,26 +259,13 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
   const kinds = sort || pageCount > 1 ? [] : shelfKinds(slug ?? "", pageProducts);
   const groups = kinds.length > 0 ? kinds : [{ name: "", line: "", products: pageProducts }];
 
-  const matchedCategory = input.activeCategorySlug
-    ? catalog.categories.find((cat) => cat.slug === slug)
-    : undefined;
+  const matchedCategory = catalog.categories.find((category) => category.slug === slug);
+  const matchedBrand = catalog.brands.find((brand) => brand.slug === input.activeBrandSlug);
+  const heading = collection ?? matchedCategory?.name ?? matchedBrand?.name ?? "";
 
-  const matchedBrand = input.activeBrandSlug
-    ? catalog.brands.find((brand) => brand.slug === input.activeBrandSlug)
-    : undefined;
-
-  const heading =
-    collection ??
-    matchedCategory?.name ??
-    matchedBrand?.name ??
-    input.activeCategorySlug ??
-    input.activeBrandSlug ??
-    "Бүх бүтээгдэхүүн";
-
-  const baseTitle =
-    collection || matchedCategory || matchedBrand
-      ? `${heading}${capText} — Amerik Vitamin`
-      : "Amerik Vitamin — АНУ-аас импортлосон витамин, эрдэс бодис";
+  const baseTitle = home
+    ? "Amerik Vitamin — АНУ-аас импортлосон витамин, эрдэс бодис"
+    : `${heading}${capText} — Amerik Vitamin`;
 
   const guide = page === 1 && !sort ? SHELF_GUIDES.get(input.activeCategorySlug ?? "") : undefined;
 
@@ -302,20 +281,14 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
           ? `${heading} брэндийн бүтээгдэхүүнүүд. АНУ-аас импортлосон витамин, эрдэс бодис.`
           : "АНУ-аас импортлосон витамин, эрдэс бодис, хүнсний нэмэлт. Улаанбаатар хотод өдөр бүр хүргэлттэй.";
 
-  const canonicalPath = input.activeCategorySlug?.endsWith("-budget")
+  const canonicalPath = input.activeCategorySlug
     ? `/c/${input.activeCategorySlug}`
-    : matchedCategory
-      ? `/c/${matchedCategory.slug}`
-      : matchedBrand
-        ? `/b/${matchedBrand.slug}`
-        : input.activeCategorySlug
-          ? `/c/${input.activeCategorySlug}`
-          : input.activeBrandSlug
-            ? `/b/${input.activeBrandSlug}`
-            : "/";
+    : input.activeBrandSlug
+      ? `/b/${input.activeBrandSlug}`
+      : "/";
 
   const jsonLd = buildItemListJsonLd(
-    collection || matchedCategory || matchedBrand ? heading : undefined,
+    home ? undefined : heading,
     groups.flatMap((group) => group.products),
   );
 
@@ -350,11 +323,7 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
           <HomeKinds help={<props.help />} />
           <section class="mx-auto mt-14 max-w-shell px-4">
             <Heading size="display">Онцлох бараа</Heading>
-            <div class="mt-6 grid grid-cols-2 gap-x-3.5 gap-y-6.5 md:grid-cols-4 md:gap-x-6 md:gap-y-8.5">
-              <For each={pageProducts} keyed={(product) => product.id}>
-                {(product) => <StaticProductCard product={product()} />}
-              </For>
-            </div>
+            <ProductGrid class="mt-6" products={pageProducts} />
             <ButtonLink fit href="/c/all">
               Бүх {catalog.products.length} барааг харах
             </ButtonLink>
@@ -458,17 +427,11 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
                         <Heading class="mt-8">{group().name}</Heading>
                         <p class="mt-1 text-ink-muted">{group().line}</p>
                       </Show>
-                      <div class="mt-6 grid grid-cols-2 gap-x-3.5 gap-y-6.5 md:grid-cols-4 md:gap-x-6 md:gap-y-8.5">
-                        <For each={group().products} keyed={(product) => product.id}>
-                          {(product, index) => (
-                            <StaticProductCard
-                              product={product()}
-                              priority={groupIndex + index() === 0}
-                              eager={groupIndex === 0 && index() < 4}
-                            />
-                          )}
-                        </For>
-                      </div>
+                      <ProductGrid
+                        first={groupIndex === 0}
+                        class="mt-6"
+                        products={group().products}
+                      />
                     </section>
                   )}
                 </For>
@@ -512,7 +475,7 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
         </Show>
       </main>
 
-      <StaticFooter config={catalog.storeConfig} />
+      <Footer config={catalog.storeConfig} />
       <props.cartDrawer config={catalog.storeConfig} />
     </div>
   );
@@ -551,16 +514,6 @@ const isShelf = (input: CatalogFrameInput, catalog: StoreCatalog) => {
   );
 };
 
-const unmatchedFrame = async (input: CatalogFrameInput) =>
-  missingFrame(
-    input,
-    await fetchStoreCatalog().catch((error) => {
-      console.warn("Missing page rendered without popular products", { error });
-
-      return undefined;
-    }),
-  );
-
 const knownFrame = async (input: CatalogFrameInput) => {
   const catalog = await fetchStoreCatalog();
 
@@ -573,6 +526,9 @@ const knownFrame = async (input: CatalogFrameInput) => {
 
 export async function catalogFrame(input: CatalogFrameInput) {
   return input.activeCategorySlug === NO_SUCH_SHELF
-    ? await unmatchedFrame(input)
+    ? await missingFrame(
+        input,
+        await fetchCatalogIfUp("Missing page rendered without popular products"),
+      )
     : await knownFrame(input);
 }

@@ -180,9 +180,7 @@ export function HomeKinds(props: { help: JSX.Element }) {
                   class="group flex flex-col items-center gap-1.5 py-1.5 text-center text-xs leading-tight font-bold md:text-base"
                 >
                   <Art
-                    name={kind().art}
-                    width={kind().width}
-                    height={kind().height}
+                    {...kind().art}
                     class="h-14 w-full object-contain drop-shadow-cut transition-transform duration-300 ease-spring group-hover:scale-115 group-hover:-rotate-12 md:h-20"
                   />
                   {kind().label}

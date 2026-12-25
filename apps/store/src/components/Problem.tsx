@@ -45,12 +45,9 @@ function ProblemPage(props: {
   );
 }
 
-export function Problem(props: { message?: string }) {
+export function Problem(props: { message: string }) {
   return (
-    <ProblemPage
-      title="Алдаа гарлаа"
-      message={props.message ?? "Хуудсыг ачаалж чадсангүй. Дахин оролдоно уу."}
-    >
+    <ProblemPage title="Алдаа гарлаа" message={props.message}>
       <ButtonLink tone="ink" href="/">
         Нүүр хуудас руу буцах
       </ButtonLink>

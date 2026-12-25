@@ -1,6 +1,8 @@
 import type { JSX } from "@solidjs/web";
 import { omit } from "solid-js";
 
+import { FACEBOOK_PAGE_URL } from "../lib/seo";
+
 const TONES = {
   cloth:
     "weave stitched flex min-h-14 bg-orange px-5 py-2 text-md text-ink shadow-press outline-accent active:translate-y-1 active:shadow-pressed",
@@ -89,6 +91,14 @@ export function TextLink(props: JSX.AnchorHTMLAttributes<HTMLAnchorElement> & { 
     <a {...rest} class={[LINK_LINE, props.class]}>
       {props.children}
     </a>
+  );
+}
+
+export function FacebookLink(props: { children: JSX.Element }) {
+  return (
+    <TextLink href={FACEBOOK_PAGE_URL} target="_blank" rel="noopener noreferrer">
+      {props.children}
+    </TextLink>
   );
 }
 

@@ -83,7 +83,7 @@ function ProductGallery(props: { images: ReadonlyArray<string>; alt: string }) {
       <div class="gingham relative rounded-cloth p-3 shadow-lift">
         <PhotoPatch frame="gallery">
           <div
-            ref={(element) => (track = element)}
+            ref={track}
             class="no-scrollbar flex h-[max(160px,calc(60svh-234px))] snap-x snap-mandatory overflow-x-auto md:h-full"
             onScroll={(event) =>
               setSelectedIndex(
@@ -205,28 +205,26 @@ function RestockWaitlist(props: { productId: StoreProductDetail["id"] }) {
       <Show
         when={submittedPhone()}
         fallback={
-          <>
-            <Field label="Утсаа үлдээгээрэй. Дахин ирвэл танд мэдэгдье." error={errorMsg()}>
-              <div class="flex gap-2">
-                <Input
-                  type="tel"
-                  inputmode="numeric"
-                  maxlength={8}
-                  value={phoneInput()}
-                  onInput={(event) => {
-                    setPhoneInput(digits(event.currentTarget.value));
-                    setErrorMsg(undefined);
-                  }}
-                  placeholder="99112233"
-                  aria-label="Утасны дугаар"
-                  class="min-w-0 flex-1"
-                />
-                <Button disabled={busy()} onClick={() => submit(props.productId)} class="shrink-0">
-                  {busy() ? "…" : "Илгээх"}
-                </Button>
-              </div>
-            </Field>
-          </>
+          <Field label="Утсаа үлдээгээрэй. Дахин ирвэл танд мэдэгдье." error={errorMsg()}>
+            <div class="flex gap-2">
+              <Input
+                type="tel"
+                inputmode="numeric"
+                maxlength={8}
+                value={phoneInput()}
+                onInput={(event) => {
+                  setPhoneInput(digits(event.currentTarget.value));
+                  setErrorMsg(undefined);
+                }}
+                placeholder="99112233"
+                aria-label="Утасны дугаар"
+                class="min-w-0 flex-1"
+              />
+              <Button disabled={busy()} onClick={() => submit(props.productId)} class="shrink-0">
+                {busy() ? "…" : "Илгээх"}
+              </Button>
+            </div>
+          </Field>
         }
       >
         {(saved) => <p>Бүртгэлээ. Дахин ирвэл {saved()} дугаарт мэдэгдье.</p>}
@@ -285,9 +283,7 @@ function ProductBuyBox(props: { product: StoreProductDetail; config: StoreConfig
       price: props.product.price,
       slug: props.product.slug,
     }),
-    (viewed) => {
-      trackViewContent(viewed);
-    },
+    trackViewContent,
   );
 
   const outOfStock = () => productStockState(props.product.stock) === "out";

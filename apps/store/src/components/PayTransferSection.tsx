@@ -1,7 +1,7 @@
 import { money } from "@amerik/sdk/format";
 import { createSignal, For, onSettled, Show } from "solid-js";
 
-import { copyTextWithFallback } from "../lib/clipboard";
+import { copyText } from "../lib/clipboard";
 import { Button } from "../ui/Button";
 import { Patch } from "../ui/Patch";
 import { Heading } from "../ui/Text";
@@ -46,10 +46,10 @@ export function PayTransferSection(props: {
   ];
 
   const copy = async (field: string, value: string) => {
-    const method = await copyTextWithFallback(value);
+    const done = await copyText(value);
     clearTimeout(timer);
-    setFailed(method === "manual");
-    setCopied(method === "manual" ? undefined : field);
+    setFailed(!done);
+    setCopied(done ? field : undefined);
     timer = setTimeout(() => setCopied(undefined), 2200);
   };
 

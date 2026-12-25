@@ -3,7 +3,6 @@ import { getRequestEvent, isServer } from "@solidjs/web";
 import { For, Show } from "solid-js";
 
 import {
-  absoluteUrl,
   HERO_ART,
   PRIVATE_SHARE_TEXT,
   SITE_NAME,
@@ -29,7 +28,7 @@ export function SeoHead(props: {
   noindex?: boolean;
   preloadHero?: boolean;
 }) {
-  const canonicalUrl = () => (props.canonical ? absoluteUrl(props.canonical) : undefined);
+  const canonicalUrl = () => (props.canonical ? `${SITE_ORIGIN}${props.canonical}` : undefined);
   const shareTitle = () => (props.canonical ? withoutSiteName(props.title) : SITE_NAME);
   const description = () => (props.canonical ? props.description : PRIVATE_SHARE_TEXT);
   const image = () => new URL(props.image ?? STORE_SHARE_IMAGE, pageOrigin()).href;

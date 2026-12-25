@@ -8,27 +8,18 @@ import { QuantityStepper } from "./QuantityStepper";
 import { PhotoPatch } from "../ui/Photo";
 import { StoreImage } from "./StoreImage";
 
-export function CartLines(props: { config?: StoreConfigView; onNavigate?: () => void }) {
+export function CartLines(props: { config: StoreConfigView }) {
   const cart = useCart();
 
   return (
     <ul class="divide-y-2 divide-dashed divide-line">
       <For each={cart.state.items} keyed={(item) => item.product.id}>
         {(item) => {
-          const quote = () =>
-            props.config
-              ? bundleQuote(item().product.price, item().quantity, props.config)
-              : undefined;
-
-          const full = () => item().product.price * item().quantity;
+          const quote = () => bundleQuote(item().product.price, item().quantity, props.config);
 
           return (
             <li class="flex gap-3 py-4">
-              <a
-                href={`/p/${item().product.slug}`}
-                onClick={() => props.onNavigate?.()}
-                class="shrink-0"
-              >
+              <a href={`/p/${item().product.slug}`} class="shrink-0">
                 <PhotoPatch frame="thumb" class="h-22 w-18">
                   <StoreImage src={item().product.image ?? undefined} alt="" width={120} eager />
                 </PhotoPatch>
@@ -36,7 +27,6 @@ export function CartLines(props: { config?: StoreConfigView; onNavigate?: () => 
               <div class="min-w-0 flex-1">
                 <a
                   href={`/p/${item().product.slug}`}
-                  onClick={() => props.onNavigate?.()}
                   class="line-clamp-2 text-base font-semibold leading-snug"
                 >
                   {item().product.nameMn}
@@ -48,10 +38,10 @@ export function CartLines(props: { config?: StoreConfigView; onNavigate?: () => 
                     onChange={(quantity) => cart.setQuantity(item().product.id, quantity)}
                   />
                   <div class="text-right tabular-nums">
-                    <b class="text-md">{money(quote()?.total ?? full())}</b>
-                    <Show when={(quote()?.saved ?? 0) > 0}>
+                    <b class="text-md">{money(quote().total)}</b>
+                    <Show when={quote().saved > 0}>
                       <div class="text-xs text-ink-muted">
-                        <s>{money(full())}</s> −{quote()?.discountPct}%
+                        <s>{money(quote().full)}</s> −{quote().discountPct}%
                       </div>
                     </Show>
                   </div>

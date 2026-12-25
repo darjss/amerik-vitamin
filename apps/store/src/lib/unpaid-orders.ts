@@ -5,8 +5,10 @@ import type { CheckoutForm } from "./checkout-form";
 import { formattedAddress } from "./checkout-form";
 import type { JsonValue } from "./device-store";
 import {
+  asText,
   readDevice,
   readFiniteNumber,
+  readList,
   readString,
   toEntryMap,
   UNPAID_KEY,
@@ -50,49 +52,33 @@ const decodeForm = (value: JsonValue | undefined): CheckoutForm | undefined => {
     : undefined;
 };
 
-const decodeLines = (value: JsonValue | undefined): ReadonlyArray<OrderedLine> =>
-  Array.isArray(value)
-    ? value.flatMap((entry) => {
-        const map = toEntryMap(entry);
-        const productId = map ? readString(map, "productId") : undefined;
-        const quantity = map ? readFiniteNumber(map, "quantity") : undefined;
+const decodeLine = (entry: JsonValue): OrderedLine | undefined => {
+  const map = toEntryMap(entry);
+  const productId = map ? readString(map, "productId") : undefined;
+  const quantity = map ? readFiniteNumber(map, "quantity") : undefined;
 
-        return productId !== undefined && quantity !== undefined
-          ? [{ productId: productId as ProductId, quantity }]
-          : [];
-      })
-    : [];
-
-const decodePhotos = (value: JsonValue | undefined): ReadonlyArray<string> =>
-  Array.isArray(value)
-    ? value.flatMap((entry) =>
-        entry !== null && entry.constructor === String ? [entry as string] : [],
-      )
-    : [];
-
-const readUnpaidOrders = (): ReadonlyArray<UnpaidOrder> => {
-  const stored = readDevice(UNPAID_KEY);
-
-  return Array.isArray(stored)
-    ? stored.flatMap((entry) => {
-        const map = toEntryMap(entry);
-        const code = map ? readString(map, "code") : undefined;
-        const fingerprint = map ? readString(map, "fingerprint") : undefined;
-
-        return code !== undefined && fingerprint !== undefined
-          ? [
-              {
-                code,
-                due: map ? readFiniteNumber(map, "due") : undefined,
-                fingerprint,
-                lines: decodeLines(map?.get("lines")),
-                photos: decodePhotos(map?.get("photos")),
-              },
-            ]
-          : [];
-      })
-    : [];
+  return productId !== undefined && quantity !== undefined
+    ? { productId: productId as ProductId, quantity }
+    : undefined;
 };
+
+const decodeUnpaidOrder = (entry: JsonValue): UnpaidOrder | undefined => {
+  const map = toEntryMap(entry);
+  const code = map ? readString(map, "code") : undefined;
+  const fingerprint = map ? readString(map, "fingerprint") : undefined;
+
+  return map && code !== undefined && fingerprint !== undefined
+    ? {
+        code,
+        due: readFiniteNumber(map, "due"),
+        fingerprint,
+        lines: readList(map.get("lines"), decodeLine),
+        photos: readList(map.get("photos"), asText),
+      }
+    : undefined;
+};
+
+const readUnpaidOrders = () => readList(readDevice(UNPAID_KEY), decodeUnpaidOrder);
 
 export const newestUnpaidOrder = () => readUnpaidOrders()[0];
 

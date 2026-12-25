@@ -29,6 +29,17 @@ export const emptyCheckoutForm = (): CheckoutForm => ({
   method: "qpay",
 });
 
+export type UpdateForm = (change: (draft: CheckoutForm) => void) => void;
+
+export const setField = <Field extends keyof CheckoutForm>(
+  update: UpdateForm,
+  field: Field,
+  value: CheckoutForm[Field],
+) =>
+  update((draft) => {
+    draft[field] = value;
+  });
+
 export const checkoutErrors = (form: CheckoutForm) => {
   const toUb = form.region === "ub";
   const toAimag = form.region === "aimag";

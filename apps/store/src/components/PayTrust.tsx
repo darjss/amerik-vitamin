@@ -1,9 +1,8 @@
 import { Show } from "solid-js";
 
-import { FACEBOOK_PAGE_URL } from "../lib/seo";
 import type { CutoffConfig } from "../lib/store-format";
 import { formatCutoffTime } from "../lib/store-format";
-import { TextLink } from "../ui/Button";
+import { FacebookLink, TextLink } from "../ui/Button";
 import { Patch } from "../ui/Patch";
 import { Heading } from "../ui/Text";
 import { Art } from "./Art";
@@ -40,12 +39,8 @@ export function PayTrust(props: { config: CutoffConfig; pickup: boolean; trackin
         </li>
         <li class="pt-3">
           <b class="block text-md">Асуудал гарвал?</b>
-          Чанартай холбоотой асуудлыг{" "}
-          <TextLink href={FACEBOOK_PAGE_URL} target="_blank" rel="noopener noreferrer">
-            Facebook хуудсаар
-          </TextLink>{" "}
-          бидэнтэй холбогдож шийдвэрлүүлнэ.{" "}
-          <TextLink href="/returns-refunds">Буцаалтын нөхцөл</TextLink>
+          Чанартай холбоотой асуудлыг <FacebookLink>Facebook хуудсаар</FacebookLink> бидэнтэй
+          холбогдож шийдвэрлүүлнэ. <TextLink href="/returns-refunds">Буцаалтын нөхцөл</TextLink>
         </li>
       </ul>
     </Patch>

@@ -1,6 +1,7 @@
 import { For, Show } from "solid-js";
 
-import type { CheckoutErrors, CheckoutForm } from "../lib/checkout-form";
+import type { CheckoutErrors, CheckoutForm, UpdateForm } from "../lib/checkout-form";
+import { setField } from "../lib/checkout-form";
 import { AIMAGS, UB_DISTRICTS } from "../lib/mongolia";
 import { Chip, Field, Select, TextArea } from "../ui/Form";
 
@@ -8,13 +9,8 @@ export function CheckoutDelivery(props: {
   form: CheckoutForm;
   errors: Partial<CheckoutErrors>;
   eta: string;
-  update: (change: (draft: CheckoutForm) => void) => void;
+  update: UpdateForm;
 }) {
-  const selectDistrict = (district: string) =>
-    props.update((draft) => {
-      draft.district = district;
-    });
-
   return (
     <>
       <Field label="Хаана хүргэх вэ?" labelAnchor="region-label" hint={props.eta}>
@@ -22,22 +18,14 @@ export function CheckoutDelivery(props: {
           <Chip
             kind="half"
             checked={props.form.region === "ub"}
-            onSelect={() =>
-              props.update((draft) => {
-                draft.region = "ub";
-              })
-            }
+            onSelect={() => setField(props.update, "region", "ub")}
           >
             Улаанбаатар
           </Chip>
           <Chip
             kind="half"
             checked={props.form.region === "aimag"}
-            onSelect={() =>
-              props.update((draft) => {
-                draft.region = "aimag";
-              })
-            }
+            onSelect={() => setField(props.update, "region", "aimag")}
           >
             Орон нутаг
           </Chip>
@@ -54,12 +42,7 @@ export function CheckoutDelivery(props: {
                 value={props.form.aimag}
                 aria-invalid={props.errors.aimag ? "true" : undefined}
                 aria-describedby="checkout-aimag-error"
-                onChange={(event) => {
-                  const { value } = event.currentTarget;
-                  props.update((draft) => {
-                    draft.aimag = value;
-                  });
-                }}
+                onChange={(event) => setField(props.update, "aimag", event.currentTarget.value)}
               >
                 <option value="">Аймгаа сонгоно уу</option>
                 <For each={AIMAGS} keyed={false}>
@@ -77,12 +60,7 @@ export function CheckoutDelivery(props: {
                 rows={4}
                 value={props.form.aimagNote}
                 placeholder="Сум, хүлээн авагчийн нэр, утас. Таньдаг унаа байвал бичээрэй."
-                onInput={(event) => {
-                  const { value } = event.currentTarget;
-                  props.update((draft) => {
-                    draft.aimagNote = value;
-                  });
-                }}
+                onInput={(event) => setField(props.update, "aimagNote", event.currentTarget.value)}
               />
             </Field>
           </>
@@ -95,7 +73,7 @@ export function CheckoutDelivery(props: {
                 <Chip
                   anchor={index === 0 ? "checkout-district" : undefined}
                   checked={props.form.district === name()}
-                  onSelect={() => selectDistrict(name())}
+                  onSelect={() => setField(props.update, "district", name())}
                 >
                   {name()}
                 </Chip>
@@ -112,12 +90,7 @@ export function CheckoutDelivery(props: {
             aria-invalid={props.errors.address ? "true" : undefined}
             aria-describedby="checkout-address-error"
             placeholder="Хороо, хороолол эсвэл гудамж, байр, орц, орцны код, давхар, тоот"
-            onInput={(event) => {
-              const { value } = event.currentTarget;
-              props.update((draft) => {
-                draft.address = value;
-              });
-            }}
+            onInput={(event) => setField(props.update, "address", event.currentTarget.value)}
           />
         </Field>
       </Show>

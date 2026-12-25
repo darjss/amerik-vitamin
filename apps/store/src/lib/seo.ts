@@ -21,22 +21,15 @@ export const FRAME_CACHE_CONTROL = "public, max-age=120, s-maxage=604800";
 
 export const REDIRECT_CACHE_CONTROL = "public, max-age=3600, s-maxage=604800";
 
-const POLICY_LINKS = [
-  { href: "/faq", label: "Түгээмэл асуулт" },
-  { href: "/shipping", label: "Хүргэлт" },
-  { href: "/returns-refunds", label: "Буцаалт" },
-  { href: "/order-tracking", label: "Захиалга хянах" },
-  { href: "/contact", label: "Холбоо барих" },
-  { href: "/privacy-policy", label: "Нууцлал" },
-  { href: "/terms-of-service", label: "Үйлчилгээний нөхцөл" },
-] as const;
-
-export const PUBLIC_INFO_PATHS: ReadonlyArray<string> = POLICY_LINKS.map((link) => link.href);
-
-export const absoluteUrl = (path: string) =>
-  path.startsWith("http://") || path.startsWith("https://")
-    ? path
-    : `${SITE_ORIGIN}${path.startsWith("/") ? path : `/${path}`}`;
+export const PUBLIC_INFO_PATHS: ReadonlyArray<string> = [
+  "/faq",
+  "/shipping",
+  "/returns-refunds",
+  "/order-tracking",
+  "/contact",
+  "/privacy-policy",
+  "/terms-of-service",
+];
 
 export const stripLegacyProductId = (rawSlug: string) =>
   decodeURIComponent(rawSlug).replace(/\/+$/u, "").replace(/-\d+$/u, "").trim();
@@ -49,6 +42,14 @@ export const redirect301 = (location: string) =>
       "Cache-Control": REDIRECT_CACHE_CONTROL,
     },
   });
+
+export const redirectOldShelf =
+  (kind: "b" | "c") =>
+  ({ params }: { readonly params?: Record<string, string | undefined> }) => {
+    const slug = (params?.slug ?? "").replace(/\/+$/u, "").trim();
+
+    return redirect301(slug.length > 0 ? `/${kind}/${encodeURIComponent(slug)}` : "/");
+  };
 
 export const HERO_ART = [
   { href: "/sewn/meadow-tall.avif", media: "(max-width: 759.98px)" },

@@ -1,10 +1,4 @@
-import { InfoPage } from "../components/InfoPage";
-import { For } from "solid-js";
-
-import { FACEBOOK_PAGE_URL, SUPPORT_EMAIL } from "../lib/seo";
-import { ButtonLink } from "../ui/Button";
-import { Patch } from "../ui/Patch";
-import { Heading } from "../ui/Text";
+import { InfoPage, Policy } from "../components/InfoPage";
 
 const SECTIONS = [
   {
@@ -30,7 +24,6 @@ export default function PrivacyPolicyPage() {
     <InfoPage
       title="Нууцлалын бодлого"
       lead="Таны мэдээллийн аюулгүй байдал бидний чухал үүрэг"
-      seoTitle="Нууцлалын бодлого | Amerik Vitamin"
       seoDescription={() =>
         "Amerik Vitamin-ийн нууцлалын бодлого. Хэрэглэгчийн мэдээлэл хэрхэн хадгалагддаг, хамгаалагддаг талаар."
       }
@@ -38,36 +31,13 @@ export default function PrivacyPolicyPage() {
       noindex
     >
       {() => (
-        <div class="space-y-4">
-          <For each={SECTIONS} keyed={(section) => section.heading}>
-            {(section) => (
-              <Patch>
-                <Heading size="label">{section().heading}</Heading>
-                <p class="mt-2 text-base leading-relaxed text-ink-muted">{section().body}</p>
-              </Patch>
-            )}
-          </For>
-
-          <Patch>
-            <Heading size="label">5. Холбоо барих</Heading>
-            <p class="mt-2 text-base leading-relaxed text-ink-muted">
-              Нууцлалын бодлоготой холбоотой асуулт байвал бидэнтэй холбогдоно уу.
-            </p>
-            <div class="mt-4 flex flex-wrap gap-2">
-              <ButtonLink tone="ink" href={`mailto:${SUPPORT_EMAIL}`}>
-                {SUPPORT_EMAIL}
-              </ButtonLink>
-              <ButtonLink
-                tone="ink"
-                href={FACEBOOK_PAGE_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Facebook хуудас
-              </ButtonLink>
-            </div>
-          </Patch>
-        </div>
+        <Policy
+          sections={SECTIONS}
+          contact={{
+            heading: "5. Холбоо барих",
+            body: "Нууцлалын бодлоготой холбоотой асуулт байвал бидэнтэй холбогдоно уу.",
+          }}
+        />
       )}
     </InfoPage>
   );

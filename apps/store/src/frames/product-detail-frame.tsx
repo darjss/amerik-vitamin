@@ -9,15 +9,16 @@ import * as Exit from "effect/Exit";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
-import { For, Show } from "solid-js";
+import { Show } from "solid-js";
 
-import { fetchStoreCatalog, fetchStoreProduct } from "../api/store-read";
+import { cacheFrame, fetchCatalogIfUp, fetchStoreProduct } from "../api/store-read";
+import { Footer } from "../components/Footer";
 import { SeoHead } from "../components/SeoHead";
-import { FRAME_CACHE_CONTROL, SITE_ORIGIN } from "../lib/seo";
+import { SITE_ORIGIN } from "../lib/seo";
 import { closestInStock, relativesOf } from "../lib/relatives";
 import { productShareImage } from "../lib/share-image";
 import { countText, formText, nameParts, productStockState, stockLabel } from "../lib/store-format";
-import { applyResponseStatus, StaticFooter, StaticProductCard } from "./frame-helpers";
+import { applyResponseStatus, ProductGrid } from "./frame-helpers";
 import { Crumbs } from "../ui/Crumbs";
 import { Heading } from "../ui/Text";
 
@@ -90,11 +91,7 @@ export async function productDetailFrame(slug: string) {
     import("./sold-out"),
     import("./which-one"),
     fetchStoreProduct(slug).catch((error) => Exit.die(error)),
-    fetchStoreCatalog().catch((error) => {
-      console.warn("Product page rendered without catalog siblings", { slug, error });
-
-      return undefined;
-    }),
+    fetchCatalogIfUp("Product page rendered without catalog siblings", { slug }),
   ]);
 
   const { DeliveryBox, Description, KeyFacts, LabelFacts, LabelNotes, Specs } = sections;
@@ -112,10 +109,7 @@ export async function productDetailFrame(slug: string) {
         Match.tag("Product", (data) => {
           const { product, storeConfig } = data;
 
-          const headers = catalog ? getRequestEvent()?.response.headers : undefined;
-
-          headers?.set("Cache-Tag", `catalog,product:${product.slug}`);
-          headers?.set("Cache-Control", FRAME_CACHE_CONTROL);
+          const _cached = catalog ? cacheFrame(`catalog,product:${product.slug}`) : undefined;
 
           const stockState = productStockState(product.stock);
           const title = nameParts(product);
@@ -236,16 +230,12 @@ export async function productDetailFrame(slug: string) {
                 <Show when={more.length > 0}>
                   <section class="mt-14">
                     <Heading>Бусад бараа</Heading>
-                    <div class="mt-5 grid grid-cols-2 gap-x-3.5 gap-y-6.5 md:grid-cols-4 md:gap-x-6 md:gap-y-8.5">
-                      <For each={more} keyed={(other) => other.id}>
-                        {(other) => <StaticProductCard product={other()} />}
-                      </For>
-                    </div>
+                    <ProductGrid class="mt-5" products={more} />
                   </section>
                 </Show>
               </main>
 
-              <StaticFooter config={storeConfig} />
+              <Footer config={storeConfig} />
               <props.cartDrawer config={storeConfig} />
             </div>
           );

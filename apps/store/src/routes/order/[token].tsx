@@ -43,7 +43,7 @@ const STATUS_LABEL: Record<OrderStatus, string> = {
   cancelled: "Цуцлагдсан",
 };
 
-function OrderStatusView(props: { data: ResolvedOrderTracking; beforeCutoff: boolean }) {
+function OrderStatusView(props: { data: ResolvedOrderTracking }) {
   const order = () => props.data.order;
   const config = () => props.data.storeConfig;
   const stepIndex = () => STATUS_INDEX[order().status];
@@ -225,9 +225,7 @@ export default function OrderTrackingPage() {
   return (
     <Errored fallback={(_error, retry) => <LoadProblem retry={() => recover(retry)} />}>
       <Loading fallback={<SewingLoader />}>
-        <Show when={tracked()}>
-          {(ok) => <OrderStatusView data={ok().data} beforeCutoff={ok().beforeCutoff} />}
-        </Show>
+        <Show when={tracked()}>{(ok) => <OrderStatusView data={ok().data} />}</Show>
         <Show when={failure()}>{(failed) => <LinkProblem failure={failed()} />}</Show>
       </Loading>
     </Errored>

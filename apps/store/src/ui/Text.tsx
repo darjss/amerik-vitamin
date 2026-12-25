@@ -14,14 +14,9 @@ export function Heading(props: {
   as?: HeadingLevel;
   size?: keyof typeof SIZES;
   class?: string;
-  anchor?: string;
   children: JSX.Element;
 }) {
   const Tag = dynamic(() => props.as ?? "h2");
 
-  return (
-    <Tag id={props.anchor} class={[SIZES[props.size ?? "title"], props.class]}>
-      {props.children}
-    </Tag>
-  );
+  return <Tag class={[SIZES[props.size ?? "title"], props.class]}>{props.children}</Tag>;
 }

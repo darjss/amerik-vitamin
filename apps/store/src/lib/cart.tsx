@@ -15,11 +15,12 @@ import {
   hasUnpaidOrders,
   readDevice,
   readFiniteNumber,
+  readList,
   readString,
   toEntryMap,
   writeDevice,
 } from "./device-store";
-import { bundleDiscountPct, bundleLineUnitPrice } from "./store-format";
+import { bundleQuote } from "./store-format";
 import type { OrderedLine } from "./unpaid-orders";
 
 const CART_STORAGE_KEY = "amerik.store.cart.v1";
@@ -38,15 +39,9 @@ export type CartProductSeed = {
   readonly image: string | null;
 };
 
-export const toCartProductSeed = (product: {
-  readonly id: ProductId;
-  readonly slug: string;
-  readonly nameMn: string;
-  readonly brandName: string;
-  readonly price: number;
-  readonly stock: number | null;
-  readonly images: ReadonlyArray<string>;
-}): CartProductSeed => ({
+export const toCartProductSeed = (
+  product: Omit<CartProductSeed, "image"> & { readonly images: ReadonlyArray<string> },
+): CartProductSeed => ({
   id: product.id,
   slug: product.slug,
   nameMn: product.nameMn,
@@ -66,21 +61,11 @@ type CartState = {
   open: boolean;
 };
 
-const readNullableString = (map: Map<string, JsonValue>, key: string) => {
-  const value = map.get(key);
-
-  return value === null
-    ? null
-    : value !== undefined && value.constructor === String
-      ? (value as string)
-      : undefined;
-};
-
-const readNullableFiniteNumber = (map: Map<string, JsonValue>, key: string) => {
-  const value = map.get(key);
-
-  return value === null ? null : Number.isFinite(value) ? Number(value) : undefined;
-};
+const readNullable = <A,>(
+  map: Map<string, JsonValue>,
+  key: string,
+  read: (map: Map<string, JsonValue>, key: string) => A,
+) => (map.get(key) === null ? null : read(map, key));
 
 const decodeCartProductSeed = (value: JsonValue | undefined): CartProductSeed | undefined => {
   const map = toEntryMap(value);
@@ -89,8 +74,8 @@ const decodeCartProductSeed = (value: JsonValue | undefined): CartProductSeed | 
   const nameMn = map ? readString(map, "nameMn") : undefined;
   const brandName = map ? readString(map, "brandName") : undefined;
   const price = map ? readFiniteNumber(map, "price") : undefined;
-  const stock = map ? readNullableFiniteNumber(map, "stock") : undefined;
-  const image = map ? readNullableString(map, "image") : undefined;
+  const stock = map ? readNullable(map, "stock", readFiniteNumber) : undefined;
+  const image = map ? readNullable(map, "image", readString) : undefined;
 
   return id !== undefined &&
     id.length > 0 &&
@@ -100,15 +85,7 @@ const decodeCartProductSeed = (value: JsonValue | undefined): CartProductSeed | 
     price !== undefined &&
     stock !== undefined &&
     image !== undefined
-    ? {
-        id: id as ProductId,
-        slug,
-        nameMn,
-        brandName,
-        price,
-        stock,
-        image,
-      }
+    ? { id: id as ProductId, slug, nameMn, brandName, price, stock, image }
     : undefined;
 };
 
@@ -135,16 +112,10 @@ const decodeCartItem = (value: JsonValue | undefined): CartItem | undefined => {
     : undefined;
 };
 
-const readStoredCart = (): Array<CartItem> | undefined => {
+const readStoredCart = () => {
   const stored = readDevice(CART_STORAGE_KEY);
 
-  return Array.isArray(stored)
-    ? stored.flatMap((entry) => {
-        const item = decodeCartItem(entry);
-
-        return item ? [item] : [];
-      })
-    : undefined;
+  return Array.isArray(stored) ? readList(stored, decodeCartItem) : undefined;
 };
 
 const withoutOrdered = (items: ReadonlyArray<CartItem>, ordered: ReadonlyArray<OrderedLine>) =>
@@ -306,17 +277,13 @@ export const createCartState = () => {
     setState((draft) => {
       const index = draft.items.findIndex((item) => item.product.id === productId);
       const item = draft.items[index];
-      const maxStock = item?.product.stock === null ? 99 : (item?.product.stock ?? 0);
-      const clamped = Math.min(maxStock, Math.max(0, quantity));
+      const allowed = item ? Math.min(maxQuantity(item.product), quantity) : 0;
 
-      const _updated =
-        index < 0
-          ? undefined
-          : clamped <= 0
-            ? draft.items.splice(index, 1)
-            : item
-              ? (item.quantity = clamped)
-              : undefined;
+      const _updated = item
+        ? allowed <= 0
+          ? draft.items.splice(index, 1)
+          : (item.quantity = allowed)
+        : undefined;
     });
   };
 
@@ -328,56 +295,39 @@ export const createCartState = () => {
       }
     });
 
-  const removeItem = (productId: ProductId) => {
-    setQuantity(productId, 0);
-  };
-
-  const openCart = () => {
+  const setOpen = (open: boolean) =>
     setState((draft) => {
-      draft.open = true;
+      draft.open = open;
     });
-  };
 
-  const closeCart = () => {
-    setState((draft) => {
-      draft.open = false;
-    });
-  };
+  const fullPrice = () =>
+    state.items.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
 
   const totals = (config: StoreConfigView) => {
-    const totalBottles = state.items.reduce((sum, item) => sum + item.quantity, 0);
-    const subtotal = state.items.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
+    const totalBottles = count();
+    const subtotal = fullPrice();
 
     const discountedSubtotal = state.items.reduce(
-      (sum, item) =>
-        sum + bundleLineUnitPrice(item.product.price, item.quantity, config) * item.quantity,
+      (sum, item) => sum + bundleQuote(item.product.price, item.quantity, config).total,
       0,
     );
 
-    const discountAmount = subtotal - discountedSubtotal;
-
-    const maxLineQty = state.items.reduce((max, item) => Math.max(max, item.quantity), 0);
-    const discountPct = bundleDiscountPct(maxLineQty, config);
     const deliveryFee = totalBottles > 0 ? config.deliveryFee : 0;
-    const grandTotal = discountedSubtotal + deliveryFee;
 
     return {
       totalBottles,
       subtotal,
-      discountPct,
-      discountAmount,
+      discountAmount: subtotal - discountedSubtotal,
       discountedSubtotal,
       deliveryFee,
-      grandTotal,
+      grandTotal: discountedSubtotal + deliveryFee,
     };
   };
 
   const trackCheckout = (config: StoreConfigView | undefined) =>
     trackInitiateCheckout({
       items: state.items.map((item) => ({ id: item.product.id, quantity: item.quantity })),
-      value: config
-        ? totals(config).discountedSubtotal
-        : state.items.reduce((sum, item) => sum + item.product.price * item.quantity, 0),
+      value: config ? totals(config).discountedSubtotal : fullPrice(),
     });
 
   return {
@@ -390,12 +340,11 @@ export const createCartState = () => {
     addItem,
     setQuantity,
     updatePrices,
-    removeItem,
     removeOrdered,
     dropPaidOrders,
     trackCheckout,
-    openCart,
-    closeCart,
+    openCart: () => setOpen(true),
+    closeCart: () => setOpen(false),
     totals,
   };
 };

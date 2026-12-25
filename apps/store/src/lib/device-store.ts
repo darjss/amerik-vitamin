@@ -14,13 +14,22 @@ export const toEntryMap = (value: JsonValue | undefined) =>
     ? new Map<string, JsonValue>(Object.entries(value))
     : undefined;
 
-export const readString = (map: Map<string, JsonValue>, key: string) => {
-  const value = map.get(key);
+export const asText = (value: JsonValue | undefined) =>
+  value?.constructor === String ? (value as string) : undefined;
 
-  return value !== null && value !== undefined && value.constructor === String
-    ? (value as string)
-    : undefined;
-};
+export const readString = (map: Map<string, JsonValue>, key: string) => asText(map.get(key));
+
+export const readList = <A>(
+  value: JsonValue | undefined,
+  decode: (entry: JsonValue) => A | undefined,
+): Array<A> =>
+  Array.isArray(value)
+    ? value.flatMap((entry) => {
+        const item = decode(entry);
+
+        return item === undefined ? [] : [item];
+      })
+    : [];
 
 export const readFiniteNumber = (map: Map<string, JsonValue>, key: string) => {
   const value = map.get(key);
