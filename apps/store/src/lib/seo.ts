@@ -75,3 +75,9 @@ export const HERO_ART = [
   { href: "/sewn/meadow-tall.avif", media: "(max-width: 759.98px)" },
   { href: "/sewn/meadow-wide.avif", media: "(min-width: 760px)" },
 ] as const;
+
+export const PRODUCT_GALLERY_WIDTH = 640;
+
+export const PRODUCT_GALLERY_BREAKPOINTS = [360, 480, 640] as const;
+
+export const PRODUCT_GALLERY_SIZES = "(max-width: 768px) 92vw, 620px";

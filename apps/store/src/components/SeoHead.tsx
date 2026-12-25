@@ -27,6 +27,11 @@ export function SeoHead(props: {
   product?: { brand: string; price: number; inStock: boolean };
   noindex?: boolean;
   preloadHero?: boolean;
+  preloadImage?: {
+    readonly src: string;
+    readonly srcset?: string;
+    readonly sizes?: string;
+  };
 }) {
   const canonicalUrl = () => (props.canonical ? `${SITE_ORIGIN}${props.canonical}` : undefined);
   const shareTitle = () => (props.canonical ? withoutSiteName(props.title) : SITE_NAME);
@@ -57,6 +62,18 @@ export function SeoHead(props: {
             />
           )}
         </For>
+      </Show>
+      <Show when={props.preloadImage}>
+        {(preload) => (
+          <link
+            rel="preload"
+            as="image"
+            href={preload().srcset ? undefined : preload().src}
+            imagesrcset={preload().srcset}
+            imagesizes={preload().sizes}
+            fetchpriority="high"
+          />
+        )}
       </Show>
       <meta name="description" content={description()} />
       <Show when={canonicalUrl()}>{(url) => <link rel="canonical" href={url()} />}</Show>
