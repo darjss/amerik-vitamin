@@ -121,10 +121,11 @@ export default ApiWorker.make(
     const learnsSearchWords = yield* searchWordsEnabled;
     const model = Model.layer(yield* modelConfig);
 
+    const qpay = qpayLayer(yield* qpayConfig, `${yield* apiOrigin}/qpay/callback`);
+
     const externalServices = Layer.succeedContext(
       yield* Layer.build(
         Layer.mergeAll(
-          qpayLayer(yield* qpayConfig, `${yield* apiOrigin}/qpay/callback`),
           telegramLayer(yield* telegramConfig),
           wesendLayer(yield* wesendConfig),
           metaCapiLayer(yield* metaCapiConfig),
@@ -133,7 +134,7 @@ export default ApiWorker.make(
       ),
     );
 
-    const services = Layer.merge(database, externalServices);
+    const services = Layer.mergeAll(database, externalServices, qpay);
 
     const draftsLayer = Layer.succeedContext(yield* Layer.build(drafts));
 
