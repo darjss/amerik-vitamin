@@ -283,8 +283,12 @@ const paymentHelp = Effect.fn("tool.paymentHelp")(function* paymentHelp(
 
   yield* tellMom(
     step(cause, "mom").operationId,
-    "Шилжүүлсэн гэж бичсэн, энэ чатад захиалга бүртгэлгүй",
-  ).pipe(Effect.when(Effect.succeed(kind === "claim" && orders.length === 0)));
+    unpaid === undefined
+      ? "Шилжүүлсэн гэж бичсэн, энэ чатад захиалга бүртгэлгүй"
+      : `Шилжүүлсэн гэж бичсэн, №${unpaid.number}, төлөгдөөгүй ${mnt(unpaid.balance)}`,
+  ).pipe(
+    Effect.when(Effect.succeed(kind === "claim" && (orders.length === 0 || unpaid !== undefined))),
+  );
 
   yield* say(text, cause);
 
