@@ -18,55 +18,32 @@ const sizeClassMap = {
   lg: "btn-lg",
 } as const;
 
-export type ButtonVariant = keyof typeof variantClassMap;
+type ButtonOptions = {
+  variant?: keyof typeof variantClassMap;
+  size?: keyof typeof sizeClassMap;
+  wide?: boolean;
+};
 
-export type ButtonSize = keyof typeof sizeClassMap;
-
-export const buttonClasses = (
-  options: {
-    variant?: ButtonVariant;
-    size?: ButtonSize;
-    wide?: boolean;
-    icon?: boolean;
-    round?: boolean;
-  } = {},
-) =>
+export const buttonClasses = (options: ButtonOptions = {}) =>
   cx(
     "btn",
     variantClassMap[options.variant ?? "secondary"],
     sizeClassMap[options.size ?? "md"],
     options.wide && "w-full",
-    options.icon && "btn-icon",
-    options.round && "btn-round",
   );
 
-export function Button(props: {
-  variant?: ButtonVariant;
-  size?: ButtonSize;
-  wide?: boolean;
-  icon?: boolean;
-  round?: boolean;
-  disabled?: boolean;
-  class?: string;
-  "aria-label"?: string;
-  onClick?: () => void | Promise<void>;
-  children?: JSX.Element;
-}) {
+export function Button(
+  props: ButtonOptions & {
+    disabled?: boolean;
+    onClick?: () => void | Promise<void>;
+    children?: JSX.Element;
+  },
+) {
   return (
     <SdkButton
       disabled={props.disabled}
-      aria-label={props["aria-label"]}
       onClick={() => props.onClick?.()}
-      class={cx(
-        buttonClasses({
-          variant: props.variant,
-          size: props.size,
-          wide: props.wide,
-          icon: props.icon,
-          round: props.round,
-        }),
-        props.class,
-      )}
+      class={buttonClasses({ variant: props.variant, size: props.size, wide: props.wide })}
     >
       {props.children}
     </SdkButton>

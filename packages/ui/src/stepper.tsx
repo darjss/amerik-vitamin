@@ -8,9 +8,6 @@ export function Stepper(props: {
   onIncrement: () => void;
   min?: number;
   size?: "sm" | "lg";
-  decrementLabel?: string;
-  incrementLabel?: string;
-  display?: JSX.Element;
   decrementIcon?: JSX.Element;
   incrementIcon?: JSX.Element;
   class?: string;
@@ -22,17 +19,17 @@ export function Stepper(props: {
     <div class={cx(isSmall() ? "stepper stepper-sm" : "flex items-center gap-3", props.class)}>
       <button
         type="button"
-        aria-label={props.decrementLabel ?? "Хасах"}
+        aria-label="Хасах"
         disabled={disabledMinus()}
         onClick={() => props.onDecrement()}
         class={cx(!isSmall() && "btn btn-quiet btn-icon size-14 rounded-full")}
       >
         {props.decrementIcon ?? "−"}
       </button>
-      {props.display ?? <span class="v num">{props.value}</span>}
+      <span class="v num">{props.value}</span>
       <button
         type="button"
-        aria-label={props.incrementLabel ?? "Нэмэх"}
+        aria-label="Нэмэх"
         onClick={() => props.onIncrement()}
         class={cx(!isSmall() && "btn btn-quiet btn-icon size-14 rounded-full")}
       >
