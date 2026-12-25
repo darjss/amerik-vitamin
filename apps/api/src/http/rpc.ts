@@ -7,7 +7,7 @@ import {
   DeliveryService,
   TuDeliveryPort,
 } from "@amerik/core";
-import { Database } from "@amerik/db";
+import { Database, listCustomersQuery } from "@amerik/db";
 import type * as Redacted from "effect/Redacted";
 import * as Context from "effect/Context";
 import { handoffToCourier, collectCourierCash } from "../domain/courier";
@@ -34,7 +34,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
-import { findCustomer, getCustomer, listCustomers } from "../domain/customers";
+import { findCustomer, getCustomer } from "../domain/customers";
 import { listBrands, listCategories, saveBrand, saveCategory } from "../domain/catalog";
 import { listRestockWaitlist } from "../domain/waitlist";
 import { EdgeCache, type EdgeCacheService, purgeCatalogCache } from "./edge-cache";
@@ -215,7 +215,7 @@ export const ApiHandlers = Api.toLayer({
     withActor(using(CatalogService, (catalog) => catalog.updateProduct)),
   ),
   uploadProductImage: withActor(({ data }) => uploadProductImage(data)),
-  listCustomers: withActor((input) => listCustomers(input)),
+  listCustomers: withActor((input) => listCustomersQuery(input)),
   getCustomer: withActor(({ customerId }) => getCustomer(customerId)),
   listBrands: withActor(() => listBrands()),
   saveBrand: withCatalogPurge(withActor((input) => saveBrand(input))),

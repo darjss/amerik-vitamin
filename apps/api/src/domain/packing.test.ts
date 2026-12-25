@@ -1,5 +1,5 @@
 import { BrandId, CategoryId, CustomerId, newId, OrderId, ProductId } from "@amerik/contracts";
-import { Database, schema } from "@amerik/db";
+import { Database, listCustomersQuery, schema } from "@amerik/db";
 import { testDatabase } from "@amerik/db/testing";
 import { and, eq } from "drizzle-orm";
 import * as Context from "effect/Context";
@@ -11,7 +11,7 @@ import * as Scope from "effect/Scope";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { listBrands, listCategories, saveBrand, saveCategory } from "./catalog.ts";
-import { getCustomer, listCustomers } from "./customers.ts";
+import { getCustomer } from "./customers.ts";
 import { getProduct, updateProduct } from "./products.ts";
 import { subscribeRestockWaitlist } from "./store.ts";
 import { searchStoreProducts } from "./storefront.ts";
@@ -385,7 +385,7 @@ describe("cross-midnight Postgres packing queue and ticks", () => {
     expect(typoResults.some((row) => row.id === primaryId)).toBe(true);
 
     const customersFound = await Effect.runPromise(
-      listCustomers({ query: "9944" }).pipe(Effect.provide(dbLayer)),
+      listCustomersQuery({ query: "9944" }).pipe(Effect.provide(dbLayer)),
     );
 
     expect(customersFound.some((row) => row.id === customerId)).toBe(true);

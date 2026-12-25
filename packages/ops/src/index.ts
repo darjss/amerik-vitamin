@@ -11,5 +11,3 @@ export {
   readLegacySnapshot,
   saveLegacyCustomers,
 } from "./legacy-rows.ts";
-
-export { importAndVerifyLegacySnapshot } from "./verify-legacy-import.ts";

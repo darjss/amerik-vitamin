@@ -1,6 +1,7 @@
 import { CustomerId, newId } from "@amerik/contracts";
 import type { CustomerListInput } from "@amerik/contracts";
 import { and, asc, count, desc, eq, ilike, max, ne, or, sql, sum } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
@@ -39,8 +40,12 @@ export const customerByPhone = Effect.fn("customerByPhone")(function* customerBy
   return row.id;
 });
 
-const orderPaymentsSubquery = (db: typeof Database.Service) =>
-  db
+const customersWithTotals = Effect.fn("customersWithTotals")(function* customersWithTotals(
+  filter: SQL | undefined,
+) {
+  const db = yield* Database;
+
+  const orderPayments = db
     .select({
       orderId: payments.orderId,
       paid: sum(payments.amount).mapWith(Number).as("paid"),
@@ -49,10 +54,26 @@ const orderPaymentsSubquery = (db: typeof Database.Service) =>
     .groupBy(payments.orderId)
     .as("order_payments");
 
+  return db
+    .select({
+      id: customers.id,
+      phone: customers.phone,
+      name: customers.name,
+      address: customers.address,
+      orderCount: count(orders.id),
+      totalSpent: sql`coalesce(${sum(orderPayments.paid)}, 0)`.mapWith(Number),
+      lastOrderAt: max(orders.createdAt),
+    })
+    .from(customers)
+    .leftJoin(orders, and(eq(orders.customerId, customers.id), ne(orders.status, "cancelled")))
+    .leftJoin(orderPayments, eq(orderPayments.orderId, orders.id))
+    .where(filter)
+    .groupBy(customers.id);
+});
+
 export const listCustomersQuery = Effect.fn("listCustomersQuery")(function* listCustomersQuery(
   input: CustomerListInput,
 ) {
-  const db = yield* Database;
   const trimmed = (input.query ?? "").trim();
   const digits = trimmed.replaceAll(/\D/gu, "");
   const limit = input.limit ?? DEFAULT_CUSTOMER_LIMIT;
@@ -65,24 +86,9 @@ export const listCustomersQuery = Effect.fn("listCustomersQuery")(function* list
       : []),
   ];
 
-  const filter = conditions.length > 0 ? or(...conditions) : undefined;
-  const orderPayments = orderPaymentsSubquery(db);
+  const query = yield* customersWithTotals(conditions.length > 0 ? or(...conditions) : undefined);
 
-  const rows = yield* db
-    .select({
-      id: customers.id,
-      phone: customers.phone,
-      name: customers.name,
-      address: customers.address,
-      orderCount: count(orders.id),
-      totalSpent: sum(orderPayments.paid).mapWith(Number),
-      lastOrderAt: max(orders.createdAt),
-    })
-    .from(customers)
-    .leftJoin(orders, and(eq(orders.customerId, customers.id), ne(orders.status, "cancelled")))
-    .leftJoin(orderPayments, eq(orderPayments.orderId, orders.id))
-    .where(filter)
-    .groupBy(customers.id)
+  return yield* query
     .orderBy(
       sql`${max(orders.createdAt)} DESC NULLS LAST`,
       desc(customers.createdAt),
@@ -91,50 +97,13 @@ export const listCustomersQuery = Effect.fn("listCustomersQuery")(function* list
     .limit(limit)
     .offset(offset)
     .pipe(dieOnDatabaseError);
-
-  return rows.map((row) => ({
-    id: row.id,
-    phone: row.phone,
-    name: row.name,
-    address: row.address,
-    orderCount: row.orderCount,
-    totalSpent: row.totalSpent ?? 0,
-    lastOrderAt: row.lastOrderAt,
-  }));
 });
 
 export const getCustomerQuery = Effect.fn("getCustomerQuery")(function* getCustomerQuery(
   customerId: CustomerId,
 ) {
-  const db = yield* Database;
-  const orderPayments = orderPaymentsSubquery(db);
+  const query = yield* customersWithTotals(eq(customers.id, customerId));
+  const [customer] = yield* query.pipe(dieOnDatabaseError);
 
-  const [selected] = yield* db
-    .select({
-      id: customers.id,
-      phone: customers.phone,
-      name: customers.name,
-      address: customers.address,
-      orderCount: count(orders.id),
-      totalSpent: sum(orderPayments.paid).mapWith(Number),
-      lastOrderAt: max(orders.createdAt),
-    })
-    .from(customers)
-    .leftJoin(orders, and(eq(orders.customerId, customers.id), ne(orders.status, "cancelled")))
-    .leftJoin(orderPayments, eq(orderPayments.orderId, orders.id))
-    .where(eq(customers.id, customerId))
-    .groupBy(customers.id)
-    .pipe(dieOnDatabaseError);
-
-  return selected === undefined
-    ? undefined
-    : {
-        id: selected.id,
-        phone: selected.phone,
-        name: selected.name,
-        address: selected.address,
-        orderCount: selected.orderCount,
-        totalSpent: selected.totalSpent ?? 0,
-        lastOrderAt: selected.lastOrderAt,
-      };
+  return customer;
 });
