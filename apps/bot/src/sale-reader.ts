@@ -14,7 +14,7 @@ import { connectModel } from "./model";
 import { readPhotos } from "./photos";
 import { photosOf, plainText } from "./transcript";
 
-const READING_TIMEOUT_MS = 60_000;
+const READING_TIMEOUT_MS = 40_000;
 
 const MESSAGES_WITH_PHOTOS = 8;
 
@@ -165,7 +165,7 @@ const makeSaleReader = (env: BotEnv) => {
               },
             ],
           },
-          { signal, reasoningEffort: "low", timeoutMs: READING_TIMEOUT_MS, maxRetries: 1 },
+          { signal, reasoningEffort: "low", timeoutMs: READING_TIMEOUT_MS, maxRetries: 0 },
         ),
       catch: (cause) => new ReadingFailed({ cause }),
     });
