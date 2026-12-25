@@ -25,8 +25,7 @@
 .btn:disabled {
   opacity: 0.45;
 }
-.btn-primary,
-.btn-accent {
+.btn-primary {
   background: var(--linen) var(--accent);
   color: var(--on-accent);
   outline-color: var(--accent-text);
@@ -40,12 +39,10 @@
   outline-offset: -4px;
   box-shadow: 0 2.5px 0 #c98f2a;
 }
-.btn-primary:hover:not(:disabled),
-.btn-accent:hover:not(:disabled) {
+.btn-primary:hover:not(:disabled) {
   background-color: color-mix(in oklab, var(--accent) 92%, var(--thread));
 }
-.btn-primary:active:not(:disabled),
-.btn-accent:active:not(:disabled) {
+.btn-primary:active:not(:disabled) {
   box-shadow: 0 1px 0 #b5661a;
 }
 .btn-quiet {

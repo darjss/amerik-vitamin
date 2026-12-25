@@ -19,11 +19,6 @@
   background: var(--linen) var(--sunk);
   border-radius: var(--radius-cloth);
   max-width: 100%;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.seg::-webkit-scrollbar {
-  display: none;
 }
 .seg > * {
   display: inline-flex;
@@ -70,15 +65,9 @@
 .stabs {
   display: flex;
   gap: 0.25rem;
-  overflow-x: auto;
-  scrollbar-width: none;
   background: var(--stitches) 0 100%/100% 2px no-repeat;
 }
-.stabs::-webkit-scrollbar {
-  display: none;
-}
-.stabs a,
-.stabs button {
+.stabs > * {
   position: relative;
   flex: none;
   display: inline-flex;
@@ -103,8 +92,7 @@
 .stabs [aria-selected="true"] .n {
   color: var(--accent-text);
 }
-.stabs a::after,
-.stabs button::after {
+.stabs > *::after {
   content: "";
   position: absolute;
   left: 0.5rem;
