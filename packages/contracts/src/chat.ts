@@ -170,6 +170,11 @@ export type ChangeChatOrderAddress = typeof ChangeChatOrderAddress.Type;
 
 export const ChatOrder = OrderSummary.mapFields(Struct.omit(["notes"]));
 
+export const ADDRESS_NOTE_SEPARATOR = " · ";
+
+export const withoutAddressNote = (address: string) =>
+  address.split(ADDRESS_NOTE_SEPARATOR, 1).join("");
+
 export const TellMom = Schema.Struct({
   chatId: ChatId,
   operationId: ChatOperationId,

@@ -6,6 +6,7 @@ import {
   MomNotInChat,
   newId,
   OrderNotFound,
+  withoutAddressNote,
 } from "@amerik/contracts";
 import type {
   ChangeChatOrderAddress,
@@ -78,7 +79,7 @@ const requireCountrysidePrepay = (
       Effect.succeed(
         source === "messenger_bot" &&
           terms === "cod" &&
-          classifyDeliveryZone(address ?? "") === "aimag",
+          classifyDeliveryZone(withoutAddressNote(address ?? "")) === "aimag",
       ),
     ),
   );

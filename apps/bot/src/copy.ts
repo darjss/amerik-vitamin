@@ -82,6 +82,10 @@ export const productTitle = ({
   return title.length <= TITLE_LIMIT ? title : shortened(title);
 };
 
+export const pickedProduct = (
+  product: Parameters<typeof productTitle>[0] & { readonly price: number },
+) => `${productTitle(product)}, ${mnt(product.price)}. `;
+
 type PricedLine = {
   readonly name: string;
   readonly brand: string;

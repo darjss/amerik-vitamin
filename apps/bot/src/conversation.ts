@@ -59,6 +59,7 @@ const photosOf = ({ attachments }: StoredMessage) =>
 
 const MEDIA_LABELS = new Map([
   ["sticker", "[стикер]"],
+  ["thumbs_up", "👍"],
   ["image", "[зураг]"],
   ["template", "[карт]"],
   ["video", "[видео]"],
@@ -137,14 +138,17 @@ const seedMemory = Effect.fn("bot.seedMemory")(function* seedMemory(
 
 const RETRY_CAP_MINUTES = 60;
 
+const TRIES_BEFORE_MOM = 3;
+
 const recover = Effect.fn("bot.recover")(function* recover(run: Run, failure: string) {
   const { memory, thread } = yield* Chat;
   const { chatId } = yield* thread;
   const now = yield* DateTime.now;
-  const tries = (memory.get("failed")?.tries ?? 0) + 1;
+  const tries = (memory.get("tries") ?? 0) + 1;
   const waitMinutes = Math.min(2 ** (tries - 1), RETRY_CAP_MINUTES);
 
   yield* Effect.logError("The model did not answer", { chatId, failure, tries });
+  memory.put("tries", tries);
   memory.put("failed", { run, tries, retryAt: DateTime.toEpochMillis(now) + waitMinutes * 60_000 });
 
   yield* say(HANDOFF, {
@@ -156,6 +160,11 @@ const recover = Effect.fn("bot.recover")(function* recover(run: Run, failure: st
     ChatOperationId.make(`model-down:${DateTime.formatIso(now).slice(0, 13)}`),
     `бот хариулж чадахгүй байна (${failure.slice(0, 100)}). Чатуудаа шалгаарай, бот дахин оролдож байгаа.`,
   );
+
+  yield* tellMom(
+    ChatOperationId.make(`${chatId}:stuck:${run.answersId}`),
+    "бот 3 удаа оролдоод хариулж чадсангүй. Энэ чатад өөрөө хариулаарай.",
+  ).pipe(Effect.when(Effect.succeed(tries === TRIES_BEFORE_MOM)));
 });
 
 const finish = Effect.fn("bot.finish")(function* finish(run: Run, outcome: RunOutcome) {
@@ -169,7 +178,7 @@ const finish = Effect.fn("bot.finish")(function* finish(run: Run, outcome: RunOu
   }).pipe(Effect.when(Effect.sync(() => !isAnswered() && text !== "")));
 
   yield* isAnswered()
-    ? Effect.sync(() => memory.forget("failed"))
+    ? Effect.sync(() => [memory.forget("failed"), memory.forget("tries")])
     : recover(run, outcome.failure ?? "хариу бичсэнгүй");
 
   memory.forget("run");
@@ -232,8 +241,8 @@ const summaryBefore = (message: StoredMessage, page: ReadonlyArray<StoredMessage
 };
 
 const isPlainYes = (message: StoredMessage) =>
-  message.attachments.every(({ type }) => type === "quote") &&
-  isAffirmativeConfirm(message.text ?? "");
+  message.attachments.every(({ type }) => type === "quote" || type === "thumbs_up") &&
+  isAffirmativeConfirm(plainText(message));
 
 const findAdvertised = Effect.fn("bot.findAdvertised")(function* findAdvertised(adId: AdId) {
   const { memory } = yield* Chat;
@@ -271,15 +280,19 @@ const untilQuiet = Effect.gen(function* untilQuiet() {
   const shop = yield* Shop;
   const { chatId } = yield* (yield* Chat).thread;
 
-  const countAsked = shop.listChatMessages({ chatId, limit: 100 }).pipe(
+  const readAsked = shop.listChatMessages({ chatId, limit: 100 }).pipe(
     Effect.flatMap(readWaiting),
-    Effect.map(({ asked }) => asked.length),
+    Effect.map(({ asked }) => asked),
   );
 
-  const before = yield* countAsked;
+  const before = yield* readAsked;
   yield* Effect.sleep(BURST_QUIET);
+  const asked = yield* readAsked;
 
-  return (yield* countAsked) > before;
+  return (
+    asked.length > before.length &&
+    asked.every((message) => attachmentOf(message, "tap") === undefined)
+  );
 }).pipe(Effect.repeat({ while: (isStillWriting) => isStillWriting }));
 
 const answerNext = Effect.fn("bot.answerNext")(function* answerNext(
@@ -361,7 +374,7 @@ const retryFailed = Effect.fn("bot.retryFailed")(function* retryFailed(brain: Br
 
 const takeTurn = Effect.fn("bot.takeTurn")(function* takeTurn(brain: Brain) {
   const { memory } = yield* Chat;
-  const first = yield* catchUp();
+  const first = yield* catchUp;
   yield* seedMemory(brain, first).pipe(
     Effect.when(Effect.sync(() => memory.get("handled") === undefined)),
   );
@@ -374,7 +387,7 @@ const takeTurn = Effect.fn("bot.takeTurn")(function* takeTurn(brain: Brain) {
     asked.every((message) => attachmentOf(message, "tap") === undefined);
 
   const page = yield* mayWriteMore
-    ? untilQuiet.pipe(Effect.andThen(catchUp()))
+    ? untilQuiet.pipe(Effect.andThen(catchUp))
     : Effect.succeed(first);
 
   const { next } = yield* getChat();

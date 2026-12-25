@@ -11,9 +11,10 @@ import * as Semaphore from "effect/Semaphore";
 
 import type { BotEnv } from "../infra/worker";
 import { createBrain, createHarness } from "./brain";
-import { chatLayer, chatMemory } from "./chat-memory";
+import { Chat, chatLayer, chatMemory } from "./chat-memory";
 import type { Visit } from "./chat-memory";
 import { attend } from "./conversation";
+import { remindMom } from "./reminder";
 import { settingsLayer } from "./settings";
 import { Shop, shopLayer } from "./shop";
 import { isSigned, readIncoming } from "./webhook";
@@ -22,7 +23,9 @@ import { messengerLayer } from "./zernio";
 export class CustomerChat extends DurableObject<BotEnv> {
   private readonly runtime = ManagedRuntime.make(
     Layer.provideMerge(
-      chatLayer(this.ctx.storage.kv),
+      chatLayer(this.ctx.storage.kv, async (time) => {
+        await this.lifecycle.jobs.push({ id: "remind-mom", fn: "remindMom", time });
+      }),
       Layer.mergeAll(shopLayer(this.env), messengerLayer(this.env), settingsLayer(this.env)),
     ),
   );
@@ -32,10 +35,10 @@ export class CustomerChat extends DurableObject<BotEnv> {
   readonly lifecycle = Lifecycle.install(this).use(this.harness);
 
   private readonly brain = createBrain(this.harness, async () => {
-    const memory = chatMemory(this.ctx.storage.kv);
-    const place = memory.get("place");
+    const { kv } = this.ctx.storage;
+    const kept = chatMemory(kv).outlivesRebuild();
     await this.ctx.storage.deleteAll();
-    const _kept = place === undefined ? undefined : memory.put("place", place);
+    kept.forEach(([key, value]) => kv.put(key, value));
     await this.ctx.storage.sync();
     this.ctx.abort("The bot's memory is rebuilt from Postgres");
   });
@@ -43,7 +46,16 @@ export class CustomerChat extends DurableObject<BotEnv> {
   private readonly attending = Semaphore.makeUnsafe(1);
 
   wake(visit: Visit) {
-    return this.runtime.runPromise(attend(this.brain, visit).pipe(this.attending.withPermits(1)));
+    return this.runtime.runPromise(
+      Effect.flatMap(Chat, ({ planReminder }) => planReminder).pipe(
+        Effect.andThen(attend(this.brain, visit)),
+        this.attending.withPermits(1),
+      ),
+    );
+  }
+
+  onJob() {
+    return this.runtime.runPromise(remindMom);
   }
 }
 

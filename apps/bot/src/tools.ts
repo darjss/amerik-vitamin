@@ -1,4 +1,4 @@
-import { ChatOperationId, OrderNumber, ProductId } from "@amerik/contracts";
+import { ADDRESS_NOTE_SEPARATOR, ChatOperationId, OrderNumber, ProductId } from "@amerik/contracts";
 import type { OrderStatus, ProductDetail } from "@amerik/contracts";
 import { defineTool } from "@earendil-works/pi-durable";
 import type { ToolRegistration } from "@earendil-works/pi-durable";
@@ -6,6 +6,7 @@ import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
+import * as Order from "effect/Order";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
@@ -37,11 +38,10 @@ import {
   customerWroteAddress,
   customerWrotePhone,
   markCountryside,
-  NOTE_SEPARATOR,
   isPhone,
   normalizePhone,
 } from "./customer-text";
-import { catchUp, customerTexts, step, tellMom } from "./deliver";
+import { customerTexts, step, tellMom } from "./deliver";
 import type { Cause } from "./deliver";
 import { productFacts, sendProducts } from "./products";
 import type { BotSettings } from "./settings";
@@ -70,8 +70,6 @@ const Note = Schema.optional(Schema.String.check(Schema.isMaxLength(300)));
 const Address = Schema.optional(
   Schema.String.check(Schema.isMinLength(3), Schema.isMaxLength(500)),
 );
-
-const writtenByCustomer = Effect.map(catchUp(), customerTexts);
 
 const shortage = (product: ProductDetail, quantity: number) =>
   soldOut(product)
@@ -128,7 +126,7 @@ const setDelivery = Effect.fn("tool.setDelivery")(function* setDelivery(input: {
   readonly note?: string;
 }) {
   const { basket } = yield* getChat();
-  const texts = yield* writtenByCustomer;
+  const texts = yield* customerTexts;
   const phone = input.phone === undefined ? undefined : normalizePhone(input.phone);
 
   const phoneProblem =
@@ -148,11 +146,15 @@ const setDelivery = Effect.fn("tool.setDelivery")(function* setDelivery(input: {
   const written = addressProblem === undefined ? input.address : undefined;
 
   const known = written ?? basket.address;
-  const base = known !== null && input.countryside === true ? markCountryside(known) : known;
+
+  const isCountryside = addressProblem === undefined && input.countryside === true;
+  const base = known !== null && isCountryside ? markCountryside(known) : known;
   const note = input.note?.trim() ?? "";
 
   const address =
-    base === null || note === "" || base.includes(note) ? base : `${base}${NOTE_SEPARATOR}${note}`;
+    base === null || note === "" || base.includes(note)
+      ? base
+      : `${base}${ADDRESS_NOTE_SEPARATOR}${note}`;
 
   const savedPhone = phoneProblem === undefined ? (phone ?? basket.phone) : basket.phone;
   yield* saveBasket({ ...basket, phone: savedPhone, address, quotedTotal: null });
@@ -183,7 +185,7 @@ const changeAddress = Effect.fn("tool.changeAddress")(function* changeAddress(
 ) {
   const shop = yield* Shop;
   const { chatId } = yield* (yield* Chat).thread;
-  const isWritten = customerWroteAddress(address, yield* writtenByCustomer);
+  const isWritten = customerWroteAddress(address, yield* customerTexts);
 
   const refuseCountrysideCod = Effect.gen(function* payFirst() {
     yield* tellMom(
@@ -283,22 +285,39 @@ const paymentHelp = Effect.fn("tool.paymentHelp")(function* paymentHelp(
 
   yield* tellMom(
     step(cause, "mom").operationId,
-    "Шилжүүлсэн гэж бичсэн, энэ чатад захиалга бүртгэлгүй",
-  ).pipe(Effect.when(Effect.succeed(kind === "claim" && orders.length === 0)));
+    unpaid === undefined
+      ? "Шилжүүлсэн гэж бичсэн, энэ чатад захиалга бүртгэлгүй"
+      : `Шилжүүлсэн гэж бичсэн, №${unpaid.number}, төлөгдөөгүй ${mnt(unpaid.balance)}`,
+  ).pipe(
+    Effect.when(Effect.succeed(kind === "claim" && (orders.length === 0 || unpaid !== undefined))),
+  );
 
   yield* say(text, cause);
 
   return done(text);
 });
 
+const tellMomWanted = Effect.fn("tool.tellMomWanted")(function* tellMomWanted(product: string) {
+  const { chatId } = yield* (yield* Chat).thread;
+  const name = product.toLowerCase().replaceAll(/[^\p{L}\p{N}]+/gu, "-");
+
+  yield* tellMom(
+    ChatOperationId.make(`${chatId}:wanted:${name}`),
+    `Авах гэсэн боловч каталогид алга эсвэл дууссан: ${product}`,
+  );
+});
+
 const reply = Effect.fn("tool.reply")(function* reply(
   input: {
     readonly text: string;
+    readonly missingProducts?: ReadonlyArray<string>;
     readonly productIds?: ReadonlyArray<ProductId>;
     readonly allPhotos?: boolean;
   },
   cause: Cause,
 ) {
+  yield* Effect.forEach(input.missingProducts ?? [], tellMomWanted, { discard: true });
+
   const outcome = yield* say(input.text, step(cause, "text"));
 
   const products = yield* sendProducts(
@@ -367,15 +386,17 @@ export const shopTools = (run: RunTool): ReadonlyArray<ToolRegistration> => {
           const found = yield* (yield* Shop).searchStoreProducts({ query });
 
           return goOn(
-            found.slice(0, 8).map((product) => ({
-              id: product.id,
-              name: productTitle({ name: product.name, brand: product.brandName }),
-              nameMn: product.nameMn,
-              potency: product.potency,
-              count: product.count,
-              price: product.price,
-              stock: stockLabel(product.stock),
-            })),
+            Array.sortWith(found, soldOut, Order.Boolean)
+              .slice(0, 8)
+              .map((product) => ({
+                id: product.id,
+                name: productTitle({ name: product.name, brand: product.brandName }),
+                nameMn: product.nameMn,
+                potency: product.potency,
+                count: product.count,
+                price: product.price,
+                stock: stockLabel(product.stock),
+              })),
           );
         }),
     ),
@@ -468,9 +489,14 @@ export const shopTools = (run: RunTool): ReadonlyArray<ToolRegistration> => {
     ),
     tool(
       "reply",
-      "Харилцагч руу бичих цорын ганц арга.",
+      "Харилцагч руу бичих цорын ганц арга. missingProducts: харилцагчийн авахыг хүссэн, каталогид алга эсвэл дууссан тодорхой бараанууд, тус бүрийг нь тусад нь (find_products-ийн name, олдоогүй бол харилцагчийн хэлсэн нэр).",
       Schema.Struct({
         text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(300)),
+        missingProducts: Schema.optional(
+          Schema.Array(Schema.String.check(Schema.isMinLength(2), Schema.isMaxLength(120))).check(
+            Schema.isMaxLength(5),
+          ),
+        ),
         productIds: Schema.optional(Schema.Array(ProductId).check(Schema.isMaxLength(6))),
         allPhotos: Schema.optional(Schema.Boolean),
       }),
