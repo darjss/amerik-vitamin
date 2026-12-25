@@ -11,6 +11,10 @@ catalog:
   "@better-auth/drizzle-adapter": 1.7.30
   "@cloudflare/vite-plugin": 1.72.1
   "@cloudflare/workers-types": 5.20261012.1
+  "@earendil-works/chord": 1.11.0
+  "@earendil-works/pi-ai": 1.11.0
+  "@earendil-works/pi-durable": 1.11.0
+  "@earendil-works/pi-schema": 1.11.0
   "@effect/platform-node": 4.2.0
   "@effect/sql-pg": 4.2.0
   "@effect/tsgo": 0.76.0
@@ -26,6 +30,7 @@ catalog:
   "@types/node": 26.6.5
   "@ui-sdk/core": 0.1.0-beta.25
   "@ui-sdk/solid": 0.1.0-beta.25
+  agents: 0.38.1
   alchemy: 2.0.0-beta.88
   better-auth: 1.7.30
   drizzle-kit: 1.0.0-rc.6
@@ -65,3 +70,5 @@ allowBuilds:
   # Panda's watch mode only; codegen and the PostCSS plugin don't need its native build.
   "@parcel/watcher": false
   workerd: true
+  core-js-pure: false
+  protobufjs: false
