@@ -61,13 +61,11 @@ FROM (VALUES
 ('01a2ad06-e9f9-7318-ad27-f64d7af6184e','eclectic herb','eklektik herb','brand','Eclectic Herb','label','name on the label'),
 ('01a2ad06-e9fa-7a89-a98e-08e99b4aec73','eclectic','eklektik','brand','Eclectic Herb','label','name on the label'),
 ('01a2ad06-e9fb-7ae4-a9df-3aefc9f1c933','моу','mou','ingredient','myo-inositol','review','the admin''s own short name'),
-('01a2ad06-e9fc-71b7-a786-be102dafa959','тур','tur','ingredient','turmeric','review','the admin''s own short name'),
 ('01a2ad06-e9fd-7860-a333-c9835148d09c','rala','rala','ingredient','r-alpha-lipoic-acid','review','the admin''s own short name'),
 ('01a2ad06-e9fe-73a4-a0e1-d0648c835899','ala','ala','ingredient','alpha-lipoic-acid','review','the admin''s own short name'),
 ('01a2ad06-e9ff-7879-ac79-ead5a3a60a11','p5p','p5p','ingredient','vitamin-b6','review','the admin''s own short name'),
 ('01a2ad06-ea00-76ea-ac13-6a2184259832','p 5 p','p 5 p','ingredient','vitamin-b6','review','the admin''s own short name'),
 ('01a2ad06-ea01-7b8e-a25f-3630bc9b08c9','астах','astah','ingredient','astaxanthin','review','the admin''s own short name'),
-('01a2ad06-ea02-7307-abb5-0aca86b0adab','pro','pro','ingredient','probiotics','review','the admin''s own short name'),
 ('01a2ad06-ea03-7c1b-a088-f5a0637ac8f9','тархи магни','tarhi magni','ingredient','magnesium-l-threonate','review','the admin''s own short name'),
 ('01a2ad06-ea04-7eb0-a3da-84279f5a4f15','тархины магни','tarhini magni','ingredient','magnesium-l-threonate','review','the admin''s own short name'),
 ('01a2ad06-ea05-74b8-a8ed-f2f91509fb7d','аккер','aker','ingredient','akkermansia','review','the admin''s own short name'),
@@ -122,10 +120,6 @@ FROM (VALUES
 ('01a2ad06-ea36-7696-ac34-0634c69c450d','6настай','6nastai','audience','kids','review','typed by customers in chat'),
 ('01a2ad06-ea37-72c6-aa0a-551d2ca26b38','7настай','7nastai','audience','kids','review','typed by customers in chat'),
 ('01a2ad06-ea38-77bd-abfe-a9f706b230c7','8настай','8nastai','audience','kids','review','typed by customers in chat'),
-('01a2ad06-ea39-7b1f-a661-d5330ab62c27','9настай','9nastai','audience','kids','review','typed by customers in chat'),
-('01a2ad06-ea3a-736b-a799-de9d18ee90e1','6сартай','6sartai','audience','kids','review','typed by customers in chat'),
-('01a2ad06-ea3b-7a87-a3e5-c9c84e453317','7сартай','7sartai','audience','kids','review','typed by customers in chat'),
-('01a2ad06-ea3c-7382-a066-72c7ebf5fd08','8сартай','8sartai','audience','kids','review','typed by customers in chat'),
-('01a2ad06-ea3d-7c42-ab8d-bf8ac0020bcf','9сартай','9sartai','audience','kids','review','typed by customers in chat')
+('01a2ad06-ea39-7b1f-a661-d5330ab62c27','9настай','9nastai','audience','kids','review','typed by customers in chat')
 ) AS "words" ("id", "word", "spelling", "kind", "target", "source", "reason")
 ON CONFLICT DO NOTHING;
