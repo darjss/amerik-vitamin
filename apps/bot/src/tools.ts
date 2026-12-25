@@ -295,14 +295,30 @@ const paymentHelp = Effect.fn("tool.paymentHelp")(function* paymentHelp(
   return done(text);
 });
 
+const tellMomWanted = Effect.fn("tool.tellMomWanted")(function* tellMomWanted(product: string) {
+  const { chatId } = yield* (yield* Chat).thread;
+  const name = product.toLowerCase().replaceAll(/[^\p{L}\p{N}]+/gu, "-");
+
+  yield* tellMom(
+    ChatOperationId.make(`${chatId}:wanted:${name}`),
+    `Авах гэсэн боловч каталогид алга эсвэл дууссан: ${product}`,
+  );
+});
+
 const reply = Effect.fn("tool.reply")(function* reply(
   input: {
     readonly text: string;
+    readonly missingProduct?: string;
     readonly productIds?: ReadonlyArray<ProductId>;
     readonly allPhotos?: boolean;
   },
   cause: Cause,
 ) {
+  yield* Effect.fromNullishOr(input.missingProduct).pipe(
+    Effect.flatMap(tellMomWanted),
+    Effect.catchTags({ NoSuchElementError: () => Effect.void }),
+  );
+
   const outcome = yield* say(input.text, step(cause, "text"));
 
   const products = yield* sendProducts(
@@ -472,9 +488,12 @@ export const shopTools = (run: RunTool): ReadonlyArray<ToolRegistration> => {
     ),
     tool(
       "reply",
-      "Харилцагч руу бичих цорын ганц арга.",
+      "Харилцагч руу бичих цорын ганц арга. missingProduct: харилцагчийн авахыг хүссэн, каталогид алга эсвэл дууссан тодорхой бараа (find_products-ийн name, олдоогүй бол харилцагчийн хэлсэн нэр).",
       Schema.Struct({
         text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(300)),
+        missingProduct: Schema.optional(
+          Schema.String.check(Schema.isMinLength(2), Schema.isMaxLength(120)),
+        ),
         productIds: Schema.optional(Schema.Array(ProductId).check(Schema.isMaxLength(6))),
         allPhotos: Schema.optional(Schema.Boolean),
       }),
