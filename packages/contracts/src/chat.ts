@@ -26,7 +26,7 @@ export type ChatAttachment = typeof ChatAttachment.Type;
 
 export const ChatDriver = Schema.TaggedUnion({
   Bot: {},
-  Mom: { lastAt: Schema.Date },
+  Mom: { lastAt: Schema.Date, isClosingSale: Schema.Boolean },
 });
 
 export type ChatDriver = typeof ChatDriver.Type;

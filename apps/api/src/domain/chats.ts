@@ -19,7 +19,7 @@ import type {
   SettleChatSend,
   TellMom,
 } from "@amerik/contracts";
-import { nextStep } from "@amerik/core";
+import { mentionsPhone, nextStep } from "@amerik/core";
 import { Database, dieOnDatabaseError, notify, schema, transaction } from "@amerik/db";
 import {
   and,
@@ -39,6 +39,7 @@ import {
 } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
@@ -57,6 +58,38 @@ export const lockChat = Effect.fn("chats.lockChat")(function* lockChat(chatId: C
   );
 });
 
+const SALE_TALK = { minutes: 30 };
+
+const isClosingSale = Effect.fn("chats.isClosingSale")(function* isClosingSale(
+  chatId: ChatId,
+  momWroteAt: Date,
+) {
+  const db = yield* Database;
+
+  const recent = yield* db
+    .select({
+      sender: chatMessages.sender,
+      text: chatMessages.text,
+      writtenAt: chatMessages.writtenAt,
+    })
+    .from(chatMessages)
+    .where(
+      and(
+        eq(chatMessages.chatId, chatId),
+        gte(
+          chatMessages.writtenAt,
+          DateTime.toDateUtc(DateTime.subtract(DateTime.fromDateUnsafe(momWroteAt), SALE_TALK)),
+        ),
+      ),
+    )
+    .orderBy(asc(chatMessages.writtenAt), asc(chatMessages.id));
+
+  return Array.takeWhile(
+    recent,
+    ({ sender, writtenAt }) => sender !== "bot" || writtenAt <= momWroteAt,
+  ).some(({ sender, text }) => sender !== "bot" && mentionsPhone(text ?? ""));
+});
+
 export const chatDriver = Effect.fn("chats.chatDriver")(function* chatDriver(chatId: ChatId) {
   const db = yield* Database;
 
@@ -69,7 +102,10 @@ export const chatDriver = Effect.fn("chats.chatDriver")(function* chatDriver(cha
 
   return last === undefined
     ? ChatDriver.cases.Bot.make({})
-    : ChatDriver.cases.Mom.make({ lastAt: last.lastAt });
+    : ChatDriver.cases.Mom.make({
+        lastAt: last.lastAt,
+        isClosingSale: yield* isClosingSale(chatId, last.lastAt),
+      });
 });
 
 const openChat = Effect.fn("chats.openChat")(function* openChat({

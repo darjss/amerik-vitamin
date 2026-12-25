@@ -66,7 +66,7 @@ cancel:  from new, paid, or ready_to_pack. Never after shipped.
 ## Messenger chats
 
 - **A message counts once.** `chat_messages` is unique on the chat and the Messenger event id.
-- **Mom keeps a chat for 5 minutes after her last message.** Then the bot takes it back. `nextStep` in `packages/core` is the only place that decides.
+- **Mom keeps a chat for 5 minutes after her last message, 20 while she is closing a sale.** Then the bot takes it back and answers whoever waits. She is closing a sale when she or the customer wrote a phone number from 30 minutes before her last message until the bot's next one. `nextStep` in `packages/core` is the only place that decides.
 - **The bot reserves a send before it sends.** One operation id gets one reservation, and none while mom has the chat.
 - **One operation id makes one chat order**, from the chat's saved basket, at the total the customer agreed to. A different total, or a product that is short, saves nothing and returns the new total.
 - **A sale mom closed is saved at zero stock.** The API accepts this only in a chat she has written in.
