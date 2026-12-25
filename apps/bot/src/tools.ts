@@ -307,16 +307,13 @@ const tellMomWanted = Effect.fn("tool.tellMomWanted")(function* tellMomWanted(pr
 const reply = Effect.fn("tool.reply")(function* reply(
   input: {
     readonly text: string;
-    readonly missingProduct?: string;
+    readonly missingProducts?: ReadonlyArray<string>;
     readonly productIds?: ReadonlyArray<ProductId>;
     readonly allPhotos?: boolean;
   },
   cause: Cause,
 ) {
-  yield* Effect.fromNullishOr(input.missingProduct).pipe(
-    Effect.flatMap(tellMomWanted),
-    Effect.catchTags({ NoSuchElementError: () => Effect.void }),
-  );
+  yield* Effect.forEach(input.missingProducts ?? [], tellMomWanted, { discard: true });
 
   const outcome = yield* say(input.text, step(cause, "text"));
 
@@ -489,11 +486,13 @@ export const shopTools = (run: RunTool): ReadonlyArray<ToolRegistration> => {
     ),
     tool(
       "reply",
-      "Харилцагч руу бичих цорын ганц арга. missingProduct: харилцагчийн авахыг хүссэн, каталогид алга эсвэл дууссан тодорхой бараа (find_products-ийн name, олдоогүй бол харилцагчийн хэлсэн нэр).",
+      "Харилцагч руу бичих цорын ганц арга. missingProducts: харилцагчийн авахыг хүссэн, каталогид алга эсвэл дууссан тодорхой бараанууд, тус бүрийг нь тусад нь (find_products-ийн name, олдоогүй бол харилцагчийн хэлсэн нэр).",
       Schema.Struct({
         text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(300)),
-        missingProduct: Schema.optional(
-          Schema.String.check(Schema.isMinLength(2), Schema.isMaxLength(120)),
+        missingProducts: Schema.optional(
+          Schema.Array(Schema.String.check(Schema.isMinLength(2), Schema.isMaxLength(120))).check(
+            Schema.isMaxLength(5),
+          ),
         ),
         productIds: Schema.optional(Schema.Array(ProductId).check(Schema.isMaxLength(6))),
         allPhotos: Schema.optional(Schema.Boolean),
