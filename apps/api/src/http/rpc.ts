@@ -51,6 +51,7 @@ import { Api, CurrentUser, HideDefects } from "@amerik/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Ref from "effect/Ref";
 
 import { findCustomer, getCustomer } from "../domain/customers";
 import { listBrands, listCategories, saveBrand, saveCategory } from "../domain/catalog";
@@ -199,6 +200,24 @@ const using =
   (input: Input, actor: string) =>
     Effect.flatMap(service, (methods) => pick(methods)(input, actor));
 
+export class OutboxDirty extends Context.Service<OutboxDirty, Ref.Ref<boolean>>()(
+  "amerik/OutboxDirty",
+) {}
+
+const markOutboxDirty = Effect.serviceOption(OutboxDirty).pipe(
+  Effect.flatMap(
+    Option.match({
+      onNone: () => Effect.void,
+      onSome: (dirty) => Ref.set(dirty, true),
+    }),
+  ),
+);
+
+const withOutboxDispatch =
+  <Input, A, E, R>(handle: (input: Input) => Effect.Effect<A, E, R>) =>
+  (input: Input) =>
+    handle(input).pipe(Effect.tap(() => markOutboxDirty));
+
 const withCatalogPurge =
   <Input, A, E, R>(handle: (input: Input) => Effect.Effect<A, E, R>) =>
   (input: Input) =>
@@ -229,23 +248,37 @@ export const ApiHandlers = Api.toLayer({
   findCustomer: withActor(({ phone }) => findCustomer(phone)),
   home: withActor(() => home()),
   orderCounts: withActor(() => orderCounts()),
-  placeOrder: withCatalogPurge(withActor(using(OrderService, (orders) => orders.placeOrder))),
-  editOrder: withCatalogPurge(withActor(using(OrderService, (orders) => orders.editOrder))),
-  cancelOrder: withCatalogPurge(withActor(using(OrderService, (orders) => orders.cancelOrder))),
-  markShipped: withActor(using(OrderService, (orders) => orders.markShipped)),
+  placeOrder: withOutboxDispatch(
+    withCatalogPurge(withActor(using(OrderService, (orders) => orders.placeOrder))),
+  ),
+  editOrder: withOutboxDispatch(
+    withCatalogPurge(withActor(using(OrderService, (orders) => orders.editOrder))),
+  ),
+  cancelOrder: withOutboxDispatch(
+    withCatalogPurge(withActor(using(OrderService, (orders) => orders.cancelOrder))),
+  ),
+  markShipped: withOutboxDispatch(withActor(using(OrderService, (orders) => orders.markShipped))),
   markDelivered: withActor(using(OrderService, (orders) => orders.markDelivered)),
   listPackingQueue: withActor(using(OrderService, (orders) => orders.listPackingQueue)),
-  markOrderReadyToPack: withActor(using(OrderService, (orders) => orders.markOrderReadyToPack)),
+  markOrderReadyToPack: withOutboxDispatch(
+    withActor(using(OrderService, (orders) => orders.markOrderReadyToPack)),
+  ),
   setPackingTick: withActor(using(OrderService, (orders) => orders.setPackingTick)),
-  flagPackingShortage: withActor(using(OrderService, (orders) => orders.flagPackingShortage)),
-  countStock: withCatalogPurge(withActor(using(StockService, (stock) => stock.countStock))),
-  receiveStock: withCatalogPurge(withActor(using(StockService, (stock) => stock.receiveStock))),
+  flagPackingShortage: withOutboxDispatch(
+    withActor(using(OrderService, (orders) => orders.flagPackingShortage)),
+  ),
+  countStock: withOutboxDispatch(
+    withCatalogPurge(withActor(using(StockService, (stock) => stock.countStock))),
+  ),
+  receiveStock: withOutboxDispatch(
+    withCatalogPurge(withActor(using(StockService, (stock) => stock.receiveStock))),
+  ),
   listProducts: withActor(using(CatalogService, (catalog) => catalog.listProducts)),
   browseProducts: withActor(using(CatalogService, (catalog) => catalog.browseProducts)),
   getProduct: withActor(using(CatalogService, (catalog) => catalog.getProduct)),
   setPrice: withCatalogPurge(withActor(using(CatalogService, (catalog) => catalog.setPrice))),
-  createProduct: withCatalogPurge(
-    withActor(using(CatalogService, (catalog) => catalog.createProduct)),
+  createProduct: withOutboxDispatch(
+    withCatalogPurge(withActor(using(CatalogService, (catalog) => catalog.createProduct))),
   ),
   updateProduct: withCatalogPurge(
     withActor(using(CatalogService, (catalog) => catalog.updateProduct)),
@@ -262,23 +295,31 @@ export const ApiHandlers = Api.toLayer({
     withActor(using(CatalogService, (catalog) => catalog.archiveProduct)),
   ),
   catalogOptions: withActor(using(CatalogService, (catalog) => catalog.catalogOptions)),
-  recordPayment: withCatalogPurge(
-    withActor(using(PaymentService, (payments) => payments.recordPayment)),
+  recordPayment: withOutboxDispatch(
+    withCatalogPurge(withActor(using(PaymentService, (payments) => payments.recordPayment))),
   ),
   listUnmatchedKhanCredits: withActor(
     using(PaymentService, (payments) => payments.listUnmatchedKhanCredits),
   ),
-  assignKhanCredit: withCatalogPurge(
-    withActor(using(PaymentService, (payments) => payments.assignKhanCredit)),
+  assignKhanCredit: withOutboxDispatch(
+    withCatalogPurge(withActor(using(PaymentService, (payments) => payments.assignKhanCredit))),
   ),
   createPaymentLink: withActor(using(PaymentService, (payments) => payments.createPaymentLink)),
-  dispatchTuBatch: withActor(using(DeliveryService, (delivery) => delivery.dispatchTuBatch)),
+  dispatchTuBatch: withOutboxDispatch(
+    withActor(using(DeliveryService, (delivery) => delivery.dispatchTuBatch)),
+  ),
   releaseTuDispatch: withActor(using(DeliveryService, (delivery) => delivery.releaseTuDispatch)),
-  handoffToCourier: withActor(using(DeliveryService, (delivery) => delivery.handoffToCourier)),
-  collectCourierCash: withActor(using(DeliveryService, (delivery) => delivery.collectCourierCash)),
+  handoffToCourier: withOutboxDispatch(
+    withActor(using(DeliveryService, (delivery) => delivery.handoffToCourier)),
+  ),
+  collectCourierCash: withOutboxDispatch(
+    withActor(using(DeliveryService, (delivery) => delivery.collectCourierCash)),
+  ),
   listBatches: withActor(using(SupplyService, (supply) => supply.listBatches)),
   getBatch: withActor(using(SupplyService, (supply) => supply.getBatch)),
-  receiveBatch: withCatalogPurge(withActor(using(SupplyService, (supply) => supply.receiveBatch))),
+  receiveBatch: withOutboxDispatch(
+    withCatalogPurge(withActor(using(SupplyService, (supply) => supply.receiveBatch))),
+  ),
   closeBatch: withActor(using(SupplyService, (supply) => supply.closeBatch)),
   startDraft: withActor(({ source }) => startDraft(source)),
   getDraft: withActor(({ draftId }) => getDraft(draftId)),
@@ -289,14 +330,16 @@ export const ApiHandlers = Api.toLayer({
   listUnansweredMessages: withActor(using(ChatService, (chats) => chats.listUnansweredMessages)),
   listChatMessages: withActor(using(ChatService, (chats) => chats.listChatMessages)),
   saveChatBasket: withActor(using(ChatService, (chats) => chats.saveChatBasket)),
-  placeChatOrder: withCatalogPurge(withActor(using(ChatService, (chats) => chats.placeChatOrder))),
+  placeChatOrder: withOutboxDispatch(
+    withCatalogPurge(withActor(using(ChatService, (chats) => chats.placeChatOrder))),
+  ),
   listChatOrders: withActor(using(ChatService, (chats) => chats.listChatOrders)),
   createChatPaymentLink: withActor(using(ChatService, (chats) => chats.createChatPaymentLink)),
   changeChatOrderAddress: withActor(using(ChatService, (chats) => chats.changeChatOrderAddress)),
-  cancelChatOrder: withCatalogPurge(
-    withActor(using(ChatService, (chats) => chats.cancelChatOrder)),
+  cancelChatOrder: withOutboxDispatch(
+    withCatalogPurge(withActor(using(ChatService, (chats) => chats.cancelChatOrder))),
   ),
-  tellMom: withActor(using(ChatService, (chats) => chats.tellMom)),
+  tellMom: withOutboxDispatch(withActor(using(ChatService, (chats) => chats.tellMom))),
   storeConfig: () => loadStoreConfig(),
   subscribeRestockWaitlist: (input) => subscribeRestockWaitlist(input),
   listStoreCatalog: () =>

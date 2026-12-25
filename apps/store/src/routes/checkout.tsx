@@ -1,6 +1,8 @@
 import type { StoreConfigView } from "@amerik/contracts";
+import { clock } from "@amerik/sdk/clock";
 import { digits, money } from "@amerik/sdk/format";
 import { useNavigate } from "@solidjs/router";
+import { isServer } from "@solidjs/web";
 import {
   action,
   createMemo,
@@ -8,6 +10,7 @@ import {
   createSignal,
   createStore,
   Errored,
+  isHydrating,
   Loading,
   onSettled,
   Show,
@@ -15,6 +18,7 @@ import {
 
 import { Art } from "../components/Art";
 import { LazyCartDrawer } from "../components/CatalogFrameView";
+import { readCachedCheckoutConfig } from "../components/CartLines";
 import { CheckoutBag } from "../components/CheckoutBag";
 import { CheckoutDelivery } from "../components/CheckoutDelivery";
 import { Footer } from "../components/Footer";
@@ -39,6 +43,7 @@ import {
   setField,
 } from "../lib/checkout-form";
 import { resolveDeliveryZone } from "../lib/mongolia";
+import { leavesToday } from "../lib/store-format";
 import {
   currentOrderKey,
   findSameUnpaidOrder,
@@ -328,7 +333,13 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
 }
 
 export default function CheckoutPage() {
-  const payload = createMemo(() => getStoreConfigAction());
+  const cached = !isServer && !isHydrating() ? readCachedCheckoutConfig() : undefined;
+
+  const payload = createMemo(() =>
+    cached
+      ? { config: cached, beforeCutoff: leavesToday(cached, clock.format()) }
+      : getStoreConfigAction(),
+  );
 
   return (
     <Errored fallback={(_error, retry) => <LoadProblem retry={() => recover(retry)} />}>

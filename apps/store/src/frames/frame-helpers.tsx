@@ -24,7 +24,7 @@ export const applyResponseStatus = (status: number, location?: string) => {
     : undefined;
 };
 
-const CARD_IMAGE_BREAKPOINTS = [180, 240, 360, 480] as const;
+const CARD_IMAGE_BREAKPOINTS = [180, 240, 360] as const;
 
 const THUMB_BREAKPOINTS = [88, 144] as const;
 
@@ -91,7 +91,6 @@ function StaticProductCard(props: {
       <a
         class={["snipped weave relative block p-2.5 md:p-4", scrap(props.product.slug.length)]}
         href={`/p/${props.product.slug}`}
-        preload="viewport"
       >
         <Blossom kind={props.product.slug.length} />
         <Show when={stockState() !== "in"}>

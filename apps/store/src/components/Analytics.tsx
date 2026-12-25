@@ -39,6 +39,7 @@ type PosthogInitConfig = {
   readonly capture_pageview: boolean;
   readonly capture_pageleave: boolean;
   readonly capture_dead_clicks: boolean;
+  readonly capture_performance: boolean;
   readonly disable_surveys: boolean;
   readonly session_recording: {
     readonly maskAllInputs: boolean;
@@ -92,14 +93,7 @@ type QueuedPixelEvent = {
   readonly params: PixelParams;
 };
 
-const PRIVATE_PATH_PREFIXES = [
-  "/_internal/",
-  "/checkout",
-  "/pay/",
-  "/order/",
-  "/_server",
-  "/rpc",
-] as const;
+const PRIVATE_PATH_RE = /^\/(?:_internal\/|checkout|pay(?:\/|$)|order(?:\/|$)|_server|rpc)/u;
 
 const MAX_POSTHOG_QUEUE = 50;
 
@@ -109,12 +103,7 @@ const metaPixelQueue: Array<QueuedPixelEvent> = [];
 
 let posthogReady = false;
 
-const isPrivateAnalyticsPath = (pathname: string) =>
-  pathname === "/pay" ||
-  pathname === "/order" ||
-  pathname === "/checkout" ||
-  pathname === "/rpc" ||
-  PRIVATE_PATH_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(prefix));
+const isPrivateAnalyticsPath = (pathname: string) => PRIVATE_PATH_RE.test(pathname);
 
 const isCurrentRoutePrivate = () => isServer || isPrivateAnalyticsPath(window.location.pathname);
 
@@ -136,21 +125,15 @@ const sanitizeUrlValue = (rawUrl: string | undefined): string | undefined => {
       : rawUrl;
 };
 
-const sanitizedReferrer = () =>
-  isServer
-    ? undefined
-    : document.referrer.length === 0
-      ? undefined
-      : sanitizeUrlValue(document.referrer);
+const sanitizedReferrer = () => (isServer ? undefined : sanitizeUrlValue(document.referrer));
 
 const isReferrerPrivate = () => {
-  const referrerPath = isServer ? undefined : parsePathname(document.referrer || undefined);
+  const referrerPath = isServer ? undefined : parsePathname(document.referrer);
 
   return referrerPath !== undefined && isPrivateAnalyticsPath(referrerPath);
 };
 
-const readEnvString = (value: string | undefined): string | undefined =>
-  value !== undefined && value.trim().length > 0 ? value.trim() : undefined;
+const readEnvString = (value: string | undefined) => value?.trim() || undefined;
 
 const metaPixelCode = () => readEnvString(import.meta.env.VITE_META_PIXEL_ID);
 
@@ -160,42 +143,31 @@ const posthogHost = () =>
   readEnvString(import.meta.env.VITE_POSTHOG_HOST) ?? "https://us.i.posthog.com";
 
 const posthogAssetUrl = (host: string) =>
-  host.includes("eu.i.posthog.com")
-    ? "https://eu-assets.i.posthog.com/static/array.js"
-    : "https://us-assets.i.posthog.com/static/array.js";
+  `https://${host.includes("eu.i.posthog.com") ? "eu" : "us"}-assets.i.posthog.com/static/array.js`;
 
-const enqueuePixel = (event: MetaPixelEvent, params: PixelParams) => {
-  const _trimmed = metaPixelQueue.length >= MAX_POSTHOG_QUEUE ? metaPixelQueue.shift() : undefined;
+const enqueue = <A,>(queue: Array<A>, entry: A) => {
+  const _trimmed = queue.length >= MAX_POSTHOG_QUEUE ? queue.shift() : undefined;
 
-  metaPixelQueue.push({ event, params });
+  queue.push(entry);
 };
 
-const flushPixelQueue = (fbq: FbqFn) => {
-  metaPixelQueue.splice(0).forEach((entry) => {
-    fbq("track", entry.event, entry.params);
-  });
+const flush = <A,>(queue: Array<A>, send: (entry: A) => void) => {
+  queue.splice(0).forEach(send);
 };
 
-const trackPixel = (event: MetaPixelEvent, params: PixelParams) => {
+const trackPixel = (
+  event: MetaPixelEvent,
+  params: Omit<PixelParams, "content_type" | "currency">,
+) => {
+  const full: PixelParams = { ...params, content_type: "product", currency: "MNT" };
+
   const _tracked = isCurrentRoutePrivate()
     ? undefined
     : window.fbq
-      ? window.fbq("track", event, params)
+      ? window.fbq("track", event, full)
       : metaPixelCode()
-        ? enqueuePixel(event, params)
+        ? enqueue(metaPixelQueue, { event, params: full })
         : undefined;
-};
-
-const enqueuePosthog = (event: string, properties: PosthogEventProperties) => {
-  const _trimmed = posthogQueue.length >= MAX_POSTHOG_QUEUE ? posthogQueue.shift() : undefined;
-
-  posthogQueue.push({ event, properties });
-};
-
-const flushPosthogQueue = (client: PosthogClient) => {
-  posthogQueue.splice(0).forEach((entry) => {
-    client.capture(entry.event, entry.properties);
-  });
 };
 
 const capturePosthog = (event: string, properties: PosthogEventProperties) => {
@@ -213,7 +185,7 @@ const capturePosthog = (event: string, properties: PosthogEventProperties) => {
     : posthogReady && window.posthog
       ? window.posthog.capture(event, enriched)
       : posthogKey()
-        ? enqueuePosthog(event, enriched)
+        ? enqueue(posthogQueue, { event, properties: enriched })
         : undefined;
 };
 
@@ -223,12 +195,7 @@ export const trackViewContent = (product: {
   readonly price: number;
   readonly slug: string;
 }) => {
-  trackPixel("ViewContent", {
-    content_ids: [product.id],
-    content_type: "product",
-    currency: "MNT",
-    value: product.price,
-  });
+  trackPixel("ViewContent", { content_ids: [product.id], value: product.price });
 
   capturePosthog("product_viewed", {
     product_id: product.id,
@@ -244,13 +211,13 @@ export const trackAddToCart = (item: {
   readonly price: number;
   readonly quantity: number;
 }) => {
+  const value = item.price * item.quantity;
+
   trackPixel("AddToCart", {
     content_ids: [item.id],
-    content_type: "product",
     contents: [{ id: item.id, quantity: item.quantity }],
-    currency: "MNT",
     num_items: item.quantity,
-    value: item.price * item.quantity,
+    value,
   });
 
   capturePosthog("add_to_cart", {
@@ -258,7 +225,7 @@ export const trackAddToCart = (item: {
     product_name: item.name,
     product_price: item.price,
     quantity: item.quantity,
-    value: item.price * item.quantity,
+    value,
   });
 };
 
@@ -270,9 +237,7 @@ export const trackInitiateCheckout = (payload: {
 
   trackPixel("InitiateCheckout", {
     content_ids: payload.items.map((item) => item.id),
-    content_type: "product",
     contents: payload.items,
-    currency: "MNT",
     num_items: numItems,
     value: payload.value,
   });
@@ -281,6 +246,16 @@ export const trackInitiateCheckout = (payload: {
     num_items: numItems,
     value: payload.value,
   });
+};
+
+const loadScript = (src: string, onLoad?: () => void) => {
+  const script = document.createElement("script");
+  script.async = true;
+  script.src = src;
+  const _hook = onLoad ? script.addEventListener("load", onLoad, { once: true }) : undefined;
+  document.head.appendChild(script);
+
+  return script;
 };
 
 const installMetaPixel = (code: string) => {
@@ -301,14 +276,11 @@ const installMetaPixel = (code: string) => {
     fbq.queue = queue;
     fbq.disablePushState = true;
 
-    const script = document.createElement("script");
-    script.async = true;
-    script.src = "https://connect.facebook.net/en_US/fbevents.js";
-    document.head.appendChild(script);
+    loadScript("https://connect.facebook.net/en_US/fbevents.js");
 
     fbq("set", "autoConfig", false, code);
     fbq("init", code);
-    flushPixelQueue(fbq);
+    flush(metaPixelQueue, (entry) => fbq("track", entry.event, entry.params));
 
     return fbq;
   };
@@ -317,31 +289,30 @@ const installMetaPixel = (code: string) => {
 };
 
 const sanitizePosthogEvent = (event: PosthogCaptureEvent | null): PosthogCaptureEvent | null => {
-  const pathname = event?.properties?.$pathname ?? parsePathname(event?.properties?.$current_url);
+  const props = event?.properties;
+  const pathname = props?.$pathname ?? parsePathname(props?.$current_url);
 
-  return event === null || (event.event === "$snapshot" && isCurrentRoutePrivate())
+  return event === null ||
+    (event.event === "$snapshot" && isCurrentRoutePrivate()) ||
+    (pathname !== undefined && isPrivateAnalyticsPath(pathname))
     ? null
-    : pathname !== undefined && isPrivateAnalyticsPath(pathname)
-      ? null
-      : {
-          ...event,
-          properties: {
-            ...event.properties,
-            $current_url: sanitizeUrlValue(event.properties?.$current_url),
-            $referrer: sanitizeUrlValue(event.properties?.$referrer),
-            $referring_domain: isReferrerPrivate()
-              ? undefined
-              : event.properties?.$referring_domain,
-          },
-        };
+    : {
+        ...event,
+        properties: {
+          ...props,
+          $current_url: sanitizeUrlValue(props?.$current_url),
+          $referrer: sanitizeUrlValue(props?.$referrer),
+          $referring_domain: isReferrerPrivate() ? undefined : props?.$referring_domain,
+        },
+      };
 };
 
-const syncSessionRecording = (client: PosthogClient) =>
-  isCurrentRoutePrivate() ? client.stopSessionRecording() : client.startSessionRecording();
+const syncSessionRecording = (client: PosthogClient, pathname = window.location.pathname) =>
+  isServer || isPrivateAnalyticsPath(pathname)
+    ? client.stopSessionRecording()
+    : client.startSessionRecording();
 
 const installPosthog = (key: string, host: string) => {
-  const existingScript = document.querySelector<HTMLScriptElement>("script[data-amerik-posthog]");
-
   const init = () => {
     window.posthog?.init(key, {
       api_host: host,
@@ -349,6 +320,7 @@ const installPosthog = (key: string, host: string) => {
       capture_pageview: false,
       capture_pageleave: false,
       capture_dead_clicks: false,
+      capture_performance: false,
       disable_surveys: true,
       session_recording: {
         maskAllInputs: true,
@@ -361,60 +333,65 @@ const installPosthog = (key: string, host: string) => {
       loaded: (client) => {
         posthogReady = true;
         syncSessionRecording(client);
-        flushPosthogQueue(client);
+        flush(posthogQueue, (entry) => client.capture(entry.event, entry.properties));
       },
     });
   };
 
-  const _installed = existingScript
+  const _installed = document.querySelector("script[data-amerik-posthog]")
     ? undefined
-    : (() => {
-        const script = document.createElement("script");
-        script.async = true;
-        script.src = posthogAssetUrl(host);
-        script.dataset.amerikPosthog = "true";
-        script.addEventListener("load", init, { once: true });
-        document.head.appendChild(script);
-      })();
+    : (loadScript(posthogAssetUrl(host), init).dataset.amerikPosthog = "true");
 };
 
 const ANALYTICS_DELAY_MS = 5000;
 
+const SCROLL_DELAY_MS = 500;
+
+const INTERACTION_DELAY_MS = 2500;
+
 const scheduleDeferred = (callback: () => void) => {
+  const controller = new AbortController();
+  const listener = { capture: true, once: true, passive: true, signal: controller.signal };
   let done = false;
   let timerHandle: number | undefined;
-
-  const cleanup = () => {
-    window.removeEventListener("pointerdown", trigger, { capture: true });
-    window.removeEventListener("keydown", trigger, { capture: true });
-    window.removeEventListener("scroll", trigger, { capture: true });
-    window.removeEventListener("load", onLoad);
-
-    const _cancelTimer = timerHandle !== undefined ? window.clearTimeout(timerHandle) : undefined;
-  };
+  let deadline = Infinity;
 
   const trigger = () => {
-    const _run = done ? undefined : ((done = true), cleanup(), callback());
+    const _run = done
+      ? undefined
+      : ((done = true), controller.abort(), window.clearTimeout(timerHandle), callback());
   };
 
-  const onLoad = () => {
-    timerHandle = window.setTimeout(trigger, ANALYTICS_DELAY_MS);
+  const schedule = (delayMs: number) => {
+    const nextDeadline = performance.now() + delayMs;
+
+    const _armed =
+      !done && nextDeadline < deadline
+        ? (window.clearTimeout(timerHandle),
+          (deadline = nextDeadline),
+          (timerHandle = window.setTimeout(trigger, delayMs)))
+        : undefined;
   };
 
-  window.addEventListener("pointerdown", trigger, { capture: true, once: true, passive: true });
-  window.addEventListener("keydown", trigger, { capture: true, once: true, passive: true });
+  const onInteraction = () => schedule(INTERACTION_DELAY_MS);
+  const onScroll = () => schedule(SCROLL_DELAY_MS);
+  const onLoad = () => schedule(ANALYTICS_DELAY_MS);
 
-  window.addEventListener("scroll", trigger, { capture: true, once: true, passive: true });
+  window.addEventListener("pointerdown", onInteraction, listener);
+  window.addEventListener("keydown", onInteraction, listener);
+  window.addEventListener("scroll", onScroll, listener);
 
   const _ready =
     document.readyState === "complete"
       ? onLoad()
-      : window.addEventListener("load", onLoad, { once: true });
+      : window.addEventListener("load", onLoad, { once: true, signal: controller.signal });
 
-  const activeBeforeHydration =
-    window.scrollY > 0 || ("userActivation" in navigator && navigator.userActivation.hasBeenActive);
-
-  const _catchUp = activeBeforeHydration ? trigger() : undefined;
+  const _catchUp =
+    window.scrollY > 0
+      ? onScroll()
+      : "userActivation" in navigator && navigator.userActivation.hasBeenActive
+        ? onInteraction()
+        : undefined;
 };
 
 export const report = (step: FailedStep, tag: FailedTag) =>
@@ -458,7 +435,7 @@ export function Analytics() {
       const hasAny = Boolean(metaPixelCode() || posthogKey());
 
       const _recording =
-        posthogReady && window.posthog ? syncSessionRecording(window.posthog) : undefined;
+        posthogReady && window.posthog ? syncSessionRecording(window.posthog, pathname) : undefined;
 
       const _run =
         isPublic && hasAny

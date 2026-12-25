@@ -1,5 +1,6 @@
 import type { StoreConfigView } from "@amerik/contracts";
 import { money } from "@amerik/sdk/format";
+import { isServer } from "@solidjs/web";
 import { For, Show } from "solid-js";
 
 import { useCart } from "../lib/cart";
@@ -7,6 +8,29 @@ import { bundleQuote } from "../lib/store-format";
 import { QuantityStepper } from "./QuantityStepper";
 import { PhotoPatch } from "../ui/Photo";
 import { StoreImage } from "./StoreImage";
+
+const CHECKOUT_CONFIG_TTL_MS = 300_000;
+
+type CachedCheckoutConfig = {
+  readonly config: StoreConfigView;
+  readonly expiresAt: number;
+};
+
+let cachedCheckoutConfig: CachedCheckoutConfig | undefined;
+
+export const rememberCheckoutConfig = (config: StoreConfigView) => {
+  const _saved = isServer
+    ? undefined
+    : (cachedCheckoutConfig = {
+        config,
+        expiresAt: performance.now() + CHECKOUT_CONFIG_TTL_MS,
+      });
+};
+
+export const readCachedCheckoutConfig = () =>
+  !isServer && cachedCheckoutConfig && cachedCheckoutConfig.expiresAt > performance.now()
+    ? cachedCheckoutConfig.config
+    : undefined;
 
 export function CartLines(props: { config: StoreConfigView }) {
   const cart = useCart();

@@ -7,6 +7,7 @@ import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
+import * as Ref from "effect/Ref";
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import * as RpcSerialization from "effect/rpc/RpcSerialization";
 import * as RpcServer from "effect/rpc/RpcServer";
@@ -24,7 +25,7 @@ import {
 } from "./http/edge-cache";
 import { apiRoutes } from "./http/routes";
 import { smsLinkTo } from "./http/payment-links";
-import { ApiHandlers, domainServices, HideDefectsLive } from "./http/rpc";
+import { ApiHandlers, domainServices, HideDefectsLive, OutboxDirty } from "./http/rpc";
 import { learnSearchWords, searchWordsEnabled } from "./domain/search-words";
 import { cancelExpiredPrepayOrders, remindAbandonedCheckouts } from "./domain/unpaid-orders";
 import { AuthenticatedLive, authSettings } from "./providers/auth";
@@ -120,13 +121,27 @@ export default ApiWorker.make(
     const learnsSearchWords = yield* searchWordsEnabled;
     const model = Model.layer(yield* modelConfig);
 
-    const services = Layer.mergeAll(
-      database,
-      qpayLayer(yield* qpayConfig, `${yield* apiOrigin}/qpay/callback`),
-      telegramLayer(yield* telegramConfig),
-      wesendLayer(yield* wesendConfig),
-      metaCapiLayer(yield* metaCapiConfig),
-      tuLayer(tu),
+    const qpay = qpayLayer(yield* qpayConfig, `${yield* apiOrigin}/qpay/callback`);
+
+    const externalServices = Layer.succeedContext(
+      yield* Layer.build(
+        Layer.mergeAll(
+          telegramLayer(yield* telegramConfig),
+          wesendLayer(yield* wesendConfig),
+          metaCapiLayer(yield* metaCapiConfig),
+          tuLayer(tu),
+        ),
+      ),
+    );
+
+    const services = Layer.mergeAll(database, externalServices, qpay);
+
+    const draftsLayer = Layer.succeedContext(yield* Layer.build(drafts));
+
+    const jsonSerialization = Layer.succeedContext(yield* Layer.build(RpcSerialization.layerJson));
+
+    const binarySerialization = Layer.succeedContext(
+      yield* Layer.build(RpcSerialization.layerSchemaBinary()),
     );
 
     const logFailure = (job: string) =>
@@ -185,16 +200,26 @@ export default ApiWorker.make(
 
     const rpcBaseLayer = Layer.mergeAll(ApiHandlers, AuthenticatedLive(auth), HideDefectsLive).pipe(
       Layer.provide(domainServices(paymentSecret)),
-      Layer.provide(Layer.mergeAll(services, drafts, edgeCache)),
+      Layer.provide(draftsLayer),
     );
 
     const runRpc = (serialization: Layer.Layer<RpcSerialization.RpcSerialization>) =>
       withServerTiming(
-        Effect.addFinalizer(() => dispatch).pipe(
-          Effect.andThen(Effect.flatten(RpcServer.toHttpEffect(Api))),
-          Effect.map(HttpServerResponse.setHeader("cache-control", NO_STORE_CACHE_CONTROL)),
-          Effect.provide(Layer.merge(rpcBaseLayer, serialization)),
-        ),
+        Effect.gen(function* serveRpc() {
+          const dirty = yield* Ref.make(false);
+
+          yield* Effect.addFinalizer(() =>
+            Effect.flatMap(Ref.get(dirty), (needsDispatch) =>
+              needsDispatch ? dispatch : Effect.void,
+            ),
+          );
+
+          return yield* Effect.flatten(RpcServer.toHttpEffect(Api)).pipe(
+            Effect.map(HttpServerResponse.setHeader("cache-control", NO_STORE_CACHE_CONTROL)),
+            Effect.provideService(OutboxDirty, dirty),
+            Effect.provide(Layer.merge(rpcBaseLayer, serialization)),
+          );
+        }),
         "BYPASS",
       );
 
@@ -202,13 +227,13 @@ export default ApiWorker.make(
       const request = yield* HttpServerRequest.HttpServerRequest;
 
       return yield* isSchemaBinaryHeader(request.headers["content-type"])
-        ? runRpc(RpcSerialization.layerSchemaBinary())
-        : runRpc(RpcSerialization.layerJson);
+        ? runRpc(binarySerialization)
+        : runRpc(jsonSerialization);
     });
 
     const routes = Layer.mergeAll(
       HttpRouter.add("POST", "/rpc", negotiatedRpc),
-      HttpRouter.add("POST", "/rpc/binary", runRpc(RpcSerialization.layerSchemaBinary())),
+      HttpRouter.add("POST", "/rpc/binary", runRpc(binarySerialization)),
       apiRoutes({ auth, bucket, dispatch, khanSmsSecret, paymentSecret, tuWebhookSecret }),
     );
 

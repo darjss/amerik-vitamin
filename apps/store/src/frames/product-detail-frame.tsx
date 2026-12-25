@@ -1,7 +1,7 @@
 "use server";
 
 import type { StoreCatalog, StoreConfigView, StoreProductDetail } from "@amerik/contracts";
-import { money } from "@amerik/sdk/format";
+import { money, responsiveImageProps } from "@amerik/sdk/format";
 import { getRequestEvent } from "@solidjs/web";
 import type { Slot } from "@solidjs/web/frames/server";
 import * as Cause from "effect/Cause";
@@ -14,7 +14,12 @@ import { Show } from "solid-js";
 import { cacheFrame, fetchCatalogIfUp, fetchStoreProduct } from "../api/store-read";
 import { Footer } from "../components/Footer";
 import { SeoHead } from "../components/SeoHead";
-import { SITE_ORIGIN } from "../lib/seo";
+import {
+  PRODUCT_GALLERY_BREAKPOINTS,
+  PRODUCT_GALLERY_SIZES,
+  PRODUCT_GALLERY_WIDTH,
+  SITE_ORIGIN,
+} from "../lib/seo";
 import { closestInStock, relativesOf } from "../lib/relatives";
 import { productShareImage } from "../lib/share-image";
 import { countText, formText, nameParts, productStockState, stockLabel } from "../lib/store-format";
@@ -136,6 +141,17 @@ export async function productDetailFrame(slug: string) {
             product,
           );
 
+          const primaryImage =
+            match === undefined && product.images[0] !== undefined
+              ? responsiveImageProps({
+                  src: product.images[0],
+                  width: PRODUCT_GALLERY_WIDTH,
+                  breakpoints: PRODUCT_GALLERY_BREAKPOINTS,
+                  sizes: PRODUCT_GALLERY_SIZES,
+                  priority: true,
+                })
+              : undefined;
+
           return (props: ProductDetailFrameSlots) => (
             <div class="flex min-h-dvh flex-col">
               <SeoHead
@@ -144,6 +160,7 @@ export async function productDetailFrame(slug: string) {
                 canonical={`/p/${product.slug}`}
                 image={shareImage}
                 imageAlt={`${product.brandName} ${product.name}`}
+                preloadImage={primaryImage}
                 product={{
                   brand: product.brandName,
                   price: product.price,

@@ -69,23 +69,27 @@ const readNullable = <A,>(
 
 const decodeCartProductSeed = (value: JsonValue | undefined): CartProductSeed | undefined => {
   const map = toEntryMap(value);
-  const id = map ? readString(map, "id") : undefined;
-  const slug = map ? readString(map, "slug") : undefined;
-  const nameMn = map ? readString(map, "nameMn") : undefined;
-  const brandName = map ? readString(map, "brandName") : undefined;
-  const price = map ? readFiniteNumber(map, "price") : undefined;
-  const stock = map ? readNullable(map, "stock", readFiniteNumber) : undefined;
-  const image = map ? readNullable(map, "image", readString) : undefined;
 
-  return id !== undefined &&
-    id.length > 0 &&
-    slug !== undefined &&
-    nameMn !== undefined &&
-    brandName !== undefined &&
-    price !== undefined &&
-    stock !== undefined &&
-    image !== undefined
-    ? { id: id as ProductId, slug, nameMn, brandName, price, stock, image }
+  return map
+    ? (() => {
+        const id = readString(map, "id");
+        const slug = readString(map, "slug");
+        const nameMn = readString(map, "nameMn");
+        const brandName = readString(map, "brandName");
+        const price = readFiniteNumber(map, "price");
+        const stock = readNullable(map, "stock", readFiniteNumber);
+        const image = readNullable(map, "image", readString);
+
+        return id &&
+          slug !== undefined &&
+          nameMn !== undefined &&
+          brandName !== undefined &&
+          price !== undefined &&
+          stock !== undefined &&
+          image !== undefined
+          ? { id: id as ProductId, slug, nameMn, brandName, price, stock, image }
+          : undefined;
+      })()
     : undefined;
 };
 

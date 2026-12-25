@@ -1,7 +1,17 @@
+import { isServer } from "@solidjs/web";
 import { Show } from "solid-js";
 
 import { useCart } from "../lib/cart";
 import { IconButton } from "../ui/Button";
+
+let cartDrawerPrefetched = false;
+
+export const prefetchCartDrawer = () => {
+  const _warm =
+    !isServer && !cartDrawerPrefetched
+      ? ((cartDrawerPrefetched = true), void import("./CartDrawer"))
+      : undefined;
+};
 
 export function BagButton(props: { onOpen?: () => void }) {
   const cart = useCart();
@@ -10,6 +20,8 @@ export function BagButton(props: { onOpen?: () => void }) {
     <IconButton
       data-bag=""
       aria-label={`Сагс, ${cart.count()} ширхэг`}
+      onPointerEnter={prefetchCartDrawer}
+      onTouchStart={prefetchCartDrawer}
       onClick={() => {
         props.onOpen?.();
         cart.openCart();

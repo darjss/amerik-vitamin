@@ -75,16 +75,16 @@ const artwork = folderFiles(join(storeClient, "sewn"), ".avif").filter(
 const hasStoreServer = existsSync(storeServer);
 
 const checks = [
-  { name: "store entry CSS (gz)", actual: gzipBytes(entryCss), limit: 13 * 1024 },
-  { name: "store fonts total (raw)", actual: totalBytes(fonts, rawBytes), limit: 50 * 1024 },
+  { name: "store entry CSS (gz)", actual: gzipBytes(entryCss), limit: 12 * 1024 },
+  { name: "store fonts total (raw)", actual: totalBytes(fonts, rawBytes), limit: 33 * 1024 },
   {
     name: `store eager JS (${eagerJs.length} chunks, gz)`,
     actual: totalBytes(eagerJs, gzipBytes),
     limit: 80 * 1024,
   },
   { name: "store logo-mark.webp (raw)", actual: rawBytes(logoMark), limit: 5 * 1024 },
-  { name: "store phone hero artwork (raw)", actual: rawBytes(heroArt), limit: 36 * 1024 },
-  { name: "store desktop hero artwork (raw)", actual: rawBytes(wideHeroArt), limit: 100 * 1024 },
+  { name: "store phone hero artwork (raw)", actual: rawBytes(heroArt), limit: 26 * 1024 },
+  { name: "store desktop hero artwork (raw)", actual: rawBytes(wideHeroArt), limit: 64 * 1024 },
   { name: "store largest artwork (raw)", actual: largest(artwork), limit: 48 * 1024 },
   { name: "store largest bank logo (raw)", actual: largest(bankLogos), limit: 6 * 1024 },
   ...(hasStoreServer
