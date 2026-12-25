@@ -9,7 +9,7 @@ Beta and RC are fine here. Pin them exactly, and track the newest release past t
 ```text
 apps/api             Effect RPC, /health, webhooks (QPay, tu-delivery, Telegram), cron (Khaan, auto-cancel, morning brief)
 apps/web             Solid 2 start: mom's dashboard now, the three storefronts later, keyed by hostname
-apps/messenger       the bot, ported from vit-store: Ingress + Conversation Durable Objects (not built yet)
+apps/bot             the Messenger bot: webhook + one `CustomerChat` Durable Object per customer (not deployed yet)
 packages/contracts   the Api RpcGroup and its tagged errors
 packages/db          drizzle schema (Postgres schema `shop`), migrations, the Database service
 infra                Alchemy stack `amerik-vitamin`
@@ -81,13 +81,12 @@ Ultracite is out on purpose. Its generic TypeScript rules fight Effect idioms.
 
 ## Planned
 
-| Tool                                                       | Why                                                                                               |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Cloudflare Workers Cache                                   | The only cache. `Cache-Control` + `Cache-Tag`, purge on product edit                              |
-| `agents@0.24.0`, `chat@4.41.0`, `@zernio/chat-sdk-adapter` | The bot, as built in vit-store #339 to #346                                                       |
-| Zernio                                                     | Messenger, posts, reels, comment-to-DM, analytics                                                 |
-| Remotion                                                   | Reels rendered from catalog data on a cron outside Workers. Check the license for small companies |
-| postal-mime                                                | Parse Amazon emails in the `email()` handler                                                      |
+| Tool                     | Why                                                                                               |
+| ------------------------ | ------------------------------------------------------------------------------------------------- |
+| Cloudflare Workers Cache | The only cache. `Cache-Control` + `Cache-Tag`, purge on product edit                              |
+| Zernio                   | Messenger, posts, reels, comment-to-DM, analytics                                                 |
+| Remotion                 | Reels rendered from catalog data on a cron outside Workers. Check the license for small companies |
+| postal-mime              | Parse Amazon emails in the `email()` handler                                                      |
 
 ## UI (updated PR-01 — locked Admin v5 & Storefront stack)
 
@@ -107,7 +106,13 @@ Supersedes the earlier 2026-10-18 Panda + `terracotta` spike. `@pandacss/*` is d
 
 ## Messenger is ported as Effect code (decided)
 
-`apps/messenger` is ported fully Effect-ified: services and layers, tagged errors, webhooks decoded with Schema, and Effect `HttpClient` for Zernio, Telegram and OpenAI. It is modeled on executor. vit-store's behavior stays (see [LEGACY.md](LEGACY.md)). The code shape does not.
+`apps/bot` ports the behaviour of vit-store's `apps/messenger` (see [LEGACY.md](LEGACY.md)), not its code. Pi Durable (`@earendil-works/pi-durable`, run through `agents`' `PiHarness`) replaces its queue, retries and crash recovery. Everything around Pi is Effect: services and layers, tagged errors, webhooks decoded with Schema, `HttpClient` for Zernio.
+
+- **Postgres holds what matters.** Messages, baskets, orders and who drives the chat live behind `apps/api`. The Durable Object's storage is only the bot's memory: if Pi can't open it, the bot drops it and starts again from the stored messages.
+- **Effects carry their id.** Tools are `replay: "safe"` and derive their operation id from the chat, the tool, Pi's task id and an id for the bot's memory, because Pi counts its tasks from the start again in a rebuilt memory. The API refuses a repeated id, and Zernio gets the same id as `Idempotency-Key` (kept 24 hours).
+- **A send that may have landed is never repeated.** The bot looks for it in the Messenger thread, then marks it uncertain and tells mom.
+- **Button taps and a plain yes run code, not the model.**
+- Import pi-ai through its subpaths. The package root crashes in a deployed Worker.
 
 ## Alchemy gate
 
