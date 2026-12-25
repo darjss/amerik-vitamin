@@ -2,6 +2,8 @@ import { defineRule } from "vite-plus/lint/plugins";
 
 import type { ESTree } from "vite-plus/lint/plugins";
 
+import { lastName } from "../shared/names.ts";
+
 const PAYMENT_FILE = /(?:\/pay(?:\/|\.|-|$)|\/payment)/iu;
 
 const CLIENT_GUARD_NAMES = new Set([
@@ -34,65 +36,33 @@ const referencesClientGuard = (node: ESTree.Node | null | undefined): boolean =>
 const PAYMENT_FETCH_CALL = /(?:qpay|createpayment|loadpayment|fetchpayment|createinvoice)/iu;
 
 const callsPaymentFetch = (node: ESTree.Node | null | undefined): boolean => {
-  if (!node) return false;
-
-  if (node.type === "CallExpression") {
-    if (node.callee.type === "Identifier" && PAYMENT_FETCH_CALL.test(node.callee.name)) {
-      return true;
-    }
-
-    if (
-      node.callee.type === "MemberExpression" &&
-      node.callee.property.type === "Identifier" &&
-      PAYMENT_FETCH_CALL.test(node.callee.property.name)
-    ) {
-      return true;
-    }
-
-    return callsPaymentFetch(node.callee) || node.arguments.some((arg) => callsPaymentFetch(arg));
+  switch (node?.type) {
+    case "CallExpression":
+      return (
+        PAYMENT_FETCH_CALL.test(lastName(node.callee) ?? "") ||
+        [node.callee, ...node.arguments].some(callsPaymentFetch)
+      );
+    case "ArrowFunctionExpression":
+    case "FunctionExpression":
+      return callsPaymentFetch(node.body);
+    case "BlockStatement":
+      return node.body.some(callsPaymentFetch);
+    case "ExpressionStatement":
+      return callsPaymentFetch(node.expression);
+    case "VariableDeclaration":
+      return node.declarations.some((declaration) => callsPaymentFetch(declaration.init));
+    case "ConditionalExpression":
+      return [node.test, node.consequent, node.alternate].some(callsPaymentFetch);
+    case "LogicalExpression":
+      return [node.left, node.right].some(callsPaymentFetch);
+    case "UnaryExpression":
+    case "ReturnStatement":
+      return callsPaymentFetch(node.argument);
+    case "SequenceExpression":
+      return node.expressions.some(callsPaymentFetch);
+    default:
+      return false;
   }
-
-  if (node.type === "ArrowFunctionExpression" || node.type === "FunctionExpression") {
-    return callsPaymentFetch(node.body);
-  }
-
-  if (node.type === "BlockStatement") {
-    return node.body.some((statement) => callsPaymentFetch(statement));
-  }
-
-  if (node.type === "ExpressionStatement") {
-    return callsPaymentFetch(node.expression);
-  }
-
-  if (node.type === "VariableDeclaration") {
-    return node.declarations.some((declaration) => callsPaymentFetch(declaration.init));
-  }
-
-  if (node.type === "ConditionalExpression") {
-    return (
-      callsPaymentFetch(node.test) ||
-      callsPaymentFetch(node.consequent) ||
-      callsPaymentFetch(node.alternate)
-    );
-  }
-
-  if (node.type === "LogicalExpression") {
-    return callsPaymentFetch(node.left) || callsPaymentFetch(node.right);
-  }
-
-  if (node.type === "UnaryExpression") {
-    return callsPaymentFetch(node.argument);
-  }
-
-  if (node.type === "ReturnStatement") {
-    return callsPaymentFetch(node.argument);
-  }
-
-  if (node.type === "SequenceExpression") {
-    return node.expressions.some((expr) => callsPaymentFetch(expr));
-  }
-
-  return false;
 };
 
 export const noClientOnlyPaymentRule = defineRule({

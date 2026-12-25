@@ -2,6 +2,8 @@ import { defineRule } from "vite-plus/lint/plugins";
 
 import type { ESTree } from "vite-plus/lint/plugins";
 
+import { keyName } from "../shared/names.ts";
+
 const EXEMPT_PATH =
   /(?:migrations\/|\/seed[^/]*\.|store-?config|\.test\.[cm]?[jt]sx?$|\.(?:config|d)\.[cm]?ts$|tools\/oxlint\/)/iu;
 
@@ -32,17 +34,41 @@ const contextName = (node: ESTree.Node): string => {
     return parent.id.name;
   }
 
-  if (parent.type === "Property") {
-    if (parent.key.type === "Identifier") return parent.key.name;
-
-    if (parent.key.type === "Literal") return String(parent.key.value);
-  }
+  if (parent.type === "Property") return keyName(parent.key) ?? "";
 
   if (parent.type === "AssignmentExpression" && parent.left.type === "Identifier") {
     return parent.left.name;
   }
 
   return "";
+};
+
+const hardcodedKind = (text: string, name: string) => {
+  if (/^[0-9][0-9_]*$/u.test(text)) {
+    const numeric = Number(text.replaceAll("_", ""));
+
+    if (FEE_NUMBERS.has(numeric) && DELIVERY_CONTEXT.test(name)) return "delivery fee";
+
+    return ACCOUNT_NUMBERS.has(numeric) && ACCOUNT_CONTEXT.test(name)
+      ? "Khan bank account"
+      : undefined;
+  }
+
+  if (
+    HARDCODED_DELIVERY_FEE_TEXT.test(text) ||
+    (HARDCODED_OLD_FEE_TEXT.test(text) && DELIVERY_CONTEXT.test(name))
+  ) {
+    return "delivery fee";
+  }
+
+  if (HARDCODED_ACCOUNT_TEXT.test(text) && (ACCOUNT_CONTEXT.test(name) || text.includes("5003"))) {
+    return "Khan bank account";
+  }
+
+  return HARDCODED_CUTOFF_TEXT.test(text.replace(/^["']|["']$/gu, "").trim()) &&
+    CUTOFF_CONTEXT.test(name)
+    ? "order cutoff time"
+    : undefined;
 };
 
 export const noHardcodedStoreConfigRule = defineRule({
@@ -64,58 +90,13 @@ export const noHardcodedStoreConfigRule = defineRule({
 
     return {
       Literal(node) {
-        const name = contextName(node);
         const text = node.raw;
 
         if (text === null) return;
+        const kind = hardcodedKind(text, contextName(node));
 
-        if (/^[0-9][0-9_]*$/u.test(text)) {
-          const numeric = Number(text.replaceAll("_", ""));
-
-          if (FEE_NUMBERS.has(numeric) && DELIVERY_CONTEXT.test(name)) {
-            context.report({
-              node,
-              messageId: "hardcodedConfig",
-              data: { kind: "delivery fee", value: text },
-            });
-          } else if (ACCOUNT_NUMBERS.has(numeric) && ACCOUNT_CONTEXT.test(name)) {
-            context.report({
-              node,
-              messageId: "hardcodedConfig",
-              data: { kind: "Khan bank account", value: text },
-            });
-          }
-
-          return;
-        }
-
-        if (
-          HARDCODED_DELIVERY_FEE_TEXT.test(text) ||
-          (HARDCODED_OLD_FEE_TEXT.test(text) && DELIVERY_CONTEXT.test(name))
-        ) {
-          context.report({
-            node,
-            messageId: "hardcodedConfig",
-            data: { kind: "delivery fee", value: text },
-          });
-        } else if (
-          HARDCODED_ACCOUNT_TEXT.test(text) &&
-          (ACCOUNT_CONTEXT.test(name) || text.includes("5003"))
-        ) {
-          context.report({
-            node,
-            messageId: "hardcodedConfig",
-            data: { kind: "Khan bank account", value: text },
-          });
-        } else if (
-          HARDCODED_CUTOFF_TEXT.test(text.replace(/^["']|["']$/gu, "").trim()) &&
-          CUTOFF_CONTEXT.test(name)
-        ) {
-          context.report({
-            node,
-            messageId: "hardcodedConfig",
-            data: { kind: "order cutoff time", value: text },
-          });
+        if (kind !== undefined) {
+          context.report({ node, messageId: "hardcodedConfig", data: { kind, value: text } });
         }
       },
     };

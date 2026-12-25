@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { parseArgs } from "node:util";
 
 import { startChrome } from "./profile-store/browser.mjs";
 import { startEdge, startLink, startReadOnlyApi, startWorker } from "./profile-store/lab.mjs";
@@ -12,30 +13,33 @@ import { visit } from "./profile-store/visit.mjs";
 const USAGE =
   "node scripts/profile-store.mjs --builds main=/path/to/checkout,new=. [--routes home,pdp,cat,checkout] [--runs 5] [--out profile.json]";
 
-const parseArgs = (argv) => {
-  const pairs = new Map();
+const readOptions = () => {
+  const { values } = parseArgs({
+    strict: false,
+    options: {
+      builds: { type: "string", default: "" },
+      routes: { type: "string", default: "home,pdp,cat,checkout" },
+      runs: { type: "string", default: "5" },
+      out: { type: "string" },
+    },
+  });
 
-  for (let i = 0; i < argv.length; i += 2) pairs.set(argv[i], argv[i + 1]);
-
-  if (!pairs.get("--builds")) throw new Error(USAGE);
+  if (!values.builds) throw new Error(USAGE);
 
   return {
-    builds: pairs
-      .get("--builds")
-      .split(",")
-      .map((entry) => {
-        const [label, dir] = entry.split("=");
+    builds: values.builds.split(",").map((entry) => {
+      const [label, dir] = entry.split("=");
 
-        return { label, dir: resolve(dir) };
-      }),
-    routes: (pairs.get("--routes") ?? "home,pdp,cat,checkout").split(","),
-    runs: Number(pairs.get("--runs") ?? 5),
-    out: pairs.get("--out"),
+      return { label, dir: resolve(dir) };
+    }),
+    routes: values.routes.split(","),
+    runs: Number(values.runs),
+    out: values.out,
   };
 };
 
 const main = async () => {
-  const options = parseArgs(process.argv.slice(2));
+  const options = readOptions();
   const work = mkdtempSync(join(tmpdir(), "profile-store-"));
   const cleanups = [];
 

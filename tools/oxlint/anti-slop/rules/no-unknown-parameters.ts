@@ -1,21 +1,13 @@
 import { defineRule } from "@oxlint/plugins";
-import type { ESTree } from "@oxlint/plugins";
 
+import { onEverySignature, type SignatureNode } from "../shared/ast.ts";
 import {
   containsUnknownType,
   functionParameterBindingName,
   functionParameterTypeAnnotation,
 } from "../shared/function-parameters.ts";
-type ParameterOwner =
-  | ESTree.ArrowFunctionExpression
-  | ESTree.Function
-  | ESTree.TSCallSignatureDeclaration
-  | ESTree.TSConstructSignatureDeclaration
-  | ESTree.TSConstructorType
-  | ESTree.TSFunctionType
-  | ESTree.TSMethodSignature;
 
-function isTypePredicateSubject(owner: ParameterOwner, parameterName: string): boolean {
+function isTypePredicateSubject(owner: SignatureNode, parameterName: string): boolean {
   const predicate = owner.returnType?.typeAnnotation;
   return (
     predicate?.type === "TSTypePredicate" &&
@@ -38,7 +30,7 @@ export const noUnknownParametersRule = defineRule({
     },
   },
   createOnce(context) {
-    const checkParameters = (node: ParameterOwner) => {
+    return onEverySignature((node) => {
       for (const parameter of node.params) {
         const annotation = functionParameterTypeAnnotation(parameter);
         if (annotation === null || annotation === undefined) continue;
@@ -51,19 +43,6 @@ export const noUnknownParametersRule = defineRule({
           data: { parameter: name },
         });
       }
-    };
-
-    return {
-      ArrowFunctionExpression: checkParameters,
-      FunctionDeclaration: checkParameters,
-      FunctionExpression: checkParameters,
-      TSCallSignatureDeclaration: checkParameters,
-      TSConstructSignatureDeclaration: checkParameters,
-      TSConstructorType: checkParameters,
-      TSDeclareFunction: checkParameters,
-      TSEmptyBodyFunctionExpression: checkParameters,
-      TSFunctionType: checkParameters,
-      TSMethodSignature: checkParameters,
-    };
+    });
   },
 });

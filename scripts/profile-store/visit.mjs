@@ -60,7 +60,6 @@ const collect = () => {
   const ttfb = navigation.responseStart;
 
   return {
-    ttfb,
     fcp: paint?.startTime,
     lcp: vitals.lcp?.at,
     tbt: vitals.long,
@@ -81,7 +80,6 @@ const collect = () => {
         ? Math.round((vitals.lcp?.at ?? 0) - lcpResource.responseEnd)
         : Math.round((vitals.lcp?.at ?? 0) - ttfb),
     },
-    domNodes: document.querySelectorAll("*").length,
     images: [...document.images]
       .values()
       .filter((image) => image.currentSrc && image.complete && image.naturalWidth > 0)
@@ -163,9 +161,6 @@ export const visit = (cdp, url, deep) =>
       await tab.send("Profiler.enable");
       await tab.send("Profiler.startPreciseCoverage", { callCount: false, detailed: true });
       await tab.send("Profiler.start");
-      await tab.send("DOM.enable");
-      await tab.send("CSS.enable");
-      await tab.send("CSS.startRuleUsageTracking");
     }
 
     await tab.send("Page.navigate", { url });
@@ -205,7 +200,6 @@ export const visit = (cdp, url, deep) =>
     await tab.traced;
     const { profile } = await tab.send("Profiler.stop");
     const coverage = await tab.send("Profiler.takePreciseCoverage");
-    const css = await tab.send("CSS.stopRuleUsageTracking");
 
     for (const entry of coverage.result.filter((script) => script.url.includes("/assets/"))) {
       const length = Math.max(
@@ -225,10 +219,5 @@ export const visit = (cdp, url, deep) =>
       unusedJs: [...scripts]
         .map(([file, sizes]) => ({ file, ...sizes }))
         .toSorted((a, b) => b.unusedKb - a.unusedKb),
-      usedCssKb: kb(
-        css.ruleUsage
-          .filter((rule) => rule.used)
-          .reduce((sum, rule) => sum + rule.endOffset - rule.startOffset, 0),
-      ),
     };
   });

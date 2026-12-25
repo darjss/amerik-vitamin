@@ -2,7 +2,14 @@ import { defineRule } from "vite-plus/lint/plugins";
 
 import type { ESTree } from "vite-plus/lint/plugins";
 
-const STORAGES = new Set(["localStorage", "sessionStorage"]);
+import { dottedName, memberName } from "../shared/names.ts";
+
+const STORAGES = new Set([
+  "localStorage",
+  "sessionStorage",
+  "window.localStorage",
+  "window.sessionStorage",
+]);
 
 const STORAGE_METHODS = new Set(["getItem", "setItem", "removeItem"]);
 
@@ -42,21 +49,13 @@ export const noLocalStorageOpsStateRule = defineRule({
 
         if (callee.type !== "MemberExpression") return;
 
-        const target =
-          callee.object.type === "Identifier"
-            ? callee.object.name
-            : callee.object.type === "MemberExpression" &&
-                callee.object.object.type === "Identifier" &&
-                callee.object.object.name === "window" &&
-                callee.object.property.type === "Identifier"
-              ? callee.object.property.name
-              : undefined;
+        const { object } = callee;
+        const storage = object.type === "Identifier" ? object.name : dottedName(object);
+        const method = memberName(callee);
 
-        if (target === undefined || !STORAGES.has(target)) return;
+        if (storage === undefined || !STORAGES.has(storage)) return;
 
-        if (callee.property.type !== "Identifier" || !STORAGE_METHODS.has(callee.property.name)) {
-          return;
-        }
+        if (method === undefined || !STORAGE_METHODS.has(method)) return;
 
         const key = extractKeyText(node.arguments[0]);
 

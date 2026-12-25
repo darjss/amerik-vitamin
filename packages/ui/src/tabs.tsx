@@ -2,7 +2,6 @@ import type { JSX } from "@solidjs/web";
 import {
   Tabs as SdkTabs,
   TabsList as SdkTabsList,
-  TabsPanel as SdkTabsPanel,
   TabsTab as SdkTabsTab,
 } from "@ui-sdk/solid/tabs";
 
@@ -43,17 +42,5 @@ export function Tab<T extends string = string>(props: {
     <SdkTabsTab value={props.value} disabled={props.disabled} class={props.class}>
       {props.children}
     </SdkTabsTab>
-  );
-}
-
-export function TabPanel<T extends string = string>(props: {
-  value: T;
-  class?: string;
-  children: JSX.Element;
-}) {
-  return (
-    <SdkTabsPanel value={props.value} class={props.class}>
-      {props.children}
-    </SdkTabsPanel>
   );
 }

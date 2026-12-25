@@ -1,5 +1,9 @@
 import { defineRule } from "vite-plus/lint/plugins";
 
+import { dottedName, readsCurrentDate } from "../shared/names.ts";
+
+const SLEEPS = new Set(["setTimeout", "Bun.sleep", "Effect.sleep"]);
+
 const TEST_FILE = /\.test\.[cm]?[jt]sx?$/iu;
 
 export const noWallClockOrSleepInTestsRule = defineRule({
@@ -25,32 +29,16 @@ export const noWallClockOrSleepInTestsRule = defineRule({
       CallExpression(node) {
         const { callee } = node;
 
-        if (callee.type === "Identifier" && callee.name === "setTimeout") {
-          context.report({ node, messageId: "noSleep", data: { name: "setTimeout" } });
+        const name = callee.type === "Identifier" ? callee.name : dottedName(callee);
 
-          return;
-        }
-
-        if (callee.type !== "MemberExpression" || callee.property.type !== "Identifier") return;
-
-        if (callee.object.type !== "Identifier") return;
-
-        const target = `${callee.object.name}.${callee.property.name}`;
-
-        if (target === "Date.now") {
+        if (name === "Date.now") {
           context.report({ node, messageId: "noWallClock" });
-        } else if (target === "Bun.sleep" || target === "Effect.sleep") {
-          context.report({ node, messageId: "noSleep", data: { name: target } });
+        } else if (name !== undefined && SLEEPS.has(name)) {
+          context.report({ node, messageId: "noSleep", data: { name } });
         }
       },
       NewExpression(node) {
-        if (
-          node.callee.type === "Identifier" &&
-          node.callee.name === "Date" &&
-          node.arguments.length === 0
-        ) {
-          context.report({ node, messageId: "noWallClock" });
-        }
+        if (readsCurrentDate(node)) context.report({ node, messageId: "noWallClock" });
       },
     };
   },

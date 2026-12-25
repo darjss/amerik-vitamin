@@ -1,5 +1,7 @@
 import { defineRule } from "vite-plus/lint/plugins";
 
+import { lastName, memberName } from "../shared/names.ts";
+
 export const noDirectOutboxInsertRule = defineRule({
   meta: {
     type: "problem",
@@ -16,26 +18,9 @@ export const noDirectOutboxInsertRule = defineRule({
 
     return {
       CallExpression(node) {
-        if (
-          node.callee.type !== "MemberExpression" ||
-          node.callee.property.type !== "Identifier" ||
-          node.callee.property.name !== "insert"
-        ) {
-          return;
-        }
+        const table = node.arguments[0];
 
-        const firstArg = node.arguments[0];
-
-        if (!firstArg) return;
-
-        const isOutboxIdentifier = firstArg.type === "Identifier" && firstArg.name === "outbox";
-
-        const isSchemaOutbox =
-          firstArg.type === "MemberExpression" &&
-          firstArg.property.type === "Identifier" &&
-          firstArg.property.name === "outbox";
-
-        if (isOutboxIdentifier || isSchemaOutbox) {
+        if (memberName(node.callee) === "insert" && table && lastName(table) === "outbox") {
           context.report({ node, messageId: "directOutboxInsert" });
         }
       },

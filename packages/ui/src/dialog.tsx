@@ -10,37 +10,6 @@ import { Show } from "solid-js";
 
 import { cx } from "./cx";
 
-export function Modal(props: {
-  open: boolean;
-  title: string;
-  description?: JSX.Element;
-  onClose: () => void;
-  class?: string;
-  children: JSX.Element;
-}) {
-  return (
-    <Dialog open={props.open} onOpenChange={(nextOpen) => (nextOpen ? undefined : props.onClose())}>
-      <DialogBackdrop class="fixed inset-0 z-40 bg-ink/45" />
-      <DialogContent
-        class={cx(
-          "fixed inset-x-4 top-1/2 z-50 mx-auto max-h-[88dvh] w-auto max-w-[32rem] -translate-y-1/2 overflow-y-auto rounded-[var(--radius-lg)] sheet p-5 text-ink shadow-2xl outline-none",
-          props.class,
-        )}
-      >
-        <DialogTitle class="display pb-3 text-[21px] leading-tight">{props.title}</DialogTitle>
-        <Show when={props.description}>
-          {(description) => (
-            <DialogDescription class="-mt-1 pb-4 text-[13.5px] text-ink-2">
-              {description()}
-            </DialogDescription>
-          )}
-        </Show>
-        {props.children}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 export function Drawer(props: {
   open: boolean;
   title: string;

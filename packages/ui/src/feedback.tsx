@@ -16,10 +16,6 @@ export function EmptyState(props: { title: string; note?: string; children?: JSX
   );
 }
 
-export function Skeleton(props: { class?: string }) {
-  return <div class={cx("skeleton", props.class)} aria-hidden="true" />;
-}
-
 export function ProgressBar(props: {
   value: number;
   max?: number;

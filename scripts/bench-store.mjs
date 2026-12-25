@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 
 const DEFAULT_TARGETS = [
   "beta-home|beta|home|https://beta.amerikvitamin.mn/",
@@ -60,9 +61,9 @@ const CHROME_PATHS = [
   ),
 ];
 
-const OBSERVER_SCRIPT = `(()=>{window.__PERF={fcp:null,lcp:null,lcpTag:null,lcpUrl:null,cls:0,longTasks:[]};let wv=0,ws=0,wp=0;const o=(t,cb)=>{try{new PerformanceObserver(cb).observe({type:t,buffered:true});}catch{}};o('paint',l=>{for(const e of l.getEntries())if(e.name==='first-contentful-paint'&&window.__PERF.fcp===null)window.__PERF.fcp=e.startTime;});o('largest-contentful-paint',l=>{const es=l.getEntries();if(es.length){const e=es[es.length-1];window.__PERF.lcp=e.startTime;window.__PERF.lcpTag=e.element?.tagName||null;window.__PERF.lcpUrl=e.url||e.element?.currentSrc||null;}});o('layout-shift',l=>{for(const e of l.getEntries()){if(e.hadRecentInput)continue;if(wv>0&&e.startTime-wp<1000&&e.startTime-ws<5000)wv+=e.value;else{wv=e.value;ws=e.startTime;}wp=e.startTime;if(wv>window.__PERF.cls)window.__PERF.cls=wv;}});o('longtask',l=>{for(const e of l.getEntries())window.__PERF.longTasks.push({start:e.startTime,duration:e.duration});});})();`;
+const OBSERVER_SCRIPT = `(()=>{window.__PERF={fcp:null,lcp:null,cls:0,longTasks:[]};let wv=0,ws=0,wp=0;const o=(t,cb)=>{try{new PerformanceObserver(cb).observe({type:t,buffered:true});}catch{}};o('paint',l=>{for(const e of l.getEntries())if(e.name==='first-contentful-paint'&&window.__PERF.fcp===null)window.__PERF.fcp=e.startTime;});o('largest-contentful-paint',l=>{const es=l.getEntries();if(es.length)window.__PERF.lcp=es[es.length-1].startTime;});o('layout-shift',l=>{for(const e of l.getEntries()){if(e.hadRecentInput)continue;if(wv>0&&e.startTime-wp<1000&&e.startTime-ws<5000)wv+=e.value;else{wv=e.value;ws=e.startTime;}wp=e.startTime;if(wv>window.__PERF.cls)window.__PERF.cls=wv;}});o('longtask',l=>{for(const e of l.getEntries())window.__PERF.longTasks.push({start:e.startTime,duration:e.duration});});})();`;
 
-const METRICS_EXPR = `(()=>{const nav=performance.getEntriesByType('navigation')[0];const jsDecodedBytes=performance.getEntriesByType('resource').filter(r=>r.initiatorType==='script'||/\\.m?js(\\?|$)/.test(r.name)).reduce((s,r)=>s+(r.decodedBodySize||0),0);const brokenImgs=Array.from(document.images).filter(i=>i.complete&&i.naturalWidth===0).length;const p=window.__PERF||{fcp:null,lcp:null,lcpTag:null,lcpUrl:null,cls:0,longTasks:[]};const loadMs=nav&&nav.loadEventEnd>0?nav.loadEventEnd-nav.startTime:null;const ttfbMs=nav&&nav.responseStart>0?nav.responseStart-nav.startTime:null;const fcp=p.fcp??0;const cutoff=(loadMs||15000)+1500;let tbtMs=0,maxLongTaskMs=0;for(const t of p.longTasks){if(t.duration>maxLongTaskMs)maxLongTaskMs=t.duration;if(t.start+t.duration>fcp&&t.start<cutoff)tbtMs+=Math.max(0,t.duration-50);}return{ttfbMs,fcpMs:p.fcp,lcpMs:p.lcp,lcpTag:p.lcpTag,lcpUrl:p.lcpUrl,loadMs,tbtMs,maxLongTaskMs,cls:p.cls,domNodes:document.querySelectorAll('*').length,jsDecodedBytes,brokenImgs};})()`;
+const METRICS_EXPR = `(()=>{const nav=performance.getEntriesByType('navigation')[0];const p=window.__PERF||{fcp:null,lcp:null,cls:0,longTasks:[]};const loadMs=nav&&nav.loadEventEnd>0?nav.loadEventEnd-nav.startTime:null;const ttfbMs=nav&&nav.responseStart>0?nav.responseStart-nav.startTime:null;const fcp=p.fcp??0;const cutoff=(loadMs||15000)+1500;let tbtMs=0;for(const t of p.longTasks){if(t.start+t.duration>fcp&&t.start<cutoff)tbtMs+=Math.max(0,t.duration-50);}return{ttfbMs,fcpMs:p.fcp,lcpMs:p.lcp,loadMs,tbtMs,cls:p.cls,domNodes:document.querySelectorAll('*').length};})()`;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -78,47 +79,30 @@ const fail = (msg) => {
   throw new Error(msg);
 };
 
-const parseArgs = (argv) => {
-  const opts = {
-    profile: "both",
-    mode: "all",
-    runs: 3,
-    sites: new Set(["beta", "old"]),
-    ssh: null,
-    out: null,
-    chrome: null,
-    port: 19220 + Math.floor(Math.random() * 500),
-    jsonOnly: false,
-  };
+const readOptions = () => {
+  const { values } = parseArgs({
+    args: process.argv.slice(2).filter((arg) => arg !== "--"),
+    strict: false,
+    options: {
+      profile: { type: "string", default: "both" },
+      mode: { type: "string", default: "all" },
+      runs: { type: "string", default: "3" },
+      sites: { type: "string", default: "beta,old" },
+      ssh: { type: "string" },
+      out: { type: "string" },
+      chrome: { type: "string" },
+      port: { type: "string", default: String(19220 + Math.floor(Math.random() * 500)) },
+      json: { type: "boolean", default: false },
+    },
+  });
 
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    const v = argv[i + 1];
+  const runs = Number(values.runs);
 
-    if (a === "--json") {
-      opts.jsonOnly = true;
-      continue;
-    }
+  if (!VALID_MODES.has(values.mode)) fail(`Invalid --mode: ${values.mode}`);
 
-    if (!v) continue;
-    i += 1;
+  if (!Number.isSafeInteger(runs) || runs < 1) fail(`Invalid --runs: ${values.runs}`);
 
-    if (a === "--profile") opts.profile = v;
-    else if (a === "--mode") opts.mode = VALID_MODES.has(v) ? v : fail(`Invalid --mode: ${v}`);
-    else if (a === "--runs")
-      opts.runs =
-        Number.isSafeInteger(Number(v)) && Number(v) >= 1
-          ? Number(v)
-          : fail(`Invalid --runs: ${v}`);
-    else if (a === "--sites") opts.sites = new Set(v.split(","));
-    else if (a === "--ssh") opts.ssh = v;
-    else if (a === "--out") opts.out = v;
-    else if (a === "--chrome") opts.chrome = v;
-    else if (a === "--port") opts.port = Number(v);
-    else i -= 1;
-  }
-
-  return opts;
+  return { ...values, runs, sites: new Set(values.sites.split(",")) };
 };
 
 const median = (vals) => {
@@ -178,11 +162,10 @@ class CdpClient {
 
   send(method, params = {}, sessionId) {
     const id = ++this.id;
-    const payload = sessionId ? { id, method, params, sessionId } : { id, method, params };
 
     return new Promise((res, rej) => {
       this.pending.set(id, { res, rej });
-      this.ws.send(JSON.stringify(payload));
+      this.ws.send(JSON.stringify({ id, method, params, sessionId }));
     });
   }
 
@@ -227,7 +210,7 @@ const setupSession = async (cdp, sid, p, cacheDisabled) => {
 const createTracker = (cdp, sid) => {
   const s = {
     reqMeta: new Map(),
-    mainDoc: { status: 0, cfCache: "none", url: "" },
+    mainDoc: { status: 0, cfCache: "none" },
     bytesByType: { Document: 0, Script: 0, Stylesheet: 0, Image: 0, Font: 0, Other: 0 },
     totalBytes: 0,
     reqCount: 0,
@@ -238,16 +221,14 @@ const createTracker = (cdp, sid) => {
     lastNet: now(),
   };
 
-  const isMe = (id) => id === sid;
+  const onOwn = (method, fn) => cdp.on(method, (p, id) => id === sid && fn(p));
 
-  cdp.on("Network.requestWillBeSent", (p, id) => {
-    if (!isMe(id)) return;
+  onOwn("Network.requestWillBeSent", (p) => {
     s.inFlight.add(p.requestId);
     s.lastNet = now();
   });
 
-  cdp.on("Network.responseReceived", (p, id) => {
-    if (!isMe(id)) return;
+  onOwn("Network.responseReceived", (p) => {
     const type = p.type || "Other";
     s.reqMeta.set(p.requestId, {
       type,
@@ -263,13 +244,11 @@ const createTracker = (cdp, sid) => {
       s.mainDoc = {
         status: p.response.status,
         cfCache: h["cf-cache-status"] || "none",
-        url: p.response.url,
       };
     }
   });
 
-  cdp.on("Network.loadingFinished", (p, id) => {
-    if (!isMe(id)) return;
+  onOwn("Network.loadingFinished", (p) => {
     s.inFlight.delete(p.requestId);
     s.lastNet = now();
     s.reqCount += 1;
@@ -281,16 +260,15 @@ const createTracker = (cdp, sid) => {
     s.bytesByType[meta && s.bytesByType[meta.type] !== undefined ? meta.type : "Other"] += size;
   });
 
-  cdp.on("Network.loadingFailed", (p, id) => {
-    if (!isMe(id)) return;
+  onOwn("Network.loadingFailed", (p) => {
     s.inFlight.delete(p.requestId);
     s.lastNet = now();
 
     if (!p.canceled) s.failedReqs += 1;
   });
 
-  cdp.on("Runtime.exceptionThrown", (_p, id) => {
-    if (isMe(id)) s.consoleErrors += 1;
+  onOwn("Runtime.exceptionThrown", () => {
+    s.consoleErrors += 1;
   });
 
   return s;
@@ -329,17 +307,13 @@ const waitQuiet = async (s, quietMs = 450, timeoutMs = 5000) => {
 };
 
 const raceLoad = async (loaded, timeoutMs = 25000) => {
-  let timedOut = false;
   let timer;
-  await Promise.race([
-    loaded,
-    new Promise((r) => {
-      timer = setTimeout(() => {
-        timedOut = true;
-        r();
-      }, timeoutMs);
-    }),
-  ]);
+
+  const timeout = new Promise((r) => {
+    timer = setTimeout(() => r(true), timeoutMs);
+  });
+
+  const timedOut = await Promise.race([loaded.then(() => false), timeout]);
   clearTimeout(timer);
 
   return timedOut;
@@ -350,10 +324,10 @@ const withTab = async (cdp, fn, isolateContext = false) => {
     ? (await cdp.send("Target.createBrowserContext", { disposeOnDetach: true })).browserContextId
     : undefined;
 
-  const { targetId } = await cdp.send(
-    "Target.createTarget",
-    browserContextId ? { url: "about:blank", browserContextId } : { url: "about:blank" },
-  );
+  const { targetId } = await cdp.send("Target.createTarget", {
+    url: "about:blank",
+    browserContextId,
+  });
 
   const { sessionId } = await cdp.send("Target.attachToTarget", { targetId, flatten: true });
 
@@ -539,9 +513,6 @@ const summarize = (target, profile, mode, trials) => {
   };
 };
 
-const emitReport = (report, jsonOnly) =>
-  jsonOnly ? process.stdout.write(`${JSON.stringify(report, null, 2)}\n`) : printTable(report);
-
 const runRemote = (opts) =>
   new Promise((resolve, reject) => {
     const source = readFileSync(fileURLToPath(import.meta.url), "utf8");
@@ -568,16 +539,12 @@ const runRemote = (opts) =>
       if (code !== 0) return reject(new Error(`Remote bench exited ${code}`));
 
       try {
-        const parsed = JSON.parse(Buffer.concat(chunks).toString("utf8").trim());
-
-        if (opts.out) writeFileSync(opts.out, `${JSON.stringify(parsed, null, 2)}\n`, "utf8");
-        resolve(parsed);
+        resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")));
       } catch (err) {
         reject(err);
       }
     });
-    child.stdin.write(source);
-    child.stdin.end();
+    child.stdin.end(source);
   });
 
 const printTable = (report) => {
@@ -688,12 +655,7 @@ const runLocal = async (opts) => {
       profiles[pid] = bucket;
     }
 
-    const report = { trace, mode: opts.mode, runs: opts.runs, profiles };
-
-    if (opts.out) writeFileSync(opts.out, `${JSON.stringify(report, null, 2)}\n`, "utf8");
-    emitReport(report, opts.jsonOnly);
-
-    return report;
+    return { trace, mode: opts.mode, runs: opts.runs, profiles };
   } finally {
     if (cdp) cdp.close();
     chrome.kill("SIGTERM");
@@ -702,8 +664,13 @@ const runLocal = async (opts) => {
   }
 };
 
-const opts = parseArgs(process.argv.slice(2));
+const opts = readOptions();
 
 const report = opts.ssh ? await runRemote(opts) : await runLocal(opts);
 
-if (opts.ssh) emitReport(report, opts.jsonOnly);
+const reportJson = `${JSON.stringify(report, null, 2)}\n`;
+
+if (opts.out) writeFileSync(opts.out, reportJson, "utf8");
+
+if (opts.json) process.stdout.write(reportJson);
+else printTable(report);

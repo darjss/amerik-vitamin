@@ -2,31 +2,20 @@ import { defineRule } from "vite-plus/lint/plugins";
 
 import type { ESTree } from "vite-plus/lint/plugins";
 
+import { dottedName, keyName, memberName } from "../shared/names.ts";
+
 const ID_NAME = /^id$|Id$/u;
-
-const keyName = (key: ESTree.Node) => {
-  if (key.type === "Identifier") return key.name;
-
-  return key.type === "Literal" ? String(key.value) : undefined;
-};
 
 const isSchemaString = (value: ESTree.Node): boolean => {
   if (
     value.type === "CallExpression" &&
     value.callee.type === "MemberExpression" &&
-    value.callee.property.type === "Identifier" &&
-    value.callee.property.name === "check"
+    memberName(value.callee) === "check"
   ) {
     return isSchemaString(value.callee.object);
   }
 
-  return (
-    value.type === "MemberExpression" &&
-    value.object.type === "Identifier" &&
-    value.object.name === "Schema" &&
-    value.property.type === "Identifier" &&
-    value.property.name === "String"
-  );
+  return dottedName(value) === "Schema.String";
 };
 
 export const noStringIdRule = defineRule({
