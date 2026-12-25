@@ -138,7 +138,12 @@ function Before(props: { onPick: (query: string) => void }) {
         <For each={POCKETS} keyed={false}>
           {(kind, index) => (
             <Pocket href={kind().href} label={kind().label} index={index} current={false}>
-              <Art {...kind().art} eager />
+              <Art
+                name={kind().art.name}
+                width={kind().art.width}
+                height={kind().art.height}
+                eager
+              />
             </Pocket>
           )}
         </For>
