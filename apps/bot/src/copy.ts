@@ -9,7 +9,7 @@ const DISPATCH_COUNTRYSIDE = "төлбөр орсны дараа унаанд т
 
 export const CART_EMPTY = "Ямар бараа авах вэ?";
 
-export const CART_CHANGED = "Сагс өөрчлөгдсөн байна, дахин бичээрэй.";
+export const CART_CHANGED = "Сагс өөрчлөгдсөн байна.";
 
 export const NEEDS_DELIVERY = "За хаяг утсаа үлдээгээрэй";
 
