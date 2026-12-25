@@ -24,7 +24,6 @@ import {
 } from "solid-js";
 import BankIcon from "~icons/ph/bank";
 import CheckIcon from "~icons/ph/check-bold";
-import CheckCircleIcon from "~icons/ph/check-circle-fill";
 import MoneyIcon from "~icons/ph/money";
 import TruckIcon from "~icons/ph/truck-bold";
 
@@ -38,9 +37,9 @@ import {
   thousands,
 } from "@amerik/sdk";
 import type { Failure } from "@amerik/sdk";
+import { buttonClasses, cx } from "@amerik/ui";
 
-import { button, cx } from "../../lib/styles";
-import { Drawer, Pill, SaveButton, Segmented } from "../../components/Ui";
+import { Drawer, SaveButton, Segmented } from "../../components/Ui";
 import { methodText } from "../../lib/words";
 
 export const nextStep = (order: {
@@ -177,7 +176,7 @@ export function StepButton(props: {
               type="button"
               disabled={props.locked || running(props.order.id)}
               class={cx(
-                button({ tone: "primary", size: props.size, wide: props.wide }),
+                buttonClasses({ variant: "primary", size: props.size, wide: props.wide }),
                 "relative z-[1]",
               )}
               onClick={() => hold(props.order.id, next().step, props.reload)}
@@ -193,7 +192,7 @@ export function StepButton(props: {
             <button
               type="button"
               class={cx(
-                button({ size: props.size, wide: props.wide }),
+                buttonClasses({ size: props.size, wide: props.wide }),
                 "num relative z-[1] overflow-hidden",
               )}
               onClick={() => release(props.order.id)}
@@ -219,26 +218,6 @@ export const payment = (order: Pick<OrderSummary, "status" | "terms" | "balance"
       : order.terms === "cod"
         ? { text: "Дараа төлнө", tone: "wait" as const }
         : { text: "Төлөөгүй", tone: "owe" as const };
-
-export function Money(props: { order: Pick<OrderSummary, "terms" | "paid" | "balance"> }) {
-  return (
-    <Show
-      when={props.order.balance > 0}
-      fallback={
-        <Show when={props.order.paid > 0}>
-          <Pill tone="ok">
-            <CheckCircleIcon class="size-3.5" />
-            Төлсөн
-          </Pill>
-        </Show>
-      }
-    >
-      <Show when={props.order.terms === "cod"} fallback={<Pill tone="owe">Төлбөр хүлээж</Pill>}>
-        <Pill tone="owe">{money(props.order.balance)}</Pill>
-      </Show>
-    </Show>
-  );
-}
 
 const stages = (order: OrderDetail) => {
   const placed = { label: "Захиалсан", done: true };

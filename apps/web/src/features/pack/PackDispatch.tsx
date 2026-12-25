@@ -6,15 +6,14 @@ import PaperPlaneIcon from "~icons/ph/paper-plane-right-bold";
 import WalkIcon from "~icons/ph/person-simple-walk-bold";
 import TruckIcon from "~icons/ph/truck-bold";
 
-import { money, phone } from "@amerik/sdk";
+import { money } from "@amerik/sdk";
+import { cx } from "@amerik/ui";
 
-import { cx } from "../../lib/styles";
+import { phoneText } from "../../lib/words";
 
 export type QueueOrder = PackingQueueResponse["orders"][number];
 
 type OrderIds = readonly [OrderId, ...OrderId[]];
-
-const displayPhone = (raw: string | null) => (raw === null ? "Утасгүй" : phone(raw));
 
 const place = (order: QueueOrder) => order.deliveryZone ?? order.aimagName ?? "УБ";
 
@@ -175,7 +174,7 @@ function Bag(props: {
           <span class="sep text-[13.5px] font-semibold text-ink-2">{place(props.order)}</span>
         </div>
         <div class="num truncate text-[13px] text-ink-3">
-          {displayPhone(props.order.customerPhone)} · {props.order.address ?? "Хаяггүй"}
+          {phoneText(props.order.customerPhone)} · {props.order.address ?? "Хаяггүй"}
         </div>
         <Show when={props.order.balance > 0}>
           <div class="num text-[13px] font-semibold text-warn">

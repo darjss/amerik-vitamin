@@ -1,12 +1,12 @@
 import type { ProductRow } from "@amerik/contracts";
 import { money } from "@amerik/sdk";
+import { buttonClasses, cx } from "@amerik/ui";
 import { createSignal, Errored, For, isPending, Loading, Show, useContext } from "solid-js";
 
 import { Tile } from "../../components/Photos";
 import { GridSkeleton } from "../../components/Skeletons";
 import { Drawer, Problem } from "../../components/Ui";
 import { Reads } from "../../lib/reads";
-import { button, cx } from "../../lib/styles";
 import {
   LoadMore,
   ProductFilters,
@@ -122,7 +122,7 @@ function Choices(props: {
       <div class="sticky bottom-0 sheet hair-t z-10 -mx-5 px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+16px)]">
         <button
           type="button"
-          class={button({ tone: "primary", wide: true })}
+          class={buttonClasses({ variant: "primary", wide: true })}
           onClick={() => props.onClose()}
         >
           {pieces() === 0 ? "Болсон" : `Болсон · ${pieces()} ш · ${money(subtotal())}`}

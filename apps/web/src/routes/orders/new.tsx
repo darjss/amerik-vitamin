@@ -25,7 +25,8 @@ import PhoneIcon from "~icons/ph/phone";
 import PlusIcon from "~icons/ph/plus-bold";
 import StoreIcon from "~icons/ph/storefront";
 
-import { ApiClient, createWrite, digits, money, runEffect } from "@amerik/sdk";
+import { ApiClient, digits, money, runEffect } from "@amerik/sdk";
+import { buttonClasses, cx } from "@amerik/ui";
 
 import { NavBar } from "../../components/Bars";
 import { Cart } from "../../components/Cart";
@@ -34,8 +35,8 @@ import { GridSkeleton } from "../../components/Skeletons";
 import { Dock, Pill, Problem, SaveButton, Segmented } from "../../components/Ui";
 import type { Icon } from "../../components/Ui";
 import { ProductPicker } from "../../features/orders/ProductPicker";
-import { button, cx } from "../../lib/styles";
 import { sourceText } from "../../lib/words";
+import { createApiWrite } from "../../lib/writes";
 
 const sources = [
   ["messenger_human", sourceText.messenger_human, MessengerIcon],
@@ -72,7 +73,7 @@ export default function NewOrder() {
     runEffect(added === undefined ? Effect.succeed([]) : liveProducts([added])),
   );
 
-  const { write, busy, failed } = createWrite();
+  const { send, busy, failed } = createApiWrite();
 
   const customer = createMemo(() => {
     const typed = phone();
@@ -154,8 +155,8 @@ export default function NewOrder() {
 
     return input === undefined
       ? undefined
-      : void write(
-          ApiClient.use((api) => api.placeOrder(input)),
+      : send(
+          (api) => api.placeOrder(input),
           (placed) => navigate(`/orders/${placed.orderId}`, { replace: true }),
         );
   };
@@ -199,7 +200,7 @@ export default function NewOrder() {
 
             <button
               type="button"
-              class={cx(button({ wide: true }), "mt-3")}
+              class={cx(buttonClasses({ wide: true }), "mt-3")}
               onClick={() => setChoosing(true)}
             >
               <PlusIcon class="size-4" />

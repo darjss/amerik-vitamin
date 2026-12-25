@@ -1,18 +1,28 @@
-import { Badge, Button, buttonClasses, cx, Drawer, EmptyState } from "@amerik/ui";
-import type { BadgeTone } from "@amerik/ui";
+import { Button, buttonClasses, cx, EmptyState } from "@amerik/ui";
 import { Failure } from "@amerik/sdk";
 import { useLocation } from "@solidjs/router";
-import type { JSX } from "@solidjs/web";
-import { createEffect, createSignal, createUniqueId, For, Match, Show, Switch } from "solid-js";
+import type { ComponentProps, JSX } from "@solidjs/web";
+import {
+  createEffect,
+  createSignal,
+  createUniqueId,
+  Errored,
+  For,
+  Loading,
+  Match,
+  Show,
+  Switch,
+} from "solid-js";
+import type { Accessor } from "solid-js";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import WarningIcon from "~icons/ph/warning-circle-fill";
 
+import { ListSkeleton } from "./Skeletons";
+
+export { Badge as Pill, Drawer } from "@amerik/ui";
+
 export type Icon = (props: JSX.SvgSVGAttributes<SVGSVGElement>) => JSX.Element;
-
-export type Tone = BadgeTone;
-
-export { Drawer, EmptyState };
 
 const artPlaces = { sun: 0, box: 1, tote: 2, orange: 3, plane: 4 } as const;
 
@@ -32,10 +42,6 @@ export function Note(props: { children: JSX.Element; large?: boolean }) {
       <span class="min-w-0 flex-1">{props.children}</span>
     </div>
   );
-}
-
-export function Pill(props: { tone: Tone; children: JSX.Element }) {
-  return <Badge tone={props.tone}>{props.children}</Badge>;
 }
 
 export function Tag(props: { icon: Icon; label?: string; children: JSX.Element }) {
@@ -185,6 +191,101 @@ export function Problem(props: { error: unknown; retry?: () => void }) {
         </Match>
       </Switch>
     </div>
+  );
+}
+
+export function Loaded(props: { skeleton?: JSX.Element; class?: string; children: JSX.Element }) {
+  return (
+    <Errored fallback={(error) => <Problem error={error()} />}>
+      <Loading fallback={props.skeleton ?? <ListSkeleton />}>
+        <div class={cx("enter", props.class)}>{props.children}</div>
+      </Loading>
+    </Errored>
+  );
+}
+
+export function EmptyCard(props: ComponentProps<typeof EmptyState>) {
+  return (
+    <div class="card">
+      <EmptyState {...props} />
+    </div>
+  );
+}
+
+type RowsProps<T> = {
+  items: ReadonlyArray<T>;
+  keyOf: (item: T) => string;
+  children: (item: Accessor<T>) => JSX.Element;
+};
+
+export function Rows<T>(props: RowsProps<T>) {
+  return (
+    <div class="card divide overflow-hidden">
+      <For each={props.items} keyed={props.keyOf}>
+        {props.children}
+      </For>
+    </div>
+  );
+}
+
+export function RowsOrEmpty<T>(props: RowsProps<T> & { empty: string }) {
+  return (
+    <Show when={props.items.length > 0} fallback={<EmptyCard title={props.empty} />}>
+      <Rows {...props} />
+    </Show>
+  );
+}
+
+export function Section(props: { title: string; note?: JSX.Element; children: JSX.Element }) {
+  return (
+    <section>
+      <h2 class="label mb-1.5 flex items-baseline px-1">
+        <span>{props.title}</span>
+        <span class="num ml-auto">{props.note}</span>
+      </h2>
+      {props.children}
+    </section>
+  );
+}
+
+export function Meter(props: { done: number; total: number; class?: string }) {
+  const ratio = () => (props.total > 0 ? Math.min(1, props.done / props.total) : 0);
+
+  return (
+    <div class={cx("meter", props.class)}>
+      <i style={{ transform: `scaleX(${ratio()})` }} />
+    </div>
+  );
+}
+
+export function Field(props: {
+  label: string;
+  value: string;
+  onInput: (value: string) => void;
+  num?: boolean;
+  numeric?: boolean;
+  list?: ReadonlyArray<string>;
+}) {
+  const listId = createUniqueId();
+
+  return (
+    <label class="grid gap-1">
+      <span class="label">{props.label}</span>
+      <input
+        class={cx("input", (props.num || props.numeric) && "num")}
+        inputmode={props.numeric ? "numeric" : undefined}
+        list={props.list && listId}
+        value={props.value}
+        onInput={(event) => props.onInput(event.currentTarget.value)}
+      />
+      <Show when={props.list}>
+        {(options) => (
+          <datalist id={listId}>
+            <For each={options()}>{(option) => <option value={option} />}</For>
+          </datalist>
+        )}
+      </Show>
+    </label>
   );
 }
 

@@ -1,13 +1,11 @@
-import type { OrderId, ProductId } from "@amerik/contracts";
+import type { OrderId, PackingQueueResponse, ProductId } from "@amerik/contracts";
 import * as DateTime from "effect/DateTime";
 import {
   createEffect,
   createMemo,
   createSignal,
   createStore,
-  Errored,
   For,
-  Loading,
   refresh,
   Show,
   useContext,
@@ -19,20 +17,21 @@ import ShoppingBagIcon from "~icons/ph/shopping-bag-open-bold";
 import WarningIcon from "~icons/ph/warning-circle-fill";
 
 import { TuDeliveryUnavailable } from "@amerik/contracts";
-import { ApiClient, createWrite, failureOf, money, phone, runEffect } from "@amerik/sdk";
-import { ProgressBar, Tab, TabList, Tabs } from "@amerik/ui";
+import { failureOf, money, runEffect } from "@amerik/sdk";
+import { ProgressBar, Tab, TabList, Tabs, cx } from "@amerik/ui";
 
 import { Tile } from "../components/Photos";
 import { PageHead } from "../components/Shell";
-import { ListSkeleton } from "../components/Skeletons";
-import { EmptyState, Failed, Pill, Problem } from "../components/Ui";
+import { EmptyCard, Failed, Loaded, Pill } from "../components/Ui";
 import { reachedTu } from "../features/orders/OrdersView";
 import { DispatchStep } from "../features/pack/PackDispatch";
 import type { QueueOrder } from "../features/pack/PackDispatch";
 import { groupShelf, PackTicks, shelfProgress } from "../features/pack/ticks";
 import type { QueueLine, ShelfEntry } from "../features/pack/ticks";
+import { cutoffOf } from "../lib/cutoff";
 import { preloadWith, Reads } from "../lib/reads";
-import { cx } from "../lib/styles";
+import { phoneText } from "../lib/words";
+import { createApiWrite } from "../lib/writes";
 
 export const route = { preload: preloadWith((reads) => reads.packingQueue.preload()) };
 
@@ -40,13 +39,9 @@ type Step = "pick" | "bag" | "send";
 
 const QUIET_BEFORE_RELOAD_MS = 1500;
 
-const UB_ZONE = "Asia/Ulaanbaatar";
-
 const isBaggingStatus = (order: QueueOrder) => order.status === "new" || order.status === "paid";
 
 const isReadyStatus = (order: QueueOrder) => order.status === "ready_to_pack";
-
-const displayPhone = (raw: string | null) => (raw === null ? "Утасгүй" : phone(raw));
 
 const productImage = (line: QueueLine) => ({
   image: line.images[0] ?? null,
@@ -57,14 +52,10 @@ const productImage = (line: QueueLine) => ({
 
 const tuDidNotAnswer = failureOf(new TuDeliveryUnavailable());
 
-const cutoffText = (now: Date, hour: number, minute: number) => {
-  const parts = DateTime.toParts(DateTime.makeZonedUnsafe(now, { timeZone: UB_ZONE }));
-  const left = hour * 60 + minute - (parts.hour * 60 + parts.minute);
-  const label = `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+const cutoffText = (now: Date, config: PackingQueueResponse["config"]) => {
+  const { label, left } = cutoffOf(now, config);
 
-  return left <= 0
-    ? `TU ${label} өнгөрсөн`
-    : `TU ${label} · ${Math.floor(left / 60) > 0 ? `${Math.floor(left / 60)}ц ` : ""}${left % 60}м`;
+  return left === undefined ? `${label} өнгөрсөн` : `${label} · ${left}`;
 };
 
 export default function PackPage() {
@@ -74,7 +65,7 @@ export default function PackPage() {
   const queue = reads.packingQueue.createRead(() => []);
   const now = createMemo(() => runEffect(DateTime.nowAsDate));
   const [step, setStep] = createSignal<Step>("pick");
-  const { write, busy, failed, setFailed } = createWrite({ source: queue });
+  const { send, busy, failed, setFailed } = createApiWrite({ source: queue });
 
   const locked = () => busy() || reads.packingQueue.isOld(queue());
   const [readying, setReadying] = createSignal<OrderId>();
@@ -115,9 +106,7 @@ export default function PackPage() {
           <span class="num">
             {toPack().length} савлах
             <span class="sep">{readyOrders().length} илгээхэд бэлэн</span>
-            <span class="sep">
-              {cutoffText(now(), queue().config.cutoffHourUb, queue().config.cutoffMinuteUb)}
-            </span>
+            <span class="sep">{cutoffText(now(), queue().config)}</span>
           </span>
         }
       >
@@ -141,74 +130,65 @@ export default function PackPage() {
         </div>
       </PageHead>
 
-      <Errored fallback={(error) => <Problem error={error()} />}>
-        <Loading fallback={<ListSkeleton />}>
-          <div class="enter lg:max-w-[900px]">
-            <Failed failure={failed()} />
-            <Show when={step() === "pick"}>
-              <ShelfStep
-                rows={shelf()}
-                orderCount={toPack().length}
-                busy={locked()}
-                onShortage={({ orderId, productId, needed, stock }) => {
-                  const shortageQty = Math.max(1, needed - Math.max(stock ?? 0, 0));
+      <Loaded class="lg:max-w-[900px]">
+        <Failed failure={failed()} />
+        <Show when={step() === "pick"}>
+          <ShelfStep
+            rows={shelf()}
+            orderCount={toPack().length}
+            busy={locked()}
+            onShortage={({ orderId, productId, needed, stock }) => {
+              const shortageQty = Math.max(1, needed - Math.max(stock ?? 0, 0));
 
-                  void write(
-                    ApiClient.use((api) =>
-                      api.flagPackingShortage({ orderId, productId, shortageQty }),
-                    ),
-                    () => setFailed(undefined),
+              send((api) => api.flagPackingShortage({ orderId, productId, shortageQty }));
+            }}
+            onNext={() => setStep("bag")}
+          />
+        </Show>
+
+        <Show when={step() === "bag"}>
+          <BagStep
+            orders={toPack()}
+            busy={locked()}
+            readying={busy() ? readying() : undefined}
+            onReady={(orderId) => {
+              setReadying(orderId);
+              send(
+                (api) => api.markOrderReadyToPack({ orderId }),
+                () => move("ready_to_pack", [orderId]),
+              );
+            }}
+            onNext={() => setStep("send")}
+          />
+        </Show>
+
+        <Show when={step() === "send"}>
+          <DispatchStep
+            orders={readyOrders()}
+            busy={locked()}
+            onDispatchTu={(orderIds) =>
+              send(
+                (api) => api.dispatchTuBatch({ orderIds }),
+                (results) => {
+                  const sent = results.filter(reachedTu);
+
+                  move(
+                    "shipped",
+                    sent.map(({ orderId }) => orderId),
                   );
-                }}
-                onNext={() => setStep("bag")}
-              />
-            </Show>
-
-            <Show when={step() === "bag"}>
-              <BagStep
-                orders={toPack()}
-                busy={locked()}
-                readying={busy() ? readying() : undefined}
-                onReady={(orderId) => {
-                  setReadying(orderId);
-                  void write(
-                    ApiClient.use((api) => api.markOrderReadyToPack({ orderId })),
-                    () => move("ready_to_pack", [orderId]),
-                  );
-                }}
-                onNext={() => setStep("send")}
-              />
-            </Show>
-
-            <Show when={step() === "send"}>
-              <DispatchStep
-                orders={readyOrders()}
-                busy={locked()}
-                onDispatchTu={(orderIds) =>
-                  void write(
-                    ApiClient.use((api) => api.dispatchTuBatch({ orderIds })),
-                    (results) => {
-                      const sent = results.filter(reachedTu);
-
-                      move(
-                        "shipped",
-                        sent.map(({ orderId }) => orderId),
-                      );
-                      setFailed(sent.length < results.length ? tuDidNotAnswer : undefined);
-                    },
-                  )
-                }
-                onHandOver={(orderIds) =>
-                  void write(
-                    ApiClient.use((api) => api.handoffToCourier({ orderIds })),
-                    () => move("shipped", orderIds),
-                  )
-                }
-              />
-            </Show>
-          </div>
-        </Loading>
-      </Errored>
+                  setFailed(sent.length < results.length ? tuDidNotAnswer : undefined);
+                },
+              )
+            }
+            onHandOver={(orderIds) =>
+              send(
+                (api) => api.handoffToCourier({ orderIds }),
+                () => move("shipped", orderIds),
+              )
+            }
+          />
+        </Show>
+      </Loaded>
     </div>
   );
 }
@@ -233,17 +213,15 @@ function ShelfStep(props: {
     <Show
       when={props.rows.length > 0}
       fallback={
-        <div class="card">
-          <EmptyState
-            title="Савлах бараа алга"
-            note="Төлсөн болон дараа төлөх захиалга энд өөрөө гарна."
-          >
-            <button type="button" class="btn btn-quiet btn-sm mt-2" onClick={() => props.onNext()}>
-              Илгээх рүү
-              <ArrowRightIcon class="size-4" />
-            </button>
-          </EmptyState>
-        </div>
+        <EmptyCard
+          title="Савлах бараа алга"
+          note="Төлсөн болон дараа төлөх захиалга энд өөрөө гарна."
+        >
+          <button type="button" class="btn btn-quiet btn-sm mt-2" onClick={() => props.onNext()}>
+            Илгээх рүү
+            <ArrowRightIcon class="size-4" />
+          </button>
+        </EmptyCard>
       }
     >
       <div class="card overflow-hidden">
@@ -408,18 +386,12 @@ function BagStep(props: {
     <Show
       when={props.orders.length > 0}
       fallback={
-        <div class="card">
-          <EmptyState title="Бүх захиалга ууталсан" note="Одоо TU руу илгээнэ үү.">
-            <button
-              type="button"
-              class="btn btn-primary btn-sm mt-2"
-              onClick={() => props.onNext()}
-            >
-              <ShoppingBagIcon class="size-4" />3 · Илгээх
-              <ArrowRightIcon class="size-4" />
-            </button>
-          </EmptyState>
-        </div>
+        <EmptyCard title="Бүх захиалга ууталсан" note="Одоо TU руу илгээнэ үү.">
+          <button type="button" class="btn btn-primary btn-sm mt-2" onClick={() => props.onNext()}>
+            <ShoppingBagIcon class="size-4" />3 · Илгээх
+            <ArrowRightIcon class="size-4" />
+          </button>
+        </EmptyCard>
       }
     >
       <p class="mb-2.5 px-1 text-[13.5px] text-ink-2">
@@ -458,7 +430,7 @@ function BagStep(props: {
                     </span>
                   </div>
                   <div class="num mt-0.5 text-[13.5px] text-ink-2">
-                    {displayPhone(order().customerPhone)}
+                    {phoneText(order().customerPhone)}
                     <span class="sep font-semibold text-ink">{money(order().total)}</span>
                   </div>
                 </header>

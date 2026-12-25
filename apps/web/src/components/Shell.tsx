@@ -1,5 +1,5 @@
 import type { Role } from "@amerik/contracts";
-import { Button } from "@amerik/ui";
+import { Button, cx } from "@amerik/ui";
 import { ApiClient, createWrite } from "@amerik/sdk";
 import { useLocation, usePreloadRoute } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
@@ -22,31 +22,26 @@ import UsersIcon from "~icons/ph/users";
 import UsersFillIcon from "~icons/ph/users-fill";
 
 import { Reads } from "../lib/reads";
-import { cx } from "../lib/styles";
 import logoPatch from "../assets/sewn/patch-small.avif";
 import { Art, Drawer } from "./Ui";
 import type { ArtName, Icon } from "./Ui";
 
-const NAV_ITEMS: ReadonlyArray<{
-  href: string;
-  label: string;
-  Icon: Icon;
-  art: ArtName;
-}> = [
-  { href: "/", label: "Нүүр", Icon: HouseIcon, art: "sun" },
-  { href: "/pack", label: "Савлах", Icon: PackageIcon, art: "box" },
-  { href: "/orders", label: "Захиалга", Icon: ClipboardListIcon, art: "tote" },
-  { href: "/products", label: "Бараа", Icon: PillIcon, art: "orange" },
-  { href: "/arrivals", label: "Ачаа", Icon: TruckIcon, art: "plane" },
+type NavItem = { href: string; label: string; Icon: Icon; Active: Icon; ownerOnly?: boolean };
+
+const NAV_ITEMS: ReadonlyArray<NavItem> = [
+  { href: "/", label: "Нүүр", Icon: HouseIcon, Active: () => <Art name="sun" /> },
+  { href: "/pack", label: "Савлах", Icon: PackageIcon, Active: () => <Art name="box" /> },
+  {
+    href: "/orders",
+    label: "Захиалга",
+    Icon: ClipboardListIcon,
+    Active: () => <Art name="tote" />,
+  },
+  { href: "/products", label: "Бараа", Icon: PillIcon, Active: () => <Art name="orange" /> },
+  { href: "/arrivals", label: "Ачаа", Icon: TruckIcon, Active: () => <Art name="plane" /> },
 ];
 
-const QUICK_ITEMS: ReadonlyArray<{
-  href: string;
-  label: string;
-  Icon: Icon;
-  Active: Icon;
-  ownerOnly?: boolean;
-}> = [
+const QUICK_ITEMS: ReadonlyArray<NavItem> = [
   { href: "/count", label: "Тооллого", Icon: ListChecksIcon, Active: ListChecksFillIcon },
   {
     href: "/cockpit",
@@ -62,12 +57,16 @@ const QUICK_ITEMS: ReadonlyArray<{
 
 const RoleContext = createContext<() => Role>(() => "packer");
 
-const useRole = () => useContext(RoleContext);
-
 export const useIsOwner = () => {
-  const role = useRole();
+  const role = useContext(RoleContext);
 
   return () => role() === "owner";
+};
+
+const useQuickItems = () => {
+  const isOwner = useIsOwner();
+
+  return () => QUICK_ITEMS.filter((item) => !item.ownerOnly || isOwner());
 };
 
 const PRELOADED_TABS = ["/pack", "/orders", "/products", "/"];
@@ -79,7 +78,42 @@ const PRELOAD_GAP_MS = 500;
 const isCurrent = (pathname: string, href: string) =>
   href === "/" ? pathname === "/" : pathname.startsWith(href);
 
-export function Brand(props: { small?: boolean }) {
+function NavLinks(props: {
+  items: ReadonlyArray<NavItem>;
+  linkClass?: string;
+  slotClass: string;
+  iconClass: string;
+  activeClass?: string;
+  onOpen?: () => void;
+}) {
+  const location = useLocation();
+
+  return (
+    <For each={props.items}>
+      {(item) => {
+        const active = () => isCurrent(location.pathname, item.href);
+
+        return (
+          <a
+            href={item.href}
+            onClick={() => props.onOpen?.()}
+            class={props.linkClass}
+            aria-current={active() ? "page" : undefined}
+          >
+            <span class={props.slotClass}>
+              <Show when={active()} fallback={<item.Icon class={props.iconClass} />}>
+                <item.Active class={props.activeClass ?? props.iconClass} />
+              </Show>
+            </span>
+            {item.label}
+          </a>
+        );
+      }}
+    </For>
+  );
+}
+
+function Brand(props: { small?: boolean }) {
   return (
     <a href="/" class="block flex-none text-center">
       <img
@@ -114,41 +148,26 @@ function MobileMenuButton() {
 }
 
 function MobileMenuDrawer(props: { open: boolean; onClose: () => void }) {
-  const location = useLocation();
-  const isOwner = useIsOwner();
-  const quickItems = () => QUICK_ITEMS.filter((item) => !item.ownerOnly || isOwner());
+  const quickItems = useQuickItems();
 
   return (
     <Drawer open={props.open} title="Цэс" side="right" onClose={props.onClose}>
       <nav class="card divide overflow-hidden" aria-label="Нэмэлт цэс">
-        <For each={quickItems()}>
-          {(item) => {
-            const active = () => isCurrent(location.pathname, item.href);
-
-            return (
-              <a
-                href={item.href}
-                onClick={() => props.onClose()}
-                class="flex items-center gap-3 px-4 py-3 text-[15px] font-medium hover:bg-sunk/60"
-                aria-current={active() ? "page" : undefined}
-              >
-                <Show when={active()} fallback={<item.Icon class="size-[20px] text-ink-2" />}>
-                  <item.Active class="size-[20px] text-accent-text" />
-                </Show>
-                <span>{item.label}</span>
-              </a>
-            );
-          }}
-        </For>
+        <NavLinks
+          items={quickItems()}
+          linkClass="flex items-center gap-3 px-4 py-3 text-[15px] font-medium hover:bg-sunk/60"
+          slotClass="contents"
+          iconClass="size-[20px] text-ink-2"
+          activeClass="size-[20px] text-accent-text"
+          onOpen={props.onClose}
+        />
       </nav>
     </Drawer>
   );
 }
 
-export function Sidebar() {
-  const location = useLocation();
-  const isOwner = useIsOwner();
-  const quickItems = () => QUICK_ITEMS.filter((item) => !item.ownerOnly || isOwner());
+function Sidebar() {
+  const quickItems = useQuickItems();
 
   return (
     <aside class="side fixed inset-y-0 left-0 z-20 hidden w-[236px] flex-col px-3 py-5 lg:flex">
@@ -156,71 +175,34 @@ export function Sidebar() {
         <Brand />
       </div>
       <nav class="flex flex-col gap-0.5" aria-label="Үндсэн цэс">
-        <For each={NAV_ITEMS}>
-          {(item) => {
-            const active = () => isCurrent(location.pathname, item.href);
-
-            return (
-              <a href={item.href} class="navlink" aria-current={active() ? "page" : undefined}>
-                <span class="nav-icon">
-                  <Show when={active()} fallback={<item.Icon class="size-[21px]" />}>
-                    <Art name={item.art} />
-                  </Show>
-                </span>
-                {item.label}
-              </a>
-            );
-          }}
-        </For>
+        <NavLinks
+          items={NAV_ITEMS}
+          linkClass="navlink"
+          slotClass="nav-icon"
+          iconClass="size-[21px]"
+        />
       </nav>
       <div class="hair-t mt-4 pt-4">
         <div class="flex flex-col gap-0.5">
-          <For each={quickItems()}>
-            {(item) => {
-              const active = () => isCurrent(location.pathname, item.href);
-
-              return (
-                <a href={item.href} class="navlink" aria-current={active() ? "page" : undefined}>
-                  <span class="nav-icon">
-                    <Show when={active()} fallback={<item.Icon class="size-[21px]" />}>
-                      <item.Active class="size-[21px]" />
-                    </Show>
-                  </span>
-                  {item.label}
-                </a>
-              );
-            }}
-          </For>
+          <NavLinks
+            items={quickItems()}
+            linkClass="navlink"
+            slotClass="nav-icon"
+            iconClass="size-[21px]"
+          />
         </div>
       </div>
     </aside>
   );
 }
 
-export function BottomTabBar() {
-  const location = useLocation();
-
+function BottomTabBar() {
   return (
     <nav
       class="tabbar fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 lg:hidden"
       aria-label="Үндсэн цэс"
     >
-      <For each={NAV_ITEMS}>
-        {(item) => {
-          const active = () => isCurrent(location.pathname, item.href);
-
-          return (
-            <a href={item.href} aria-current={active() ? "page" : undefined}>
-              <span class="tab-ico">
-                <Show when={active()} fallback={<item.Icon class="size-[22px]" />}>
-                  <Art name={item.art} />
-                </Show>
-              </span>
-              {item.label}
-            </a>
-          );
-        }}
-      </For>
+      <NavLinks items={NAV_ITEMS} slotClass="tab-ico" iconClass="size-[22px]" />
     </nav>
   );
 }

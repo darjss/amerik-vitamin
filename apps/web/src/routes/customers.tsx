@@ -1,15 +1,15 @@
 import type { CustomerDetail, CustomerId, CustomerSummary } from "@amerik/contracts";
-import { ApiClient, dayTitle, money, phone, runEffect } from "@amerik/sdk";
+import { ApiClient, dayTitle, money, runEffect } from "@amerik/sdk";
+import { cx } from "@amerik/ui";
 import * as DateTime from "effect/DateTime";
-import { createMemo, createSignal, Errored, For, isPending, Loading, Show } from "solid-js";
+import { createMemo, createSignal, Errored, isPending, Loading, Show } from "solid-js";
 import CaretRightIcon from "~icons/ph/caret-right-bold";
 import SearchIcon from "~icons/ph/magnifying-glass";
 
 import { PageHead } from "../components/Shell";
 import { ListSkeleton } from "../components/Skeletons";
-import { Drawer, EmptyState, Pill, Problem } from "../components/Ui";
-import { cx } from "../lib/styles";
-import { statusText } from "../lib/words";
+import { Drawer, Loaded, Pill, Problem, Rows, RowsOrEmpty } from "../components/Ui";
+import { phoneText, statusText } from "../lib/words";
 
 export default function CustomersPage() {
   const [query, setQuery] = createSignal("");
@@ -43,37 +43,22 @@ export default function CustomersPage() {
         </div>
       </PageHead>
 
-      <Errored fallback={(error) => <Problem error={error()} />}>
-        <Loading fallback={<ListSkeleton />}>
-          <div
-            class={cx(
-              "enter lg:max-w-[920px] transition-opacity duration-200",
-              isPending(() => customers()) && "opacity-60",
-            )}
-          >
-            <Show
-              when={customers().length > 0}
-              fallback={
-                <div class="card">
-                  <EmptyState title="Харилцагч олдсонгүй" />
-                </div>
-              }
-            >
-              <div class="card divide overflow-hidden">
-                <For each={customers()} keyed={(item) => item.id}>
-                  {(customer) => (
-                    <CustomerRow
-                      customer={customer()}
-                      now={now()}
-                      onSelect={() => setSelectedId(customer().id)}
-                    />
-                  )}
-                </For>
-              </div>
-            </Show>
-          </div>
-        </Loading>
-      </Errored>
+      <Loaded
+        class={cx(
+          "lg:max-w-[920px] transition-opacity duration-200",
+          isPending(() => customers()) && "opacity-60",
+        )}
+      >
+        <RowsOrEmpty items={customers()} keyOf={(item) => item.id} empty="Харилцагч олдсонгүй">
+          {(customer) => (
+            <CustomerRow
+              customer={customer()}
+              now={now()}
+              onSelect={() => setSelectedId(customer().id)}
+            />
+          )}
+        </RowsOrEmpty>
+      </Loaded>
 
       <CustomerDrawer
         customerId={selectedId()}
@@ -93,11 +78,7 @@ function CustomerRow(props: { customer: CustomerSummary; now: Date; onSelect: ()
     >
       <div class="min-w-0 flex-1">
         <div class="num flex flex-wrap items-baseline gap-2">
-          <b class="text-[15.5px] font-bold">
-            <Show when={props.customer.phone} fallback="Утасгүй">
-              {(digits) => <>{phone(digits())}</>}
-            </Show>
-          </b>
+          <b class="text-[15.5px] font-bold">{phoneText(props.customer.phone)}</b>
           <Show when={props.customer.name}>
             {(name) => <span class="text-[14px] font-medium text-ink-2">{name()}</span>}
           </Show>
@@ -148,11 +129,7 @@ function CustomerHistory(props: { customer: CustomerDetail; now: Date }) {
   return (
     <div class="grid gap-4 pb-4">
       <div class="card pad grid gap-1">
-        <div class="num text-[18px] font-bold">
-          <Show when={props.customer.phone} fallback="Утасгүй">
-            {(digits) => <>{phone(digits())}</>}
-          </Show>
-        </div>
+        <div class="num text-[18px] font-bold">{phoneText(props.customer.phone)}</div>
         <Show when={props.customer.name}>
           {(name) => <div class="text-[14.5px] text-ink">{name()}</div>}
         </Show>
@@ -173,30 +150,28 @@ function CustomerHistory(props: { customer: CustomerDetail; now: Date }) {
           when={props.customer.orders.length > 0}
           fallback={<p class="px-1 text-[13.5px] text-ink-3">Захиалга алга</p>}
         >
-          <div class="card divide overflow-hidden">
-            <For each={props.customer.orders} keyed={(order) => order.id}>
-              {(order) => (
-                <a
-                  href={`/orders/${order().id}`}
-                  class="flex items-center gap-3 px-4 py-3 hover:bg-sunk/40"
-                >
-                  <div class="min-w-0 flex-1">
-                    <div class="num flex items-center gap-2">
-                      <b class="text-[15px] font-bold">#{order().number}</b>
-                      <Pill tone={order().status === "cancelled" ? "neutral" : "ok"}>
-                        {statusText[order().status]}
-                      </Pill>
-                    </div>
-                    <div class="num text-[12.5px] text-ink-3">
-                      {dayTitle(order().createdAt, props.now)}
-                    </div>
+          <Rows items={props.customer.orders} keyOf={(order) => order.id}>
+            {(order) => (
+              <a
+                href={`/orders/${order().id}`}
+                class="flex items-center gap-3 px-4 py-3 hover:bg-sunk/40"
+              >
+                <div class="min-w-0 flex-1">
+                  <div class="num flex items-center gap-2">
+                    <b class="text-[15px] font-bold">#{order().number}</b>
+                    <Pill tone={order().status === "cancelled" ? "neutral" : "ok"}>
+                      {statusText[order().status]}
+                    </Pill>
                   </div>
-                  <b class="num text-[15px] font-bold">{money(order().total)}</b>
-                  <CaretRightIcon class="size-4 text-ink-3" />
-                </a>
-              )}
-            </For>
-          </div>
+                  <div class="num text-[12.5px] text-ink-3">
+                    {dayTitle(order().createdAt, props.now)}
+                  </div>
+                </div>
+                <b class="num text-[15px] font-bold">{money(order().total)}</b>
+                <CaretRightIcon class="size-4 text-ink-3" />
+              </a>
+            )}
+          </Rows>
         </Show>
       </section>
     </div>

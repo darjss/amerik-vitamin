@@ -1,14 +1,13 @@
 import type { Batch } from "@amerik/contracts";
-import { createMemo, Errored, For, Loading, Show } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
 import CaretRightIcon from "~icons/ph/caret-right-bold";
 
 import { ApiClient, dayRange, runEffect } from "@amerik/sdk";
+import { cx } from "@amerik/ui";
 
 import { Tile } from "../../components/Photos";
 import { PageHead } from "../../components/Shell";
-import { ListSkeleton } from "../../components/Skeletons";
-import { EmptyState, Pill, Problem } from "../../components/Ui";
-import { cx } from "../../lib/styles";
+import { EmptyCard, Loaded, Meter, Pill, Rows, Section } from "../../components/Ui";
 
 const groups = [
   { title: "Тоолох", open: true },
@@ -37,50 +36,32 @@ export default function Arrivals() {
         }
       />
 
-      <Errored fallback={(error) => <Problem error={error()} />}>
-        <Loading fallback={<ListSkeleton />}>
-          <div class="enter lg:max-w-[780px]">
-            <Show
-              when={batches().length > 0}
-              fallback={
-                <div class="card">
-                  <EmptyState title="Ачаа алга" />
-                </div>
-              }
-            >
-              <For each={groups}>
-                {(group) => {
-                  const shown = () => batches().filter((batch) => batch.open > 0 === group.open);
+      <Loaded class="lg:max-w-[780px]">
+        <Show when={batches().length > 0} fallback={<EmptyCard title="Ачаа алга" />}>
+          <For each={groups}>
+            {(group) => {
+              const shown = () => batches().filter((batch) => batch.open > 0 === group.open);
 
-                  return (
-                    <Show when={shown().length > 0}>
-                      <section class="mb-5">
-                        <h2 class="label mb-1.5 flex items-baseline px-1">
-                          <span>{group.title}</span>
-                          <span class="num ml-auto">{shown().length}</span>
-                        </h2>
-                        <div class="card divide overflow-hidden">
-                          <For each={shown()} keyed={(batch) => batch.from}>
-                            {(batch) => <Row batch={batch()} />}
-                          </For>
-                        </div>
-                      </section>
-                    </Show>
-                  );
-                }}
-              </For>
-            </Show>
-          </div>
-        </Loading>
-      </Errored>
+              return (
+                <Show when={shown().length > 0}>
+                  <div class="mb-5">
+                    <Section title={group.title} note={shown().length}>
+                      <Rows items={shown()} keyOf={(batch) => batch.from}>
+                        {(batch) => <Row batch={batch()} />}
+                      </Rows>
+                    </Section>
+                  </div>
+                </Show>
+              );
+            }}
+          </For>
+        </Show>
+      </Loaded>
     </div>
   );
 }
 
 function Row(props: { batch: Batch }) {
-  const ratio = () =>
-    props.batch.ordered > 0 ? Math.min(1, props.batch.received / props.batch.ordered) : 0;
-
   const complete = () => props.batch.ordered > 0 && props.batch.received >= props.batch.ordered;
 
   return (
@@ -100,9 +81,7 @@ function Row(props: { batch: Batch }) {
         </span>
         <CaretRightIcon class="size-4 flex-none text-ink-3" />
       </div>
-      <div class="meter mt-2" data-full={complete() ? "" : undefined}>
-        <i style={{ transform: `scaleX(${ratio()})` }} />
-      </div>
+      <Meter class="mt-2" done={props.batch.received} total={props.batch.ordered} />
       <p class="num mt-1.5 text-[13px] text-ink-3">
         {props.batch.orders} захиалга · {props.batch.products} бараа
       </p>

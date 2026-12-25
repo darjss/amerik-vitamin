@@ -1,3 +1,5 @@
+import { Repeat } from "solid-js";
+
 export function HomeSkeleton() {
   return (
     <div class="grid gap-3 pt-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:gap-5">
@@ -12,10 +14,7 @@ export function HomeSkeleton() {
 export function ListSkeleton() {
   return (
     <div class="card divide overflow-hidden">
-      <div class="skeleton m-4 h-16" />
-      <div class="skeleton m-4 h-16" />
-      <div class="skeleton m-4 h-16" />
-      <div class="skeleton m-4 h-16" />
+      <Repeat count={4}>{() => <div class="skeleton m-4 h-16" />}</Repeat>
     </div>
   );
 }
@@ -33,12 +32,9 @@ export function DetailSkeleton() {
 export function GridSkeleton() {
   return (
     <div class="grid grid-cols-3 gap-3 pt-4">
-      <div class="skeleton aspect-square rounded-[var(--radius)]" />
-      <div class="skeleton aspect-square rounded-[var(--radius)]" />
-      <div class="skeleton aspect-square rounded-[var(--radius)]" />
-      <div class="skeleton aspect-square rounded-[var(--radius)]" />
-      <div class="skeleton aspect-square rounded-[var(--radius)]" />
-      <div class="skeleton aspect-square rounded-[var(--radius)]" />
+      <Repeat count={6}>
+        {() => <div class="skeleton aspect-square rounded-[var(--radius)]" />}
+      </Repeat>
     </div>
   );
 }

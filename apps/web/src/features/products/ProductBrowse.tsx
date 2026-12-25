@@ -1,8 +1,7 @@
+import { cx } from "@amerik/ui";
 import type { CatalogOptions } from "@amerik/contracts";
 import { createSignal, For, Loading, onCleanup, onSettled, Show } from "solid-js";
 import SearchIcon from "~icons/ph/magnifying-glass";
-
-import { cx } from "../../lib/styles";
 
 export const PRODUCTS_PER_LOAD = 30;
 

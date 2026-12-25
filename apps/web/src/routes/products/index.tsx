@@ -3,20 +3,20 @@ import type { BrowseProducts, ProductId, ProductRow } from "@amerik/contracts";
 import { useSearchParams } from "@solidjs/router";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { createOptimistic, createSignal, Errored, For, Loading, Show, useContext } from "solid-js";
+import { createOptimistic, createSignal, For, Loading, Show, useContext } from "solid-js";
 import ChevronRightIcon from "~icons/ph/caret-right-bold";
 import CoinsIcon from "~icons/ph/coins";
 import MinusIcon from "~icons/ph/minus-bold";
 import PlusIcon from "~icons/ph/plus-bold";
 import TrendIcon from "~icons/ph/trend-up";
 
-import { ApiClient, createWrite, money } from "@amerik/sdk";
+import { money } from "@amerik/sdk";
+import { cx } from "@amerik/ui";
 
 import { KeepPlace } from "../../components/KeepPlace";
 import { Tile } from "../../components/Photos";
 import { PageHead, useIsOwner } from "../../components/Shell";
-import { ListSkeleton } from "../../components/Skeletons";
-import { EmptyState, Failed, Problem, Tag } from "../../components/Ui";
+import { EmptyCard, Failed, Loaded, Rows, Tag } from "../../components/Ui";
 import {
   LoadMore,
   ProductFilters,
@@ -26,8 +26,8 @@ import {
 import { marginLabel, PRICE_STEP } from "../../features/products/ProductsView";
 import { formIcon } from "../../lib/icons";
 import { preloadWith, Reads } from "../../lib/reads";
-import { cx } from "../../lib/styles";
 import { formText } from "../../lib/words";
+import { createApiWrite } from "../../lib/writes";
 
 const views = [
   { key: "attention", label: "Анхаарах" },
@@ -68,7 +68,7 @@ export default function Products() {
   const input = () => listInput(params);
   const list = reads.productList.createRead(() => [input()]);
   const options = reads.catalogOptions.createRead(() => []);
-  const { write, busy, failed, setFailed } = createWrite({ source: list });
+  const { send, busy, failed } = createApiWrite({ source: list });
   const [pendingId, setPendingId] = createOptimistic<ProductId | undefined>(undefined);
 
   const filter = (change: ListParams) =>
@@ -82,39 +82,23 @@ export default function Products() {
     )}`;
   };
 
-  const adjustStock = (product: ProductRow, delta: number) => {
-    const next = Math.max(0, (product.stock ?? 0) + delta);
-    setPendingId(product.id);
-    setFailed(undefined);
-
-    void write(
-      ApiClient.use((api) => api.countStock({ productId: product.id, counted: next })),
-      () => setPendingId(undefined),
-    );
+  const change = (productId: ProductId, call: Parameters<typeof send>[0]) => {
+    setPendingId(productId);
+    send(call, () => setPendingId(undefined));
   };
 
-  const adjustPrice = (product: ProductRow, delta: number) => {
-    const next = Math.max(PRICE_STEP, product.price + delta);
-    setPendingId(product.id);
-    setFailed(undefined);
-
-    void write(
-      ApiClient.use((api) => api.setPrice({ productId: product.id, price: next })),
-      () => setPendingId(undefined),
+  const adjustStock = ({ id: productId, stock }: ProductRow, delta: number) =>
+    change(productId, (api) =>
+      api.countStock({ productId, counted: Math.max(0, (stock ?? 0) + delta) }),
     );
-  };
 
-  const toggleArchive = (product: ProductRow) => {
-    setPendingId(product.id);
-    setFailed(undefined);
-
-    void write(
-      ApiClient.use((api) =>
-        api.archiveProduct({ productId: product.id, archived: product.archivedAt === null }),
-      ),
-      () => setPendingId(undefined),
+  const adjustPrice = ({ id: productId, price }: ProductRow, delta: number) =>
+    change(productId, (api) =>
+      api.setPrice({ productId, price: Math.max(PRICE_STEP, price + delta) }),
     );
-  };
+
+  const toggleArchive = ({ id: productId, archivedAt }: ProductRow) =>
+    change(productId, (api) => api.archiveProduct({ productId, archived: archivedAt === null }));
 
   return (
     <div>
@@ -171,45 +155,32 @@ export default function Products() {
         </div>
       </PageHead>
 
-      <Errored fallback={(error) => <Problem error={error()} />}>
-        <Loading fallback={<ListSkeleton />}>
-          <div class="enter lg:max-w-[1040px]">
-            <Failed failure={failed()} />
-            <Show
-              when={list().products.length > 0}
-              fallback={
-                <div class="card">
-                  <EmptyState title="Бараа олдсонгүй" />
-                </div>
-              }
-            >
-              <div class="card divide overflow-hidden">
-                <For each={list().products} keyed={(product) => product.id}>
-                  {(product) => (
-                    <CardRow
-                      product={product()}
-                      isOwner={isOwner()}
-                      busy={busy() && pendingId() === product().id}
-                      locked={reads.productList.isOld(list())}
-                      onStock={(delta) => adjustStock(product(), delta)}
-                      onPrice={(delta) => adjustPrice(product(), delta)}
-                      onToggleArchive={() => toggleArchive(product())}
-                    />
-                  )}
-                </For>
-              </div>
-              <KeepPlace />
-              <LoadMore
-                shown={list().products.length}
-                total={list().total}
-                onMore={(shown) =>
-                  setParams({ shown: String(shown + PRODUCTS_PER_LOAD) }, { replace: true })
-                }
+      <Loaded class="lg:max-w-[1040px]">
+        <Failed failure={failed()} />
+        <Show when={list().products.length > 0} fallback={<EmptyCard title="Бараа олдсонгүй" />}>
+          <Rows items={list().products} keyOf={(product) => product.id}>
+            {(product) => (
+              <CardRow
+                product={product()}
+                isOwner={isOwner()}
+                busy={busy() && pendingId() === product().id}
+                locked={reads.productList.isOld(list())}
+                onStock={(delta) => adjustStock(product(), delta)}
+                onPrice={(delta) => adjustPrice(product(), delta)}
+                onToggleArchive={() => toggleArchive(product())}
               />
-            </Show>
-          </div>
-        </Loading>
-      </Errored>
+            )}
+          </Rows>
+          <KeepPlace />
+          <LoadMore
+            shown={list().products.length}
+            total={list().total}
+            onMore={(shown) =>
+              setParams({ shown: String(shown + PRODUCTS_PER_LOAD) }, { replace: true })
+            }
+          />
+        </Show>
+      </Loaded>
     </div>
   );
 }

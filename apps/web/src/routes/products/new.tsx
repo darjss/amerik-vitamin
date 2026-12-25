@@ -26,24 +26,13 @@ import PencilIcon from "~icons/ph/pencil-simple";
 import SparkleIcon from "~icons/ph/sparkle";
 
 import { ApiClient, createWrite, runEffect } from "@amerik/sdk";
+import { buttonClasses, cx } from "@amerik/ui";
 
 import { NavBar } from "../../components/Bars";
 import { FormSkeleton } from "../../components/Skeletons";
 import { Failed, Note, Problem } from "../../components/Ui";
 import { blank, DraftForm } from "../../features/products/ProductForm";
-import { button, cx } from "../../lib/styles";
-
-const toJpeg = async (file: File) => {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  const url = canvas.toDataURL("image/jpeg", 0.85);
-
-  return url.slice(url.indexOf(",") + 1);
-};
+import { toJpeg } from "../../lib/jpeg";
 
 export default function NewProductPage() {
   const [params, setParams] = useSearchParams<{ draft?: string; manual?: string; url?: string }>();
@@ -116,7 +105,7 @@ export default function NewProductPage() {
                       type="button"
                       disabled={busy() || !/amazon\.|amzn\.|\/\/a\.co\//iu.test(url())}
                       onClick={() => void start(AmazonSource.make({ url: url() }))}
-                      class={button({ tone: "primary", wide: true })}
+                      class={buttonClasses({ variant: "primary", wide: true })}
                     >
                       <SparkleIcon class="size-4" />
                       Унших
@@ -128,7 +117,7 @@ export default function NewProductPage() {
                   <button
                     type="button"
                     onClick={() => setParams({ manual: "1" })}
-                    class={cx(button(), "justify-self-center")}
+                    class={cx(buttonClasses(), "justify-self-center")}
                   >
                     <PencilIcon class="size-4" />
                     Гараар бөглөх
@@ -185,7 +174,7 @@ function DraftRun(props: { id: DraftId; options: CatalogOptions }) {
             <button
               type="button"
               onClick={() => setParams({ draft: undefined })}
-              class={button({ wide: true })}
+              class={buttonClasses({ wide: true })}
             >
               Дахин оролдох
             </button>

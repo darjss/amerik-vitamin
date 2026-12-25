@@ -1,9 +1,7 @@
 import { createContext, createSignal, Show, useContext } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { responsiveImageProps } from "@amerik/sdk";
-import { ProductImage } from "@amerik/ui";
-
-import { cx } from "../lib/styles";
+import { ProductImage, cx } from "@amerik/ui";
 
 type Product = { image: string | null; name: string; brand: string; count: number };
 
@@ -96,17 +94,7 @@ export function Tile(props: {
               sizes: `${size()}px`,
             });
 
-          return (
-            <ProductImage
-              src={attrs().src}
-              srcset={attrs().srcset}
-              sizes={attrs().sizes}
-              alt={`${props.product.brand} ${props.product.name}`}
-              width={size()}
-              height={size()}
-              loading="lazy"
-            />
-          );
+          return <ProductImage {...attrs()} alt={`${props.product.brand} ${props.product.name}`} />;
         }}
       </Show>
       <Show when={props.quantity !== undefined && props.quantity > 1}>

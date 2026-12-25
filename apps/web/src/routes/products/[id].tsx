@@ -1,10 +1,11 @@
 import { ProductId, stockLevel } from "@amerik/contracts";
 import type { ProductDetail, ProductLabel, StockMove } from "@amerik/contracts";
 import { useLocation, useParams } from "@solidjs/router";
+import { Dynamic } from "@solidjs/web";
 import * as DateTime from "effect/DateTime";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
-import { createMemo, createSignal, Errored, For, Loading, Show, useContext } from "solid-js";
+import { createMemo, createSignal, For, Show, useContext } from "solid-js";
 import ArchiveIcon from "~icons/ph/archive";
 import CaretRightIcon from "~icons/ph/caret-right-bold";
 import CopyIcon from "~icons/ph/copy-bold";
@@ -14,8 +15,9 @@ import PencilIcon from "~icons/ph/pencil-simple";
 import BagIcon from "~icons/ph/shopping-bag-open";
 import TagIcon from "~icons/ph/tag";
 
-import { ApiClient, createWrite, money, responsiveImageProps, runEffect, when } from "@amerik/sdk";
+import { money, responsiveImageProps, runEffect, when } from "@amerik/sdk";
 import type { Failure } from "@amerik/sdk";
+import { buttonClasses, cx } from "@amerik/ui";
 
 import { NavBar } from "../../components/Bars";
 import { Zoom } from "../../components/Photos";
@@ -25,10 +27,12 @@ import {
   createCopied,
   Drawer,
   Failed,
+  Loaded,
   Note,
   Pill,
-  Problem,
+  Rows,
   SaveButton,
+  Section,
   sheetRow,
 } from "../../components/Ui";
 import type { Icon } from "../../components/Ui";
@@ -42,8 +46,8 @@ import {
 } from "../../features/products/ProductsView";
 import type { StockMode } from "../../features/products/ProductsView";
 import { preloadWith, Reads } from "../../lib/reads";
-import { button, cx } from "../../lib/styles";
 import { copyText, formText, reasonText } from "../../lib/words";
+import { createApiWrite } from "../../lib/writes";
 
 export const route = {
   preload: preloadWith((reads, { params }) => {
@@ -75,7 +79,7 @@ export default function ProductPage() {
 
   const now = createMemo(() => runEffect(DateTime.nowAsDate));
   const [sheet, setSheet] = createSignal<SheetKind>();
-  const { write, busy, failed, setFailed } = createWrite({ source: product });
+  const { send, busy, failed, setFailed } = createApiWrite({ source: product });
 
   const locked = () => busy() || reads.product.isOld(product());
 
@@ -94,95 +98,72 @@ export default function ProductPage() {
 
   return (
     <div class="pb-16 lg:max-w-[760px]">
-      <Errored fallback={(error) => <Problem error={error()} />}>
-        <Loading fallback={<DetailSkeleton />}>
-          <div class="enter">
-            <NavBar
-              back={back()}
-              backLabel="Бараа"
-              title={product().brand}
-              onMore={isOwner() ? () => open("menu") : undefined}
-            />
+      <Loaded skeleton={<DetailSkeleton />}>
+        <NavBar
+          back={back()}
+          backLabel="Бараа"
+          title={product().brand}
+          onMore={isOwner() ? () => open("menu") : undefined}
+        />
 
-            <div class="space-y-4">
-              <Gallery product={product()} />
-              <Heading product={product()} />
-              <StockPanel product={product()} isOwner={isOwner()} onOpen={open} />
-              <Facts product={product()} isOwner={isOwner()} onEdit={() => open("edit")} />
-              <Show when={product().label}>{(label) => <Label label={label()} />}</Show>
-              <Show when={product().description}>
-                {(description) => <Description text={description()} />}
-              </Show>
-              <History moves={product().moves} now={now()} />
-            </div>
+        <div class="space-y-4">
+          <Gallery product={product()} />
+          <Heading product={product()} />
+          <StockPanel product={product()} isOwner={isOwner()} onOpen={open} />
+          <Facts product={product()} isOwner={isOwner()} onEdit={() => open("edit")} />
+          <Show when={product().label}>{(label) => <Label label={label()} />}</Show>
+          <Show when={product().description}>
+            {(description) => <Description text={description()} />}
+          </Show>
+          <History moves={product().moves} now={now()} />
+        </div>
 
-            <StockSheet
-              product={stockMode() === undefined ? undefined : product()}
-              mode={stockMode() ?? "count"}
-              busy={locked()}
-              failed={failed()}
-              onClose={close}
-              onCount={(counted) =>
-                void write(
-                  ApiClient.use((api) => api.countStock({ productId: productId(), counted })),
-                  close,
-                )
-              }
-              onReceive={(received) =>
-                void write(
-                  ApiClient.use((api) => api.receiveStock({ productId: productId(), received })),
-                  close,
-                )
-              }
-            />
-            <NumberSheet
-              open={sheet() === "price"}
-              title="Үнэ"
-              prompt={`Одоо ${money(product().price)}. Хуучин захиалгын үнэ өөрчлөгдөхгүй.`}
-              start={product().price}
-              price
-              busy={locked()}
-              failed={failed()}
-              onClose={close}
-              onSave={(price) =>
-                void write(
-                  ApiClient.use((api) => api.setPrice({ productId: productId(), price })),
-                  close,
-                )
-              }
-            />
-            <MenuSheet
-              open={sheet() === "menu"}
-              product={product()}
-              busy={locked()}
-              failed={failed()}
-              onClose={close}
-              onEdit={() => open("edit")}
-              onArchive={(archived) =>
-                void write(
-                  ApiClient.use((api) => api.archiveProduct({ productId: productId(), archived })),
-                  close,
-                )
-              }
-            />
-            <EditProductSheet
-              open={sheet() === "edit" && !reads.product.isOld(product())}
-              product={product()}
-              options={options()}
-              allProducts={allProducts()}
-              busy={locked()}
-              failed={failed()}
-              onClose={close}
-              onSave={(input) =>
-                void write(
-                  ApiClient.use((api) => api.updateProduct(input)),
-                  close,
-                )
-              }
-            />
-          </div>
-        </Loading>
-      </Errored>
+        <StockSheet
+          product={stockMode() === undefined ? undefined : product()}
+          mode={stockMode() ?? "count"}
+          busy={locked()}
+          failed={failed()}
+          onClose={close}
+          onCount={(counted) =>
+            send((api) => api.countStock({ productId: productId(), counted }), close)
+          }
+          onReceive={(received) =>
+            send((api) => api.receiveStock({ productId: productId(), received }), close)
+          }
+        />
+        <NumberSheet
+          open={sheet() === "price"}
+          title="Үнэ"
+          prompt={`Одоо ${money(product().price)}. Хуучин захиалгын үнэ өөрчлөгдөхгүй.`}
+          start={product().price}
+          price
+          busy={locked()}
+          failed={failed()}
+          onClose={close}
+          onSave={(price) => send((api) => api.setPrice({ productId: productId(), price }), close)}
+        />
+        <MenuSheet
+          open={sheet() === "menu"}
+          product={product()}
+          busy={locked()}
+          failed={failed()}
+          onClose={close}
+          onEdit={() => open("edit")}
+          onArchive={(archived) =>
+            send((api) => api.archiveProduct({ productId: productId(), archived }), close)
+          }
+        />
+        <EditProductSheet
+          open={sheet() === "edit" && !reads.product.isOld(product())}
+          product={product()}
+          options={options()}
+          allProducts={allProducts()}
+          busy={locked()}
+          failed={failed()}
+          onClose={close}
+          onSave={(input) => send((api) => api.updateProduct(input), close)}
+        />
+      </Loaded>
     </div>
   );
 }
@@ -219,13 +200,8 @@ function Gallery(props: { product: ProductDetail }) {
                 )}
               >
                 <img
-                  src={attrs().src}
-                  srcset={attrs().srcset}
-                  sizes={attrs().sizes}
+                  {...attrs()}
                   alt={`${props.product.brand} ${props.product.name}`}
-                  loading={attrs().loading}
-                  fetchpriority={attrs().fetchpriority}
-                  decoding={attrs().decoding}
                   class="h-full w-full object-contain"
                 />
               </button>
@@ -256,33 +232,18 @@ function Heading(props: { product: ProductDetail }) {
 
 function QuickAction(props: { icon: Icon; label: string; onClick?: () => void; href?: string }) {
   return (
-    <Show
-      when={props.href}
-      fallback={
-        <button
-          type="button"
-          onClick={() => props.onClick?.()}
-          class="grid justify-items-center gap-1.5 py-3 text-[12.5px] font-semibold transition-transform active:scale-95"
-        >
-          <span class="grid size-11 place-items-center rounded-full bg-sunk">
-            <props.icon class="size-5" />
-          </span>
-          {props.label}
-        </button>
-      }
+    <Dynamic
+      component={props.href === undefined ? "button" : "a"}
+      type={props.href === undefined ? "button" : undefined}
+      href={props.href}
+      onClick={() => props.onClick?.()}
+      class="grid justify-items-center gap-1.5 py-3 text-[12.5px] font-semibold transition-transform active:scale-95"
     >
-      {(href) => (
-        <a
-          href={href()}
-          class="grid justify-items-center gap-1.5 py-3 text-[12.5px] font-semibold transition-transform active:scale-95"
-        >
-          <span class="grid size-11 place-items-center rounded-full bg-sunk">
-            <props.icon class="size-5" />
-          </span>
-          {props.label}
-        </a>
-      )}
-    </Show>
+      <span class="grid size-11 place-items-center rounded-full bg-sunk">
+        <props.icon class="size-5" />
+      </span>
+      {props.label}
+    </Dynamic>
   );
 }
 
@@ -363,7 +324,7 @@ function StockPanel(props: {
         onClick={() =>
           void copy(`${props.product.brand} ${props.product.name}\n${money(props.product.price)}`)
         }
-        class={cx(button({ tone: copied() === "copied" ? "ok" : "plain", wide: true }))}
+        class={buttonClasses({ variant: copied() === "copied" ? "ok" : "secondary", wide: true })}
       >
         <CopyIcon class="size-4" />
         {copyText[copied() ?? "idle"]}
@@ -423,8 +384,7 @@ const labelParts = (label: ProductLabel) =>
 
 function Label(props: { label: ProductLabel }) {
   return (
-    <section>
-      <h2 class="label mb-1.5 px-1">Найрлага</h2>
+    <Section title="Найрлага">
       <div class="card grid gap-4 p-4">
         <FactsTable label={props.label} />
         <For each={labelParts(props.label)} keyed={(part) => part.title}>
@@ -451,36 +411,32 @@ function Label(props: { label: ProductLabel }) {
           Эх сурвалж: {URL.parse(props.label.source)?.hostname ?? props.label.source}
         </a>
       </div>
-    </section>
+    </Section>
   );
 }
 
 function Description(props: { text: string }) {
   return (
-    <section>
-      <h2 class="label mb-1.5 px-1">Тайлбар</h2>
+    <Section title="Тайлбар">
       <div class="card grid gap-3 p-4 text-[14.5px] leading-relaxed">
         <For each={props.text.split(/\n+/u)}>{(paragraph) => <p>{paragraph}</p>}</For>
       </div>
-    </section>
+    </Section>
   );
 }
 
 function History(props: { moves: ReadonlyArray<StockMove>; now: Date }) {
   return (
-    <section>
-      <h2 class="label mb-1.5 px-1">Түүх</h2>
+    <Section title="Түүх">
       <Show
         when={props.moves.length > 0}
         fallback={<p class="px-1 text-[13.5px] text-ink-3">Хөдөлгөөн алга</p>}
       >
-        <div class="card divide overflow-hidden">
-          <For each={props.moves} keyed={(move) => move.id}>
-            {(move) => <MoveRow move={move()} now={props.now} />}
-          </For>
-        </div>
+        <Rows items={props.moves} keyOf={(move) => move.id}>
+          {(move) => <MoveRow move={move()} now={props.now} />}
+        </Rows>
       </Show>
-    </section>
+    </Section>
   );
 }
 

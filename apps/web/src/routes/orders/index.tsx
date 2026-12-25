@@ -8,7 +8,6 @@ import * as Schema from "effect/Schema";
 import {
   createMemo,
   createSignal,
-  Errored,
   For,
   isPending,
   Loading,
@@ -23,28 +22,19 @@ import SearchIcon from "~icons/ph/magnifying-glass";
 import PlusIcon from "~icons/ph/plus-bold";
 import WarningIcon from "~icons/ph/warning-circle-fill";
 
-import {
-  ApiClient,
-  clock,
-  createWrite,
-  daysBetween,
-  dayTitle,
-  money,
-  phone,
-  runEffect,
-} from "@amerik/sdk";
+import { clock, daysBetween, dayTitle, money, runEffect } from "@amerik/sdk";
+import { cx } from "@amerik/ui";
 
 import { KeepPlace } from "../../components/KeepPlace";
 import { Tile } from "../../components/Photos";
 import { PageHead, useIsOwner } from "../../components/Shell";
-import { ListSkeleton } from "../../components/Skeletons";
-import { Drawer, EmptyState, Failed, Pill, Problem, Tag } from "../../components/Ui";
+import { Drawer, EmptyCard, Failed, Loaded, Pill, Rows, Section, Tag } from "../../components/Ui";
 import { HeldSteps, nextStep, payment, StepButton } from "../../features/orders/OrdersView";
 import { LoadMore } from "../../features/products/ProductBrowse";
 import { preloadWith, Reads } from "../../lib/reads";
-import { cx } from "../../lib/styles";
 import { sourceIcon } from "../../lib/icons";
-import { sourceText, statusText } from "../../lib/words";
+import { phoneText, sourceText, statusText } from "../../lib/words";
+import { createApiWrite } from "../../lib/writes";
 
 const ORDERS_PER_LOAD = 50;
 
@@ -201,83 +191,68 @@ export default function Orders() {
         </div>
       </PageHead>
 
-      <Errored fallback={(error) => <Problem error={error()} />}>
-        <Loading fallback={<ListSkeleton />}>
-          <div
-            class={cx(
-              "enter lg:max-w-[920px] transition-opacity duration-200",
-              isPending(() => orders()) && params.shown === undefined && "opacity-60",
-            )}
-          >
-            <Show
-              when={isKhan()}
-              fallback={
-                <>
-                  <Show when={khanCredits().length > 0 && view().key === "to_ship"}>
-                    <a
-                      href="/orders?view=khan"
-                      class="card pad mb-3 flex items-center gap-3 bg-warn-soft/50 hover:bg-warn-soft"
-                    >
-                      <BankIcon class="size-5 flex-none text-warn" />
-                      <span class="num flex-1 text-[14px] font-semibold text-ink">
-                        {khanCredits().length} холбогдоогүй Хаан SMS байна
-                      </span>
-                      <span class="text-[13.5px] font-semibold text-accent-text">Харах</span>
-                    </a>
-                  </Show>
+      <Loaded
+        class={cx(
+          "lg:max-w-[920px] transition-opacity duration-200",
+          isPending(() => orders()) && params.shown === undefined && "opacity-60",
+        )}
+      >
+        <Show
+          when={isKhan()}
+          fallback={
+            <>
+              <Show when={khanCredits().length > 0 && view().key === "to_ship"}>
+                <a
+                  href="/orders?view=khan"
+                  class="card pad mb-3 flex items-center gap-3 bg-warn-soft/50 hover:bg-warn-soft"
+                >
+                  <BankIcon class="size-5 flex-none text-warn" />
+                  <span class="num flex-1 text-[14px] font-semibold text-ink">
+                    {khanCredits().length} холбогдоогүй Хаан SMS байна
+                  </span>
+                  <span class="text-[13.5px] font-semibold text-accent-text">Харах</span>
+                </a>
+              </Show>
 
-                  <Show
-                    when={orders().length > 0}
-                    fallback={
-                      <div class="card">
-                        <EmptyState title="Захиалга алга" />
-                      </div>
-                    }
-                  >
-                    <For each={days()} keyed={([title]) => title}>
-                      {(day) => (
-                        <section class="mb-4">
-                          <h2 class="label mb-1.5 flex items-baseline px-1">
-                            <span>{day()[0]}</span>
-                            <span class="num ml-auto">{day()[1].length}</span>
-                          </h2>
-                          <div class="card divide overflow-hidden">
-                            <For each={day()[1]} keyed={(order) => order.id}>
-                              {(order) => (
-                                <Row
-                                  order={order()}
-                                  now={now()}
-                                  locked={reads.orders.isOld(orders())}
-                                  reload={reload}
-                                />
-                              )}
-                            </For>
-                          </div>
-                        </section>
-                      )}
-                    </For>
-                    <KeepPlace />
-                    <LoadMore
-                      shown={orders().length}
-                      total={orders().length < input().limit ? orders().length : Infinity}
-                      onMore={(shown) =>
-                        setParams({ shown: String(shown + ORDERS_PER_LOAD) }, { replace: true })
-                      }
-                    />
-                  </Show>
-                </>
-              }
-            >
-              <KhanPanel
-                credits={khanCredits()}
-                orders={orders()}
-                locked={reads.orders.isOld(orders()) || reads.khanCredits.isOld(khanCredits())}
-                onAssigned={reload}
-              />
-            </Show>
-          </div>
-        </Loading>
-      </Errored>
+              <Show when={orders().length > 0} fallback={<EmptyCard title="Захиалга алга" />}>
+                <For each={days()} keyed={([title]) => title}>
+                  {(day) => (
+                    <div class="mb-4">
+                      <Section title={day()[0]} note={day()[1].length}>
+                        <Rows items={day()[1]} keyOf={(order) => order.id}>
+                          {(order) => (
+                            <Row
+                              order={order()}
+                              now={now()}
+                              locked={reads.orders.isOld(orders())}
+                              reload={reload}
+                            />
+                          )}
+                        </Rows>
+                      </Section>
+                    </div>
+                  )}
+                </For>
+                <KeepPlace />
+                <LoadMore
+                  shown={orders().length}
+                  total={orders().length < input().limit ? orders().length : Infinity}
+                  onMore={(shown) =>
+                    setParams({ shown: String(shown + ORDERS_PER_LOAD) }, { replace: true })
+                  }
+                />
+              </Show>
+            </>
+          }
+        >
+          <KhanPanel
+            credits={khanCredits()}
+            orders={orders()}
+            locked={reads.orders.isOld(orders()) || reads.khanCredits.isOld(khanCredits())}
+            onAssigned={reload}
+          />
+        </Show>
+      </Loaded>
     </div>
   );
 }
@@ -290,56 +265,51 @@ function KhanPanel(props: {
 }) {
   const isOwner = useIsOwner();
   const [matching, setMatching] = createSignal<KhanCreditSummary>();
-  const { write, busy, failed, setFailed } = createWrite();
+  const { send, busy, failed, setFailed } = createApiWrite();
 
   return (
     <>
       <Show
         when={props.credits.length > 0}
         fallback={
-          <div class="card">
-            <EmptyState
-              title="Холбогдоогүй Хаан SMS алга"
-              note="Бүх ирсэн шилжүүлэг захиалгатай холбогдсон байна."
-            />
-          </div>
+          <EmptyCard
+            title="Холбогдоогүй Хаан SMS алга"
+            note="Бүх ирсэн шилжүүлэг захиалгатай холбогдсон байна."
+          />
         }
       >
-        <div class="card divide overflow-hidden">
-          <For each={props.credits} keyed={(credit) => credit.id}>
-            {(credit) => (
-              <div class="pad flex flex-col gap-2.5 sm:flex-row sm:items-center">
-                <div class="min-w-0 flex-1">
-                  <div class="num flex flex-wrap items-center gap-2">
-                    <b class="text-[18px] font-bold text-ok">{money(credit().amount)}</b>
-                    <span class="pill">{credit().account}</span>
-                    <span class="text-[13px] text-ink-3">
-                      {clock.format(credit().happenedAt)} (ирсэн:{" "}
-                      {clock.format(credit().receivedAt)})
-                    </span>
-                  </div>
-                  <div class="mt-0.5 text-[14px] font-medium text-ink">
-                    {credit().senderName ?? "Нэргүй илгээгч"}
-                  </div>
-                  <div class="truncate text-[13px] text-ink-2">{credit().description}</div>
+        <Rows items={props.credits} keyOf={(credit) => credit.id}>
+          {(credit) => (
+            <div class="pad flex flex-col gap-2.5 sm:flex-row sm:items-center">
+              <div class="min-w-0 flex-1">
+                <div class="num flex flex-wrap items-center gap-2">
+                  <b class="text-[18px] font-bold text-ok">{money(credit().amount)}</b>
+                  <span class="pill">{credit().account}</span>
+                  <span class="text-[13px] text-ink-3">
+                    {clock.format(credit().happenedAt)} (ирсэн: {clock.format(credit().receivedAt)})
+                  </span>
                 </div>
-                <Show when={isOwner()}>
-                  <button
-                    type="button"
-                    class="btn btn-primary btn-sm flex-none"
-                    onClick={() => {
-                      setFailed(undefined);
-                      setMatching(credit());
-                    }}
-                  >
-                    <LinkIcon class="size-4" />
-                    Захиалгатай холбох
-                  </button>
-                </Show>
+                <div class="mt-0.5 text-[14px] font-medium text-ink">
+                  {credit().senderName ?? "Нэргүй илгээгч"}
+                </div>
+                <div class="truncate text-[13px] text-ink-2">{credit().description}</div>
               </div>
-            )}
-          </For>
-        </div>
+              <Show when={isOwner()}>
+                <button
+                  type="button"
+                  class="btn btn-primary btn-sm flex-none"
+                  onClick={() => {
+                    setFailed(undefined);
+                    setMatching(credit());
+                  }}
+                >
+                  <LinkIcon class="size-4" />
+                  Захиалгатай холбох
+                </button>
+              </Show>
+            </div>
+          )}
+        </Rows>
       </Show>
 
       <Drawer
@@ -368,10 +338,8 @@ function KhanPanel(props: {
 
                     return credit === undefined
                       ? undefined
-                      : void write(
-                          ApiClient.use((api) =>
-                            api.assignKhanCredit({ creditId: credit.id, orderId }),
-                          ),
+                      : send(
+                          (api) => api.assignKhanCredit({ creditId: credit.id, orderId }),
                           () => {
                             setMatching(undefined);
                             void props.onAssigned();
@@ -383,9 +351,7 @@ function KhanPanel(props: {
                     <div class="num flex items-baseline gap-1.5">
                       <b class="text-[15px] font-bold">#{order().number}</b>
                       <span class="sep text-[13.5px] text-ink-2">
-                        <Show when={order().customerPhone} fallback="Утасгүй">
-                          {(digits) => <>{phone(digits())}</>}
-                        </Show>
+                        {phoneText(order().customerPhone)}
                       </span>
                     </div>
                     <div class="truncate text-[13px] text-ink-3">
@@ -422,11 +388,7 @@ function Row(props: {
         class="absolute inset-0"
       />
       <div class="num flex items-baseline gap-2">
-        <b class="text-[15.5px] font-bold">
-          <Show when={props.order.customerPhone} fallback="Утасгүй">
-            {(digits) => <>{phone(digits())}</>}
-          </Show>
-        </b>
+        <b class="text-[15.5px] font-bold">{phoneText(props.order.customerPhone)}</b>
         <span class="text-[13px] text-ink-3">#{props.order.number}</span>
         <span class="text-[13px] text-ink-3">{clock.format(props.order.createdAt)}</span>
         <Show when={waitingDays(props.order, props.now)}>
@@ -444,11 +406,7 @@ function Row(props: {
               <Tag icon={BagIcon}>Ирж авах</Tag>
             </Show>
             <Show when={payment(props.order)}>
-              {(paid) => (
-                <>
-                  <Pill tone={paid().tone}>{paid().text}</Pill>
-                </>
-              )}
+              {(paid) => <Pill tone={paid().tone}>{paid().text}</Pill>}
             </Show>
             <span class="min-w-0 truncate">{props.order.address ?? "Хаяггүй"}</span>
           </div>
