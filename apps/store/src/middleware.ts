@@ -1,5 +1,5 @@
 import routes from "virtual:file-routes";
-import { inlineCss } from "virtual:amerik-inline-css";
+import { homeCss, inlineCss } from "virtual:amerik-inline-css";
 import { IMAGE_HOST } from "@amerik/sdk/format";
 import type { RequestEvent } from "@solidjs/web";
 import { createAPIHandler } from "filesystem-routing/api";
@@ -39,15 +39,28 @@ const SHELF_SEARCH_RE = /^\?(?:sort=(?:day|price)(?:&page=[1-9]\d{0,2})?|page=[1
 
 const escapeRegExp = (value: string) => value.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 
-const INLINE_STYLESHEET_RE =
-  inlineCss.href.length > 0
+const stylesheetTagPattern = (href: string) =>
+  href.length > 0
     ? new RegExp(
-        `<link\\b(?=[^>]*\\brel=["']stylesheet["'])(?=[^>]*\\bhref=["']${escapeRegExp(inlineCss.href)}["'])[^>]*>`,
+        `<link\\b(?=[^>]*\\brel=["']stylesheet["'])(?=[^>]*\\bhref=["']${escapeRegExp(href)}["'])[^>]*>`,
         "iu",
       )
     : null;
 
-const SAFE_INLINE_CSS = inlineCss.css.replaceAll(/<\/style/giu, "<\\/style");
+const safeInlineCss = (css: string) => css.replaceAll(/<\/style/giu, "<\\/style");
+
+const INLINE_STYLESHEET_RE = stylesheetTagPattern(inlineCss.href);
+
+const SAFE_INLINE_CSS = safeInlineCss(inlineCss.css);
+
+const HOME_STYLESHEET_RE = stylesheetTagPattern(homeCss.href);
+
+const SAFE_HOME_CSS = safeInlineCss(homeCss.css);
+
+const replaceStylesheet = (html: string, pattern: RegExp | null, attr: string, css: string) =>
+  pattern && css.length > 0 && pattern.test(html)
+    ? html.replace(pattern, () => `<style ${attr}="">${css}</style>`)
+    : html;
 
 const isPrivatePath = (pathname: string) =>
   PRIVATE_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(prefix)) ||
@@ -92,13 +105,19 @@ const inlineStylesheet = async (response: Response, headers: Headers, pathname: 
   const source = await response.text();
   const html = pathname === "/" ? letHeroLoadFirst(source) : source;
 
-  const nextHtml =
-    INLINE_STYLESHEET_RE && INLINE_STYLESHEET_RE.test(html)
-      ? html.replace(
-          INLINE_STYLESHEET_RE,
-          () => `<style data-amerik-inline-css="">${SAFE_INLINE_CSS}</style>`,
-        )
-      : html;
+  const withEntryCss = replaceStylesheet(
+    html,
+    INLINE_STYLESHEET_RE,
+    "data-amerik-inline-css",
+    SAFE_INLINE_CSS,
+  );
+
+  const nextHtml = replaceStylesheet(
+    withEntryCss,
+    HOME_STYLESHEET_RE,
+    "data-amerik-home-css",
+    SAFE_HOME_CSS,
+  );
 
   headers.delete("content-length");
 
@@ -171,8 +190,12 @@ const applyHeaders = async (request: Request, response: Response, durationMs: nu
             ? headers.set("Cache-Control", "private, no-cache")
             : undefined;
 
+  const hasInlineCss =
+    (INLINE_STYLESHEET_RE !== null && inlineCss.css.length > 0) ||
+    (HOME_STYLESHEET_RE !== null && homeCss.css.length > 0);
+
   const body =
-    INLINE_STYLESHEET_RE && inlineCss.css.length > 0 && isHtmlResponse(response)
+    hasInlineCss && isHtmlResponse(response)
       ? await inlineStylesheet(response, headers, url.pathname)
       : response.body;
 
