@@ -6,6 +6,7 @@ import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
+import * as Order from "effect/Order";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
@@ -387,15 +388,17 @@ export const shopTools = (run: RunTool): ReadonlyArray<ToolRegistration> => {
           const found = yield* (yield* Shop).searchStoreProducts({ query });
 
           return goOn(
-            found.slice(0, 8).map((product) => ({
-              id: product.id,
-              name: productTitle({ name: product.name, brand: product.brandName }),
-              nameMn: product.nameMn,
-              potency: product.potency,
-              count: product.count,
-              price: product.price,
-              stock: stockLabel(product.stock),
-            })),
+            Array.sortWith(found, soldOut, Order.Boolean)
+              .slice(0, 8)
+              .map((product) => ({
+                id: product.id,
+                name: productTitle({ name: product.name, brand: product.brandName }),
+                nameMn: product.nameMn,
+                potency: product.potency,
+                count: product.count,
+                price: product.price,
+                stock: stockLabel(product.stock),
+              })),
           );
         }),
     ),
