@@ -16,8 +16,10 @@ import { isAffirmativeConfirm } from "./customer-text";
 import { catchUp, tellMom } from "./deliver";
 import type { Cause, StoredMessage } from "./deliver";
 import { readPhotos } from "./photos";
+import { recordSales } from "./sales";
 import { Shop } from "./shop";
 import { handleTap } from "./taps";
+import { photosOf, plainText } from "./transcript";
 import { AdId, Messenger } from "./zernio";
 
 export class BrainFailed extends Data.TaggedError("BrainFailed")<{ readonly cause: unknown }> {}
@@ -53,25 +55,6 @@ const PROMPT_OPERATION = /:prompt:([0-9a-f]+:[0-9a-f]+)$/u;
 
 const attachmentOf = (message: StoredMessage, type: string) =>
   message.attachments.find((attachment) => attachment.type === type)?.url ?? undefined;
-
-const photosOf = ({ attachments }: StoredMessage) =>
-  attachments.flatMap(({ type, url }) => (type === "image" && url !== null ? [url] : []));
-
-const MEDIA_LABELS = new Map([
-  ["sticker", "[стикер]"],
-  ["thumbs_up", "👍"],
-  ["image", "[зураг]"],
-  ["template", "[карт]"],
-  ["video", "[видео]"],
-  ["audio", "[дуут мессеж]"],
-  ["file", "[файл]"],
-  ["share", "[хуваалцсан пост]"],
-]);
-
-const plainText = ({ text, attachments }: StoredMessage) =>
-  [text ?? "", ...attachments.map(({ type }) => MEDIA_LABELS.get(type) ?? "")]
-    .filter(Boolean)
-    .join("\n");
 
 const quotedText = (message: StoredMessage, page: ReadonlyArray<StoredMessage>) => {
   const quotedId = attachmentOf(message, "quote");
@@ -373,17 +356,19 @@ const retryFailed = Effect.fn("bot.retryFailed")(function* retryFailed(brain: Br
 });
 
 const takeTurn = Effect.fn("bot.takeTurn")(function* takeTurn(brain: Brain) {
-  const { memory } = yield* Chat;
+  const { memory, planLook } = yield* Chat;
   const first = yield* catchUp;
   yield* seedMemory(brain, first).pipe(
     Effect.when(Effect.sync(() => memory.get("handled") === undefined)),
   );
   const run = memory.get("run");
   const { asked } = yield* readWaiting(first);
+  const isAsked = asked.length > 0;
+  yield* planLook.pipe(Effect.when(Effect.succeed(isAsked)));
 
   const mayWriteMore =
     run === undefined &&
-    asked.length > 0 &&
+    isAsked &&
     asked.every((message) => attachmentOf(message, "tap") === undefined);
 
   const page = yield* mayWriteMore
@@ -395,9 +380,15 @@ const takeTurn = Effect.fn("bot.takeTurn")(function* takeTurn(brain: Brain) {
   return yield* Match.valueTags(next, {
     WakeAt: () => Effect.succeed(false),
     Answer: () =>
-      run === undefined
-        ? answerNext(brain, page)
-        : converse(brain, run, page).pipe(Effect.as(true)),
+      recordSales(page).pipe(
+        Effect.ignore({ log: true }),
+        Effect.when(Effect.succeed(isAsked)),
+        Effect.andThen(
+          run === undefined
+            ? answerNext(brain, page)
+            : converse(brain, run, page).pipe(Effect.as(true)),
+        ),
+      ),
   });
 });
 

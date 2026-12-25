@@ -4,6 +4,7 @@ import type {
   ChatOrderChanged,
   ChatView,
   OrderId,
+  OrderStatus,
   PaymentTerms,
   ProductDetail,
   ProductId,
@@ -40,6 +41,10 @@ import { Outgoing } from "./zernio";
 type Order = typeof ChatOrder.Type;
 
 type Basket = (typeof ChatView.Type)["basket"];
+
+const OPEN_STATUSES: ReadonlySet<OrderStatus> = new Set(["new", "paid", "ready_to_pack"]);
+
+export const isOpen = ({ status }: Pick<Order, "status">) => OPEN_STATUSES.has(status);
 
 export const say = (text: string, cause: Cause) => deliver(Outgoing.Text({ text }), cause);
 
@@ -319,6 +324,17 @@ export const editBasket = Effect.fn("bot.editBasket")(function* editBasket(
     : changedSummary(cause);
 });
 
+const sayMissing = Effect.fn("bot.sayMissing")(function* sayMissing(basket: Basket, cause: Cause) {
+  const placed = (yield* listOrders()).find(isOpen);
+
+  yield* say(
+    basket.lines.length === 0 && placed !== undefined
+      ? orderStatusLine(placed)
+      : (missingDetail(basket) ?? CART_EMPTY),
+    cause,
+  );
+});
+
 export const confirmOrder = Effect.fn("bot.confirmOrder")(function* confirmOrder(
   summaryKey: string,
   cause: Cause,
@@ -347,7 +363,8 @@ export const confirmOrder = Effect.fn("bot.confirmOrder")(function* confirmOrder
     Effect.catchTags({
       ChatNotFound: Effect.die,
       MomNotInChat: Effect.die,
-      ChatBasketIncomplete: () => say(missingDetail(basket) ?? CART_EMPTY, step(cause, "need")),
+      ChatSaleRecorded: Effect.die,
+      ChatBasketIncomplete: () => sayMissing(basket, step(cause, "need")),
       ChatOrderChanged: ({ short }) =>
         keepAvailable(basket, short).pipe(Effect.andThen(changedSummary(cause))),
       InvalidOrder: ({ reason }) => askMom({ reason: "order_create_failed", note: reason }, cause),

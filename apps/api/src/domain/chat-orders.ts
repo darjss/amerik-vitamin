@@ -1,6 +1,7 @@
 import {
   ChatBasketIncomplete,
   ChatOrderChanged,
+  ChatSaleRecorded,
   InvalidOrder,
   MessengerIdentityId,
   MomNotInChat,
@@ -9,15 +10,17 @@ import {
   withoutAddressNote,
 } from "@amerik/contracts";
 import type {
+  AgreedSale,
   ChangeChatOrderAddress,
   ChatAction,
   ChatOrderAction,
   OrderSource,
   PaymentTerms,
   PlaceChatOrder,
+  ProductId,
 } from "@amerik/contracts";
 import { customerByPhone, Database, notify, schema, transaction } from "@amerik/db";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, exists, gte, inArray, isNull, ne, or } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
@@ -42,7 +45,7 @@ import {
 } from "./orders";
 import { loadStoreConfig } from "./store";
 
-const { chats, messengerIdentities, orders, products } = schema;
+const { chats, customers, messengerIdentities, orderLines, orders, products } = schema;
 
 type LockedChat = Effect.Success<ReturnType<typeof lockChat>>;
 
@@ -91,7 +94,12 @@ const priceBasket = Effect.fn("chatOrders.priceBasket")(function* priceBasket(
   const db = yield* Database;
 
   const found = yield* db
-    .select({ id: products.id, price: products.price, stock: products.stock })
+    .select({
+      id: products.id,
+      name: products.name,
+      price: products.price,
+      stock: products.stock,
+    })
     .from(products)
     .where(
       and(
@@ -113,8 +121,112 @@ const priceBasket = Effect.fn("chatOrders.priceBasket")(function* priceBasket(
     const available =
       product === undefined ? 0 : Math.min(quantity, Math.max(0, stock ?? quantity));
 
-    return { productId, quantity, available, unitPrice: product?.price ?? 0 };
+    return {
+      productId,
+      quantity,
+      available,
+      name: product?.name ?? "",
+      unitPrice: product?.price ?? 0,
+    };
   });
+});
+
+const SAME_SALE = { days: 3 };
+
+const refuseRecordedSale = Effect.fn("chatOrders.refuseRecordedSale")(function* refuseRecordedSale(
+  { agreedAt, phone, lines }: AgreedSale,
+  agreedTotal: number,
+) {
+  const db = yield* Database;
+
+  const [recorded] = yield* db
+    .select({ number: orders.number, placedAt: orders.createdAt })
+    .from(orders)
+    .innerJoin(customers, eq(customers.id, orders.customerId))
+    .where(
+      and(
+        eq(customers.phone, phone),
+        gte(
+          orders.createdAt,
+          DateTime.toDateUtc(DateTime.subtract(DateTime.fromDateUnsafe(agreedAt), SAME_SALE)),
+        ),
+        or(ne(orders.status, "cancelled"), gte(orders.createdAt, agreedAt)),
+        or(
+          eq(orders.total, agreedTotal),
+          exists(
+            db
+              .select({ productId: orderLines.productId })
+              .from(orderLines)
+              .where(
+                and(
+                  eq(orderLines.orderId, orders.id),
+                  inArray(
+                    orderLines.productId,
+                    lines.map(({ productId }) => productId),
+                  ),
+                ),
+              ),
+          ),
+        ),
+      ),
+    )
+    .orderBy(desc(orders.createdAt))
+    .limit(1);
+
+  yield* Option.match(Option.fromNullishOr(recorded), {
+    onNone: () => Effect.void,
+    onSome: (order) => Effect.fail(new ChatSaleRecorded(order)),
+  });
+});
+
+type PricedSale = {
+  readonly lines: ReadonlyArray<
+    Effect.Success<ReturnType<typeof priceBasket>>[number] & { readonly shopPrice: number }
+  >;
+  readonly deliveryFee: number;
+  readonly shopFee: number;
+};
+
+const snapshot = (
+  lines: ReadonlyArray<{
+    readonly productId: ProductId;
+    readonly quantity: number;
+    readonly unitPrice: number;
+  }>,
+  deliveryFee: number,
+) => ({
+  lines: lines.map(({ productId, quantity, unitPrice }) => ({ productId, quantity, unitPrice })),
+  deliveryFee,
+  total: totalOf(lines, deliveryFee),
+});
+
+const beside = (agreed: number, shop: number) =>
+  agreed === shop ? tugrik(agreed) : `${tugrik(agreed)} (дэлгүүрт ${tugrik(shop)})`;
+
+const recordSale = (
+  { lines, deliveryFee, shopFee }: PricedSale,
+  { phone, address }: { readonly phone: string; readonly address: string | undefined },
+) => ({
+  prices: {
+    before: snapshot(
+      lines.map((line) => ({ ...line, unitPrice: line.shopPrice })),
+      shopFee,
+    ),
+    after: snapshot(lines, deliveryFee),
+  },
+  note: [
+    "",
+    "Таны чатаар тохирсныг бүртгэлээ:",
+    ...lines.map(
+      ({ name, quantity, unitPrice, shopPrice }) =>
+        `${name} ×${quantity} — ${beside(unitPrice * quantity, shopPrice * quantity)}`,
+    ),
+    ...(address === undefined
+      ? ["Өөрөө ирж авна", ...(deliveryFee === 0 ? [] : [`Нэмэлт: ${tugrik(deliveryFee)}`])]
+      : [`Хүргэлт: ${beside(deliveryFee, shopFee)}`, `Хаяг: ${address}`]),
+    `Утас: ${phone}`,
+    "Буруу бол самбараас засаарай.",
+  ].join("\n"),
 });
 
 const saveOrder = Effect.fn("chatOrders.saveOrder")(function* saveOrder(
@@ -124,16 +236,31 @@ const saveOrder = Effect.fn("chatOrders.saveOrder")(function* saveOrder(
   actor: string,
 ) {
   const db = yield* Database;
-  const { closedBy, agreedTotal, terms, fulfillment, name, notes } = input;
-  const { lines, phone, address } = yield* completeBasket(chat, fulfillment);
+  const { closedBy, agreedTotal, terms, fulfillment, name, notes, sale } = input;
+
+  const { lines, phone, address } = yield* completeBasket(
+    sale === undefined
+      ? chat
+      : { ...chat, basket: sale.lines, phone: sale.phone, address: sale.address },
+    fulfillment,
+  );
+
   const source = closedBy === "mom" ? "messenger_human" : "messenger_bot";
 
-  yield* checkLines(source, lines);
+  yield* checkLines(source, sale?.lines ?? lines);
   yield* requireCountrysidePrepay({ source, terms }, address);
   yield* requireMomInChat(chat).pipe(Effect.when(Effect.succeed(closedBy === "mom")));
 
-  const deliveryFee = fulfillment === "pickup" ? 0 : (yield* loadStoreConfig()).chatDeliveryFee;
-  const priced = yield* priceBasket(lines, closedBy);
+  const shopFee = fulfillment === "pickup" ? 0 : (yield* loadStoreConfig()).chatDeliveryFee;
+  const deliveryFee = sale?.deliveryFee ?? shopFee;
+  const agreedPrices = new Map(sale?.lines.map((line) => [line.productId, line.unitPrice]));
+
+  const priced = (yield* priceBasket(lines, closedBy)).map((line) => ({
+    ...line,
+    shopPrice: line.unitPrice,
+    unitPrice: agreedPrices.get(line.productId) ?? line.unitPrice,
+  }));
+
   const short = priced.filter((line) => line.available < line.quantity);
   const sellable = priced.map((line) => ({ ...line, quantity: line.available }));
 
@@ -146,6 +273,7 @@ const saveOrder = Effect.fn("chatOrders.saveOrder")(function* saveOrder(
     }),
   ).pipe(Effect.when(Effect.succeed(short.length > 0 || total !== agreedTotal)));
 
+  yield* sale === undefined ? Effect.void : refuseRecordedSale(sale, agreedTotal);
   const customerId = yield* customerByPhone({ phone, name, address });
 
   const placed = yield* insertOrder(
@@ -153,6 +281,9 @@ const saveOrder = Effect.fn("chatOrders.saveOrder")(function* saveOrder(
     { customerId },
     priced.map(({ productId, quantity, unitPrice }) => ({ productId, quantity, unitPrice })),
     actor,
+    sale === undefined
+      ? undefined
+      : recordSale({ lines: priced, deliveryFee, shopFee }, { phone, address }),
   );
 
   yield* db
@@ -166,7 +297,10 @@ const saveOrder = Effect.fn("chatOrders.saveOrder")(function* saveOrder(
     })
     .onConflictDoNothing({ target: [messengerIdentities.pageId, messengerIdentities.psid] });
 
-  yield* db.update(chats).set({ basket: [], quotedTotal: null }).where(eq(chats.id, chat.id));
+  yield* db
+    .update(chats)
+    .set({ basket: [], quotedTotal: null, phone, address: address ?? chat.address })
+    .where(eq(chats.id, chat.id));
 
   return placed;
 });

@@ -5,6 +5,7 @@ import {
   ChatNotFound,
   ChatSendNotFound,
   ChatSendTaken,
+  mentionsPhone,
   MomHasChat,
   newId,
   withoutAddressNote,
@@ -20,7 +21,7 @@ import type {
   SettleChatSend,
   TellMom,
 } from "@amerik/contracts";
-import { mentionsPhone, nextStep } from "@amerik/core";
+import { nextStep } from "@amerik/core";
 import { Database, dieOnDatabaseError, notify, schema, transaction } from "@amerik/db";
 import {
   and,

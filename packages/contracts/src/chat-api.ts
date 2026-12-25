@@ -12,6 +12,7 @@ import {
   ChatOrder,
   ChatOrderAction,
   ChatOrderChanged,
+  ChatSaleRecorded,
   ChatSendNotFound,
   ChatSendTaken,
   ChatView,
@@ -31,7 +32,7 @@ import {
 import { ChatMessageId, OrderId, OrderNumber, ProductId } from "./ids.ts";
 import { InvalidOrder, OrderNotFound, WrongOrderStatus } from "./order.ts";
 import { PaymentLinkView } from "./payment.ts";
-import { ProductDetail, ProductUnavailable } from "./product.ts";
+import { ProductDetail, ProductRow, ProductUnavailable } from "./product.ts";
 import { StoreApi } from "./store-api.ts";
 
 export const ChatApi = RpcGroup.make(
@@ -61,6 +62,7 @@ export const ChatApi = RpcGroup.make(
       ChatOrderChanged,
       InvalidOrder,
       MomNotInChat,
+      ChatSaleRecorded,
     ]),
   }),
   Rpc.make("listChatOrders", { payload: ChatAction, success: Schema.Array(ChatOrder) }),
@@ -86,4 +88,9 @@ export const getProduct = Rpc.make("getProduct", {
   error: ProductUnavailable,
 });
 
-export const BotApi = StoreApi.merge(ChatApi, RpcGroup.make(getProduct).middleware(Authenticated));
+export const listProducts = Rpc.make("listProducts", { success: Schema.Array(ProductRow) });
+
+export const BotApi = StoreApi.merge(
+  ChatApi,
+  RpcGroup.make(getProduct, listProducts).middleware(Authenticated),
+);

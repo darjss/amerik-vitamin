@@ -37,7 +37,7 @@ import {
   SaveCategory,
 } from "./admin.ts";
 import { Authenticated, SessionUser } from "./auth.ts";
-import { ChatApi, getProduct } from "./chat-api.ts";
+import { ChatApi, getProduct, listProducts } from "./chat-api.ts";
 import { Home } from "./home.ts";
 import {
   BrandId,
@@ -81,7 +81,6 @@ import {
   InvalidImage,
   NewProduct,
   ProductList,
-  ProductRow,
   ProductUnavailable,
   ReceiveStock,
   SetPrice,
@@ -167,7 +166,7 @@ const Dashboard = RpcGroup.make(
   }),
   Rpc.make("home", { success: Home }),
   Rpc.make("orderCounts", { success: OrderCounts }),
-  Rpc.make("listProducts", { success: Schema.Array(ProductRow) }),
+  listProducts,
   Rpc.make("browseProducts", { payload: BrowseProducts, success: ProductList }),
   Rpc.make("placeOrder", {
     payload: PlaceOrder,

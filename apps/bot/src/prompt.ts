@@ -113,7 +113,10 @@ export const stateNote = (state: {
 
   const lastOrder = state.orders
     .slice(0, 1)
-    .map((order) => `Сүүлийн захиалга: ${orderStatusLine(order)}`);
+    .map(
+      (order) =>
+        `Сүүлийн захиалга: ${orderStatusLine(order)}${order.source === "messenger_human" ? " (дэлгүүрийн эзэн энэ чатад өөрөө тохирсон, дахин бүртгэхгүй)" : ""}`,
+    );
 
   return [
     `[Төлөв] Улаанбаатарын одоогийн цаг: ${ulaanbaatarTime(state.now)}`,

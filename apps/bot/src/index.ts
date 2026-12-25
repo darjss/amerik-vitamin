@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { Lifecycle } from "agents/lifecycle";
+import type { LifecycleJobContext } from "agents/lifecycle";
 import * as Data from "effect/Data";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -12,9 +13,11 @@ import * as Semaphore from "effect/Semaphore";
 import type { BotEnv } from "../infra/worker";
 import { createBrain, createHarness } from "./brain";
 import { Chat, chatLayer, chatMemory } from "./chat-memory";
-import type { Visit } from "./chat-memory";
+import type { Job, Visit } from "./chat-memory";
 import { attend } from "./conversation";
 import { remindMom } from "./reminder";
+import { saleReaderLayer } from "./sale-reader";
+import { lookForSales } from "./sales";
 import { settingsLayer } from "./settings";
 import { Shop, shopLayer } from "./shop";
 import { isSigned, readIncoming } from "./webhook";
@@ -23,10 +26,15 @@ import { messengerLayer } from "./zernio";
 export class CustomerChat extends DurableObject<BotEnv> {
   private readonly runtime = ManagedRuntime.make(
     Layer.provideMerge(
-      chatLayer(this.ctx.storage.kv, async (time) => {
-        await this.lifecycle.jobs.push({ id: "remind-mom", fn: "remindMom", time });
+      chatLayer(this.ctx.storage.kv, async (job, time) => {
+        await this.lifecycle.jobs.push({ id: job, fn: job, time });
       }),
-      Layer.mergeAll(shopLayer(this.env), messengerLayer(this.env), settingsLayer(this.env)),
+      Layer.mergeAll(
+        shopLayer(this.env),
+        messengerLayer(this.env),
+        settingsLayer(this.env),
+        saleReaderLayer(this.env),
+      ),
     ),
   );
 
@@ -54,8 +62,12 @@ export class CustomerChat extends DurableObject<BotEnv> {
     );
   }
 
-  onJob() {
-    return this.runtime.runPromise(remindMom);
+  onJob({ job }: LifecycleJobContext) {
+    return this.runtime.runPromise(
+      job.fn === ("lookForSales" satisfies Job)
+        ? lookForSales.pipe(this.attending.withPermits(1))
+        : remindMom,
+    );
   }
 }
 

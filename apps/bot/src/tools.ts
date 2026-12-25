@@ -1,5 +1,5 @@
 import { ADDRESS_NOTE_SEPARATOR, ChatOperationId, OrderNumber, ProductId } from "@amerik/contracts";
-import type { OrderStatus, ProductDetail } from "@amerik/contracts";
+import type { ProductDetail } from "@amerik/contracts";
 import { defineTool } from "@earendil-works/pi-durable";
 import type { ToolRegistration } from "@earendil-works/pi-durable";
 import * as Array from "effect/Array";
@@ -15,6 +15,7 @@ import {
   askMom,
   findProduct,
   getChat,
+  isOpen,
   listOrders,
   payUrlFor,
   saveBasket,
@@ -41,7 +42,7 @@ import {
   isPhone,
   normalizePhone,
 } from "./customer-text";
-import { customerTexts, step, tellMom } from "./deliver";
+import { catchUp, customerTexts, step, tellMom } from "./deliver";
 import type { Cause } from "./deliver";
 import { productFacts, sendProducts } from "./products";
 import type { BotSettings } from "./settings";
@@ -165,8 +166,6 @@ const setDelivery = Effect.fn("tool.setDelivery")(function* setDelivery(input: {
     problems: [phoneProblem, addressProblem].flatMap((problem) => problem ?? []),
   });
 });
-
-const OPEN_STATUSES: ReadonlySet<OrderStatus> = new Set(["new", "paid", "ready_to_pack"]);
 
 const NOT_IN_CHAT = "энэ чатад ийм захиалга алга";
 
@@ -333,6 +332,27 @@ const reply = Effect.fn("tool.reply")(function* reply(
   );
 });
 
+const confirm = Effect.fn("tool.confirm")(function* confirm(cause: Cause) {
+  const asked = (yield* catchUp).find(({ id }) => id === cause.answersId);
+
+  const sold = (yield* listOrders()).find(
+    (order) =>
+      order.source === "messenger_human" &&
+      isOpen(order) &&
+      asked !== undefined &&
+      order.createdAt > asked.writtenAt,
+  );
+
+  return yield* sold === undefined
+    ? Effect.map(sendSummary(cause), done)
+    : Effect.succeed(
+        goOn({
+          sent: false,
+          reason: `Дэлгүүрийн эзэн үүнийг өөрөө тохирсон, №${sold.number} гэж бүртгэгдсэн. Дахин захиалга үүсгэхгүй, reply-аар товч хариул. Өөр бараа нэмж авах бол ask_mom дууд.`,
+        }),
+      );
+});
+
 export const shopTools = (run: RunTool): ReadonlyArray<ToolRegistration> => {
   const tool = <Input extends object, E>(
     name: string,
@@ -432,7 +452,7 @@ export const shopTools = (run: RunTool): ReadonlyArray<ToolRegistration> => {
       "confirm_order",
       "Захиалгын хураангуй, баталгаажуулах товчийг илгээх. Дуудсаны дараа reply хэрэггүй.",
       Schema.Record(Schema.String, Schema.Json),
-      (_input, cause) => Effect.map(sendSummary(cause), done),
+      (_input, cause) => confirm(cause),
     ),
     tool(
       "change_order",
@@ -453,7 +473,7 @@ export const shopTools = (run: RunTool): ReadonlyArray<ToolRegistration> => {
                   Effect.succeed(goOn({ applied: true, status: "цуцалсан" })),
                 ),
                 Match.when(
-                  ({ status }) => !OPEN_STATUSES.has(status),
+                  () => !isOpen(order),
                   () => Effect.succeed(goOn({ applied: false, reason: orderStatusLine(order) })),
                 ),
                 Match.when({ action: "cancel" }, () => cancel(order)),
