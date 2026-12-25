@@ -9,6 +9,7 @@ import { createPaymentLinkInTx } from "../http/payment-links";
 import { nothingPaid, reminderHoursOpen, tugrik } from "../providers/outbox";
 import { checkQPayInvoices } from "../providers/qpay";
 import { abandonedReminderKey, cancelOrder, lockOrder, paidSum } from "./orders";
+import { loadStoreConfig } from "./store";
 
 const { customers, orders, outbox, payments } = schema;
 
@@ -16,7 +17,13 @@ const ABANDONED_REMINDER_MINUTES = 30;
 
 const REMINDERS_PER_RUN = 10;
 
-const PREPAY_CANCEL_HOURS = 72;
+const prepayCutoff = Effect.fn("orders.prepayCutoff")(function* prepayCutoff() {
+  const { autoCancelPrepayHours } = yield* loadStoreConfig();
+
+  return DateTime.toDateUtc(
+    DateTime.subtract(yield* DateTime.now, { hours: autoCancelPrepayHours }),
+  );
+});
 
 const awaitingPrepay = and(
   eq(orders.status, "new"),
@@ -65,9 +72,7 @@ export const remindAbandonedCheckouts = Effect.fn("orders.remindAbandonedCheckou
       DateTime.subtract(current, { minutes: ABANDONED_REMINDER_MINUTES }),
     );
 
-    const expireAfter = DateTime.toDateUtc(
-      DateTime.subtract(current, { hours: PREPAY_CANCEL_HOURS }),
-    );
+    const expireAfter = yield* prepayCutoff();
 
     const candidates =
       storeUrl === "" || !reminderHoursOpen(current)
@@ -126,8 +131,7 @@ const cancelIfUnpaid = Effect.fn("orders.cancelIfUnpaid")(function* cancelIfUnpa
 export const cancelExpiredPrepayOrders = Effect.fn("orders.cancelExpiredPrepayOrders")(
   function* cancelExpiredPrepayOrders() {
     const db = yield* Database;
-    const current = yield* DateTime.now;
-    const cutoff = DateTime.toDateUtc(DateTime.subtract(current, { hours: PREPAY_CANCEL_HOURS }));
+    const cutoff = yield* prepayCutoff();
 
     const expired = yield* db
       .select({ id: orders.id })

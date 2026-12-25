@@ -9,11 +9,12 @@ import {
   soldSince,
   transaction,
 } from "@amerik/db";
-import { and, asc, desc, eq, gte, inArray, isNull, or, sum } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, or } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
-import { sold30Since, soldUnits } from "./sold30";
+import { transliterateCyrillicToLatin } from "./search-reader";
+import { sold30ByProduct, sold30Since, soldUnits } from "./sold30";
 
 const { brands, categories, orders, products, productTwins, stockMoves, supplierOrderLines } =
   schema;
@@ -98,19 +99,7 @@ export const getProduct = Effect.fn("getProduct")(function* getProduct(productId
     .limit(MOVES_SHOWN)
     .pipe(dieOnDatabaseError);
 
-  const since = yield* sold30Since();
-
-  const [sold] = yield* db
-    .select({ change: sum(stockMoves.change).mapWith(Number) })
-    .from(stockMoves)
-    .where(
-      and(
-        eq(stockMoves.productId, productId),
-        inArray(stockMoves.reason, ["sale", "cancel", "edit"]),
-        gte(stockMoves.createdAt, since),
-      ),
-    )
-    .pipe(dieOnDatabaseError);
+  const sold = yield* sold30ByProduct([productId]).pipe(dieOnDatabaseError);
 
   const twins = yield* db
     .select({ twinProductId: productTwins.twinProductId })
@@ -122,7 +111,7 @@ export const getProduct = Effect.fn("getProduct")(function* getProduct(productId
   return {
     ...product,
     twinProductIds: twins.map((row) => row.twinProductId),
-    sold30: -(sold?.change ?? 0),
+    sold30: sold.get(productId) ?? 0,
     moves,
   };
 });
@@ -193,6 +182,7 @@ export const existingProduct = Effect.fn("existingProduct")(function* existingPr
 const slugify = (text: string) =>
   text
     .toLowerCase()
+    .replaceAll(/\p{Script=Cyrillic}+/gu, transliterateCyrillicToLatin)
     .replaceAll(/[^a-z0-9]+/gu, "-")
     .replaceAll(/^-|-$/gu, "");
 

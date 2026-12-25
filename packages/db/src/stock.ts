@@ -34,7 +34,7 @@ export const moveStock = Effect.fn("moveStock")(function* moveStock(move: {
     ? Effect.die(`moveStock: no product ${move.productId}`)
     : Effect.succeed(selectedProduct);
 
-  yield* move.change < 0 && product.stock !== null && product.stock < 0
+  yield* product.stock !== null && product.stock < 0 && product.stock - move.change >= 0
     ? notify(
         "oversold",
         `Үлдэгдэл хасах руу орлоо: ${product.name}, ${product.stock} ширхэг. Илүү зарсан эсвэл тоо буруу, тоолж шалгана уу.`,

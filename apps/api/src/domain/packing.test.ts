@@ -1,12 +1,12 @@
 import { IncompletePackingLines } from "@amerik/contracts";
-import { listCustomersQuery, schema } from "@amerik/db";
+import { listCustomersQuery, moveStock, schema } from "@amerik/db";
 import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vite-plus/test";
 
 import { CUSTOMER_ID, openTestShop, utcDate } from "../test-shop.ts";
 import { listBrands, listCategories, saveBrand, saveCategory } from "./catalog.ts";
 import { getCustomer } from "./customers.ts";
-import { getProduct, updateProduct } from "./products.ts";
+import { createProduct, getProduct, listProducts, updateProduct } from "./products.ts";
 import { subscribeRestockWaitlist } from "./store.ts";
 import { searchStoreProducts } from "./storefront.ts";
 import { listRestockWaitlist } from "./waitlist.ts";
@@ -200,5 +200,77 @@ describe("cross-midnight Postgres packing queue and ticks", () => {
 
     const waitlistNotified = await shop.run(listRestockWaitlist({ filter: "notified" }));
     expect(waitlistNotified).toHaveLength(0);
+  });
+
+  it("alerts once per crossing below zero and counts only sales as sold", async () => {
+    const productId = await shop.createProduct("oversold-once", { price: 40_000, stock: 2 });
+
+    const move = (change: number, reason: "sale" | "cancel" | "edit") =>
+      shop.run(moveStock({ productId, change, reason, actor: "mom" }));
+
+    const alerts = async () =>
+      (await shop.query((db) => db.select().from(outbox).where(eq(outbox.kind, "oversold"))))
+        .length;
+
+    await move(-2, "sale");
+    expect(await alerts()).toBe(0);
+
+    await move(-1, "sale");
+    await move(-3, "sale");
+    await move(1, "cancel");
+    expect(await alerts()).toBe(1);
+
+    await move(3, "edit");
+    await move(-1, "sale");
+    expect(await alerts()).toBe(2);
+
+    const listed = (await shop.run(listProducts())).find((product) => product.id === productId);
+
+    expect(listed?.sold30).toBe(7);
+    expect((await shop.run(getProduct(productId))).sold30).toBe(7);
+  });
+
+  it("gives Cyrillic names a Latin address and leaves Latin names as they were", async () => {
+    const slugOf = async (brand: string, name: string) => {
+      const id = await shop.run(
+        createProduct(
+          {
+            brand,
+            line: name,
+            name,
+            nameMn: name,
+            category: "test-category",
+            potency: null,
+            count: 60,
+            form: "capsule",
+            flavor: null,
+            base: null,
+            description: null,
+            images: [],
+            asin: null,
+            gtin: null,
+            servingSize: null,
+            servings: null,
+            dailyUnits: null,
+            label: null,
+            price: 40_000,
+            stock: 0,
+          },
+          "mom",
+        ),
+      );
+
+      const [product] = await shop.query((db) =>
+        db.select().from(products).where(eq(products.id, id)),
+      );
+
+      return product.slug;
+    };
+
+    expect(await slugOf("Монгол Брэнд", "Чацаргана тос")).toBe("mongol-brend-chatsargana-tos");
+    expect(await slugOf("Test Brand", "Магни 5,000 mg")).toBe("test-brand-magni-5-000-mg");
+    expect(await slugOf("Test Brand", "Vitamin D3™ 5,000 IU (½ size)")).toBe(
+      "test-brand-vitamin-d3-5-000-iu-size",
+    );
   });
 });

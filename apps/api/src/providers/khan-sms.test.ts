@@ -329,11 +329,21 @@ describe("khan-sms, heartbeat, outbox dispatcher, and v2.2 order rules", () => {
 
     const qpay = qpayAnswering("inv-paid", paid.total, "inv-outage");
 
-    await run(
-      cancelExpiredPrepayOrders().pipe(Effect.provideService(QPayPort, qpay.port)),
-      "2026-12-24T06:00:00.000Z",
-    );
+    const oneDayLater = "2026-12-22T06:00:00.000Z";
 
+    const cancelAfter = async (autoCancelPrepayHours: number) => {
+      await query((db) => db.update(storeConfig).set({ autoCancelPrepayHours }));
+      await run(
+        cancelExpiredPrepayOrders().pipe(Effect.provideService(QPayPort, qpay.port)),
+        oneDayLater,
+      );
+    };
+
+    await cancelAfter(25);
+    expect(qpay.checked).toEqual([]);
+    expect(await statusOf(unpaid.orderId)).toBe("new");
+
+    await cancelAfter(24);
     expect(await statusOf(paid.orderId)).toBe("paid");
     expect(await statusOf(outage.orderId)).toBe("new");
     expect(await statusOf(unpaid.orderId)).toBe("cancelled");
