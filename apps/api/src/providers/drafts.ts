@@ -259,34 +259,39 @@ const firstMatching = <A, B, E, R>(
       );
 };
 
+const pickLikely = Effect.fn("pickLikely")(function* pickLikely<Found extends { title: string }>(
+  wanted: string,
+  store: string,
+  results: ReadonlyArray<Found>,
+) {
+  const { indexes } =
+    results.length === 0
+      ? { indexes: [] }
+      : yield* (yield* Model).json(Indexes, pickPrompt(wanted, store, results));
+
+  return indexes.slice(0, 3).flatMap((index) => results[index] ?? []);
+});
+
 const findOnAmazon = (bottle: Bottle) =>
   Effect.gen(function* () {
     const firecrawl = yield* Firecrawl;
     const model = yield* Model;
     const wanted = describe(bottle);
     const results = yield* firecrawl.searchAmazon(bottle.query || wanted);
+    const likely = yield* pickLikely(wanted, "Amazon", results.slice(0, 16));
 
-    const { indexes } =
-      results.length === 0
-        ? { indexes: [] }
-        : yield* model.json(Indexes, pickPrompt(wanted, "Amazon", results.slice(0, 16)));
-
-    return yield* firstMatching(indexes.slice(0, 3), (index) => {
-      const result = results[index];
-
-      return result === undefined
-        ? Effect.succeed(Option.none())
-        : firecrawl.amazonPage(`https://www.amazon.com/dp/${result.asin}`).pipe(
-            Effect.catchTag("AmazonBlocked", () => Effect.succeed(null)),
-            Effect.flatMap((page) =>
-              page === null
-                ? Effect.succeed(Option.none())
-                : model
-                    .json(Same, samePrompt(wanted, page))
-                    .pipe(Effect.map(({ same }) => (same ? Option.some(page) : Option.none()))),
-            ),
-          );
-    }).pipe(Effect.map(Option.getOrNull));
+    return yield* firstMatching(likely, (result) =>
+      firecrawl.amazonPage(`https://www.amazon.com/dp/${result.asin}`).pipe(
+        Effect.catchTag("AmazonBlocked", () => Effect.succeed(null)),
+        Effect.flatMap((page) =>
+          page === null
+            ? Effect.succeed(Option.none())
+            : model
+                .json(Same, samePrompt(wanted, page))
+                .pipe(Effect.map(({ same }) => (same ? Option.some(page) : Option.none()))),
+        ),
+      ),
+    ).pipe(Effect.map(Option.getOrNull));
   });
 
 const findLabel = (bottle: Bottle | null, page: AmazonPage | null) =>
@@ -302,36 +307,29 @@ const findLabel = (bottle: Bottle | null, page: AmazonPage | null) =>
     const query = page === null ? (bottle === null ? "" : describe(bottle)) : page.title;
     const results = query === "" ? [] : yield* firecrawl.searchIherb(query);
 
-    const { indexes } =
-      results.length === 0
-        ? { indexes: [] }
-        : yield* model.json(Indexes, pickPrompt(wanted, "iHerb", results));
+    const likely = yield* pickLikely(wanted, "iHerb", results);
 
-    const fromIherb = yield* firstMatching(indexes.slice(0, 3), (index) => {
-      const result = results[index];
+    const fromIherb = yield* firstMatching(likely, (result) =>
+      firecrawl.iherbPage(result.url).pipe(
+        Effect.flatMap((listing) =>
+          listing === null
+            ? Effect.succeed(Option.none())
+            : model.json(IherbLabel, iherbPrompt(wanted, listing)).pipe(
+                Effect.map((read) => {
+                  const { servingsPerContainer, ...label } = read.label;
 
-      return result === undefined
-        ? Effect.succeed(Option.none())
-        : firecrawl.iherbPage(result.url).pipe(
-            Effect.flatMap((listing) =>
-              listing === null
-                ? Effect.succeed(Option.none())
-                : model.json(IherbLabel, iherbPrompt(wanted, listing)).pipe(
-                    Effect.map((read) => {
-                      const { servingsPerContainer, ...label } = read.label;
-
-                      return read.same
-                        ? Option.some({
-                            label: { ...label, source: result.url },
-                            servingsPerContainer,
-                            gtin: read.gtin,
-                          })
-                        : Option.none();
-                    }),
-                  ),
-            ),
-          );
-    });
+                  return read.same
+                    ? Option.some({
+                        label: { ...label, source: result.url },
+                        servingsPerContainer,
+                        gtin: read.gtin,
+                      })
+                    : Option.none();
+                }),
+              ),
+        ),
+      ),
+    );
 
     return yield* Option.match(fromIherb, {
       onSome: Effect.succeed,

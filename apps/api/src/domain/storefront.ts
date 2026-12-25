@@ -14,7 +14,15 @@ import {
   WrongOrderStatus,
 } from "@amerik/contracts";
 import { QPayPort } from "@amerik/core";
-import { customerByPhone, Database, dieOnDatabaseError, schema, transaction } from "@amerik/db";
+import {
+  customerByPhone,
+  Database,
+  dieOnDatabaseError,
+  schema,
+  soldSince,
+  storeCardColumns,
+  transaction,
+} from "@amerik/db";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -29,36 +37,21 @@ import {
 } from "../http/payment-links";
 import { createQPayInvoice } from "../providers/qpay";
 import { findStoreProducts } from "./product-search";
-import { sold30ByProduct, sold30Since, sold30Subquery } from "./sold30";
+import { sold30ByProduct, sold30Since, soldUnits } from "./sold30";
 import { loadStoreConfig } from "./store";
 
 const { brands, categories, orderEvents, orderLines, orders, products, productTwins, slugHistory } =
   schema;
 
-const cardColumns = {
-  id: products.id,
-  slug: products.slug,
-  brandId: products.brandId,
-  brandName: brands.name,
-  brandSlug: brands.slug,
-  categoryId: products.categoryId,
-  categoryName: categories.name,
-  categorySlug: categories.slug,
-  line: products.line,
-  name: products.name,
-  nameMn: products.nameMn,
-  potency: products.potency,
-  form: products.form,
-  count: products.count,
-  price: products.price,
-  stock: products.stock,
-  images: products.images,
-  flavor: products.flavor,
-  base: products.base,
-  servingSize: products.servingSize,
-  servings: products.servings,
-  dailyUnits: products.dailyUnits,
-};
+const onSale = and(eq(products.active, true), isNull(products.archivedAt));
+
+const toCard = <
+  Row extends { readonly images: ReadonlyArray<string>; readonly soldChange: number | null },
+>({
+  soldChange,
+  images,
+  ...row
+}: Row) => ({ ...row, images: images.slice(0, 1), sold30: soldUnits(soldChange) });
 
 const bundleUnitPrice = (basePrice: number, qty: number, bundle2Pct: number, bundle3Pct: number) =>
   qty >= 3
@@ -69,21 +62,20 @@ const bundleUnitPrice = (basePrice: number, qty: number, bundle2Pct: number, bun
 
 export const listStoreCatalog = Effect.fn("listStoreCatalog")(function* listStoreCatalog() {
   const db = yield* Database;
-  const since = yield* sold30Since();
-  const sold30 = sold30Subquery(db, since);
+  const sold30 = soldSince(db, yield* sold30Since());
 
   const [productRows, brandRows, categoryRows, twinRows, storeConfig] = yield* Effect.all(
     [
       db
         .select({
-          ...cardColumns,
+          ...storeCardColumns,
           soldChange: sold30.change,
         })
         .from(products)
         .innerJoin(brands, eq(brands.id, products.brandId))
         .innerJoin(categories, eq(categories.id, products.categoryId))
         .leftJoin(sold30, eq(sold30.productId, products.id))
-        .where(and(eq(products.active, true), isNull(products.archivedAt)))
+        .where(onSale)
         .orderBy(asc(brands.name), asc(products.name)),
       db
         .select({
@@ -116,11 +108,7 @@ export const listStoreCatalog = Effect.fn("listStoreCatalog")(function* listStor
   ).pipe(dieOnDatabaseError);
 
   return {
-    products: productRows.map(({ soldChange, images, ...row }) => ({
-      ...row,
-      images: images.slice(0, 1),
-      sold30: Math.max(0, -(soldChange ?? 0)),
-    })),
+    products: productRows.map(toCard),
     brands: brandRows,
     categories: categoryRows,
     twins: twinRows,
@@ -135,7 +123,7 @@ export const getStoreProduct = Effect.fn("getStoreProduct")(function* getStorePr
 
   const [found] = yield* db
     .select({
-      ...cardColumns,
+      ...storeCardColumns,
       description: products.description,
       gtin: products.gtin,
       label: products.label,
@@ -143,65 +131,41 @@ export const getStoreProduct = Effect.fn("getStoreProduct")(function* getStorePr
     .from(products)
     .innerJoin(brands, eq(brands.id, products.brandId))
     .innerJoin(categories, eq(categories.id, products.categoryId))
-    .where(and(eq(products.slug, slug), eq(products.active, true), isNull(products.archivedAt)))
+    .where(and(eq(products.slug, slug), onSale))
     .limit(1)
     .pipe(dieOnDatabaseError);
 
   return yield* Option.match(Option.fromNullishOr(found), {
     onSome: (product) =>
       Effect.gen(function* loadProduct() {
-        const [twinLinks, storeConfig] = yield* Effect.all(
+        const [twinRows, storeConfig] = yield* Effect.all(
           [
             db
-              .select({
-                twinProductId: productTwins.twinProductId,
-                priority: productTwins.priority,
-              })
+              .select(storeCardColumns)
               .from(productTwins)
-              .where(eq(productTwins.productId, product.id))
+              .innerJoin(products, eq(products.id, productTwins.twinProductId))
+              .innerJoin(brands, eq(brands.id, products.brandId))
+              .innerJoin(categories, eq(categories.id, products.categoryId))
+              .where(and(eq(productTwins.productId, product.id), onSale))
               .orderBy(asc(productTwins.priority)),
             loadStoreConfig(),
           ],
           { concurrency: 2 },
         ).pipe(dieOnDatabaseError);
 
-        const twinIds = twinLinks.map((row) => row.twinProductId);
-
-        const [twinRows, soldByProduct] = yield* Effect.all(
-          [
-            twinIds.length === 0
-              ? Effect.succeed([])
-              : db
-                  .select(cardColumns)
-                  .from(products)
-                  .innerJoin(brands, eq(brands.id, products.brandId))
-                  .innerJoin(categories, eq(categories.id, products.categoryId))
-                  .where(
-                    and(
-                      inArray(products.id, twinIds),
-                      eq(products.active, true),
-                      isNull(products.archivedAt),
-                    ),
-                  ),
-            sold30ByProduct([product.id, ...twinIds]),
-          ],
-          { concurrency: 2 },
-        ).pipe(dieOnDatabaseError);
-
-        const twinById = new Map(twinRows.map((row) => [row.id, row]));
-
-        const orderedTwins = twinIds.flatMap((id) => {
-          const row = twinById.get(id);
-
-          return row === undefined
-            ? []
-            : [{ ...row, images: row.images.slice(0, 1), sold30: soldByProduct.get(row.id) ?? 0 }];
-        });
+        const soldByProduct = yield* sold30ByProduct([
+          product.id,
+          ...twinRows.map((row) => row.id),
+        ]).pipe(dieOnDatabaseError);
 
         return {
           _tag: "Product" as const,
           product: { ...product, sold30: soldByProduct.get(product.id) ?? 0 },
-          twins: orderedTwins,
+          twins: twinRows.map((row) => ({
+            ...row,
+            images: row.images.slice(0, 1),
+            sold30: soldByProduct.get(row.id) ?? 0,
+          })),
           storeConfig,
         };
       }),
@@ -210,9 +174,7 @@ export const getStoreProduct = Effect.fn("getStoreProduct")(function* getStorePr
         .select({ targetSlug: products.slug })
         .from(slugHistory)
         .innerJoin(products, eq(products.id, slugHistory.productId))
-        .where(
-          and(eq(slugHistory.slug, slug), eq(products.active, true), isNull(products.archivedAt)),
-        )
+        .where(and(eq(slugHistory.slug, slug), onSale))
         .limit(1)
         .pipe(
           dieOnDatabaseError,
@@ -230,11 +192,7 @@ export const searchStoreProducts = Effect.fn("searchStoreProducts")(function* se
 ) {
   const found = yield* findStoreProducts(query);
 
-  return found.products.map(({ soldChange, images, ...row }) => ({
-    ...row,
-    images: images.slice(0, 1),
-    sold30: Math.max(0, -(soldChange ?? 0)),
-  }));
+  return found.products.map(toCard);
 });
 
 const placementKeyOf = (input: PlaceStoreOrder) =>
@@ -295,9 +253,7 @@ const insertStoreOrder = Effect.fn("insertStoreOrder")(function* insertStoreOrde
       stock: products.stock,
     })
     .from(products)
-    .where(
-      and(inArray(products.id, productIds), eq(products.active, true), isNull(products.archivedAt)),
-    );
+    .where(and(inArray(products.id, productIds), onSale));
 
   const productById = new Map(found.map((row) => [row.id, row]));
 
@@ -433,13 +389,11 @@ export const placeStoreOrder = Effect.fn("placeStoreOrder")(function* placeStore
     Effect.catchTag("OrderNotFound", Effect.die),
   );
 
-  const tracking = yield* createTrackingToken(orderId, paymentSecret);
-
   return {
     ...placed,
     ...order,
     paymentCode: link.code,
-    trackingToken: tracking.token,
+    trackingToken: yield* createTrackingToken(orderId, paymentSecret),
     expiresAt: link.expiresAt?.toISOString() ?? null,
   };
 }, transaction);
@@ -460,24 +414,13 @@ export const createQPayForLink = Effect.fn("createQPayForLink")(function* create
 
   const maybeQPay = yield* Effect.serviceOption(QPayPort);
 
-  const qpay = yield* Option.match(maybeQPay, {
-    onNone: () => Effect.fail(new QPayUnavailable()),
-    onSome: (service) => Effect.succeed(service),
-  });
+  const qpay = yield* Effect.fromOption(maybeQPay, () => new QPayUnavailable());
 
-  const invoice = yield* createQPayInvoice(orderId).pipe(
+  return yield* createQPayInvoice(orderId).pipe(
     Effect.provideService(QPayPort, qpay),
     Effect.catchTags({
       OrderNotFound: () => Effect.fail(new PaymentLinkNotFound({ code })),
       NothingOwed: () => Effect.fail(new OrderAlreadySettled({ orderId })),
     }),
   );
-
-  return {
-    invoiceId: invoice.invoiceId,
-    amount: invoice.amount,
-    qrText: invoice.qrText,
-    qrImage: invoice.qrImage,
-    urls: invoice.urls,
-  };
 });

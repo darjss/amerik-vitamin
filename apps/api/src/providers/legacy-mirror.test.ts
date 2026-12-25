@@ -1,12 +1,10 @@
 import { listPackingQueue, markOrderReadyToPack } from "../domain/packing.ts";
 import { BrandId, CategoryId, OrderEventId, PaymentId, ProductId } from "@amerik/contracts";
 import { Database, schema } from "@amerik/db";
-import { testDatabase } from "@amerik/db/testing";
+import { LEGACY_TABLES, testDatabase } from "@amerik/db/testing";
 import { asc, eq } from "drizzle-orm";
-import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
 import { describe, expect, it } from "vite-plus/test";
 
 import { MIRROR_ACTOR, runLegacyOrderMirror } from "./legacy-mirror.ts";
@@ -30,58 +28,10 @@ const MOM_EVENT_ID = OrderEventId.make("01940000-0103-7123-8000-000000000001");
 
 const EXISTING_PAYMENT_ID = PaymentId.make("01940000-0104-7123-8000-000000000001");
 
-const SETUP_LEGACY_SCHEMA_STATEMENTS = [
-  `CREATE TABLE public.ecom_vit_customer (
-    id integer PRIMARY KEY,
-    phone text,
-    address text,
-    created_at timestamp without time zone NOT NULL,
-    deleted_at timestamp without time zone
-  )`,
-  `CREATE TABLE public.ecom_vit_product (
+const PRODUCT_TABLE = `CREATE TABLE public.ecom_vit_product (
     id integer PRIMARY KEY,
     slug text NOT NULL UNIQUE
-  )`,
-  `CREATE TABLE public.ecom_vit_order (
-    id integer PRIMARY KEY,
-    order_number varchar(8) NOT NULL UNIQUE,
-    customer_phone text NOT NULL,
-    status text NOT NULL,
-    source text,
-    delivery_provider text NOT NULL,
-    address text,
-    notes text,
-    total integer NOT NULL,
-    created_at timestamp without time zone NOT NULL,
-    updated_at timestamp without time zone NOT NULL,
-    deleted_at timestamp without time zone
-  )`,
-  `CREATE TABLE public.ecom_vit_payment (
-    id integer PRIMARY KEY,
-    order_id integer NOT NULL,
-    amount integer NOT NULL,
-    provider text NOT NULL,
-    invoice_id text,
-    payment_number text,
-    status text NOT NULL,
-    created_at timestamp without time zone NOT NULL,
-    updated_at timestamp without time zone NOT NULL,
-    deleted_at timestamp without time zone
-  )`,
-  `CREATE TABLE public.ecom_vit_order_detail (
-    id integer PRIMARY KEY,
-    order_id integer NOT NULL,
-    product_id integer NOT NULL REFERENCES public.ecom_vit_product(id),
-    quantity integer NOT NULL,
-    price integer,
-    deleted_at timestamp without time zone
-  )`,
-  `CREATE TABLE public.ecom_vit_khan_bank_credit (
-    id integer PRIMARY KEY,
-    payment_number text NOT NULL,
-    fingerprint text NOT NULL
-  )`,
-];
+  )`;
 
 const SEED_LEGACY_DATA_STATEMENTS = [
   `INSERT INTO public.ecom_vit_customer (id, phone, address, created_at, deleted_at) VALUES
@@ -169,27 +119,34 @@ const seedCatalogAndLegacy = Effect.fn("LegacyMirrorTest.seedCatalogAndLegacy")(
       productId: HISTORY_PRODUCT_ID,
     });
 
-    yield* Effect.forEach(SETUP_LEGACY_SCHEMA_STATEMENTS, (statement) =>
-      db.$client.unsafe(statement),
+    yield* Effect.forEach(
+      [PRODUCT_TABLE, ...LEGACY_TABLES, ...SEED_LEGACY_DATA_STATEMENTS],
+      (statement) => db.$client.unsafe(statement),
     );
-
-    yield* Effect.forEach(SEED_LEGACY_DATA_STATEMENTS, (statement) => db.$client.unsafe(statement));
   },
 );
 
 const withTestDb = <A, E>(effect: Effect.Effect<A, E, Database>) =>
   Effect.runPromise(
-    Effect.scoped(
-      Effect.gen(function* runInTestDb() {
-        const ctx = yield* Layer.build(testDatabase);
-        const db = Context.get(ctx, Database);
-
-        yield* seedCatalogAndLegacy().pipe(Effect.provideService(Database, db));
-
-        return yield* effect.pipe(Effect.provideService(Database, db));
-      }),
-    ),
+    seedCatalogAndLegacy().pipe(Effect.andThen(effect), Effect.provide(testDatabase)),
   );
+
+const shipAsMom = Effect.fn("LegacyMirrorTest.shipAsMom")(function* shipAsMom() {
+  const db = yield* Database;
+  const [order] = yield* db.select().from(orders).where(eq(orders.legacyId, 1001));
+
+  yield* db.update(orders).set({ status: "shipped" }).where(eq(orders.id, order.id));
+  yield* db.insert(orderEvents).values({
+    id: MOM_EVENT_ID,
+    orderId: order.id,
+    type: "shipped",
+    actor: "mom@amerikvitamin.mn",
+    data: null,
+    createdAt: FIXED_DATE,
+  });
+
+  return order;
+});
 
 describe("legacy-mirror (Postgres 17)", () => {
   it("imports customers, split payments, and resolves legacy lines via direct, slug_history, and null", async () => {
@@ -377,17 +334,7 @@ describe("legacy-mirror (Postgres 17)", () => {
 
         yield* runLegacyOrderMirror();
 
-        const [order1001] = yield* db.select().from(orders).where(eq(orders.legacyId, 1001));
-
-        yield* db.update(orders).set({ status: "shipped" }).where(eq(orders.id, order1001.id));
-        yield* db.insert(orderEvents).values({
-          id: MOM_EVENT_ID,
-          orderId: order1001.id,
-          type: "shipped",
-          actor: "mom@amerikvitamin.mn",
-          data: null,
-          createdAt: FIXED_DATE,
-        });
+        yield* shipAsMom();
 
         const second = yield* runLegacyOrderMirror();
         const [afterMirror] = yield* db.select().from(orders).where(eq(orders.legacyId, 1001));
@@ -408,17 +355,7 @@ describe("legacy-mirror (Postgres 17)", () => {
 
         yield* runLegacyOrderMirror();
 
-        const [order1001] = yield* db.select().from(orders).where(eq(orders.legacyId, 1001));
-
-        yield* db.update(orders).set({ status: "shipped" }).where(eq(orders.id, order1001.id));
-        yield* db.insert(orderEvents).values({
-          id: MOM_EVENT_ID,
-          orderId: order1001.id,
-          type: "shipped",
-          actor: "mom@amerikvitamin.mn",
-          data: null,
-          createdAt: FIXED_DATE,
-        });
+        const order1001 = yield* shipAsMom();
 
         yield* db.$client.unsafe(`
           INSERT INTO public.ecom_vit_payment

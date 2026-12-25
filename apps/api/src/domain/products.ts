@@ -1,11 +1,19 @@
 import { BrandId, DuplicateProduct, newId, ProductId, ProductUnavailable } from "@amerik/contracts";
 import type { ArchiveProduct, NewProduct, SetPrice, UpdateProduct } from "@amerik/contracts";
-import { Database, dieOnDatabaseError, moveStock, schema, transaction } from "@amerik/db";
+import {
+  Database,
+  dieOnDatabaseError,
+  moveStock,
+  productRowColumns,
+  schema,
+  soldSince,
+  transaction,
+} from "@amerik/db";
 import { and, asc, desc, eq, gte, inArray, isNull, or, sum } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
-import { sold30ByProduct, sold30Since } from "./sold30";
+import { sold30Since, soldUnits } from "./sold30";
 
 const { brands, categories, orders, products, productTwins, stockMoves, supplierOrderLines } =
   schema;
@@ -13,31 +21,20 @@ const { brands, categories, orders, products, productTwins, stockMoves, supplier
 export const listProducts = Effect.fn("listProducts")(function* listProducts() {
   const db = yield* Database;
 
-  const [rows, soldByProduct] = yield* Effect.all([
-    db
-      .select({
-        id: products.id,
-        name: products.name,
-        nameMn: products.nameMn,
-        brand: brands.name,
-        count: products.count,
-        form: products.form,
-        images: products.images,
-        price: products.price,
-        cost: products.cost,
-        stock: products.stock,
-        archivedAt: products.archivedAt,
-      })
-      .from(products)
-      .innerJoin(brands, eq(brands.id, products.brandId))
-      .orderBy(asc(brands.name), asc(products.name)),
-    sold30ByProduct(),
-  ]).pipe(dieOnDatabaseError);
+  const sold = soldSince(db, yield* sold30Since());
 
-  return rows.map(({ images, ...product }) => ({
+  const rows = yield* db
+    .select({ ...productRowColumns, soldChange: sold.change })
+    .from(products)
+    .innerJoin(brands, eq(brands.id, products.brandId))
+    .leftJoin(sold, eq(sold.productId, products.id))
+    .orderBy(asc(brands.name), asc(products.name))
+    .pipe(dieOnDatabaseError);
+
+  return rows.map(({ images, soldChange, ...product }) => ({
     ...product,
     image: images[0] ?? null,
-    sold30: soldByProduct.get(product.id) ?? 0,
+    sold30: soldUnits(soldChange),
   }));
 });
 
@@ -130,19 +127,29 @@ export const getProduct = Effect.fn("getProduct")(function* getProduct(productId
   };
 });
 
-export const setPrice = Effect.fn("setPrice")(function* setPrice(input: SetPrice) {
+const changeProduct = Effect.fn("changeProduct")(function* changeProduct(
+  productId: ProductId,
+  change: { price: number } | { archivedAt: Date | null },
+) {
   const db = yield* Database;
 
   const updated = yield* db
     .update(products)
-    .set({ price: input.price })
-    .where(eq(products.id, input.productId))
+    .set(change)
+    .where(eq(products.id, productId))
     .returning({ id: products.id })
     .pipe(dieOnDatabaseError);
 
-  yield* updated.length === 0
-    ? Effect.fail(new ProductUnavailable({ productId: input.productId }))
-    : Effect.void;
+  yield* updated.length === 0 ? Effect.fail(new ProductUnavailable({ productId })) : Effect.void;
+});
+
+export const setPrice = (input: SetPrice) => changeProduct(input.productId, { price: input.price });
+
+export const archiveProduct = Effect.fn("archiveProduct")(function* archiveProduct(
+  input: ArchiveProduct,
+) {
+  const archivedAt = input.archived ? DateTime.toDateUtc(yield* DateTime.now) : null;
+  yield* changeProduct(input.productId, { archivedAt });
 });
 
 export const catalogOptions = Effect.fn("catalogOptions")(function* catalogOptions() {
@@ -192,42 +199,81 @@ const slugify = (text: string) =>
 const same = (column: Parameters<typeof eq>[0], value: string | null) =>
   value === null ? isNull(column) : eq(column, value);
 
+const saveBrandAndFindCategory = Effect.fn("saveBrandAndFindCategory")(
+  function* saveBrandAndFindCategory(input: NewProduct | UpdateProduct) {
+    const db = yield* Database;
+    const slug = slugify(input.brand);
+
+    yield* db
+      .insert(brands)
+      .values({
+        id: yield* newId(BrandId),
+        name: input.brand,
+        slug,
+        createdAt: DateTime.toDateUtc(yield* DateTime.now),
+      })
+      .onConflictDoNothing();
+
+    const [[brand], [category]] = yield* Effect.all([
+      db
+        .select({ id: brands.id })
+        .from(brands)
+        .where(or(eq(brands.name, input.brand), eq(brands.slug, slug)))
+        .limit(1),
+      db.select({ id: categories.id }).from(categories).where(eq(categories.slug, input.category)),
+    ]);
+
+    return {
+      brandId: yield* brand === undefined
+        ? Effect.die(`saveProduct: brand ${input.brand} not saved`)
+        : Effect.succeed(brand.id),
+      categoryId: yield* category === undefined
+        ? Effect.die(`saveProduct: no category ${input.category}`)
+        : Effect.succeed(category.id),
+    };
+  },
+);
+
+const editableColumns = (input: NewProduct | UpdateProduct) => ({
+  name: input.name,
+  nameMn: input.nameMn,
+  potency: input.potency,
+  count: input.count,
+  form: input.form,
+  flavor: input.flavor,
+  base: input.base,
+  description: input.description,
+  images: [...input.images],
+  asin: input.asin,
+  gtin: input.gtin,
+  servingSize: input.servingSize,
+  servings: input.servings,
+  dailyUnits: input.dailyUnits,
+});
+
+const linkSupplierLines = Effect.fn("linkSupplierLines")(function* linkSupplierLines(
+  productId: ProductId,
+  asin: string | null,
+) {
+  const db = yield* Database;
+
+  yield* asin === null
+    ? Effect.void
+    : db
+        .update(supplierOrderLines)
+        .set({ productId })
+        .where(and(eq(supplierOrderLines.asin, asin), isNull(supplierOrderLines.productId)));
+});
+
 export const createProduct = Effect.fn("createProduct")(function* createProduct(
   input: NewProduct,
   actor: string,
 ) {
   const db = yield* Database;
-  const now = DateTime.toDateUtc(yield* DateTime.now);
-
-  yield* db
-    .insert(brands)
-    .values({
-      id: yield* newId(BrandId),
-      name: input.brand,
-      slug: slugify(input.brand),
-      createdAt: now,
-    })
-    .onConflictDoNothing();
-
-  const [[selectedBrand], [selectedCategory]] = yield* Effect.all([
-    db
-      .select({ id: brands.id })
-      .from(brands)
-      .where(or(eq(brands.name, input.brand), eq(brands.slug, slugify(input.brand))))
-      .limit(1),
-    db.select({ id: categories.id }).from(categories).where(eq(categories.slug, input.category)),
-  ]);
-
-  const brand = yield* selectedBrand === undefined
-    ? Effect.die(`createProduct: brand ${input.brand} not saved`)
-    : Effect.succeed(selectedBrand);
-
-  const category = yield* selectedCategory === undefined
-    ? Effect.die(`createProduct: no category ${input.category}`)
-    : Effect.succeed(selectedCategory);
+  const { brandId, categoryId } = yield* saveBrandAndFindCategory(input);
 
   const identity = and(
-    eq(products.brandId, brand.id),
+    eq(products.brandId, brandId),
     eq(products.line, input.line),
     same(products.potency, input.potency),
     eq(products.count, input.count),
@@ -243,7 +289,7 @@ export const createProduct = Effect.fn("createProduct")(function* createProduct(
       or(
         identity,
         and(
-          eq(products.brandId, brand.id),
+          eq(products.brandId, brandId),
           or(eq(products.name, input.name), eq(products.nameMn, input.nameMn)),
         ),
         input.asin === null ? undefined : eq(products.asin, input.asin),
@@ -266,36 +312,18 @@ export const createProduct = Effect.fn("createProduct")(function* createProduct(
     .limit(1);
 
   yield* db.insert(products).values({
+    ...editableColumns(input),
     id,
-    brandId: brand.id,
-    categoryId: category.id,
+    brandId,
+    categoryId,
     line: input.line,
-    potency: input.potency,
-    count: input.count,
-    form: input.form,
-    flavor: input.flavor,
-    base: input.base,
-    name: input.name,
-    nameMn: input.nameMn,
     slug: taken === undefined ? slug : `${slug}-${id.slice(-6)}`,
     price: input.price,
-    asin: input.asin,
-    gtin: input.gtin,
-    servingSize: input.servingSize,
-    servings: input.servings,
-    dailyUnits: input.dailyUnits,
-    images: [...input.images],
-    description: input.description,
     label: input.label,
-    createdAt: now,
+    createdAt: DateTime.toDateUtc(yield* DateTime.now),
   });
 
-  yield* input.asin === null
-    ? Effect.void
-    : db
-        .update(supplierOrderLines)
-        .set({ productId: id })
-        .where(and(eq(supplierOrderLines.asin, input.asin), isNull(supplierOrderLines.productId)));
+  yield* linkSupplierLines(id, input.asin);
 
   yield* input.stock > 0
     ? moveStock({
@@ -314,7 +342,6 @@ export const updateProduct = Effect.fn("updateProduct")(function* updateProduct(
   input: UpdateProduct,
 ) {
   const db = yield* Database;
-  const now = DateTime.toDateUtc(yield* DateTime.now);
 
   const [existing] = yield* db
     .select({ id: products.id })
@@ -326,65 +353,17 @@ export const updateProduct = Effect.fn("updateProduct")(function* updateProduct(
     ? Effect.fail(new ProductUnavailable({ productId: input.productId }))
     : Effect.void;
 
-  const brandSlug = slugify(input.brand);
-
-  yield* db
-    .insert(brands)
-    .values({
-      id: yield* newId(BrandId),
-      name: input.brand,
-      slug: brandSlug,
-      createdAt: now,
-    })
-    .onConflictDoNothing();
-
-  const [[selectedBrand], [selectedCategory]] = yield* Effect.all([
-    db
-      .select({ id: brands.id })
-      .from(brands)
-      .where(or(eq(brands.name, input.brand), eq(brands.slug, brandSlug)))
-      .limit(1),
-    db.select({ id: categories.id }).from(categories).where(eq(categories.slug, input.category)),
-  ]);
-
-  const brand = yield* selectedBrand === undefined
-    ? Effect.die(`updateProduct: brand ${input.brand} not saved`)
-    : Effect.succeed(selectedBrand);
-
-  const category = yield* selectedCategory === undefined
-    ? Effect.die(`updateProduct: no category ${input.category}`)
-    : Effect.succeed(selectedCategory);
-
   yield* db
     .update(products)
     .set({
-      brandId: brand.id,
-      categoryId: category.id,
-      name: input.name,
-      nameMn: input.nameMn,
-      potency: input.potency,
-      count: input.count,
-      form: input.form,
-      flavor: input.flavor,
-      base: input.base,
-      description: input.description,
-      images: [...input.images],
+      ...editableColumns(input),
+      ...(yield* saveBrandAndFindCategory(input)),
       weightGrams: input.weightGrams,
-      gtin: input.gtin,
-      asin: input.asin,
-      servingSize: input.servingSize,
-      servings: input.servings,
-      dailyUnits: input.dailyUnits,
       active: input.active,
     })
     .where(eq(products.id, input.productId));
 
-  yield* input.asin === null
-    ? Effect.void
-    : db
-        .update(supplierOrderLines)
-        .set({ productId: input.productId })
-        .where(and(eq(supplierOrderLines.asin, input.asin), isNull(supplierOrderLines.productId)));
+  yield* linkSupplierLines(input.productId, input.asin);
 
   yield* input.twinProductIds === undefined
     ? Effect.void
@@ -406,21 +385,3 @@ export const updateProduct = Effect.fn("updateProduct")(function* updateProduct(
             );
       });
 }, transaction);
-
-export const archiveProduct = Effect.fn("archiveProduct")(function* archiveProduct(
-  input: ArchiveProduct,
-) {
-  const db = yield* Database;
-  const archivedAt = input.archived ? DateTime.toDateUtc(yield* DateTime.now) : null;
-
-  const updated = yield* db
-    .update(products)
-    .set({ archivedAt })
-    .where(eq(products.id, input.productId))
-    .returning({ id: products.id })
-    .pipe(dieOnDatabaseError);
-
-  yield* updated.length === 0
-    ? Effect.fail(new ProductUnavailable({ productId: input.productId }))
-    : Effect.void;
-});

@@ -11,18 +11,17 @@ import { and, eq } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { sha256Hex } from "../http/crypto";
 import {
   deductOrderStockOnce,
-  ensureMutable,
+  findDispatch,
   lockOrder,
   owed,
   recordPaymentInTx,
-  requirePackingLines,
+  requireShippable,
   setStatus,
 } from "./orders";
 
-const { customers, deliveryDispatches, payments } = schema;
+const { deliveryDispatches, payments } = schema;
 
 export const handoffToCourier = Effect.fn("courier.handoff")(function* handoffToCourier(
   orderIds: ReadonlyArray<OrderId>,
@@ -36,32 +35,9 @@ export const handoffToCourier = Effect.fn("courier.handoff")(function* handoffTo
     Effect.gen(function* handoff() {
       const orderId = order.id;
 
-      const [customer] =
-        order.customerId === null
-          ? []
-          : yield* db
-              .select({ phone: customers.phone })
-              .from(customers)
-              .where(eq(customers.id, order.customerId));
+      const { phone, address, fingerprint, existing } = yield* findDispatch(order, "local_courier");
 
-      const phone = customer?.phone ?? "";
-      const address = order.address ?? "";
-
-      const fingerprint = yield* sha256Hex(
-        `${orderId}|${address.trim()}|${phone.trim()}|local_courier`,
-      );
-
-      const [existing] = yield* db
-        .select()
-        .from(deliveryDispatches)
-        .where(
-          and(
-            eq(deliveryDispatches.orderId, orderId),
-            eq(deliveryDispatches.fingerprint, fingerprint),
-          ),
-        );
-
-      return yield* Option.match(Option.fromNullishOr(existing), {
+      return yield* Option.match(existing, {
         onSome: (dispatch) =>
           Effect.succeed({
             orderId,
@@ -71,11 +47,7 @@ export const handoffToCourier = Effect.fn("courier.handoff")(function* handoffTo
           }),
         onNone: () =>
           Effect.gen(function* ship() {
-            yield* ensureMutable(order);
-            yield* Effect.fail(new WrongOrderStatus({ orderId, status: order.status })).pipe(
-              Effect.when(Effect.succeed(order.status === "new" && order.terms !== "cod")),
-            );
-            yield* requirePackingLines(orderId);
+            yield* requireShippable(order);
             yield* deductOrderStockOnce(order, actor);
             const getMoney = Math.max(0, yield* owed(order));
             const dispatchId = yield* newId(DeliveryDispatchId);

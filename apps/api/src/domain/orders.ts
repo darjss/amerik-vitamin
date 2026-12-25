@@ -34,6 +34,7 @@ import { and, eq, inArray, isNotNull, isNull, like, lt, ne, or, sum } from "driz
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
+import { sha256Hex } from "../http/crypto";
 import { findManualCredit } from "./khan-credit";
 import { loadStoreConfig } from "./store";
 import * as Option from "effect/Option";
@@ -121,6 +122,38 @@ export const lockOrder = Effect.fn("lockOrder")(function* lockOrder(orderId: Ord
 
 type LockedOrder = typeof orders.$inferSelect;
 
+export const findDispatch = Effect.fn("orders.findDispatch")(function* findDispatch(
+  order: LockedOrder,
+  provider: "tu_delivery" | "local_courier",
+) {
+  const db = yield* Database;
+
+  const [customer] =
+    order.customerId === null
+      ? []
+      : yield* db
+          .select({ phone: customers.phone })
+          .from(customers)
+          .where(eq(customers.id, order.customerId));
+
+  const phone = customer?.phone ?? "";
+  const address = order.address ?? "";
+
+  const fingerprint = yield* sha256Hex(`${order.id}|${address.trim()}|${phone.trim()}|${provider}`);
+
+  const [existing] = yield* db
+    .select()
+    .from(deliveryDispatches)
+    .where(
+      and(
+        eq(deliveryDispatches.orderId, order.id),
+        eq(deliveryDispatches.fingerprint, fingerprint),
+      ),
+    );
+
+  return { phone, address, fingerprint, existing: Option.fromNullishOr(existing) };
+});
+
 const LONGEST_TU_BATCH = { minutes: 10 };
 
 export const unansweredByTu = Effect.fn("orders.unansweredByTu")(function* unansweredByTu(
@@ -136,7 +169,7 @@ export const unansweredByTu = Effect.fn("orders.unansweredByTu")(function* unans
   );
 });
 
-export const ensureMutable = Effect.fn("orders.ensureMutable")(function* ensureMutable(
+const ensureMutable = Effect.fn("orders.ensureMutable")(function* ensureMutable(
   order: LockedOrder,
 ) {
   const db = yield* Database;
@@ -157,28 +190,34 @@ export const ensureMutable = Effect.fn("orders.ensureMutable")(function* ensureM
   );
 });
 
-export const requirePackingLines = Effect.fn("orders.requirePackingLines")(
-  function* requirePackingLines(orderId: OrderId) {
-    const db = yield* Database;
+export const requireShippable = Effect.fn("orders.requireShippable")(function* requireShippable(
+  order: LockedOrder,
+) {
+  const db = yield* Database;
+  const orderId = order.id;
 
-    const [lines, unknown] = yield* Effect.all([
-      db
-        .select({ productId: orderLines.productId })
-        .from(orderLines)
-        .where(eq(orderLines.orderId, orderId))
-        .limit(1),
-      db
-        .select({ id: legacyOrderLines.id })
-        .from(legacyOrderLines)
-        .where(and(eq(legacyOrderLines.orderId, orderId), isNull(legacyOrderLines.productId)))
-        .limit(1),
-    ]);
+  yield* ensureMutable(order);
+  yield* Effect.fail(new WrongOrderStatus({ orderId, status: order.status })).pipe(
+    Effect.when(Effect.succeed(order.status === "new" && order.terms !== "cod")),
+  );
 
-    yield* Effect.fail(new IncompletePackingLines({ orderId })).pipe(
-      Effect.when(Effect.succeed(lines.length === 0 || unknown.length > 0)),
-    );
-  },
-);
+  const [lines, unknown] = yield* Effect.all([
+    db
+      .select({ productId: orderLines.productId })
+      .from(orderLines)
+      .where(eq(orderLines.orderId, orderId))
+      .limit(1),
+    db
+      .select({ id: legacyOrderLines.id })
+      .from(legacyOrderLines)
+      .where(and(eq(legacyOrderLines.orderId, orderId), isNull(legacyOrderLines.productId)))
+      .limit(1),
+  ]);
+
+  yield* Effect.fail(new IncompletePackingLines({ orderId })).pipe(
+    Effect.when(Effect.succeed(lines.length === 0 || unknown.length > 0)),
+  );
+});
 
 export const paidSum = Effect.fn("paidSum")(function* paidSum(orderId: OrderId) {
   const db = yield* Database;
@@ -585,11 +624,7 @@ export const markShipped = Effect.fn("markShipped")(function* markShipped(
     .update(deliveryDispatches)
     .set({ status: "dispatched", dispatchedAt: yield* now })
     .where(and(eq(deliveryDispatches.orderId, orderId), eq(deliveryDispatches.status, "pending")));
-  yield* ensureMutable(order);
-  yield* Effect.fail(new WrongOrderStatus({ orderId, status: order.status })).pipe(
-    Effect.when(Effect.succeed(order.status === "new" && order.terms !== "cod")),
-  );
-  yield* requirePackingLines(orderId);
+  yield* requireShippable(order);
   yield* deductOrderStockOnce(order, actor);
   yield* setStatus(orderId, "shipped", actor);
 }, transaction);

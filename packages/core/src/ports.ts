@@ -17,46 +17,11 @@ import type {
   TuDispatchRequest,
   OrderId,
   QPayInvoiceId,
-  UserId,
 } from "@amerik/contracts";
 import * as Context from "effect/Context";
-import * as Data from "effect/Data";
 import type * as Effect from "effect/Effect";
 
-export type Actor = Data.TaggedEnum<{
-  readonly Owner: { readonly userId: UserId };
-  readonly Packer: { readonly userId: UserId };
-  readonly Bot: { readonly channel: "messenger" | "telegram" };
-  readonly System: { readonly job: string };
-}>;
-
-export const Actor = Data.taggedEnum<Actor>();
-
 export type StoreConfig = Omit<StoreConfigView, "khanAccountFull" | "khanAccountName">;
-
-export interface ReducerOk<S, E> {
-  readonly ok: true;
-  readonly state: S;
-  readonly events: ReadonlyArray<E>;
-}
-
-export interface ReducerErr<Err> {
-  readonly ok: false;
-  readonly error: Err;
-}
-
-export type ReducerResult<S, E, Err> = ReducerOk<S, E> | ReducerErr<Err>;
-
-export const reducerOk = <S, E>(state: S, events: ReadonlyArray<E> = []): ReducerOk<S, E> => ({
-  ok: true,
-  state,
-  events,
-});
-
-export const reducerErr = <Err>(error: Err): ReducerErr<Err> => ({
-  ok: false,
-  error,
-});
 
 export class OrderService extends Context.Service<OrderService, OrderServicePort>()(
   "amerik/OrderService",

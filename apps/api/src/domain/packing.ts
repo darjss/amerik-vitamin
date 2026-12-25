@@ -1,22 +1,16 @@
 import {
   InvalidPackingQuantity,
   ReadyToPack,
-  WrongOrderStatus,
   type OrderId,
   type SetPackingTick,
   type FlagPackingShortage,
 } from "@amerik/contracts";
 import { Database, dieOnDatabaseError, notify, schema, transaction } from "@amerik/db";
-import { and, asc, eq, inArray, or, isNull, sum, getTableColumns } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sum, getTableColumns } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import {
-  deductOrderStockOnce,
-  lockOrder,
-  requirePackingLines,
-  setStatus,
-  ensureMutable,
-} from "./orders";
+import { toShip } from "./inbox";
+import { deductOrderStockOnce, lockOrder, requireShippable, setStatus } from "./orders";
 import { loadStoreConfig } from "./store";
 
 const { orderLines, orders, products, packingTicks, legacyOrderLines, customers, payments } =
@@ -35,12 +29,7 @@ export const listPackingQueue = Effect.fn("packing.listQueue")(function* listPac
     .from(orders)
     .leftJoin(customers, eq(orders.customerId, customers.id))
     .leftJoin(payments, eq(payments.orderId, orders.id))
-    .where(
-      or(
-        inArray(orders.status, ["paid", "ready_to_pack"]),
-        and(eq(orders.status, "new"), eq(orders.terms, "cod")),
-      ),
-    )
+    .where(toShip)
     .groupBy(orders.id, customers.id)
     .orderBy(asc(orders.createdAt), asc(orders.id));
 
@@ -72,18 +61,13 @@ export const listPackingQueue = Effect.fn("packing.listQueue")(function* listPac
     tickRows.map((tick) => [`${tick.orderId}:${tick.productId}`, tick]),
   );
 
-  const linesByOrder = new Map<
-    OrderId,
-    Array<(typeof lineRows)[number] & { readonly tick: (typeof tickRows)[number] | null }>
-  >();
-
-  for (const line of lineRows) {
-    const existing = linesByOrder.get(line.orderId) ?? [];
-    const tick = tickByKey.get(`${line.orderId}:${line.productId}`) ?? null;
-
-    existing.push({ ...line, tick });
-    linesByOrder.set(line.orderId, existing);
-  }
+  const linesByOrder = Map.groupBy(
+    lineRows.map((line) => ({
+      ...line,
+      tick: tickByKey.get(`${line.orderId}:${line.productId}`) ?? null,
+    })),
+    (line) => line.orderId,
+  );
 
   const unresolved = yield* db
     .select()
@@ -107,12 +91,8 @@ export const listPackingQueue = Effect.fn("packing.listQueue")(function* listPac
 export const markOrderReadyToPack = Effect.fn("packing.markReadyToPack")(
   function* markOrderReadyToPack(orderId: OrderId, actor: string) {
     const order = yield* lockOrder(orderId);
-    yield* ensureMutable(order);
     const idempotent = order.status === "ready_to_pack";
-    yield* Effect.fail(new WrongOrderStatus({ orderId, status: order.status })).pipe(
-      Effect.when(Effect.succeed(order.status === "new" && order.terms !== "cod")),
-    );
-    yield* requirePackingLines(orderId);
+    yield* requireShippable(order);
     const stockDeducted = yield* deductOrderStockOnce(order, actor);
     yield* setStatus(orderId, "ready_to_pack", actor).pipe(
       Effect.when(Effect.succeed(!idempotent)),
@@ -134,24 +114,14 @@ export const setPackingTick = Effect.fn("packing.setTick")(function* setPackingT
   const db = yield* Database;
   const now = DateTime.toDateUtc(yield* DateTime.now);
 
+  const picked = { pickedQty: input.pickedQty, bagged: input.bagged, actor, updatedAt: now };
+
   const [row] = yield* db
     .insert(packingTicks)
-    .values({
-      orderId: input.orderId,
-      productId: input.productId,
-      pickedQty: input.pickedQty,
-      bagged: input.bagged,
-      actor,
-      updatedAt: now,
-    })
+    .values({ orderId: input.orderId, productId: input.productId, ...picked })
     .onConflictDoUpdate({
       target: [packingTicks.orderId, packingTicks.productId],
-      set: {
-        pickedQty: input.pickedQty,
-        bagged: input.bagged,
-        actor,
-        updatedAt: now,
-      },
+      set: picked,
     })
     .returning();
 
@@ -174,6 +144,13 @@ export const flagPackingShortage = Effect.fn("packing.flagShortage")(function* f
     .from(products)
     .where(eq(products.id, input.productId));
 
+  const shortage = {
+    shortageFlaggedAt: now,
+    shortageQty: input.shortageQty,
+    actor,
+    updatedAt: now,
+  };
+
   const [tick] = yield* db
     .insert(packingTicks)
     .values({
@@ -181,19 +158,11 @@ export const flagPackingShortage = Effect.fn("packing.flagShortage")(function* f
       productId: input.productId,
       pickedQty: 0,
       bagged: false,
-      shortageFlaggedAt: now,
-      shortageQty: input.shortageQty,
-      actor,
-      updatedAt: now,
+      ...shortage,
     })
     .onConflictDoUpdate({
       target: [packingTicks.orderId, packingTicks.productId],
-      set: {
-        shortageFlaggedAt: now,
-        shortageQty: input.shortageQty,
-        actor,
-        updatedAt: now,
-      },
+      set: shortage,
     })
     .returning();
 

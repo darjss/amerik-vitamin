@@ -16,7 +16,13 @@ import {
 } from "@amerik/db";
 import { and, eq, isNull, or, sum } from "drizzle-orm";
 import * as Config from "effect/Config";
-import { TelegramPort, MetaCapiPort, WeSendPort } from "@amerik/core";
+import {
+  MetaCapiPort,
+  type MetaCapiPortApi,
+  TelegramPort,
+  WeSendPort,
+  type WeSendPortApi,
+} from "@amerik/core";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as DateTime from "effect/DateTime";
@@ -28,6 +34,8 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
+import { callOutside } from "./outside";
+
 export const tugrik = (amount: number) => `${amount.toLocaleString("en-US")}₮`;
 
 export const telegramConfig = Config.all({
@@ -36,15 +44,20 @@ export const telegramConfig = Config.all({
   enabled: Config.Boolean("TELEGRAM_ALERTS_ENABLED").pipe(Config.withDefault(false)),
 });
 
+const retryingClient = (times: number) =>
+  Effect.map(HttpClient.HttpClient, (client) =>
+    client.pipe(
+      HttpClient.retryTransient({ schedule: Schedule.exponential("1 second"), times }),
+      HttpClient.filterStatusOk,
+    ),
+  );
+
 const Sent = Schema.Struct({ ok: Schema.Literal(true) });
 
 const make = Effect.fn("Telegram.make")(function* make(
   config: Effect.Success<typeof telegramConfig>,
 ) {
-  const http = (yield* HttpClient.HttpClient).pipe(
-    HttpClient.retryTransient({ schedule: Schedule.exponential("1 second"), times: 3 }),
-    HttpClient.filterStatusOk,
-  );
+  const http = yield* retryingClient(3);
 
   const url = new URL(`https://api.telegram.org/bot${Redacted.value(config.token)}/sendMessage`)
     .href;
@@ -59,19 +72,7 @@ const make = Effect.fn("Telegram.make")(function* make(
 
       yield* HttpClientResponse.schemaBodyJson(Sent)(response);
     },
-    Effect.timeout("20 seconds"),
-
-    Effect.catchReason(
-      "HttpClientError",
-      "StatusCodeError",
-      ({ response }) => Effect.fail(new TelegramUnavailable({ status: response.status })),
-      () => Effect.fail(new TelegramUnavailable({})),
-    ),
-    Effect.catchTags({
-      SchemaError: () => Effect.fail(new TelegramUnavailable({})),
-      TimeoutError: () => Effect.fail(new TelegramUnavailable({})),
-    }),
-    Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
+    callOutside("20 seconds", (_reason, status) => new TelegramUnavailable({ status })),
   );
 
   return { send };
@@ -208,19 +209,10 @@ const makeWeSend = Effect.fn("WeSend.make")(function* makeWeSend(
 ) {
   const apiKey = Redacted.value(config.apiKey).trim();
 
-  const http = (yield* HttpClient.HttpClient).pipe(
-    HttpClient.retryTransient({ schedule: Schedule.exponential("1 second"), times: 2 }),
-    HttpClient.filterStatusOk,
-  );
+  const http = yield* retryingClient(2);
 
   const sendSms = Effect.fn("WeSend.sendSms")(
-    function* sendSms(message: {
-      readonly id: OutboxId;
-      readonly kind: (typeof SMS_KINDS)[number];
-      readonly text: string;
-      readonly idempotencyKey: string | null;
-      readonly payload: unknown;
-    }) {
+    function* sendSms(message: Parameters<WeSendPortApi["sendSms"]>[0]) {
       const recipient = Schema.decodeUnknownOption(SmsRecipientPayload)(message.payload);
 
       const isNonSmsChannel =
@@ -258,17 +250,7 @@ const makeWeSend = Effect.fn("WeSend.make")(function* makeWeSend(
         yield* http.execute(request);
       }).pipe(Effect.when(Effect.succeed(!shouldSkip && bodyText !== "")));
     },
-    Effect.timeout("15 seconds"),
-    Effect.catchReason(
-      "HttpClientError",
-      "StatusCodeError",
-      ({ response }) => Effect.fail(new WeSendUnavailable({ status: response.status })),
-      () => Effect.fail(new WeSendUnavailable({})),
-    ),
-    Effect.catchTags({
-      TimeoutError: () => Effect.fail(new WeSendUnavailable({})),
-    }),
-    Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
+    callOutside("15 seconds", (_reason, status) => new WeSendUnavailable({ status })),
   );
 
   return { sendSms };
@@ -285,19 +267,10 @@ const makeMetaCapi = Effect.fn("MetaCapi.make")(function* makeMetaCapi(
   const pixelId = config.pixelId.trim();
   const accessToken = Redacted.value(config.accessToken).trim();
 
-  const http = (yield* HttpClient.HttpClient).pipe(
-    HttpClient.retryTransient({ schedule: Schedule.exponential("1 second"), times: 2 }),
-    HttpClient.filterStatusOk,
-  );
+  const http = yield* retryingClient(2);
 
   const sendPurchase = Effect.fn("MetaCapi.sendPurchase")(
-    function* sendPurchase(message: {
-      readonly id: OutboxId;
-      readonly text: string;
-      readonly idempotencyKey: string | null;
-      readonly payload: unknown;
-      readonly createdAt: Date;
-    }) {
+    function* sendPurchase(message: Parameters<MetaCapiPortApi["sendPurchase"]>[0]) {
       const parsed = Schema.decodeUnknownOption(CapiPurchasePayload)(message.payload);
 
       yield* Effect.logInfo("meta capi skipped", {
@@ -336,17 +309,7 @@ const makeMetaCapi = Effect.fn("MetaCapi.make")(function* makeMetaCapi(
             .pipe(Effect.asVoid),
       });
     },
-    Effect.timeout("15 seconds"),
-    Effect.catchReason(
-      "HttpClientError",
-      "StatusCodeError",
-      ({ response }) => Effect.fail(new MetaCapiUnavailable({ status: response.status })),
-      () => Effect.fail(new MetaCapiUnavailable({})),
-    ),
-    Effect.catchTags({
-      TimeoutError: () => Effect.fail(new MetaCapiUnavailable({})),
-    }),
-    Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
+    callOutside("15 seconds", (_reason, status) => new MetaCapiUnavailable({ status })),
   );
 
   return { sendPurchase };
