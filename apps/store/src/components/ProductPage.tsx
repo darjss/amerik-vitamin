@@ -18,7 +18,8 @@ import { digits, imageUrl, money } from "@amerik/sdk/format";
 
 import { trackViewContent } from "./Analytics";
 import { Art } from "./Art";
-import { LazyCartDrawer, useQuickAdd } from "./CatalogFrameView";
+import { prefetchCartDrawer } from "./BagButton";
+import { LazyCartDrawer, useQuickAdd, warmCartIfAdder } from "./CatalogFrameView";
 import { Header } from "./Header";
 import { recover } from "./Crash";
 import { LoadProblem, Problem } from "./Problem";
@@ -333,6 +334,12 @@ function ProductBuyBox(props: { product: StoreProductDetail; config: StoreConfig
     cart.openCart();
   };
 
+  onSettled(() => {
+    const id = window.setTimeout(prefetchCartDrawer, 250);
+
+    return () => window.clearTimeout(id);
+  });
+
   return (
     <Show when={!outOfStock()} fallback={<RestockWaitlist productId={props.product.id} />}>
       <div class="space-y-3">
@@ -343,7 +350,12 @@ function ProductBuyBox(props: { product: StoreProductDetail; config: StoreConfig
           selectedQty={selectedQty()}
           onSelect={setSelectedQty}
         />
-        <Button class="w-full max-md:hidden" onClick={add}>
+        <Button
+          class="w-full max-md:hidden"
+          onPointerEnter={prefetchCartDrawer}
+          onTouchStart={prefetchCartDrawer}
+          onClick={add}
+        >
           Сагсанд нэмэх, {money(quote().total)}
         </Button>
         <div
@@ -356,7 +368,12 @@ function ProductBuyBox(props: { product: StoreProductDetail; config: StoreConfig
               {selectedQty()} ш
             </span>
           </b>
-          <Button class="flex-1" onClick={add}>
+          <Button
+            class="flex-1"
+            onPointerEnter={prefetchCartDrawer}
+            onTouchStart={prefetchCartDrawer}
+            onClick={add}
+          >
             Сагсанд нэмэх
           </Button>
         </div>
@@ -372,7 +389,7 @@ export function ProductPage() {
   const Frame = dynamic(() => readProductFrame(params.slug ?? ""));
 
   return (
-    <div onClick={quickAdd}>
+    <div onPointerOver={warmCartIfAdder} onTouchStart={warmCartIfAdder} onClick={quickAdd}>
       <Errored fallback={(_error, retry) => <LoadProblem retry={() => recover(retry)} />}>
         <Frame
           header={() => <Header />}
