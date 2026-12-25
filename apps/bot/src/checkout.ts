@@ -143,7 +143,10 @@ const priceBasket = Effect.fn("bot.priceBasket")(function* priceBasket({ lines }
   });
 });
 
-export const sendSummary = Effect.fn("bot.sendSummary")(function* sendSummary(cause: Cause) {
+export const sendSummary = Effect.fn("bot.sendSummary")(function* sendSummary(
+  cause: Cause,
+  picked = "",
+) {
   const { basket, deliveryFee } = yield* getChat();
   const priced = yield* priceBasket(basket);
   const short = priced.filter(({ available, quantity }) => available < quantity);
@@ -176,7 +179,9 @@ export const sendSummary = Effect.fn("bot.sendSummary")(function* sendSummary(ca
   const { phone, address } = quoted;
 
   return yield* missing !== undefined || phone === null || address === null
-    ? say(missing ?? NEEDS_DELIVERY, step(cause, "need")).pipe(Effect.as(missing ?? NEEDS_DELIVERY))
+    ? say(`${picked}${missing ?? NEEDS_DELIVERY}`, step(cause, "need")).pipe(
+        Effect.as(missing ?? NEEDS_DELIVERY),
+      )
     : Effect.gen(function* summarize() {
         const text = confirmSummary({
           lines: priced.flatMap((line) =>

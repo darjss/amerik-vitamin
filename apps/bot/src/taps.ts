@@ -22,6 +22,7 @@ import {
   deliveryInfo,
   EDIT_PROMPT,
   NEEDS_DELIVERY,
+  pickedProduct,
   productTitle,
 } from "./copy";
 import { deliver } from "./deliver";
@@ -54,12 +55,12 @@ const pickProduct = Effect.fn("bot.pickProduct")(function* pickProduct(
           },
           cause,
         ),
-      onSome: () =>
+      onSome: (found) =>
         saveBasket({
           ...basket,
           quotedTotal: null,
           lines: [...others, existing ?? { productId, quantity: 1 }],
-        }).pipe(Effect.andThen(sendSummary(cause))),
+        }).pipe(Effect.andThen(sendSummary(cause, pickedProduct(found)))),
     },
   );
 });
