@@ -75,7 +75,7 @@ const settle = Effect.fn("bot.settle")(function* settle(
     .pipe(Effect.catchTags({ ChatNotFound: Effect.die, ChatSendNotFound: Effect.die }));
 });
 
-export const catchUp = Effect.fn("bot.catchUp")(function* catchUp() {
+export const readThread = Effect.fn("bot.readThread")(function* readThread() {
   const { memory, thread } = yield* Chat;
   const shop = yield* Shop;
   const messenger = yield* Messenger;
@@ -144,10 +144,21 @@ export const catchUp = Effect.fn("bot.catchUp")(function* catchUp() {
     { discard: true },
   );
 
-  return landed.length + fromMom.length === 0
-    ? page
-    : yield* shop.listChatMessages({ chatId, limit: 100 });
+  return {
+    page:
+      landed.length + fromMom.length === 0
+        ? page
+        : yield* shop.listChatMessages({ chatId, limit: 100 }),
+    listed: Option.getOrElse(listed, () => []),
+  };
 });
+
+export const catchUp = Effect.map(readThread(), ({ page }) => page);
+
+export const customerTexts = Effect.map(readThread(), ({ page, listed }) => [
+  ...page.flatMap(({ sender, text }) => (sender === "customer" ? (text ?? []) : [])),
+  ...listed.flatMap(({ direction, message }) => (direction === "incoming" ? (message ?? []) : [])),
+]);
 
 export const tellMom = Effect.fn("bot.tellMom")(function* tellMom(
   operationId: ChatOperationId,
@@ -178,7 +189,7 @@ const giveUp = Effect.fn("bot.giveUp")(function* giveUp(
 });
 
 const hasLanded = (operationId: ChatOperationId) =>
-  catchUp().pipe(
+  catchUp.pipe(
     Effect.map((page) =>
       page.some((row) => row.operationId === operationId && row.sendStatus === "sent"),
     ),
@@ -213,7 +224,7 @@ export const deliver = Effect.fn("bot.deliver")(function* deliver(message: Outgo
   const { chatId } = yield* thread;
 
   return yield* Effect.gen(function* sendOnce() {
-    yield* catchUp();
+    yield* catchUp;
 
     const standing = yield* shop.reserveChatSend({ chatId, ...cause, ...recordOf(message) }).pipe(
       Effect.as("reserved" as const),
@@ -234,6 +245,3 @@ export const deliver = Effect.fn("bot.deliver")(function* deliver(message: Outgo
     return standing === "mom_has_chat" ? standing : ("sent" as const);
   }).pipe(sending.withPermits(1));
 });
-
-export const customerTexts = (page: ReadonlyArray<StoredMessage>) =>
-  page.flatMap(({ sender, text }) => (sender === "customer" && text !== null ? [text] : []));

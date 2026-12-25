@@ -41,7 +41,7 @@ import {
   isPhone,
   normalizePhone,
 } from "./customer-text";
-import { catchUp, customerTexts, step, tellMom } from "./deliver";
+import { customerTexts, step, tellMom } from "./deliver";
 import type { Cause } from "./deliver";
 import { productFacts, sendProducts } from "./products";
 import type { BotSettings } from "./settings";
@@ -70,8 +70,6 @@ const Note = Schema.optional(Schema.String.check(Schema.isMaxLength(300)));
 const Address = Schema.optional(
   Schema.String.check(Schema.isMinLength(3), Schema.isMaxLength(500)),
 );
-
-const writtenByCustomer = Effect.map(catchUp(), customerTexts);
 
 const shortage = (product: ProductDetail, quantity: number) =>
   soldOut(product)
@@ -128,7 +126,7 @@ const setDelivery = Effect.fn("tool.setDelivery")(function* setDelivery(input: {
   readonly note?: string;
 }) {
   const { basket } = yield* getChat();
-  const texts = yield* writtenByCustomer;
+  const texts = yield* customerTexts;
   const phone = input.phone === undefined ? undefined : normalizePhone(input.phone);
 
   const phoneProblem =
@@ -184,7 +182,7 @@ const changeAddress = Effect.fn("tool.changeAddress")(function* changeAddress(
 ) {
   const shop = yield* Shop;
   const { chatId } = yield* (yield* Chat).thread;
-  const isWritten = customerWroteAddress(address, yield* writtenByCustomer);
+  const isWritten = customerWroteAddress(address, yield* customerTexts);
 
   const refuseCountrysideCod = Effect.gen(function* payFirst() {
     yield* tellMom(

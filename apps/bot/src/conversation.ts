@@ -338,7 +338,7 @@ const retryFailed = Effect.fn("bot.retryFailed")(function* retryFailed(brain: Br
 
 const takeTurn = Effect.fn("bot.takeTurn")(function* takeTurn(brain: Brain) {
   const { memory } = yield* Chat;
-  const page = yield* catchUp();
+  const page = yield* catchUp;
   yield* seedMemory(brain, page).pipe(
     Effect.when(Effect.sync(() => memory.get("handled") === undefined)),
   );
