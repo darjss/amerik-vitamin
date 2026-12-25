@@ -83,7 +83,7 @@ const checks = [
     limit: 80 * 1024,
   },
   { name: "store logo-mark.webp (raw)", actual: rawBytes(logoMark), limit: 5 * 1024 },
-  { name: "store phone hero artwork (raw)", actual: rawBytes(heroArt), limit: 36 * 1024 },
+  { name: "store phone hero artwork (raw)", actual: rawBytes(heroArt), limit: 26 * 1024 },
   { name: "store desktop hero artwork (raw)", actual: rawBytes(wideHeroArt), limit: 64 * 1024 },
   { name: "store largest artwork (raw)", actual: largest(artwork), limit: 48 * 1024 },
   { name: "store largest bank logo (raw)", actual: largest(bankLogos), limit: 6 * 1024 },
