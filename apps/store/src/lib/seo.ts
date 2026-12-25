@@ -43,10 +43,30 @@ export const redirect301 = (location: string) =>
     },
   });
 
+const RENAMED_CATEGORIES = new Map([
+  ["ars-us-khums", "skin"],
+  ["darkhlaa-demjikh", "immunity"],
+  ["eleg-ba-khorguijuulelt", "liver"],
+  ["emegteichuudiin-eruul-mend", "women"],
+  ["eregteichuudiin-eruul-mend", "all"],
+  ["erunkhii-vitamin-ba-nemelt", "vitamins"],
+  ["gedes-ba-probiotik", "gut"],
+  ["khuukhdiin-eruul-mend", "kids"],
+  ["kollagen-ba-ue-much", "joints"],
+  ["magni-ba-erdes", "minerals"],
+  ["noir-ba-taivshral", "sleep"],
+  ["omega-ba-toson-khuchil", "omega"],
+  ["sport-ba-amin-khuchil", "sports"],
+  ["tarkhi-ba-medrel", "brain"],
+  ["urgamlyn-khand-ba-antioksidant", "herbal"],
+  ["vitamin-b-tsogts", "vitamins"],
+]);
+
 export const redirectOldShelf =
   (kind: "b" | "c") =>
   ({ params }: { readonly params?: Record<string, string | undefined> }) => {
-    const slug = (params?.slug ?? "").replace(/\/+$/u, "").trim();
+    const oldSlug = (params?.slug ?? "").replace(/\/+$/u, "").trim();
+    const slug = (kind === "c" ? RENAMED_CATEGORIES.get(oldSlug) : undefined) ?? oldSlug;
 
     return redirect301(slug.length > 0 ? `/${kind}/${encodeURIComponent(slug)}` : "/");
   };
