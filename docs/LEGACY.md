@@ -6,10 +6,7 @@ Where these bugs came from, what the owner kept asking agents to do, and the rep
 
 **Rule: recover behavior, write new code.** Before you touch a vit-store file, write down the behavior you want, then build that behavior here against COMMERCE-RULES.
 
-**The one exception is `apps/messenger`.** It was written in October 2026 for this architecture, so it gets ported as code. The port changes two things:
-
-- its store client calls the new Effect RPC contract instead of tRPC
-- its 12-hour `paused_until` handoff becomes the state machine in OPERATING_CONTEXT §3
+**`apps/messenger` is now `apps/bot`.** Its texts, prompt and matching rules came over word for word. Its queue, retries, crash recovery and 12-hour pause did not: Pi Durable and the API's chat calls replace them. See [STACK.md](STACK.md#messenger-is-ported-as-effect-code-decided).
 
 ## Behavior worth recovering
 

@@ -88,6 +88,7 @@ export type ChatServicePort = DomainMethods<
   | "createChatPaymentLink"
   | "changeChatOrderAddress"
   | "cancelChatOrder"
+  | "tellMom"
 >;
 
 export type PaymentServicePort = DomainMethods<

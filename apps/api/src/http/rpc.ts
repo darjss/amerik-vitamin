@@ -26,6 +26,7 @@ import {
   reserveChatSend,
   saveChatBasket,
   settleChatSend,
+  tellMom,
 } from "../domain/chats";
 import { handoffToCourier, collectCourierCash } from "../domain/courier";
 import {
@@ -125,6 +126,7 @@ export const domainServices = (secret: Redacted.Redacted<string>) =>
             createChatPaymentLink: run((input) => createChatPaymentLink(input, secret)),
             changeChatOrderAddress: run(changeChatOrderAddress),
             cancelChatOrder: run(cancelChatOrder),
+            tellMom: run(tellMom),
           }),
         ),
         Context.add(
@@ -294,6 +296,7 @@ export const ApiHandlers = Api.toLayer({
   cancelChatOrder: withCatalogPurge(
     withActor(using(ChatService, (chats) => chats.cancelChatOrder)),
   ),
+  tellMom: withActor(using(ChatService, (chats) => chats.tellMom)),
   storeConfig: () => loadStoreConfig(),
   subscribeRestockWaitlist: (input) => subscribeRestockWaitlist(input),
   listStoreCatalog: () =>

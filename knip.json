@@ -16,6 +16,9 @@
     "apps/store": {
       "ignoreDependencies": ["@solidjs/diagnostics"]
     },
+    "apps/bot": {
+      "entry": ["src/index.ts", "infra/worker.ts"]
+    },
     "infra": {
       "entry": ["alchemy.run.ts"]
     }

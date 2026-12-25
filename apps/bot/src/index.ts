@@ -1,0 +1,143 @@
+import { DurableObject } from "cloudflare:workers";
+import { Lifecycle } from "agents/lifecycle";
+import * as Data from "effect/Data";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as ManagedRuntime from "effect/ManagedRuntime";
+import * as Option from "effect/Option";
+import * as Schedule from "effect/Schedule";
+import * as Semaphore from "effect/Semaphore";
+
+import type { BotEnv } from "../infra/worker";
+import { createBrain, createHarness } from "./brain";
+import { chatLayer, chatMemory } from "./chat-memory";
+import type { Visit } from "./chat-memory";
+import { attend } from "./conversation";
+import { settingsLayer } from "./settings";
+import { Shop, shopLayer } from "./shop";
+import { isSigned, readIncoming } from "./webhook";
+import { messengerLayer } from "./zernio";
+
+export class CustomerChat extends DurableObject<BotEnv> {
+  private readonly runtime = ManagedRuntime.make(
+    Layer.provideMerge(
+      chatLayer(this.ctx.storage.kv),
+      Layer.mergeAll(shopLayer(this.env), messengerLayer(this.env), settingsLayer(this.env)),
+    ),
+  );
+
+  private readonly harness = createHarness(this.env, (effect) => this.runtime.runPromise(effect));
+
+  readonly lifecycle = Lifecycle.install(this).use(this.harness);
+
+  private readonly brain = createBrain(this.harness, async () => {
+    const memory = chatMemory(this.ctx.storage.kv);
+    const place = memory.get("place");
+    await this.ctx.storage.deleteAll();
+    const _kept = place === undefined ? undefined : memory.put("place", place);
+    await this.ctx.storage.sync();
+    this.ctx.abort("The bot's memory is rebuilt from Postgres");
+  });
+
+  private readonly attending = Semaphore.makeUnsafe(1);
+
+  wake(visit: Visit) {
+    return this.runtime.runPromise(attend(this.brain, visit).pipe(this.attending.withPermits(1)));
+  }
+}
+
+class WakeFailed extends Data.TaggedError("WakeFailed")<{ readonly cause: unknown }> {}
+
+const wakeChat = (env: BotEnv, visit: Visit) =>
+  Effect.tryPromise({
+    try: () => env.CHAT.getByName(visit.chatId).wake(visit),
+    catch: (cause) => new WakeFailed({ cause }),
+  }).pipe(
+    Effect.retry({ times: 3, schedule: Schedule.spaced("1 second") }),
+    Effect.tapError((error) => Effect.logError("Chat wake failed", visit.chatId, error)),
+    Effect.ignore({ log: true }),
+  );
+
+const recordIncoming = Effect.fn("bot.recordIncoming")(function* recordIncoming({
+  customerName,
+  conversationId,
+  ...message
+}: Option.Option.Value<ReturnType<typeof readIncoming>>) {
+  const shop = yield* Shop;
+  const { chatId } = yield* shop.recordChatMessage({ ...message, sender: "customer" });
+  const { pageId, psid, writtenAt } = message;
+
+  return { chatId, pageId, psid, writtenAt, conversationId, customerName };
+});
+
+const receive = Effect.fn("bot.receive")(function* receive(request: Request, env: BotEnv) {
+  const body = yield* Effect.promise(() => request.text());
+
+  const signed = yield* isSigned(
+    body,
+    request.headers.get("x-zernio-signature"),
+    env.ZERNIO_WEBHOOK_SECRET,
+  );
+
+  return yield* signed
+    ? Option.match(readIncoming(body, env), {
+        onNone: () => Effect.succeed({ response: new Response("ok"), visits: [] }),
+        onSome: (message) =>
+          Effect.map(recordIncoming(message), (visit) => ({
+            response: new Response("ok"),
+            visits: [visit],
+          })),
+      })
+    : Effect.succeed({
+        response: new Response("invalid signature", { status: 401 }),
+        visits: [],
+      });
+});
+
+const UNANSWERED_FOR_MS = 15_000;
+
+const MESSENGER_WINDOW = { hours: 23 };
+
+const wakeUnanswered = Effect.fn("bot.wakeUnanswered")(function* wakeUnanswered(env: BotEnv) {
+  const shop = yield* Shop;
+  const now = yield* DateTime.now;
+
+  const waiting = yield* shop.listUnansweredMessages({
+    writtenAfter: DateTime.toDateUtc(DateTime.subtract(now, MESSENGER_WINDOW)),
+    writtenBefore: DateTime.toDateUtc(DateTime.subtract(now, { milliseconds: UNANSWERED_FOR_MS })),
+    limit: 500,
+  });
+
+  const oldestFirst = new Map(
+    waiting
+      .toReversed()
+      .map(({ chatId, pageId, psid, writtenAt }) => [chatId, { chatId, pageId, psid, writtenAt }]),
+  );
+
+  yield* Effect.forEach(oldestFirst.values(), (visit) => wakeChat(env, visit), {
+    concurrency: 20,
+    discard: true,
+  });
+});
+
+export default {
+  fetch: (request, env, ctx) =>
+    new URL(request.url).pathname === "/webhook" && request.method === "POST"
+      ? Effect.runPromise(
+          receive(request, env).pipe(
+            Effect.tapCause((cause) => Effect.logError("Webhook failed", cause)),
+            Effect.catchCause(() =>
+              Effect.succeed({ response: new Response("try again", { status: 500 }), visits: [] }),
+            ),
+            Effect.provide(shopLayer(env)),
+          ),
+        ).then(({ response, visits }) => {
+          visits.map((visit) => ctx.waitUntil(Effect.runPromise(wakeChat(env, visit))));
+
+          return response;
+        })
+      : Promise.resolve(new Response("not found", { status: 404 })),
+  scheduled: (_event, env) =>
+    Effect.runPromise(wakeUnanswered(env).pipe(Effect.provide(shopLayer(env)))),
+} satisfies ExportedHandler<BotEnv>;

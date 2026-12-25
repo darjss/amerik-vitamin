@@ -17,9 +17,10 @@ import type {
   ReserveChatSend,
   SaveChatBasket,
   SettleChatSend,
+  TellMom,
 } from "@amerik/contracts";
 import { nextStep } from "@amerik/core";
-import { Database, dieOnDatabaseError, schema, transaction } from "@amerik/db";
+import { Database, dieOnDatabaseError, notify, schema, transaction } from "@amerik/db";
 import {
   and,
   asc,
@@ -341,6 +342,15 @@ export const listChatMessages = Effect.fn("listChatMessages")(function* listChat
 
   return newestFirst.toReversed();
 }, dieOnDatabaseError);
+
+export const tellMom = Effect.fn("tellMom")(function* tellMom({
+  chatId,
+  operationId,
+  text,
+}: TellMom) {
+  yield* lockChat(chatId);
+  yield* notify("bot_handoff", text, { idempotencyKey: `bot:${operationId}` });
+}, transaction);
 
 export const saveChatBasket = Effect.fn("saveChatBasket")(function* saveChatBasket({
   chatId,

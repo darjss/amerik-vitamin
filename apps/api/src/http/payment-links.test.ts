@@ -418,6 +418,7 @@ describe("payment-links", () => {
 
     expect(await allowed(botPrincipal!, "placeStoreOrder")).toBe(true);
     expect(await allowed(botPrincipal!, "placeChatOrder")).toBe(true);
+    expect(await allowed(botPrincipal!, "cancelChatOrder")).toBe(true);
 
     for (const denied of [
       "archiveProduct",

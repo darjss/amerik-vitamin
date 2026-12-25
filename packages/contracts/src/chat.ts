@@ -170,6 +170,14 @@ export type ChangeChatOrderAddress = typeof ChangeChatOrderAddress.Type;
 
 export const ChatOrder = OrderSummary.mapFields(Struct.omit(["notes"]));
 
+export const TellMom = Schema.Struct({
+  chatId: ChatId,
+  operationId: ChatOperationId,
+  text: Schema.NonEmptyString.check(Schema.isMaxLength(2000)),
+});
+
+export type TellMom = typeof TellMom.Type;
+
 export class ChatNotFound extends Schema.TaggedError<
   ChatNotFound,
   { readonly brand: unique symbol }
