@@ -2,6 +2,8 @@ import { defineRule } from "vite-plus/lint/plugins";
 
 import type { ESTree } from "vite-plus/lint/plugins";
 
+import { keyName, lastName, memberName } from "../shared/names.ts";
+
 const PUBLIC_ROUTES = new Set([
   "health",
   "storeConfig",
@@ -26,29 +28,16 @@ const GUARD_NAMES = new Set([
   "authorize",
 ]);
 
-const keyName = (key: ESTree.Node) => {
-  switch (key.type) {
-    case "Identifier":
-      return key.name;
-    case "Literal":
-      return String(key.value);
-    default:
-      return undefined;
-  }
-};
-
 const callsGuard = (node: ESTree.Node | null | undefined): boolean => {
   switch (node?.type) {
     case "CallExpression": {
-      const callee = node.callee;
+      const name = lastName(node.callee);
 
-      const guarded =
-        (callee.type === "Identifier" && GUARD_NAMES.has(callee.name)) ||
-        (callee.type === "MemberExpression" &&
-          callee.property.type === "Identifier" &&
-          GUARD_NAMES.has(callee.property.name));
-
-      return guarded || callsGuard(callee) || node.arguments.some(callsGuard);
+      return (
+        (name !== undefined && GUARD_NAMES.has(name)) ||
+        callsGuard(node.callee) ||
+        node.arguments.some(callsGuard)
+      );
     }
 
     case "ArrowFunctionExpression":
@@ -85,10 +74,7 @@ export const noRpcPermissionBypassRule = defineRule({
         const first = node.arguments[0];
 
         const handlers =
-          node.callee.type === "MemberExpression" &&
-          node.callee.property.type === "Identifier" &&
-          node.callee.property.name === "toLayer" &&
-          first?.type === "ObjectExpression"
+          memberName(node.callee) === "toLayer" && first?.type === "ObjectExpression"
             ? first.properties
             : [];
 

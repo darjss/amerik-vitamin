@@ -1,5 +1,7 @@
 import { defineRule } from "vite-plus/lint/plugins";
 
+import { dottedName, readsCurrentDate } from "../shared/names.ts";
+
 export const oneClockRule = defineRule({
   meta: {
     type: "problem",
@@ -12,26 +14,12 @@ export const oneClockRule = defineRule({
   create(context) {
     return {
       CallExpression(node) {
-        const { callee } = node;
-
-        if (
-          callee.type === "MemberExpression" &&
-          callee.object.type === "Identifier" &&
-          callee.object.name === "Date" &&
-          callee.property.type === "Identifier" &&
-          callee.property.name === "now"
-        ) {
+        if (dottedName(node.callee) === "Date.now") {
           context.report({ node, messageId: "wallClock" });
         }
       },
       NewExpression(node) {
-        if (
-          node.callee.type === "Identifier" &&
-          node.callee.name === "Date" &&
-          node.arguments.length === 0
-        ) {
-          context.report({ node, messageId: "wallClock" });
-        }
+        if (readsCurrentDate(node)) context.report({ node, messageId: "wallClock" });
       },
     };
   },

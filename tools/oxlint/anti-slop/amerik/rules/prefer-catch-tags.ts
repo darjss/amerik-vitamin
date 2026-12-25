@@ -2,7 +2,9 @@ import { defineRule } from "vite-plus/lint/plugins";
 
 import type { ESTree } from "vite-plus/lint/plugins";
 
-const BROAD_EFFECT_CATCH = new Set(["catchAll", "catch"]);
+import { dottedName, memberName } from "../shared/names.ts";
+
+const BROAD_EFFECT_CATCH = new Set(["Effect.catchAll", "Effect.catch"]);
 
 const isSwallowBody = (body: ESTree.Node): boolean => {
   if (body.type === "Literal") {
@@ -47,25 +49,12 @@ export const preferCatchTagsRule = defineRule({
   create(context) {
     return {
       CallExpression(node) {
-        const { callee } = node;
+        const name = memberName(node.callee);
+        const target = dottedName(node.callee);
 
-        if (callee.type !== "MemberExpression" || callee.property.type !== "Identifier") return;
-
-        if (
-          callee.object.type === "Identifier" &&
-          callee.object.name === "Effect" &&
-          BROAD_EFFECT_CATCH.has(callee.property.name)
-        ) {
-          context.report({
-            node,
-            messageId: "preferCatchTags",
-            data: { name: callee.property.name },
-          });
-
-          return;
-        }
-
-        if (callee.property.name === "catch" && isPromiseSwallow(node.arguments[0])) {
+        if (name !== undefined && target !== undefined && BROAD_EFFECT_CATCH.has(target)) {
+          context.report({ node, messageId: "preferCatchTags", data: { name } });
+        } else if (name === "catch" && isPromiseSwallow(node.arguments[0])) {
           context.report({ node, messageId: "swallowedPromiseCatch" });
         }
       },

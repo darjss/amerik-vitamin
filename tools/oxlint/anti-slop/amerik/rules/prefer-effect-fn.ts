@@ -2,32 +2,17 @@ import { defineRule } from "vite-plus/lint/plugins";
 
 import type { ESTree } from "vite-plus/lint/plugins";
 
+import { dottedName, memberName } from "../shared/names.ts";
+
 const SERVICE_PATH = /(?:apps\/api\/src\/|packages\/[^/]+\/src\/)/iu;
 
 const isEffectGenCall = (node: ESTree.Node | null | undefined): boolean => {
-  if (!node) return false;
+  if (node?.type !== "CallExpression" || node.callee.type !== "MemberExpression") return false;
 
-  if (node.type === "CallExpression") {
-    if (
-      node.callee.type === "MemberExpression" &&
-      node.callee.object.type === "Identifier" &&
-      node.callee.object.name === "Effect" &&
-      node.callee.property.type === "Identifier" &&
-      node.callee.property.name === "gen"
-    ) {
-      return true;
-    }
-
-    if (
-      node.callee.type === "MemberExpression" &&
-      node.callee.property.type === "Identifier" &&
-      node.callee.property.name === "pipe"
-    ) {
-      return isEffectGenCall(node.callee.object);
-    }
-  }
-
-  return false;
+  return (
+    dottedName(node.callee) === "Effect.gen" ||
+    (memberName(node.callee) === "pipe" && isEffectGenCall(node.callee.object))
+  );
 };
 
 const returnsEffectGen = (fn: ESTree.Function | ESTree.ArrowFunctionExpression): boolean => {

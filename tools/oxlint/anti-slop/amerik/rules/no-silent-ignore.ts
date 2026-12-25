@@ -2,11 +2,9 @@ import { defineRule } from "vite-plus/lint/plugins";
 
 import type { ESTree } from "vite-plus/lint/plugins";
 
-const IGNORES = new Set(["ignore", "ignoreCause"]);
+import { dottedName, keyName } from "../shared/names.ts";
 
-const isLogKey = (key: ESTree.Node) =>
-  (key.type === "Identifier" && key.name === "log") ||
-  (key.type === "Literal" && key.value === "log");
+const IGNORES = new Set(["Effect.ignore", "Effect.ignoreCause"]);
 
 const isOff = (value: ESTree.Node) =>
   (value.type === "Literal" && value.value === false) ||
@@ -15,7 +13,8 @@ const isOff = (value: ESTree.Node) =>
 const logsFailure = (argument: ESTree.Node) =>
   argument.type === "ObjectExpression" &&
   argument.properties.some(
-    (property) => property.type === "Property" && isLogKey(property.key) && !isOff(property.value),
+    (property) =>
+      property.type === "Property" && keyName(property.key) === "log" && !isOff(property.value),
   );
 
 export const noSilentIgnoreRule = defineRule({
@@ -30,14 +29,9 @@ export const noSilentIgnoreRule = defineRule({
   create(context) {
     return {
       MemberExpression(node) {
-        if (
-          node.object.type !== "Identifier" ||
-          node.object.name !== "Effect" ||
-          node.property.type !== "Identifier" ||
-          !IGNORES.has(node.property.name)
-        ) {
-          return;
-        }
+        const name = dottedName(node);
+
+        if (name === undefined || !IGNORES.has(name)) return;
 
         const { parent } = node;
 
