@@ -313,14 +313,6 @@ export const listChatMessages = Effect.fn("listChatMessages")(function* listChat
 }: ListChatMessages) {
   const db = yield* Database;
 
-  const [cursor] =
-    before === undefined
-      ? []
-      : yield* db
-          .select({ id: chatMessages.id, writtenAt: chatMessages.writtenAt })
-          .from(chatMessages)
-          .where(and(eq(chatMessages.id, before), eq(chatMessages.chatId, chatId)));
-
   const newestFirst = yield* db
     .select({
       id: chatMessages.id,
@@ -336,11 +328,11 @@ export const listChatMessages = Effect.fn("listChatMessages")(function* listChat
     .where(
       and(
         eq(chatMessages.chatId, chatId),
-        cursor === undefined
+        before === undefined
           ? undefined
           : or(
-              lt(chatMessages.writtenAt, cursor.writtenAt),
-              and(eq(chatMessages.writtenAt, cursor.writtenAt), lt(chatMessages.id, cursor.id)),
+              lt(chatMessages.writtenAt, before.writtenAt),
+              and(eq(chatMessages.writtenAt, before.writtenAt), lt(chatMessages.id, before.id)),
             ),
       ),
     )

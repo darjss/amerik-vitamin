@@ -127,7 +127,7 @@ export const UnansweredMessage = Schema.Struct({
 
 export const ListChatMessages = Schema.Struct({
   chatId: ChatId,
-  before: Schema.optional(ChatMessageId),
+  before: Schema.optional(Schema.Struct({ id: ChatMessageId, writtenAt: Schema.Date })),
   limit: PageSize,
 });
 
