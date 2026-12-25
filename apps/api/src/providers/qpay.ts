@@ -180,7 +180,6 @@ export const createQPayInvoice = Effect.fn("createQPayInvoice")(function* create
         amount: existing.amount,
         qrText: existing.qrText,
         qrImage: existing.qrImage,
-        shortUrl: existing.shortUrl ?? "",
         urls: existing.urls,
       })
     : Effect.gen(function* issueInvoice() {
@@ -193,25 +192,22 @@ export const createQPayInvoice = Effect.fn("createQPayInvoice")(function* create
           description: `Amerik Vitamin #${order.number}`,
         });
 
-        yield* db.insert(qpayInvoices).values({
-          id: invoice.invoice_id,
-          orderId,
+        const payable = {
           amount,
           qrText: invoice.qr_text,
           qrImage: invoice.qr_image,
-          shortUrl: invoice.qPay_shortUrl,
           urls: invoice.urls,
+        };
+
+        yield* db.insert(qpayInvoices).values({
+          ...payable,
+          id: invoice.invoice_id,
+          orderId,
+          shortUrl: invoice.qPay_shortUrl,
           createdAt,
         });
 
-        return {
-          invoiceId: invoice.invoice_id,
-          amount,
-          qrText: invoice.qr_text,
-          qrImage: invoice.qr_image,
-          shortUrl: invoice.qPay_shortUrl,
-          urls: invoice.urls,
-        };
+        return { ...payable, invoiceId: invoice.invoice_id };
       });
 }, dieOnDatabaseError);
 

@@ -1,11 +1,16 @@
-import * as Predicate from "effect/Predicate";
-import { BrandId, CategoryId, newId, ProductId } from "@amerik/contracts";
-import { emptyLedgerState, LedgerCommand, orderPaidTotal, reduceOrderLedger } from "@amerik/core";
+import {
+  BrandId,
+  CategoryId,
+  newId,
+  type OrderStatus,
+  type PaymentId,
+  type PaymentTerms,
+  ProductId,
+} from "@amerik/contracts";
 import { Database, schema } from "@amerik/db";
 import { eq, inArray } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as Match from "effect/Match";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
 import { testDatabase } from "@amerik/db/testing";
@@ -25,16 +30,73 @@ const {
   storeConfig,
 } = schema;
 
+const UNIT_PRICE = 25000;
+
+type Expected = {
+  readonly terms: PaymentTerms;
+  readonly status: OrderStatus;
+  readonly quantity: number;
+  readonly deliveryFee: number;
+  readonly payments: ReadonlyArray<{ readonly id: PaymentId; readonly amount: number }>;
+  readonly moves: ReadonlyArray<{ readonly change: number; readonly reason: string }>;
+  readonly announced: boolean;
+};
+
+const totalOf = (order: Expected) => order.quantity * UNIT_PRICE + order.deliveryFee;
+
+const paidOf = (order: Expected) => order.payments.reduce((sum, { amount }) => sum + amount, 0);
+
+const balanceOf = (order: Expected) => totalOf(order) - paidOf(order);
+
+const bottlesTaken = (order: Expected) => order.moves.reduce((sum, { change }) => sum - change, 0);
+
+const takeBottles = (order: Expected, wanted: number, reason: string): Expected => {
+  const change = bottlesTaken(order) - wanted;
+
+  return change === 0 ? order : { ...order, moves: [...order.moves, { change, reason }] };
+};
+
+const sell = (order: Expected, status: OrderStatus): Expected => ({
+  ...takeBottles(order, order.quantity, "sale"),
+  status,
+});
+
+const pay = (order: Expected, id: PaymentId, amount: number): Expected => {
+  const paid = { ...order, payments: [...order.payments, { id, amount }] };
+  const settled = paid.status !== "cancelled" && balanceOf(paid) <= 0;
+
+  const sold =
+    settled && paid.terms === "prepay" && paid.status === "new" ? sell(paid, "paid") : paid;
+
+  return { ...sold, announced: paid.announced || settled };
+};
+
+const edit = (order: Expected, quantity: number): Expected => ({
+  ...(bottlesTaken(order) > 0 ? takeBottles(order, quantity, "edit") : order),
+  quantity,
+});
+
+const cancel = (order: Expected): Expected => ({
+  ...takeBottles(order, 0, "cancel"),
+  status: "cancelled",
+});
+
 const sequence = fc.record({
   terms: fc.constantFrom("cod", "prepay"),
   quantity: fc.integer({ min: 1, max: 4 }),
   edits: fc.array(fc.integer({ min: 1, max: 5 }), { maxLength: 3 }),
-  outcome: fc.constantFrom("cancel", "pack-cancel", "ship", "edit-cancel", "late-payment"),
+  actions: fc.constantFrom(
+    ["cancel"] as const,
+    ["prepare", "ready", "edit", "cancel"] as const,
+    ["edit", "prepare", "ready", "ship", "collect"] as const,
+    ["edit", "cancel"] as const,
+    ["cancel", "settle"] as const,
+  ),
   partial: fc.integer({ min: 1, max: 999 }),
 });
 
 describe("real order ledger parity on Postgres", () => {
-  it("matches the reducer after each action in 50 generated sequences", async () => {
+  it("matches the expected ledger after each action in 50 generated sequences", async () => {
     await Effect.runPromise(
       Effect.gen(function* parity() {
         const db = yield* Database;
@@ -43,9 +105,7 @@ describe("real order ledger parity on Postgres", () => {
         const categoryId = yield* newId(CategoryId);
         const productId = yield* newId(ProductId);
         const createdAt = DateTime.toDateUtc(yield* DateTime.now);
-        const nowMs = createdAt.getTime();
-        const unitPrice = 25000;
-        const deliveryFee = config.deliveryFee;
+        const { deliveryFee } = config;
         yield* db.insert(brands).values({ id: brandId, name: "Parity", slug: "parity", createdAt });
         yield* db
           .insert(categories)
@@ -60,14 +120,14 @@ describe("real order ledger parity on Postgres", () => {
           slug: "parity",
           form: "softgel",
           count: 90,
-          price: unitPrice,
+          price: UNIT_PRICE,
           stock: 300,
           createdAt,
         });
-        let state = emptyLedgerState(new Map([[productId, 300]]));
+        let stock = 300;
 
         for (const sample of fc.sample(sequence, { numRuns: 50, seed: 707 })) {
-          const { terms, quantity, edits, outcome, partial } = sample;
+          const { terms, quantity, edits, actions, partial } = sample;
 
           const placed = yield* placeOrder(
             {
@@ -81,20 +141,15 @@ describe("real order ledger parity on Postgres", () => {
           );
 
           const { orderId, number } = placed;
-          const expectedMoves: Array<{ change: number; reason: string }> = [];
 
-          const step = (command: LedgerCommand) => {
-            const next = reduceOrderLedger(state, command, config);
-            expect(next.ok).toBe(true);
-            state = next.ok ? next.state : state;
-            const events = next.ok ? next.events : [];
-            expectedMoves.push(
-              ...events.flatMap((event) =>
-                Predicate.isTagged(event, "StockMoved")
-                  ? [{ change: event.delta, reason: event.reason }]
-                  : [],
-              ),
-            );
+          let expected: Expected = {
+            terms,
+            status: "new",
+            quantity,
+            deliveryFee,
+            payments: [],
+            moves: [],
+            announced: false,
           };
 
           const verify = Effect.gen(function* compare() {
@@ -128,7 +183,6 @@ describe("real order ledger parity on Postgres", () => {
                 ]),
               );
 
-            const expected = state.orders.get(orderId);
             expect({
               id: order.id,
               number: order.number,
@@ -146,151 +200,86 @@ describe("real order ledger parity on Postgres", () => {
             }).toEqual({
               id: orderId,
               number,
-              status: expected?.status,
+              status: expected.status,
               terms,
-              total: expected?.total,
+              total: totalOf(expected),
               deliveryFee,
-              lines: expected?.lines,
-              stockDeducted: expected?.stockDeducted,
-              cancelled: expected?.status === "cancelled",
-              stock: state.stock.get(productId),
-              moves: expectedMoves,
-              paid: orderPaidTotal(state, orderId),
-              messages: expected?.capiEmitted ? ["capi_purchase", "order_paid"] : [],
+              lines: [{ productId, quantity: expected.quantity, unitPrice: UNIT_PRICE }],
+              stockDeducted: bottlesTaken(expected) > 0,
+              cancelled: expected.status === "cancelled",
+              stock: stock - bottlesTaken(expected),
+              moves: expected.moves,
+              paid: paidOf(expected),
+              messages: expected.announced ? ["capi_purchase", "order_paid"] : [],
             });
             expect(
               money
                 .map(({ id, amount, method, providerRef }) => ({ id, amount, method, providerRef }))
                 .toSorted((x, y) => x.id.localeCompare(y.id)),
             ).toEqual(
-              state.payments
-                .filter((p) => p.orderId === orderId)
-                .map(({ id, amount, method, providerRef }) => ({ id, amount, method, providerRef }))
+              expected.payments
+                .map((payment) => ({ ...payment, method: "cash", providerRef: null }))
                 .toSorted((x, y) => x.id.localeCompare(y.id)),
             );
           });
 
-          step(
-            LedgerCommand.PlaceOrder({
-              id: orderId,
-              number,
-              terms,
-              source: "phone",
-              fulfillment: "courier",
-              lines: [{ productId, quantity, unitPrice }],
-              deliveryFee,
-              nowMs,
+          const payAndVerify = (amount: number) =>
+            Effect.gen(function* recordCash() {
+              const { paymentId } = yield* recordPayment(
+                { orderId, amount, method: "cash" },
+                "mom",
+              );
+
+              expected = pay(expected, paymentId, amount);
+              yield* verify;
+            });
+
+          const payInFull = Effect.gen(function* payInFull() {
+            yield* payAndVerify(partial);
+            yield* payAndVerify(balanceOf(expected));
+          });
+
+          const perform = {
+            edit: Effect.forEach(edits, (count) =>
+              Effect.gen(function* editLines() {
+                yield* editOrder(
+                  { orderId, deliveryFee, lines: [{ productId, quantity: count }] },
+                  "mom",
+                );
+                expected = edit(expected, count);
+                yield* verify;
+              }),
+            ),
+            prepare: terms === "prepay" ? payInFull : payAndVerify(partial),
+            settle: payInFull,
+            ready: Effect.gen(function* ready() {
+              yield* markOrderReadyToPack(orderId, "mom");
+              expected = sell(expected, "ready_to_pack");
             }),
-          );
+            ship: Effect.gen(function* ship() {
+              const [handoff] = yield* handoffToCourier([orderId], "mom");
+              expect(handoff.getMoney).toBe(balanceOf(expected));
+              expected = sell(expected, "shipped");
+            }),
+            collect: Effect.gen(function* collect() {
+              const amount = balanceOf(expected);
+              const { paymentId } = yield* collectCourierCash({ orderId, amount }, "mom");
+              expected = { ...pay(expected, paymentId, amount), status: "delivered" };
+            }).pipe(Effect.when(Effect.succeed(terms === "cod"))),
+            cancel: Effect.gen(function* cancelPlaced() {
+              yield* cancelOrder(orderId, "mom");
+              expected = cancel(expected);
+            }),
+          };
+
           yield* verify;
 
-          const actions = Match.value(outcome).pipe(
-            Match.when("cancel", () => ["cancel"]),
-            Match.when("late-payment", () => ["cancel", "pay"]),
-            Match.when("edit-cancel", () => ["edit", "cancel"]),
-            Match.when("pack-cancel", () => ["prepare", "ready", "edit", "cancel"]),
-            Match.when("ship", () => [
-              "edit",
-              "prepare",
-              "ready",
-              "ship",
-              ...(terms === "cod" ? ["collect"] : []),
-            ]),
-            Match.exhaustive,
-          );
-
           for (const action of actions) {
-            const balance =
-              (state.orders.get(orderId)?.total ?? 0) - orderPaidTotal(state, orderId);
-
-            yield* Match.value(action).pipe(
-              Match.when("edit", () =>
-                Effect.gen(function* edit() {
-                  for (const count of edits) {
-                    const lines = [{ productId, quantity: count, unitPrice }];
-                    yield* editOrder(
-                      { orderId, deliveryFee, lines: [{ productId, quantity: count }] },
-                      "mom",
-                    );
-                    step(LedgerCommand.EditOrder({ orderId, deliveryFee, lines, nowMs }));
-                    yield* verify;
-                  }
-                }),
-              ),
-              Match.whenOr("prepare", "pay", () =>
-                Effect.gen(function* pay() {
-                  for (const amount of terms === "prepay" || action === "pay"
-                    ? [partial, balance - partial]
-                    : [partial]) {
-                    const { paymentId } = yield* recordPayment(
-                      { orderId, amount, method: "cash" },
-                      "mom",
-                    );
-
-                    step(
-                      LedgerCommand.RecordPayment({
-                        id: paymentId,
-                        orderId,
-                        amount,
-                        method: "cash",
-                        providerRef: null,
-                        nowMs,
-                      }),
-                    );
-                    yield* verify;
-                  }
-                }),
-              ),
-              Match.when("ready", () =>
-                Effect.gen(function* ready() {
-                  yield* markOrderReadyToPack(orderId, "mom");
-                  step(LedgerCommand.MarkReadyToPack({ orderId, nowMs }));
-                }),
-              ),
-              Match.when("ship", () =>
-                Effect.gen(function* ship() {
-                  const [handoff] = yield* handoffToCourier([orderId], "mom");
-                  expect(handoff.getMoney).toBe(balance);
-                  step(
-                    LedgerCommand.ShipOrder({
-                      orderId,
-                      provider: "local_courier",
-                      getMoney: balance,
-                      nowMs,
-                    }),
-                  );
-                }),
-              ),
-              Match.when("collect", () =>
-                Effect.gen(function* collect() {
-                  const { paymentId } = yield* collectCourierCash(
-                    { orderId, amount: balance },
-                    "mom",
-                  );
-
-                  step(
-                    LedgerCommand.RecordPayment({
-                      id: paymentId,
-                      orderId,
-                      amount: balance,
-                      method: "cash",
-                      providerRef: null,
-                      nowMs,
-                    }),
-                  );
-                  step(LedgerCommand.DeliverOrder({ orderId, nowMs }));
-                }),
-              ),
-              Match.when("cancel", () =>
-                Effect.gen(function* cancel() {
-                  yield* cancelOrder(orderId, "mom");
-                  step(LedgerCommand.CancelOrder({ orderId, nowMs }));
-                }),
-              ),
-              Match.orElse(() => Effect.die("Unexpected command")),
-            );
+            yield* perform[action];
             yield* verify;
           }
+
+          stock -= bottlesTaken(expected);
         }
       }).pipe(Effect.provide(testDatabase)),
     );

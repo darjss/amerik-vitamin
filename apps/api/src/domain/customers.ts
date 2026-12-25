@@ -1,12 +1,6 @@
 import { CustomerIdNotFound, CustomerNotFound } from "@amerik/contracts";
-import type { CustomerId, CustomerListInput } from "@amerik/contracts";
-import {
-  Database,
-  dieOnDatabaseError,
-  getCustomerQuery,
-  listCustomersQuery,
-  schema,
-} from "@amerik/db";
+import type { CustomerId } from "@amerik/contracts";
+import { Database, dieOnDatabaseError, getCustomerQuery, schema } from "@amerik/db";
 import { count, desc, eq } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 
@@ -32,12 +26,6 @@ export const findCustomer = Effect.fn("findCustomer")(function* findCustomer(pho
   return yield* selectedCustomer === undefined
     ? Effect.fail(new CustomerNotFound({ phone }))
     : Effect.succeed(selectedCustomer);
-});
-
-export const listCustomers = Effect.fn("listCustomers")(function* listCustomers(
-  input: CustomerListInput,
-) {
-  return yield* listCustomersQuery(input);
 });
 
 export const getCustomer = Effect.fn("getCustomer")(function* getCustomer(customerId: CustomerId) {

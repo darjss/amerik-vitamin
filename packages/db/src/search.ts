@@ -1,8 +1,9 @@
-import { and, asc, desc, eq, gte, inArray, isNull, or, type SQL, sql, sum } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, or, type SQL, sql } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 
 import { Database, dieOnDatabaseError } from "./database.ts";
-import { brands, categories, products, searchTerms, stockMoves } from "./schema.ts";
+import { soldSince, storeCardColumns } from "./product-columns.ts";
+import { brands, categories, products, searchTerms } from "./schema.ts";
 
 const DEFAULT_SEARCH_LIMIT = 60;
 
@@ -97,43 +98,13 @@ export const findProducts = Effect.fn("findProducts")(function* findProducts(inp
   const core = input.groups.filter((group) => group.core);
   const searched = core.length === 0 ? input.groups : core;
 
-  const sold30 = db
-    .select({
-      productId: stockMoves.productId,
-      change: sum(stockMoves.change).mapWith(Number).as("sold_change"),
-    })
-    .from(stockMoves)
-    .where(and(eq(stockMoves.reason, "sale"), gte(stockMoves.createdAt, input.since)))
-    .groupBy(stockMoves.productId)
-    .as("sold30");
-
+  const sold30 = soldSince(db, input.since);
   const coreMatched = matchedCount(core);
   const allMatched = matchedCount(input.groups);
 
   return yield* db
     .select({
-      id: products.id,
-      slug: products.slug,
-      brandId: products.brandId,
-      brandName: brands.name,
-      brandSlug: brands.slug,
-      categoryId: products.categoryId,
-      categoryName: categories.name,
-      categorySlug: categories.slug,
-      line: products.line,
-      name: products.name,
-      nameMn: products.nameMn,
-      potency: products.potency,
-      form: products.form,
-      count: products.count,
-      price: products.price,
-      stock: products.stock,
-      images: products.images,
-      flavor: products.flavor,
-      base: products.base,
-      servingSize: products.servingSize,
-      servings: products.servings,
-      dailyUnits: products.dailyUnits,
+      ...storeCardColumns,
       soldChange: sold30.change,
       coreMatched: coreMatched.mapWith(Number).as("core_matched"),
       allMatched: allMatched.mapWith(Number).as("all_matched"),

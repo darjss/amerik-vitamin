@@ -36,18 +36,18 @@ import {
   HttpServerRequest,
   HttpServerResponse,
 } from "effect/http";
-import { sha256Hex, verifyHmacSha256 } from "../http/crypto";
+import { verifyHmacSha256 } from "../http/crypto";
 import {
   deductOrderStockOnce,
-  ensureMutable,
+  findDispatch,
   lockOrder,
   unansweredByTu,
   owed,
-  requirePackingLines,
+  requireShippable,
   setStatus,
 } from "../domain/orders";
 
-const { customers, orders, deliveryDispatches } = schema;
+const { orders, deliveryDispatches } = schema;
 
 const MAX_WEBHOOK_AGE_MS = 5 * 60 * 1000;
 
@@ -312,21 +312,8 @@ const claimBatch = Effect.fn("tu.claimBatch")(function* claimBatch(ids: Readonly
         Effect.when(Effect.succeed(order.terms === "prepay" && balance > 0)),
       );
 
-      const [customer] =
-        order.customerId === null
-          ? []
-          : yield* db
-              .select({ phone: customers.phone })
-              .from(customers)
-              .where(eq(customers.id, order.customerId));
-
-      const phone = customer?.phone ?? "";
-      const address = order.address ?? "";
+      const { phone, address, fingerprint, existing } = yield* findDispatch(order, "tu_delivery");
       const zone = classifyDeliveryZone(address, order.aimagName);
-
-      const fingerprint = yield* sha256Hex(
-        `${orderId}|${address.trim()}|${phone.trim()}|tu_delivery`,
-      );
 
       const request: TuDispatchRequest = {
         externalOrderNumber: `AU-${orderNumber}`,
@@ -338,31 +325,11 @@ const claimBatch = Effect.fn("tu.claimBatch")(function* claimBatch(ids: Readonly
         note: order.notes ?? undefined,
       };
 
-      const [existing] = yield* db
-        .select()
-        .from(deliveryDispatches)
-        .where(
-          and(
-            eq(deliveryDispatches.orderId, orderId),
-            eq(deliveryDispatches.fingerprint, fingerprint),
-          ),
-        );
-
-      const dispatch = yield* Option.match(Option.fromNullishOr(existing), {
+      const dispatch = yield* Option.match(existing, {
         onSome: (row) => Effect.succeed(row),
         onNone: () =>
           Effect.gen(function* reserve() {
-            yield* ensureMutable(order);
-            yield* Effect.fail(new WrongOrderStatus({ orderId, status: order.status })).pipe(
-              Effect.when(
-                Effect.succeed(
-                  order.status !== "paid" &&
-                    order.status !== "ready_to_pack" &&
-                    !(order.status === "new" && order.terms === "cod"),
-                ),
-              ),
-            );
-            yield* requirePackingLines(orderId);
+            yield* requireShippable(order);
             yield* client.validateZone(zone);
 
             const [inserted] = yield* db
@@ -392,7 +359,7 @@ const claimBatch = Effect.fn("tu.claimBatch")(function* claimBatch(ids: Readonly
         getMoney: 0,
         externalId: dispatch.externalId,
         status: dispatch.status,
-        idempotent: existing !== undefined,
+        idempotent: Option.isSome(existing),
       }).pipe(Effect.orDie);
 
       return { request, result };

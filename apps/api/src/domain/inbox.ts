@@ -62,13 +62,13 @@ const startOfToday = DateTime.now.pipe(
   ),
 );
 
+export const toShip = or(
+  inArray(orders.status, ["paid", "ready_to_pack"]),
+  and(eq(orders.status, "new"), eq(orders.terms, "cod")),
+);
+
 const inQueue = (queue: OrderQueue) =>
-  queue === "to_ship"
-    ? or(
-        inArray(orders.status, ["paid", "ready_to_pack"]),
-        and(eq(orders.status, "new"), eq(orders.terms, "cod")),
-      )
-    : and(eq(orders.status, "new"), eq(orders.terms, "prepay"));
+  queue === "to_ship" ? toShip : and(eq(orders.status, "new"), eq(orders.terms, "prepay"));
 
 const lineViews = Effect.fn("lineViews")(function* lineViews(orderIds: ReadonlyArray<OrderId>) {
   const db = yield* Database;
@@ -229,7 +229,6 @@ export const getOrder = Effect.fn("getOrder")(function* getOrder(orderId: OrderI
     payments: paid,
     tuUnanswered: unanswered.length > 0,
     customerOrders: history?.orders ?? 0,
-
     events,
   };
 });
@@ -237,12 +236,12 @@ export const getOrder = Effect.fn("getOrder")(function* getOrder(orderId: OrderI
 const queueCounts = Effect.fn("queueCounts")(function* queueCounts() {
   const db = yield* Database;
 
-  const [[toShip], [awaitingPayment]] = yield* Effect.all([
+  const [[shipping], [awaiting]] = yield* Effect.all([
     db.select({ orders: count() }).from(orders).where(inQueue("to_ship")),
     db.select({ orders: count() }).from(orders).where(inQueue("awaiting_payment")),
   ]).pipe(dieOnDatabaseError);
 
-  return { toShip: toShip?.orders ?? 0, awaitingPayment: awaitingPayment?.orders ?? 0 };
+  return { toShip: shipping?.orders ?? 0, awaitingPayment: awaiting?.orders ?? 0 };
 });
 
 const card = {
@@ -281,7 +280,7 @@ export const home = Effect.fn("home")(function* home() {
       .innerJoin(orders, eq(orders.id, orderLines.orderId))
       .innerJoin(products, eq(products.id, orderLines.productId))
       .innerJoin(brands, eq(brands.id, products.brandId))
-      .where(inQueue("to_ship"))
+      .where(toShip)
       .groupBy(products.id, brands.id)
       .orderBy(desc(sum(orderLines.quantity)), asc(products.name)),
     db
@@ -295,7 +294,7 @@ export const home = Effect.fn("home")(function* home() {
       .limit(6),
   ]).pipe(dieOnDatabaseError);
 
-  const { toShip, awaitingPayment } = yield* queueCounts();
+  const counts = yield* queueCounts();
   const owed = cod.map(withBalance).filter((order) => order.balance > 0);
 
   const pulled = shelf.map(({ images, quantity, ...product }) => ({
@@ -308,9 +307,8 @@ export const home = Effect.fn("home")(function* home() {
     paidToday: paidToday?.amount ?? 0,
     codToCollect: owed.reduce((total, order) => total + order.balance, 0),
     codOrders: owed.length,
-    toShip,
+    ...counts,
     toShipPieces: pulled.reduce((total, product) => total + product.quantity, 0),
-    awaitingPayment,
     shelf: pulled,
     lowStock: low.flatMap(({ images, stock, ...product }) =>
       stock === null ? [] : [{ ...product, image: images[0] ?? null, stock }],

@@ -218,6 +218,7 @@ export const SHOP_LINE_AGG_SQL = `
   SELECT
     count(*)::int AS rows,
     coalesce(sum(quantity), 0)::int AS qty,
-    coalesce(sum(quantity * unit_price), 0)::int AS subtotal
+    coalesce(sum(quantity * unit_price), 0)::int AS subtotal,
+    count(product_id)::int AS resolved
   FROM shop.legacy_order_lines
 `;

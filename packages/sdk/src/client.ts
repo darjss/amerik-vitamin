@@ -17,30 +17,17 @@ export class ApiClient extends Context.Service<
   static readonly layer = Layer.effect(ApiClient, RpcClient.make(Api));
 }
 
-export type WebLayerOptions = {
-  readonly url?: string;
-  readonly binary?: boolean;
-};
-
-export const createWebLayer = (options: WebLayerOptions = {}) => {
-  const url = options.url ?? "/rpc";
-  const useBinary = options.binary ?? true;
-
-  const serialization = useBinary
-    ? RpcSerialization.layerSchemaBinary()
-    : RpcSerialization.layerJson;
-
-  return ApiClient.layer.pipe(
+const rpcLayer = (url: string) =>
+  ApiClient.layer.pipe(
     Layer.provide(
       RpcClient.layerProtocolHttp({
         transformClient: HttpClient.mapRequest(HttpClientRequest.setUrl(url)),
         url,
-      }).pipe(Layer.provide([serialization, FetchHttpClient.layer])),
+      }).pipe(Layer.provide([RpcSerialization.layerSchemaBinary(), FetchHttpClient.layer])),
     ),
   );
-};
 
-export const WebLayer = createWebLayer();
+export const WebLayer = rpcLayer("/rpc");
 
 const workersModule = "cloudflare:workers";
 
@@ -58,53 +45,24 @@ const hasWorkerEnv = (value: unknown): value is WorkerEnvWithApi =>
   Predicate.isObject(value.env) &&
   "API" in value.env;
 
-const createBindingFetch =
-  (options: { readonly forwardCookie: boolean }): typeof globalThis.fetch =>
-  async (input, init) => {
-    const workers: unknown = await import(workersModule);
+const bindingFetch: typeof globalThis.fetch = async (input, init) => {
+  const workers: unknown = await import(workersModule);
 
-    const env = hasWorkerEnv(workers)
-      ? workers.env
-      : await Promise.reject(new TypeError("cloudflare:workers did not expose env.API"));
+  const env = hasWorkerEnv(workers)
+    ? workers.env
+    : await Promise.reject(new TypeError("cloudflare:workers did not expose env.API"));
 
-    const headers = new Headers(init?.headers);
+  const headers = new Headers(init?.headers);
 
-    const cookie = options.forwardCookie
-      ? getRequestEvent()?.request.headers.get("cookie")
-      : undefined;
+  const cookie = getRequestEvent()?.request.headers.get("cookie");
 
-    const _setCookie =
-      cookie !== null && cookie !== undefined ? headers.set("cookie", cookie) : undefined;
+  const _setCookie =
+    cookie !== null && cookie !== undefined ? headers.set("cookie", cookie) : undefined;
 
-    return await env.API.fetch(input, { ...init, headers });
-  };
-
-export type ServiceLayerOptions = {
-  readonly url?: string;
-  readonly binary?: boolean;
-  readonly forwardCookie?: boolean;
+  return await env.API.fetch(input, { ...init, headers });
 };
 
-export const createServiceLayer = (options: ServiceLayerOptions = {}) => {
-  const url = options.url ?? "http://api/rpc";
-  const forwardCookie = options.forwardCookie ?? true;
-  const useBinary = options.binary ?? true;
-
-  const serialization = useBinary
-    ? RpcSerialization.layerSchemaBinary()
-    : RpcSerialization.layerJson;
-
-  return Layer.mergeAll(
-    ApiClient.layer.pipe(
-      Layer.provide(
-        RpcClient.layerProtocolHttp({
-          transformClient: HttpClient.mapRequest(HttpClientRequest.setUrl(url)),
-          url,
-        }).pipe(Layer.provide([serialization, FetchHttpClient.layer])),
-      ),
-    ),
-    Layer.succeed(FetchHttpClient.Fetch, createBindingFetch({ forwardCookie })),
-  );
-};
-
-export const serverLayer = createServiceLayer();
+export const serverLayer = Layer.mergeAll(
+  rpcLayer("http://api/rpc"),
+  Layer.succeed(FetchHttpClient.Fetch, bindingFetch),
+);

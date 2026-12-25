@@ -1,4 +1,4 @@
-import type { OrderId, OrderSource, ProductId } from "@amerik/contracts";
+import type { OrderSource, ProductId } from "@amerik/contracts";
 import { Database, dieOnDatabaseError, notify, schema, transaction } from "@amerik/db";
 import { and, asc, count, eq, gt, gte, inArray, isNull, lt, lte, ne, sum } from "drizzle-orm";
 import * as Arr from "effect/Array";
@@ -33,74 +33,6 @@ const LOW_STOCK_RUNWAY_DAYS = 14;
 
 const DIGEST_TOP_LOW_STOCK = 8;
 
-export interface ChannelSplitSummary {
-  readonly websiteOrders: number;
-  readonly websiteRevenueTugrik: number;
-  readonly messengerOrders: number;
-  readonly messengerRevenueTugrik: number;
-  readonly otherOrders: number;
-  readonly otherRevenueTugrik: number;
-}
-
-export interface MarginSummary {
-  readonly grossMarginPct: number | null;
-  readonly costedRevenueTugrik: number;
-  readonly costedCogsTugrik: number;
-  readonly costedGrossProfitTugrik: number;
-  readonly costedLines: number;
-  readonly totalLines: number;
-  readonly knownCostCoveragePct: number;
-}
-
-export interface PendingPacksSummary {
-  readonly readyToPackCount: number;
-  readonly packedCount: number;
-  readonly totalPending: number;
-}
-
-export interface LowStockFastMover {
-  readonly productId: ProductId;
-  readonly brand: string;
-  readonly name: string;
-  readonly nameMn: string;
-  readonly stock: number;
-  readonly sold30: number;
-  readonly dailyVelocity: number;
-  readonly runwayDays: number;
-}
-
-export interface AdSpendSummary {
-  readonly spendUsdCents: number;
-  readonly spendTugrik: number;
-  readonly impressions: number;
-  readonly clicks: number;
-  readonly roas: number | null;
-}
-
-export interface DailyDigest {
-  readonly ubDate: string;
-  readonly windowStartUtc: string;
-  readonly windowEndUtc: string;
-  readonly paidRevenueTugrik: number;
-  readonly paidOrderCount: number;
-  readonly averageOrderValueTugrik: number;
-  readonly channels: ChannelSplitSummary;
-  readonly margin: MarginSummary;
-  readonly pendingPacks: PendingPacksSummary;
-  readonly unmatchedKhanCount: number;
-  readonly unmatchedKhanAmountTugrik: number;
-  readonly lowStockFastMovers: ReadonlyArray<LowStockFastMover>;
-  readonly adSpend: AdSpendSummary;
-  readonly unsentSms: number;
-  readonly unsentMetaPurchases: number;
-}
-
-export interface EnqueuedDailyDigest {
-  readonly digest: DailyDigest;
-  readonly text: string;
-  readonly idempotencyKey: string;
-}
-
 type ChannelBucket = "website" | "messenger" | "other";
 
 const classifyChannel = (source: OrderSource): ChannelBucket =>
@@ -112,6 +44,9 @@ const classifyChannel = (source: OrderSource): ChannelBucket =>
   );
 
 const formatUsdFromCents = (cents: number): string => `$${(cents / 100).toFixed(2)}`;
+
+const sumBy = <Row>(rows: ReadonlyArray<Row>, amount: (row: Row) => number) =>
+  rows.reduce((total, row) => total + amount(row), 0);
 
 export const buildDailyDigest = Effect.fn("Ops.buildDailyDigest")(function* buildDailyDigest(
   referenceDate?: DateTime.Utc,
@@ -219,91 +154,64 @@ export const buildDailyDigest = Effect.fn("Ops.buildDailyDigest")(function* buil
       .groupBy(outbox.kind),
   ]).pipe(dieOnDatabaseError);
 
-  const revenueByOrder = new Map<
-    OrderId,
-    { readonly source: OrderSource; readonly amount: number }
-  >();
+  const paidOrders = [...Map.groupBy(paidPaymentRows, (payment) => payment.orderId)].map(
+    ([orderId, rows]) => ({
+      orderId,
+      source: rows[0].source,
+      amount: sumBy(rows, (row) => row.amount),
+    }),
+  );
 
-  for (const payment of paidPaymentRows) {
-    const existing = revenueByOrder.get(payment.orderId);
-    const nextAmount = (existing?.amount ?? 0) + payment.amount;
-    revenueByOrder.set(payment.orderId, { source: payment.source, amount: nextAmount });
-  }
-
-  const paidOrderIds = Array.from(revenueByOrder.keys());
+  const paidOrderIds = paidOrders.map((order) => order.orderId);
   const pendingPackOrderIds = pendingPackOrders.map((order) => order.id);
 
   const [paidOrderLineRows, pendingOrderLineRows, pendingTickRows] = yield* Effect.all([
-    paidOrderIds.length === 0
-      ? Effect.succeed([])
-      : db
-          .select({
-            orderId: orderLines.orderId,
-            quantity: orderLines.quantity,
-            unitPrice: orderLines.unitPrice,
-            unitCost: orderLines.unitCost,
-            productCost: products.cost,
-          })
-          .from(orderLines)
-          .innerJoin(products, eq(products.id, orderLines.productId))
-          .where(inArray(orderLines.orderId, paidOrderIds)),
-    pendingPackOrderIds.length === 0
-      ? Effect.succeed([])
-      : db
-          .select({
-            orderId: orderLines.orderId,
-            productId: orderLines.productId,
-          })
-          .from(orderLines)
-          .where(inArray(orderLines.orderId, pendingPackOrderIds)),
-    pendingPackOrderIds.length === 0
-      ? Effect.succeed([])
-      : db
-          .select({
-            orderId: packingTicks.orderId,
-            productId: packingTicks.productId,
-            bagged: packingTicks.bagged,
-          })
-          .from(packingTicks)
-          .where(inArray(packingTicks.orderId, pendingPackOrderIds)),
+    db
+      .select({
+        quantity: orderLines.quantity,
+        unitPrice: orderLines.unitPrice,
+        unitCost: orderLines.unitCost,
+        productCost: products.cost,
+      })
+      .from(orderLines)
+      .innerJoin(products, eq(products.id, orderLines.productId))
+      .where(inArray(orderLines.orderId, paidOrderIds)),
+    db
+      .select({ orderId: orderLines.orderId, productId: orderLines.productId })
+      .from(orderLines)
+      .where(inArray(orderLines.orderId, pendingPackOrderIds)),
+    db
+      .select({ orderId: packingTicks.orderId, productId: packingTicks.productId })
+      .from(packingTicks)
+      .where(
+        and(inArray(packingTicks.orderId, pendingPackOrderIds), eq(packingTicks.bagged, true)),
+      ),
   ]).pipe(dieOnDatabaseError);
 
-  let paidRevenueTugrik = 0;
-  let websiteOrders = 0;
-  let websiteRevenueTugrik = 0;
-  let messengerOrders = 0;
-  let messengerRevenueTugrik = 0;
-  let otherOrders = 0;
-  let otherRevenueTugrik = 0;
+  const channelTotals = (bucket: ChannelBucket) => {
+    const channelOrders = paidOrders.filter((order) => classifyChannel(order.source) === bucket);
 
-  for (const entry of revenueByOrder.values()) {
-    paidRevenueTugrik += entry.amount;
-    const bucket = classifyChannel(entry.source);
-    websiteOrders += bucket === "website" ? 1 : 0;
-    websiteRevenueTugrik += bucket === "website" ? entry.amount : 0;
-    messengerOrders += bucket === "messenger" ? 1 : 0;
-    messengerRevenueTugrik += bucket === "messenger" ? entry.amount : 0;
-    otherOrders += bucket === "other" ? 1 : 0;
-    otherRevenueTugrik += bucket === "other" ? entry.amount : 0;
-  }
+    return { orders: channelOrders.length, revenue: sumBy(channelOrders, (order) => order.amount) };
+  };
 
-  const paidOrderCount = revenueByOrder.size;
+  const website = channelTotals("website");
+  const messenger = channelTotals("messenger");
+  const other = channelTotals("other");
+  const paidRevenueTugrik = sumBy(paidOrders, (order) => order.amount);
+  const paidOrderCount = paidOrders.length;
 
   const averageOrderValueTugrik =
     paidOrderCount > 0 ? Math.round(paidRevenueTugrik / paidOrderCount) : 0;
 
-  let costedRevenueTugrik = 0;
-  let costedCogsTugrik = 0;
-  let costedLines = 0;
+  const costed = paidOrderLineRows.flatMap(({ unitCost, productCost, ...line }) => {
+    const cost = unitCost ?? productCost;
 
-  for (const line of paidOrderLineRows) {
-    const knownUnitCost = line.unitCost ?? line.productCost;
-    const isCosted = knownUnitCost !== null;
-    costedLines += isCosted ? 1 : 0;
-    costedRevenueTugrik += isCosted ? line.quantity * line.unitPrice : 0;
-    costedCogsTugrik += isCosted ? line.quantity * knownUnitCost : 0;
-  }
+    return cost === null ? [] : [{ ...line, cost }];
+  });
 
+  const costedLines = costed.length;
+  const costedRevenueTugrik = sumBy(costed, (line) => line.quantity * line.unitPrice);
+  const costedCogsTugrik = sumBy(costed, (line) => line.quantity * line.cost);
   const totalLines = paidOrderLineRows.length;
 
   const knownCostCoveragePct =
@@ -319,27 +227,16 @@ export const buildDailyDigest = Effect.fn("Ops.buildDailyDigest")(function* buil
   const linesByPendingOrder = Map.groupBy(pendingOrderLineRows, (line) => line.orderId);
 
   const baggedTickKeys = new Set(
-    Arr.filterMap(pendingTickRows, (tick) =>
-      tick.bagged ? Result.succeed(`${tick.orderId}:${tick.productId}`) : Result.failVoid,
-    ),
+    pendingTickRows.map((tick) => `${tick.orderId}:${tick.productId}`),
   );
 
-  let packedCount = 0;
-  let readyToPackCount = 0;
-
-  for (const order of pendingPackOrders) {
+  const packedCount = pendingPackOrders.filter((order) => {
     const lines = linesByPendingOrder.get(order.id) ?? [];
 
-    const allBagged =
-      lines.length > 0 &&
-      lines.every((line) => baggedTickKeys.has(`${order.id}:${line.productId}`));
-
-    packedCount += allBagged ? 1 : 0;
-    readyToPackCount += allBagged ? 0 : 1;
-  }
-
-  const unmatchedKhanCount = unmatchedKhanRows.length;
-  const unmatchedKhanAmountTugrik = unmatchedKhanRows.reduce((acc, row) => acc + row.amount, 0);
+    return (
+      lines.length > 0 && lines.every((line) => baggedTickKeys.has(`${order.id}:${line.productId}`))
+    );
+  }).length;
 
   const sold30ByProduct = new Map<ProductId, number>(
     sold30Rows.map((row) => [row.productId, Math.max(0, -(row.change ?? 0))]),
@@ -357,7 +254,7 @@ export const buildDailyDigest = Effect.fn("Ops.buildDailyDigest")(function* buil
       sold30 > 0 && stock !== null && (stock <= 0 || rawRunwayDays < LOW_STOCK_RUNWAY_DAYS);
 
     return shouldFlag
-      ? Result.succeed<LowStockFastMover>({
+      ? Result.succeed({
           productId: product.id,
           brand: product.brand,
           name: product.name,
@@ -373,15 +270,12 @@ export const buildDailyDigest = Effect.fn("Ops.buildDailyDigest")(function* buil
       a.runwayDays - b.runwayDays || b.sold30 - a.sold30 || a.name.localeCompare(b.name, "en"),
   );
 
-  const spendUsdCents = metaSpendRows.reduce((acc, row) => acc + row.spendUsdCents, 0);
-  const spendTugrik = metaSpendRows.reduce((acc, row) => acc + row.spendTugrik, 0);
-  const impressions = metaSpendRows.reduce((acc, row) => acc + row.impressions, 0);
-  const clicks = metaSpendRows.reduce((acc, row) => acc + row.clicks, 0);
+  const spendTugrik = sumBy(metaSpendRows, (row) => row.spendTugrik);
   const roas = spendTugrik > 0 ? roundToTwoDecimals(paidRevenueTugrik / spendTugrik) : null;
 
   const unsentMetaPurchases = unsentRows.find((row) => row.kind === "capi_purchase")?.waiting ?? 0;
 
-  const unsentSms = unsentRows.reduce((total, row) => total + row.waiting, 0) - unsentMetaPurchases;
+  const unsentSms = sumBy(unsentRows, (row) => row.waiting) - unsentMetaPurchases;
 
   return {
     ubDate,
@@ -391,12 +285,12 @@ export const buildDailyDigest = Effect.fn("Ops.buildDailyDigest")(function* buil
     paidOrderCount,
     averageOrderValueTugrik,
     channels: {
-      websiteOrders,
-      websiteRevenueTugrik,
-      messengerOrders,
-      messengerRevenueTugrik,
-      otherOrders,
-      otherRevenueTugrik,
+      websiteOrders: website.orders,
+      websiteRevenueTugrik: website.revenue,
+      messengerOrders: messenger.orders,
+      messengerRevenueTugrik: messenger.revenue,
+      otherOrders: other.orders,
+      otherRevenueTugrik: other.revenue,
     },
     margin: {
       grossMarginPct,
@@ -408,24 +302,26 @@ export const buildDailyDigest = Effect.fn("Ops.buildDailyDigest")(function* buil
       knownCostCoveragePct,
     },
     pendingPacks: {
-      readyToPackCount,
+      readyToPackCount: pendingPackOrders.length - packedCount,
       packedCount,
-      totalPending: readyToPackCount + packedCount,
+      totalPending: pendingPackOrders.length,
     },
-    unmatchedKhanCount,
-    unmatchedKhanAmountTugrik,
+    unmatchedKhanCount: unmatchedKhanRows.length,
+    unmatchedKhanAmountTugrik: sumBy(unmatchedKhanRows, (row) => row.amount),
     lowStockFastMovers,
     adSpend: {
-      spendUsdCents,
+      spendUsdCents: sumBy(metaSpendRows, (row) => row.spendUsdCents),
       spendTugrik,
-      impressions,
-      clicks,
+      impressions: sumBy(metaSpendRows, (row) => row.impressions),
+      clicks: sumBy(metaSpendRows, (row) => row.clicks),
       roas,
     },
     unsentSms,
     unsentMetaPurchases,
-  } satisfies DailyDigest;
+  };
 });
+
+type DailyDigest = Effect.Success<ReturnType<typeof buildDailyDigest>>;
 
 export const formatDailyDigestText = (digest: DailyDigest): string => {
   const channelExtra =
@@ -491,5 +387,5 @@ export const enqueueDailyDigest = Effect.fn("Ops.enqueueDailyDigest")(function* 
     payload: { type: "daily_digest", ...digest },
   }).pipe(transaction);
 
-  return { digest, text, idempotencyKey } satisfies EnqueuedDailyDigest;
+  return { digest, text, idempotencyKey };
 });

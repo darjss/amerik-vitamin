@@ -17,6 +17,7 @@ import { and, asc, between, eq, inArray, isNull, lt, lte } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 
 import { wakeRestockWaitlist } from "./store";
 
@@ -54,11 +55,6 @@ export const importSupplierOrders = Effect.fn("importSupplierOrders")(
           ? Math.round(totalCents / only.qty)
           : null;
 
-      const orderUpdate: Partial<typeof supplierOrders.$inferInsert> =
-        totalCents === null
-          ? { orderedOn: order.orderedOn }
-          : { orderedOn: order.orderedOn, totalCents };
-
       const [selectedRow] = yield* db
         .insert(supplierOrders)
         .values({
@@ -67,7 +63,10 @@ export const importSupplierOrders = Effect.fn("importSupplierOrders")(
           orderedOn: order.orderedOn,
           totalCents,
         })
-        .onConflictDoUpdate({ target: supplierOrders.number, set: orderUpdate })
+        .onConflictDoUpdate({
+          target: supplierOrders.number,
+          set: { orderedOn: order.orderedOn, totalCents: totalCents ?? undefined },
+        })
         .returning({ id: supplierOrders.id });
 
       const row = yield* selectedRow === undefined
@@ -77,19 +76,16 @@ export const importSupplierOrders = Effect.fn("importSupplierOrders")(
       for (const [asin, line] of lines) {
         const productId = productOf.get(asin) ?? null;
 
-        const lineUpdate: Partial<typeof supplierOrderLines.$inferInsert> = { ...line };
-
-        const _setCost =
-          unitCostCents !== null ? (lineUpdate.unitCostCents = unitCostCents) : undefined;
-
-        const _setProduct = productId !== null ? (lineUpdate.productId = productId) : undefined;
-
         yield* db
           .insert(supplierOrderLines)
           .values({ orderId: row.id, asin, ...line, unitCostCents, productId })
           .onConflictDoUpdate({
             target: [supplierOrderLines.orderId, supplierOrderLines.asin],
-            set: lineUpdate,
+            set: {
+              ...line,
+              unitCostCents: unitCostCents ?? undefined,
+              productId: productId ?? undefined,
+            },
           });
       }
     }
@@ -134,17 +130,14 @@ const shopProduct = (line: {
   product: (Omit<ShopProduct, "image" | "brand"> & { images: ReadonlyArray<string> }) | null;
   brand: string | null;
 }) =>
-  line.product === null
-    ? null
-    : {
-        id: line.product.id,
-        name: line.product.name,
-        nameMn: line.product.nameMn,
-        count: line.product.count,
-        price: line.product.price,
-        brand: line.brand ?? "",
-        image: line.product.images[0] ?? null,
-      };
+  Option.fromNullishOr(line.product).pipe(
+    Option.map(({ images, ...product }) => ({
+      ...product,
+      brand: line.brand ?? "",
+      image: images[0] ?? null,
+    })),
+    Option.getOrNull,
+  );
 
 const openUnits = (line: { qty: number; received: number; closedAt: Date | null }) =>
   line.closedAt === null ? line.qty - line.received : 0;
@@ -349,17 +342,7 @@ export const receiveBatch = Effect.fn("receiveBatch")(function* receiveBatch(
   const quarantinedTotal = Math.min(input.received, input.quarantinedQty ?? 0);
   const sellableReceived = input.received - quarantinedTotal;
 
-  const updates: Array<{
-    readonly orderId: SupplierOrderId;
-    readonly asin: string;
-    readonly received: number;
-    readonly quarantinedQty: number;
-    readonly take: number;
-    readonly unitCostCents: number | null;
-    readonly landedCostTugrik: number | null;
-    readonly fxRate: number | null;
-    readonly shippingUsdCents: number | null;
-  }> = [];
+  const updates: typeof open = [];
 
   let remaining = input.received;
   let remainingQuarantine = quarantinedTotal;
@@ -373,13 +356,9 @@ export const receiveBatch = Effect.fn("receiveBatch")(function* receiveBatch(
     const _pushed =
       take > 0
         ? updates.push({
-            orderId: line.orderId,
-            asin: line.asin,
+            ...line,
             received: line.received + take,
             quarantinedQty: line.quarantinedQty + takeQuarantine,
-            take,
-            unitCostCents: line.unitCostCents,
-            landedCostTugrik: line.landedCostTugrik,
             fxRate: input.fxRate ?? line.fxRate,
             shippingUsdCents: input.shippingUsdCents ?? line.shippingUsdCents,
           })
@@ -388,19 +367,13 @@ export const receiveBatch = Effect.fn("receiveBatch")(function* receiveBatch(
 
   const orderIds = [...new Set(updates.map((update) => update.orderId))];
 
-  const orderUpdateSet: Partial<typeof supplierOrders.$inferInsert> = {};
-
-  const _setFxRate =
-    input.fxRate === undefined ? undefined : (orderUpdateSet.fxRate = input.fxRate);
-
-  const _setShipping =
-    input.shippingUsdCents === undefined
-      ? undefined
-      : (orderUpdateSet.shippingUsdCents = input.shippingUsdCents);
-
-  yield* Object.keys(orderUpdateSet).length === 0 || orderIds.length === 0
+  yield* (input.fxRate === undefined && input.shippingUsdCents === undefined) ||
+  orderIds.length === 0
     ? Effect.void
-    : db.update(supplierOrders).set(orderUpdateSet).where(inArray(supplierOrders.id, orderIds));
+    : db
+        .update(supplierOrders)
+        .set({ fxRate: input.fxRate, shippingUsdCents: input.shippingUsdCents })
+        .where(inArray(supplierOrders.id, orderIds));
 
   const siblingLines =
     orderIds.length === 0
@@ -456,19 +429,14 @@ export const receiveBatch = Effect.fn("receiveBatch")(function* receiveBatch(
     const newlyFrozen = computeLandedCost(update);
     frozenLandedCost = newlyFrozen ?? update.landedCostTugrik ?? frozenLandedCost;
 
-    const lineSet: Partial<typeof supplierOrderLines.$inferInsert> = {
-      received: update.received,
-      quarantinedQty: update.quarantinedQty,
-    };
-
-    const _setExpiry =
-      input.expiryDate === undefined ? undefined : (lineSet.expiryDate = input.expiryDate);
-
-    const _setLanded = newlyFrozen === null ? undefined : (lineSet.landedCostTugrik = newlyFrozen);
-
     yield* db
       .update(supplierOrderLines)
-      .set(lineSet)
+      .set({
+        received: update.received,
+        quarantinedQty: update.quarantinedQty,
+        expiryDate: input.expiryDate,
+        landedCostTugrik: newlyFrozen ?? undefined,
+      })
       .where(
         and(
           eq(supplierOrderLines.orderId, update.orderId),

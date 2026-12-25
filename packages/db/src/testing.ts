@@ -39,3 +39,52 @@ export const testDatabase = Layer.unwrap(
     );
   }).pipe(Effect.orDie),
 );
+
+export const LEGACY_TABLES = [
+  `CREATE TABLE public.ecom_vit_customer (
+    id integer PRIMARY KEY,
+    phone text,
+    address text,
+    created_at timestamp without time zone NOT NULL,
+    deleted_at timestamp without time zone
+  )`,
+  `CREATE TABLE public.ecom_vit_order (
+    id integer PRIMARY KEY,
+    order_number varchar(8) NOT NULL UNIQUE,
+    customer_phone text NOT NULL,
+    status text NOT NULL,
+    source text,
+    delivery_provider text NOT NULL,
+    address text,
+    notes text,
+    total integer NOT NULL,
+    created_at timestamp without time zone NOT NULL,
+    updated_at timestamp without time zone NOT NULL,
+    deleted_at timestamp without time zone
+  )`,
+  `CREATE TABLE public.ecom_vit_payment (
+    id integer PRIMARY KEY,
+    order_id integer NOT NULL,
+    amount integer NOT NULL,
+    provider text NOT NULL,
+    invoice_id text,
+    payment_number text,
+    status text NOT NULL,
+    created_at timestamp without time zone NOT NULL,
+    updated_at timestamp without time zone NOT NULL,
+    deleted_at timestamp without time zone
+  )`,
+  `CREATE TABLE public.ecom_vit_order_detail (
+    id integer PRIMARY KEY,
+    order_id integer NOT NULL,
+    product_id integer NOT NULL REFERENCES public.ecom_vit_product(id),
+    quantity integer NOT NULL,
+    price integer,
+    deleted_at timestamp without time zone
+  )`,
+  `CREATE TABLE public.ecom_vit_khan_bank_credit (
+    id integer PRIMARY KEY,
+    payment_number text NOT NULL,
+    fingerprint text NOT NULL
+  )`,
+];

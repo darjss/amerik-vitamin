@@ -1,11 +1,12 @@
 import { LOW_STOCK } from "@amerik/contracts";
 import type { BrowseProducts, ProductId, ProductSort, ProductView } from "@amerik/contracts";
-import { and, asc, count, desc, eq, gte, inArray, or, type SQL, sql, sum } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, or, type SQL, sql } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
 
 import { Database, dieOnDatabaseError } from "./database.ts";
-import { brands, categories, products, stockMoves } from "./schema.ts";
+import { productRowColumns, soldSince } from "./product-columns.ts";
+import { brands, categories, products } from "./schema.ts";
 
 const escapeLike = (word: string) => word.replaceAll(/[\\%_]/gu, String.raw`\$&`);
 
@@ -42,16 +43,7 @@ export const findProductPage = Effect.fn("findProductPage")(function* findProduc
   const query = input.query?.trim() ?? "";
   const isSearch = query !== "";
 
-  const sold = db
-    .select({
-      productId: stockMoves.productId,
-      change: sum(stockMoves.change).mapWith(Number).as("sold_change"),
-    })
-    .from(stockMoves)
-    .where(and(eq(stockMoves.reason, "sale"), gte(stockMoves.createdAt, input.since)))
-    .groupBy(stockMoves.productId)
-    .as("sold30");
-
+  const sold = soldSince(db, input.since);
   const sold30 = sql<number>`GREATEST(0, -COALESCE(${sold.change}, 0))`.mapWith(Number);
   const isLive = sql`${products.archivedAt} IS NULL`;
 
@@ -107,17 +99,7 @@ export const findProductPage = Effect.fn("findProductPage")(function* findProduc
   const [rows, totals] = yield* Effect.all([
     db
       .select({
-        id: products.id,
-        name: products.name,
-        nameMn: products.nameMn,
-        brand: brands.name,
-        count: products.count,
-        form: products.form,
-        images: products.images,
-        price: products.price,
-        cost: products.cost,
-        stock: products.stock,
-        archivedAt: products.archivedAt,
+        ...productRowColumns,
         sold30,
       })
       .from(products)

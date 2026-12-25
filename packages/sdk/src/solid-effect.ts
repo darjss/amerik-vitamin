@@ -8,7 +8,6 @@ import * as ManagedRuntime from "effect/ManagedRuntime";
 import {
   action,
   createContext,
-  createMemo,
   createOptimistic,
   createSignal,
   onCleanup,
@@ -80,10 +79,6 @@ export const runEffect = <A, E extends KnownError>(
     },
   };
 };
-
-export const createAsync = <A, E extends KnownError>(
-  effect: () => Effect.Effect<A, E, AppServices>,
-) => createMemo(() => runEffect(effect()));
 
 export const createWrite = (options: { source?: Refreshable<unknown> } = {}) => {
   const runtime = useContext(RuntimeContext);

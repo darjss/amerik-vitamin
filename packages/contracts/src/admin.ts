@@ -46,13 +46,7 @@ export const CustomerOrderRow = Schema.Struct({
 export type CustomerOrderRow = typeof CustomerOrderRow.Type;
 
 export const CustomerDetail = Schema.Struct({
-  id: CustomerId,
-  phone: Schema.NullOr(Schema.String),
-  name: Schema.NullOr(Schema.String),
-  address: Schema.NullOr(Schema.String),
-  orderCount: Schema.Int,
-  totalSpent: Schema.Int,
-  lastOrderAt: Schema.NullOr(Schema.Date),
+  ...CustomerSummary.fields,
   orders: Schema.Array(CustomerOrderRow),
 });
 

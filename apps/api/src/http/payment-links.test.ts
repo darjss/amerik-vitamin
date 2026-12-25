@@ -1,31 +1,24 @@
 import {
-  BrandId,
-  CategoryId,
   OrderAlreadySettled,
   OrderKey,
   PaymentLinkExpired,
   PaymentLinkNotFound,
   Phone,
   PriceChanged,
-  ProductId,
+  type ProductId,
   QPayInvoiceId,
   TrackingNotFound,
   WrongOrderStatus,
 } from "@amerik/contracts";
 import { Database, schema } from "@amerik/db";
-import { testDatabase } from "@amerik/db/testing";
 import { RuntimeContext } from "alchemy";
 import { eq } from "drizzle-orm";
-import * as Context from "effect/Context";
-import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
-import * as Scope from "effect/Scope";
-import * as TestClock from "effect/testing/TestClock";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import {
   authenticateServiceToken,
@@ -47,6 +40,7 @@ import {
   resolvePaymentLink,
   smsLinkTo,
 } from "./payment-links.ts";
+import { openTestShop, utcDate } from "../test-shop.ts";
 import { receiveStock } from "../domain/stock.ts";
 import { subscribeRestockWaitlist } from "../domain/store.ts";
 import {
@@ -59,132 +53,43 @@ import {
 const secret = Redacted.make("test-only-key");
 
 const {
-  brands,
-  categories,
   orderLines,
   orders,
   outbox,
-  payments,
   products,
   qpayInvoices,
   restockWaitlists,
   slugHistory,
+  storeConfig,
 } = schema;
-
-const { paymentLinks } = schema;
 
 const FIXED_ISO = "2026-12-21T06:00:00.000Z";
 
 const AFTER_EXPIRY_ISO = "2026-12-30T06:00:00.000Z";
 
 describe("payment-links", () => {
-  let scope: Scope.Closeable;
-  let db: typeof Database.Service;
+  const { run, failureOf, query, createProduct, clearOrders } = openTestShop(FIXED_ISO);
   let productId: ProductId;
   let magProductId: ProductId;
-  let config: typeof schema.storeConfig.$inferSelect;
-
-  const runExit = <A, E>(effect: Effect.Effect<A, E, Database>, isoTime: string = FIXED_ISO) =>
-    Effect.runPromiseExit(
-      Effect.gen(function* runAt() {
-        yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe(isoTime)));
-
-        return yield* effect;
-      }).pipe(Effect.provide(Layer.mergeAll(Layer.succeed(Database, db), TestClock.layer()))),
-    );
-
-  const run = async <A, E>(effect: Effect.Effect<A, E, Database>, isoTime?: string) =>
-    Effect.runPromise(await runExit(effect, isoTime));
+  let config: typeof storeConfig.$inferSelect;
 
   beforeAll(async () => {
-    scope = await Effect.runPromise(Scope.make());
-    const context = await Effect.runPromise(Layer.buildWithScope(testDatabase, scope));
-    db = Context.get(context, Database);
-    [config] = await Effect.runPromise(db.select().from(schema.storeConfig));
-
-    const brandId = BrandId.make("01940000-2000-7123-8000-000000000001");
-    const categoryId = CategoryId.make("01940000-2000-7123-8000-000000000002");
-    productId = ProductId.make("01940000-2000-7123-8000-000000000003");
-    magProductId = ProductId.make("01940000-2000-7123-8000-000000000004");
-    const createdAt = DateTime.toDateUtc(DateTime.makeUnsafe(FIXED_ISO));
-
-    await Effect.runPromise(
-      db.insert(brands).values({
-        id: brandId,
-        name: "PayLink Brand",
-        slug: "paylink-brand",
-        createdAt,
-      }),
-    );
-
-    await Effect.runPromise(
-      db.insert(categories).values({
-        id: categoryId,
-        name: "PayLink Category",
-        slug: "paylink-category",
-        position: 1,
-        createdAt,
-      }),
-    );
-
-    await Effect.runPromise(
-      db.insert(products).values([
-        {
-          id: productId,
-          brandId,
-          categoryId,
-          line: "D3",
-          count: 120,
-          form: "softgel",
-          name: "Vitamin D3 120",
-          nameMn: "Витамин D3 120",
-          slug: "paylink-d3-120",
-          price: 45000,
-          stock: 10,
-          createdAt,
-        },
-        {
-          id: magProductId,
-          brandId,
-          categoryId,
-          line: "Magnesium",
-          count: 90,
-          form: "capsule",
-          name: "Magnesium Glycinate 90",
-          nameMn: "Магни глицинат 90",
-          slug: "paylink-magnesium-90",
-          price: 50000,
-          stock: 0,
-          createdAt,
-        },
-      ]),
-    );
-
-    await Effect.runPromise(
-      db.insert(slugHistory).values({
-        slug: "old-magnesium-slug",
-        productId: magProductId,
-      }),
+    [config] = await query((db) => db.select().from(storeConfig));
+    productId = await createProduct("paylink-d3-120", { price: 45_000, stock: 10 });
+    magProductId = await createProduct("paylink-magnesium-90", {
+      name: "Magnesium Glycinate 90",
+      nameMn: "Магни глицинат 90",
+      price: 50_000,
+      stock: 0,
+    });
+    await query((db) =>
+      db.insert(slugHistory).values({ slug: "old-magnesium-slug", productId: magProductId }),
     );
   });
 
   beforeEach(async () => {
-    await Effect.runPromise(db.delete(restockWaitlists));
-    await Effect.runPromise(db.delete(schema.stockMoves));
-    await Effect.runPromise(db.delete(paymentLinks));
-    await Effect.runPromise(db.delete(qpayInvoices));
-    await Effect.runPromise(db.delete(outbox));
-    await Effect.runPromise(db.delete(payments));
-    await Effect.runPromise(db.delete(schema.orderEvents));
-    await Effect.runPromise(db.delete(orderLines));
-    await Effect.runPromise(db.delete(orders));
-    await Effect.runPromise(
-      db.update(products).set({ stock: 0 }).where(eq(products.id, magProductId)),
-    );
-  });
-
-  afterAll(async () => {
-    await Effect.runPromise(Scope.close(scope, Exit.void));
+    await clearOrders();
+    await query((db) => db.update(products).set({ stock: 0 }).where(eq(products.id, magProductId)));
   });
 
   const orderFrom = (source: "web" | "messenger_bot") =>
@@ -206,12 +111,12 @@ describe("payment-links", () => {
   it("creates a link, reuses existing non-expired link, and resolves order + storeConfig", async () => {
     const placed = await placeWith("web");
 
-    await Effect.runPromise(
+    await query((db) =>
       db.insert(qpayInvoices).values({
         id: QPayInvoiceId.make("inv_test_1"),
         orderId: placed.orderId,
         amount: placed.total,
-        createdAt: DateTime.toDateUtc(DateTime.makeUnsafe(FIXED_ISO)),
+        createdAt: utcDate(FIXED_ISO),
       }),
     );
 
@@ -229,9 +134,6 @@ describe("payment-links", () => {
   });
 
   it("tells unknown, unpaid-expired and paid-expired links apart", async () => {
-    const failureOf = async <A, E>(effect: Effect.Effect<A, E, Database>, isoTime?: string) =>
-      Exit.findErrorOption(await runExit(effect, isoTime)).pipe(Option.getOrUndefined);
-
     expect(await failureOf(resolvePaymentLink("does-not-exist", secret))).toEqual(
       new PaymentLinkNotFound({ code: "does-not-exist" }),
     );
@@ -283,7 +185,7 @@ describe("payment-links", () => {
     };
 
     const setProduct = (values: { price?: number; stock?: number }) =>
-      Effect.runPromise(db.update(products).set(values).where(eq(products.id, productId)));
+      query((db) => db.update(products).set(values).where(eq(products.id, productId)));
 
     const [first, racing] = await Promise.all([
       run(placeStoreOrder(input, secret)),
@@ -295,15 +197,15 @@ describe("payment-links", () => {
     await setProduct({ price: 46000, stock: 0 });
     const repeated = await run(placeStoreOrder(input, secret));
     await setProduct({ stock: 10 });
-    const changed = await runExit(placeStoreOrder({ ...input, name: "Бат" }, secret));
+    const changed = await failureOf(placeStoreOrder({ ...input, name: "Бат" }, secret));
     await setProduct({ price: 45000 });
 
     expect(repeated.orderId).toBe(first.orderId);
     expect(repeated.paymentCode).toBe(first.paymentCode);
     expect(repeated.total).toBe(45000);
     expect(repeated.discountTotal).toBeUndefined();
-    expect(Exit.findErrorOption(changed)).toEqual(Option.some(new PriceChanged({ total: 46000 })));
-    expect(await Effect.runPromise(db.select().from(orders))).toHaveLength(1);
+    expect(changed).toEqual(new PriceChanged({ total: 46000 }));
+    expect(await query((db) => db.select().from(orders))).toHaveLength(1);
 
     const edited = await run(placeStoreOrder({ ...input, name: "Бат" }, secret));
     expect(edited.orderId).not.toBe(first.orderId);
@@ -311,8 +213,8 @@ describe("payment-links", () => {
     const withoutKey = { ...input, orderKey: undefined, expectedTotal: undefined };
     await run(placeStoreOrder(withoutKey, secret));
     await run(placeStoreOrder(withoutKey, secret));
-    expect(await Effect.runPromise(db.select().from(orders))).toHaveLength(4);
-    expect(await Effect.runPromise(db.select().from(orderLines))).toHaveLength(4);
+    expect(await query((db) => db.select().from(orders))).toHaveLength(4);
+    expect(await query((db) => db.select().from(orderLines))).toHaveLength(4);
   });
 
   it("places storefront orders with bundle discounts, delivery fee, payment link, and zero telegram outbox", async () => {
@@ -352,7 +254,7 @@ describe("payment-links", () => {
     expect(order3.discountTotal).toBe((45000 - unit3) * 3);
     expect(order3.total).toBe(unit3 * 3);
 
-    const outboxRows = await Effect.runPromise(db.select().from(outbox));
+    const outboxRows = await query((db) => db.select().from(outbox));
     expect(outboxRows).toHaveLength(0);
   });
 
@@ -378,7 +280,7 @@ describe("payment-links", () => {
     const placed = await placeWith("web", "2026-12-20T14:00:00.000Z");
     const cancelled = await placeWith("web", "2026-12-20T14:01:00.000Z");
     const remind = remindAbandonedCheckouts(STORE_URL, secret);
-    const queued = () => Effect.runPromise(db.select().from(outbox));
+    const queued = () => query((db) => db.select().from(outbox));
 
     const reminders = async () =>
       (await queued()).filter((row) => row.kind === "abandoned_pay_reminder");
@@ -410,6 +312,8 @@ describe("payment-links", () => {
 
     await run(remindAbandonedCheckouts(STORE_URL, secret));
 
+    const db = await run(Database);
+
     const changeOthers = Effect.all([
       cancelOrder(cancelled.orderId, "mom"),
       recordPayment({ orderId: partlyPaid.orderId, amount: 1000, method: "transfer" }, "mom"),
@@ -427,7 +331,7 @@ describe("payment-links", () => {
 
     expect(texts).toHaveLength(1);
     expect(texts[0]).toContain(`#${first.number}`);
-    expect(await Effect.runPromise(db.select().from(outbox))).toHaveLength(1);
+    expect(await query((db) => db.select().from(outbox))).toHaveLength(1);
   });
 
   it("reminds the newest order after more than fifty reminded ones", async () => {
@@ -435,14 +339,12 @@ describe("payment-links", () => {
 
     await run(Effect.repeat(orderFrom("web"), { times: 50 }));
     await run(Effect.repeat(remind, { times: 5 }), "2026-12-21T07:00:00.000Z");
-    expect(await Effect.runPromise(db.select().from(outbox))).toHaveLength(51);
+    expect(await query((db) => db.select().from(outbox))).toHaveLength(51);
 
     const newest = await placeWith("web", "2026-12-21T07:01:00.000Z");
     await run(remind, "2026-12-21T08:00:00.000Z");
 
-    const keys = (await Effect.runPromise(db.select().from(outbox))).map(
-      (row) => row.idempotencyKey,
-    );
+    const keys = (await query((db) => db.select().from(outbox))).map((row) => row.idempotencyKey);
 
     expect(keys).toContain(`abandoned_pay_reminder:${newest.orderId}`);
   });
@@ -499,22 +401,22 @@ describe("payment-links", () => {
       serviceToken: Option.some(Redacted.make("svc-secret-789")),
     };
 
-    const botPrincipal = await Effect.runPromise(
-      authenticateServiceToken(tokens, {
-        "x-service-token": "bot-secret-123",
-        "x-actor": "messenger-bot",
-      }),
-    );
+    const authenticate = (headers: Parameters<typeof authenticateServiceToken>[1]) =>
+      Effect.runPromise(authenticateServiceToken(tokens, headers));
+
+    const botPrincipal = await authenticate({
+      "x-service-token": "bot-secret-123",
+      "x-actor": "messenger-bot",
+    });
 
     expect(botPrincipal?.email).toBe("messenger-bot@amerikvitamin.mn");
     expect(botPrincipal?.role).toBe("packer");
     expect(botPrincipal?.scopes).toBe(MESSENGER_BOT_SCOPES);
 
-    expect(
-      Exit.isSuccess(
-        await Effect.runPromiseExit(authorizePrincipal(botPrincipal!, "placeStoreOrder")),
-      ),
-    ).toBe(true);
+    const allowed = async (...request: Parameters<typeof authorizePrincipal>) =>
+      Exit.isSuccess(await Effect.runPromiseExit(authorizePrincipal(...request)));
+
+    expect(await allowed(botPrincipal!, "placeStoreOrder")).toBe(true);
 
     for (const denied of [
       "archiveProduct",
@@ -524,39 +426,31 @@ describe("payment-links", () => {
       "countStock",
       "assignKhanCredit",
     ]) {
-      expect(
-        Exit.isFailure(await Effect.runPromiseExit(authorizePrincipal(botPrincipal!, denied))),
-      ).toBe(true);
+      expect(await allowed(botPrincipal!, denied)).toBe(false);
     }
 
-    const opsPrincipal = await Effect.runPromise(
-      authenticateServiceToken(tokens, {
-        "x-service-token": "ops-secret-456",
-        "x-actor": "ops-cli",
-      }),
-    );
+    const opsPrincipal = await authenticate({
+      "x-service-token": "ops-secret-456",
+      "x-actor": "ops-cli",
+    });
 
     expect(opsPrincipal?.email).toBe("ops-cli@amerikvitamin.mn");
     expect(opsPrincipal?.role).toBe("owner");
     expect(opsPrincipal?.scopes).toBe(OPS_CLI_SCOPES);
 
-    const legacyPrincipal = await Effect.runPromise(
-      authenticateServiceToken(tokens, {
-        "x-admin-bot-token": "svc-secret-789",
-        "x-actor": "unknown-actor",
-      }),
-    );
+    const legacyPrincipal = await authenticate({
+      "x-admin-bot-token": "svc-secret-789",
+      "x-actor": "unknown-actor",
+    });
 
     expect(legacyPrincipal?.email).toBe("service@amerikvitamin.mn");
     expect(legacyPrincipal?.role).toBe("packer");
     expect(legacyPrincipal?.scopes).toBe(MESSENGER_BOT_SCOPES);
 
-    const rejected = await Effect.runPromise(
-      authenticateServiceToken(tokens, {
-        "x-service-token": "wrong-token",
-        "x-actor": "telegram-admin",
-      }),
-    );
+    const rejected = await authenticate({
+      "x-service-token": "wrong-token",
+      "x-actor": "telegram-admin",
+    });
 
     expect(rejected).toBeNull();
 
@@ -580,28 +474,12 @@ describe("payment-links", () => {
     ).toBeNull();
 
     const packer = { email: "mom@amerikvitamin.mn", role: "packer" as const };
-    expect(
-      Exit.isSuccess(await Effect.runPromiseExit(authorizePrincipal(packer, "markShipped"))),
-    ).toBe(true);
-    expect(
-      Exit.isSuccess(
-        await Effect.runPromiseExit(authorizePrincipal(packer, "recordPayment", false)),
-      ),
-    ).toBe(true);
-    expect(
-      Exit.isFailure(
-        await Effect.runPromiseExit(authorizePrincipal(packer, "recordPayment", true)),
-      ),
-    ).toBe(true);
-    expect(
-      Exit.isFailure(await Effect.runPromiseExit(authorizePrincipal(packer, "setPrice"))),
-    ).toBe(true);
-    expect(
-      Exit.isFailure(await Effect.runPromiseExit(authorizePrincipal(packer, "cancelOrder"))),
-    ).toBe(true);
-    expect(
-      Exit.isFailure(await Effect.runPromiseExit(authorizePrincipal(packer, "uploadProductImage"))),
-    ).toBe(true);
+    expect(await allowed(packer, "markShipped")).toBe(true);
+    expect(await allowed(packer, "recordPayment", false)).toBe(true);
+    expect(await allowed(packer, "recordPayment", true)).toBe(false);
+    expect(await allowed(packer, "setPrice")).toBe(false);
+    expect(await allowed(packer, "cancelOrder")).toBe(false);
+    expect(await allowed(packer, "uploadProductImage")).toBe(false);
   });
 
   it("wakes restock waitlist once when receiveStock crosses from 0 to positive", async () => {
@@ -610,14 +488,14 @@ describe("payment-links", () => {
     await run(receiveStock({ productId: magProductId, received: 5 }, "admin"));
     await run(receiveStock({ productId: magProductId, received: 3 }, "admin"));
 
-    const waitlistRows = await Effect.runPromise(
+    const waitlistRows = await query((db) =>
       db.select().from(restockWaitlists).where(eq(restockWaitlists.productId, magProductId)),
     );
 
     expect(waitlistRows).toHaveLength(1);
     expect(waitlistRows[0]?.notifiedAt).not.toBeNull();
 
-    const notified = await Effect.runPromise(
+    const notified = await query((db) =>
       db.select().from(outbox).where(eq(outbox.kind, "restock_waitlist")),
     );
 
