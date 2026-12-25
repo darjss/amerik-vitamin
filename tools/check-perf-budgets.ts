@@ -75,8 +75,8 @@ const artwork = folderFiles(join(storeClient, "sewn"), ".avif").filter(
 const hasStoreServer = existsSync(storeServer);
 
 const checks = [
-  { name: "store entry CSS (gz)", actual: gzipBytes(entryCss), limit: 13 * 1024 },
-  { name: "store fonts total (raw)", actual: totalBytes(fonts, rawBytes), limit: 50 * 1024 },
+  { name: "store entry CSS (gz)", actual: gzipBytes(entryCss), limit: 12 * 1024 },
+  { name: "store fonts total (raw)", actual: totalBytes(fonts, rawBytes), limit: 33 * 1024 },
   {
     name: `store eager JS (${eagerJs.length} chunks, gz)`,
     actual: totalBytes(eagerJs, gzipBytes),
