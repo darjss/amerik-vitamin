@@ -13,6 +13,10 @@ import type { Card } from "./zernio";
 
 const GALLERY_PHOTOS = 4;
 
+const LABEL_PRODUCTS = 3;
+
+const LABEL_PHOTOS = 2;
+
 const squareImage = (url: string) =>
   url.startsWith(`https://${IMAGE_HOST}/`)
     ? `https://${IMAGE_HOST}/cdn-cgi/image/width=600,height=600,fit=pad,background=white,format=jpeg/${url}`
@@ -42,17 +46,20 @@ export const sendProducts = Effect.fn("bot.sendProducts")(function* sendProducts
     yield* Effect.forEach(productIds, findProduct, { concurrency: 4 }),
   );
 
-  const [first] = products;
+  const isSingle = products.length === 1;
+  const perProduct = isSingle ? GALLERY_PHOTOS : LABEL_PHOTOS;
 
-  const photos =
-    products.length === 1 && first !== undefined && !soldOut(first) ? first.images : [];
+  const photos = products
+    .filter((product) => (isSingle || allPhotos) && !soldOut(product))
+    .slice(0, LABEL_PRODUCTS)
+    .flatMap(({ images }) => images.slice(0, allPhotos ? perProduct : 1));
 
   yield* Match.value({ products: products.length, photos: photos.length }).pipe(
     Match.when({ products: 0 }, () => Effect.void),
     Match.when({ photos: 0 }, () => deliver(Outgoing.Cards({ cards: products.map(card) }), cause)),
     Match.orElse(() =>
       Effect.forEach(
-        photos.slice(0, allPhotos ? GALLERY_PHOTOS : 1),
+        photos,
         (url, index) =>
           deliver(Outgoing.Photo({ url: squareImage(url) }), step(cause, `photo${index}`)),
         { discard: true },
