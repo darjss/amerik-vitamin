@@ -28,6 +28,7 @@ import { BrainFailed } from "./conversation";
 import type { Brain, HistoryLine } from "./conversation";
 import { productTitle } from "./copy";
 import { stateNote, systemPrompt } from "./prompt";
+import { BotSettings } from "./settings";
 import { Shop } from "./shop";
 import { shopTools } from "./tools";
 import type { BotServices } from "./tools";
@@ -39,6 +40,8 @@ const REQUEST_TIMEOUT_MS = 45_000;
 const ANSWER_TIMEOUT_MS = 4 * 60_000;
 
 const TURNS_IN_CONTEXT = 15;
+
+const TURNS_WITH_PHOTOS = 3;
 
 const NO_USAGE: Usage = {
   input: 0,
@@ -78,7 +81,9 @@ const currentPrompt = Effect.gen(function* currentPrompt() {
   const config = yield* (yield* Shop).storeConfig();
   const { deliveryFee } = yield* getChat();
 
-  return systemPrompt(config, deliveryFee);
+  const { storeUrl } = yield* BotSettings;
+
+  return systemPrompt(config, deliveryFee, storeUrl);
 });
 
 const withoutPhotos = (message: Message): Message =>
@@ -95,10 +100,12 @@ const recentWithState = (messages: ReadonlyArray<Message>, state: string) => {
   const asked = messages.flatMap(({ role }, index) => (role === "user" ? [index] : []));
   const last = asked.at(-1) ?? messages.length;
   const start = asked.at(-TURNS_IN_CONTEXT) ?? 0;
+  const photosFrom = asked.at(-TURNS_WITH_PHOTOS) ?? 0;
 
   return [
     ...messages.filter(({ role }, index) => index < start && role === "system"),
-    ...messages.slice(start, last).map(withoutPhotos),
+    ...messages.slice(start, photosFrom).map(withoutPhotos),
+    ...messages.slice(photosFrom, last),
     { role: "user" as const, content: state, timestamp: messages[last]?.timestamp ?? 0 },
     ...messages.slice(last),
   ];

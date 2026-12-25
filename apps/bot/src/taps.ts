@@ -6,6 +6,7 @@ import * as Schema from "effect/Schema";
 
 import { Chat } from "./chat-memory";
 import {
+  askMom,
   confirmOrder,
   editBasket,
   findProduct,
@@ -20,8 +21,9 @@ import {
   CART_EMPTY,
   deliveryInfo,
   EDIT_PROMPT,
-  HANDOFF,
   NEEDS_DELIVERY,
+  pickedProduct,
+  productTitle,
 } from "./copy";
 import { deliver } from "./deliver";
 import type { Cause } from "./deliver";
@@ -42,13 +44,23 @@ const pickProduct = Effect.fn("bot.pickProduct")(function* pickProduct(
   yield* Option.match(
     Option.filter(product, (found) => !soldOut(found)),
     {
-      onNone: () => say(HANDOFF, cause),
-      onSome: () =>
+      onNone: () =>
+        askMom(
+          {
+            reason: "Сонгосон бараа дууссан эсвэл каталогид алга",
+            note: product.pipe(
+              Option.map(productTitle),
+              Option.getOrElse(() => productId),
+            ),
+          },
+          cause,
+        ),
+      onSome: (found) =>
         saveBasket({
           ...basket,
           quotedTotal: null,
           lines: [...others, existing ?? { productId, quantity: 1 }],
-        }).pipe(Effect.andThen(sendSummary(cause))),
+        }).pipe(Effect.andThen(sendSummary(cause, pickedProduct(found)))),
     },
   );
 });
@@ -74,11 +86,12 @@ export const handleTap = Effect.fn("bot.handleTap")(function* handleTap(
 ) {
   const [action = "", ...rest] = payload.split(":");
   const argument = rest.join(":");
+  const unknownButton = askMom({ reason: "Танигдаагүй товч дарсан", note: payload }, cause);
 
   yield* Match.value(action).pipe(
     Match.when("order_confirm", () => confirmOrder(argument, cause)),
     Match.when("order_product", () =>
-      isProductId(argument) ? pickProduct(argument, cause) : say(HANDOFF, cause),
+      isProductId(argument) ? pickProduct(argument, cause) : unknownButton,
     ),
     Match.when("order_edit", () =>
       deliver(
@@ -110,6 +123,6 @@ export const handleTap = Effect.fn("bot.handleTap")(function* handleTap(
         ? getChat().pipe(Effect.flatMap(({ deliveryFee }) => say(deliveryInfo(deliveryFee), cause)))
         : startFromAd(payload, cause),
     ),
-    Match.orElse(() => say(HANDOFF, cause)),
+    Match.orElse(() => unknownButton),
   );
 });

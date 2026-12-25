@@ -7,8 +7,10 @@ import type {
 } from "@amerik/contracts";
 import * as Context from "effect/Context";
 import * as Data from "effect/Data";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Semaphore from "effect/Semaphore";
 
 import { Messenger } from "./zernio";
@@ -29,6 +31,12 @@ export type Run = {
   readonly messageIds: ReadonlyArray<ChatMessageId>;
 };
 
+export type Handoff = {
+  readonly operationId: ChatOperationId;
+  readonly note: string;
+  readonly at: number;
+};
+
 type Memory = {
   readonly place: Omit<Visit, "writtenAt">;
   readonly since: Date;
@@ -41,8 +49,12 @@ type Memory = {
     readonly tries: number;
     readonly retryAt: number;
   };
+  readonly tries: number;
+  readonly handoffs: ReadonlyArray<Handoff>;
   readonly advertised: ReadonlyArray<ProductId>;
 };
+
+const OUTLIVES_REBUILD: ReadonlySet<string> = new Set<keyof Memory>(["place", "tries", "handoffs"]);
 
 const HANDLED_LIMIT = 300;
 
@@ -50,6 +62,7 @@ export const chatMemory = (kv: SyncKvStorage) => ({
   get: <Key extends keyof Memory>(key: Key) => kv.get<Memory[Key]>(key),
   put: <Key extends keyof Memory>(key: Key, value: Memory[Key]) => kv.put(key, value),
   forget: (key: keyof Memory) => kv.delete(key),
+  outlivesRebuild: () => [...kv.list()].filter(([key]) => OUTLIVES_REBUILD.has(key)),
   markHandled: (ids: ReadonlyArray<ChatMessageId>) =>
     kv.put(
       "handled",
@@ -59,7 +72,14 @@ export const chatMemory = (kv: SyncKvStorage) => ({
 
 class ChatUnknown extends Data.TaggedError("ChatUnknown") {}
 
-const makeChat = Effect.fn("bot.makeChat")(function* makeChat(kv: SyncKvStorage) {
+export const MOM_ANSWERS_WITHIN_MS = 15 * 60_000;
+
+type RemindAt = (time: number) => Promise<void>;
+
+const makeChat = Effect.fn("bot.makeChat")(function* makeChat(
+  kv: SyncKvStorage,
+  remindAt: RemindAt,
+) {
   const messenger = yield* Messenger;
   const memory = chatMemory(kv);
 
@@ -77,11 +97,35 @@ const makeChat = Effect.fn("bot.makeChat")(function* makeChat(kv: SyncKvStorage)
     return found;
   });
 
-  return { memory, thread, sending: yield* Semaphore.make(1) };
+  const planReminder = Effect.suspend(() =>
+    Option.match(Option.fromNullishOr(memory.get("handoffs")?.[0]), {
+      onNone: () => Effect.void,
+      onSome: ({ at }) => Effect.promise(() => remindAt(at + MOM_ANSWERS_WITHIN_MS)),
+    }),
+  );
+
+  const awaitMom = Effect.fn("bot.awaitMom")(function* awaitMom(
+    handoff: Pick<Handoff, "operationId" | "note">,
+  ) {
+    const at = DateTime.toEpochMillis(yield* DateTime.now);
+    const others = memory.get("handoffs") ?? [];
+
+    memory.put(
+      "handoffs",
+      others.some(({ operationId }) => operationId === handoff.operationId)
+        ? others
+        : [...others, { ...handoff, at }],
+    );
+
+    yield* planReminder;
+  });
+
+  return { memory, thread, awaitMom, planReminder, sending: yield* Semaphore.make(1) };
 });
 
 export class Chat extends Context.Service<Chat, Effect.Success<ReturnType<typeof makeChat>>>()(
   "amerik/bot/Chat",
 ) {}
 
-export const chatLayer = (kv: SyncKvStorage) => Layer.effect(Chat, makeChat(kv));
+export const chatLayer = (kv: SyncKvStorage, remindAt: RemindAt) =>
+  Layer.effect(Chat, makeChat(kv, remindAt));

@@ -83,6 +83,11 @@ const isIgnored = ({ conversation, message }: MessageReceived, env: BotEnv) => {
 const isSticker = ({ type, url }: ChatAttachment) =>
   type === "sticker" || (type === "image" && (url ?? "").includes("/t39.1997-6/"));
 
+const THUMBS_UP_STICKERS = ["/39178562_1505197616293642_", "/851587_369239346556147_"];
+
+const stickerType = (url: string | null) =>
+  THUMBS_UP_STICKERS.some((file) => url?.includes(file)) ? "thumbs_up" : "sticker";
+
 const reference = (type: string, url: string | null | undefined) => (url ? [{ type, url }] : []);
 
 const toIncoming = ({ account, conversation, message, metadata, timestamp }: MessageReceived) => ({
@@ -94,7 +99,9 @@ const toIncoming = ({ account, conversation, message, metadata, timestamp }: Mes
   text: message.text,
   attachments: [
     ...(message.attachments ?? []).map((attachment) =>
-      isSticker(attachment) ? { type: "sticker", url: attachment.url } : attachment,
+      isSticker(attachment)
+        ? { type: stickerType(attachment.url), url: attachment.url }
+        : attachment,
     ),
     ...reference("tap", metadata?.postbackPayload ?? metadata?.quickReplyPayload),
     ...reference("quote", metadata?.quotedMessageId),
