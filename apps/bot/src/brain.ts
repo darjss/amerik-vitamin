@@ -28,6 +28,7 @@ import { BrainFailed } from "./conversation";
 import type { Brain, HistoryLine } from "./conversation";
 import { productTitle } from "./copy";
 import { stateNote, systemPrompt } from "./prompt";
+import { BotSettings } from "./settings";
 import { Shop } from "./shop";
 import { shopTools } from "./tools";
 import type { BotServices } from "./tools";
@@ -80,7 +81,9 @@ const currentPrompt = Effect.gen(function* currentPrompt() {
   const config = yield* (yield* Shop).storeConfig();
   const { deliveryFee } = yield* getChat();
 
-  return systemPrompt(config, deliveryFee);
+  const { storeUrl } = yield* BotSettings;
+
+  return systemPrompt(config, deliveryFee, storeUrl);
 });
 
 const withoutPhotos = (message: Message): Message =>
