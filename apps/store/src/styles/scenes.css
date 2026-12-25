@@ -1,3 +1,23 @@
+.hero-sun:active img {
+  transform: scale(1.1, 0.8);
+}
+
+.hero-sun.jump img {
+  animation: jump 0.8s var(--ease-out);
+}
+
+@keyframes jump {
+  0% {
+    transform: scale(1.1, 0.8);
+  }
+  40% {
+    transform: scale(0.94, 1.08) translateY(-46px) rotate(10deg);
+  }
+  75% {
+    transform: scale(1.08, 0.9) translateY(4px);
+  }
+}
+
 .pin {
   position: relative;
 }
@@ -284,12 +304,6 @@
       animation: band 1ms linear both;
       animation-timeline: view();
     }
-
-    .grow {
-      animation: grow 1ms linear both;
-      animation-timeline: view();
-      animation-range: entry 0% cover 45%;
-    }
   }
 }
 
@@ -303,12 +317,6 @@
 @keyframes band {
   to {
     transform: translateX(-34%);
-  }
-}
-
-@keyframes grow {
-  from {
-    transform: translateY(70%);
   }
 }
 
