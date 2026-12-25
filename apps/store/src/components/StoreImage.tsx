@@ -1,47 +1,64 @@
+import { responsiveImageProps } from "@amerik/sdk/format";
 import { createSignal, Show } from "solid-js";
-
-import { storeImageSrcset, storeImageUrl } from "../lib/store-format";
 
 export function StoreImage(props: {
   src: string | undefined;
   alt: string;
   width: number;
+  breakpoints?: ReadonlyArray<number>;
+  sizes?: string;
+  priority?: boolean;
   eager?: boolean;
   class?: string;
 }) {
   const [fallbackMode, setFallbackMode] = createSignal(false);
 
-  const resolvedSrc = () => {
+  const imgProps = () => {
     const raw = props.src;
 
-    return raw === undefined ? undefined : fallbackMode() ? raw : storeImageUrl(raw, props.width);
-  };
-
-  const resolvedSrcset = () => {
-    const raw = props.src;
-
-    return raw === undefined || fallbackMode() ? undefined : storeImageSrcset(raw, props.width);
+    return raw === undefined
+      ? undefined
+      : fallbackMode()
+        ? {
+            src: raw,
+            srcset: undefined,
+            sizes: undefined,
+            width: props.width,
+            height: props.width,
+            loading: (props.priority || props.eager ? "eager" : "lazy") as "eager" | "lazy",
+            decoding: "async" as const,
+            fetchpriority: (props.priority ? "high" : undefined) as "high" | undefined,
+          }
+        : responsiveImageProps({
+            src: raw,
+            width: props.width,
+            breakpoints: props.breakpoints,
+            sizes: props.sizes,
+            priority: props.priority,
+            eager: props.eager,
+          });
   };
 
   return (
     <Show
-      when={resolvedSrc()}
+      when={imgProps()}
       fallback={
         <div class="flex h-full w-full items-center justify-center bg-surface text-xs font-medium tracking-wide text-ink-muted">
           Зураггүй
         </div>
       }
     >
-      {(src) => (
+      {(resolved) => (
         <img
-          src={src()}
-          srcset={resolvedSrcset()}
+          src={resolved().src}
+          srcset={resolved().srcset}
+          sizes={resolved().sizes}
           alt={props.alt}
-          width={props.width}
-          height={props.width}
-          loading={props.eager ? "eager" : "lazy"}
-          fetchpriority={props.eager ? "high" : undefined}
-          decoding="async"
+          width={resolved().width}
+          height={resolved().height}
+          loading={resolved().loading}
+          fetchpriority={resolved().fetchpriority}
+          decoding={resolved().decoding}
           onError={() => {
             setFallbackMode(true);
           }}

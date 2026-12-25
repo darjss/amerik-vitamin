@@ -93,6 +93,7 @@ const StubServices = Layer.mergeAll(
   Layer.succeed(Drafts, {
     workflow: { create: () => Effect.die("unused"), get: () => Effect.die("unused") } as never,
     bucket: { get: () => Effect.succeed(null), put: () => Effect.die("unused") } as never,
+    origin: "https://img.amerikvitamin.mn",
   }),
   Layer.succeed(
     Authenticated,
@@ -515,18 +516,11 @@ describe("edge-cache, binary RPC, and storefront perf", () => {
         expect(binaryCaptured[3]?.serverTiming).toMatch(/^api;dur=\d+, cache;desc=BYPASS$/u);
 
         expect(afterPriceCatalog.products.find((p) => p.id === d3Id)?.price).toBe(49000);
-        expect(
-          Match.valueTags(afterStockPdp, {
-            Product: ({ product }) => product.stock,
-            Redirect: () => -1,
-          }),
-        ).toBe(9);
-        expect(
-          Match.valueTags(afterOrderPdp, {
-            Product: ({ product }) => product.stock,
-            Redirect: () => -1,
-          }),
-        ).toBe(7);
+
+        const stockOf = (v: typeof afterStockPdp) =>
+          Match.valueTags(v, { Product: ({ product }) => product.stock, Redirect: () => -1 });
+
+        expect([stockOf(afterStockPdp), stockOf(afterOrderPdp)]).toEqual([9, 7]);
         expect(memoryCache.purgeHistory().length >= 3 && memoryCache.stats().hits >= 2).toBe(true);
       } finally {
         await Effect.runPromise(Scope.close(clientScope, Exit.void));
@@ -636,6 +630,7 @@ describe("edge-cache, binary RPC, and storefront perf", () => {
       expect(okRes.headers.get("cache-tag")).toBe(
         `${IMAGES_CACHE_TAG},${imageCacheTag("products/d3-120.jpg")}`,
       );
+      expect(okRes.headers.get("x-content-type-options")).toBe("nosniff");
       expect(new Uint8Array(await okRes.arrayBuffer())).toEqual(sampleBytes);
 
       const notModRes = await handler(

@@ -11,8 +11,7 @@ import {
   createWrite,
   digits,
   dollars,
-  imageSrcset,
-  imageUrl,
+  responsiveImageProps,
   money,
   thousands,
 } from "@amerik/sdk";
@@ -195,29 +194,39 @@ export function DraftForm(props: {
       <Show when={draft.images.length > 0}>
         <div class="scroll-x flex gap-2.5">
           <For each={draft.images}>
-            {(src, index) => (
-              <div class="card relative size-[132px] flex-none bg-white p-2.5">
-                <img
-                  src={imageUrl(src, 264)}
-                  srcset={imageSrcset(src, 132)}
-                  alt=""
-                  decoding="async"
-                  class="h-full w-full object-contain"
-                />
-                <button
-                  type="button"
-                  aria-label={`Зураг ${index() + 1} хасах`}
-                  onClick={() =>
-                    setDraft((next) => {
-                      next.images.splice(index(), 1);
-                    })
-                  }
-                  class="btn btn-icon btn-round absolute top-1.5 right-1.5 size-7 bg-surface/90 text-ink shadow"
-                >
-                  <CloseIcon class="size-3.5" />
-                </button>
-              </div>
-            )}
+            {(src, index) => {
+              const imgProps = responsiveImageProps({
+                src,
+                width: 132,
+                breakpoints: [132, 264],
+                sizes: "132px",
+              });
+
+              return (
+                <div class="card relative size-[132px] flex-none bg-white p-2.5">
+                  <img
+                    src={imgProps.src}
+                    srcset={imgProps.srcset}
+                    sizes={imgProps.sizes}
+                    alt=""
+                    decoding={imgProps.decoding}
+                    class="h-full w-full object-contain"
+                  />
+                  <button
+                    type="button"
+                    aria-label={`Зураг ${index() + 1} хасах`}
+                    onClick={() =>
+                      setDraft((next) => {
+                        next.images.splice(index(), 1);
+                      })
+                    }
+                    class="btn btn-icon btn-round absolute top-1.5 right-1.5 size-7 bg-surface/90 text-ink shadow"
+                  >
+                    <CloseIcon class="size-3.5" />
+                  </button>
+                </div>
+              );
+            }}
           </For>
         </div>
       </Show>

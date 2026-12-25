@@ -85,6 +85,7 @@ import {
   DraftSource,
   DraftState,
   DuplicateProduct,
+  InvalidImage,
   NewProduct,
   ProductDetail,
   ProductRow,
@@ -92,6 +93,7 @@ import {
   ReceiveStock,
   SetPrice,
   UpdateProduct,
+  UploadProductImage,
 } from "./product.ts";
 import {
   InsufficientStock,
@@ -238,6 +240,11 @@ const Dashboard = RpcGroup.make(
     payload: NewProduct,
     success: ProductId,
     error: DuplicateProduct,
+  }),
+  Rpc.make("uploadProductImage", {
+    payload: UploadProductImage,
+    success: Schema.Struct({ url: Schema.String }),
+    error: InvalidImage,
   }),
   Rpc.make("archiveProduct", { payload: ArchiveProduct, error: ProductUnavailable }),
   Rpc.make("listBatches", { success: Schema.Array(Batch) }),

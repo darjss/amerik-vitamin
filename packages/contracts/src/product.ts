@@ -141,6 +141,19 @@ export class DuplicateProduct extends Schema.TaggedError<
   productId: ProductId,
 }) {}
 
+export class InvalidImage extends Schema.TaggedError<
+  InvalidImage,
+  { readonly brand: unique symbol }
+>()("InvalidImage", {
+  reason: Schema.Literals(["empty", "too_large", "unsupported_type", "invalid_base64"]),
+}) {}
+
+export const UploadProductImage = Schema.Struct({
+  data: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(15_000_000)),
+});
+
+export type UploadProductImage = typeof UploadProductImage.Type;
+
 export const DraftId = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(100)).pipe(
   Schema.brand("DraftId"),
 );

@@ -49,6 +49,14 @@ function RedirectToSlug(props: { targetSlug: string }) {
   );
 }
 
+const HERO_BREAKPOINTS = [360, 480, 640, 960] as const;
+
+const HERO_SIZES = "(max-width: 768px) 92vw, 520px";
+
+const THUMB_BREAKPOINTS = [120, 240] as const;
+
+const THUMB_SIZES = "80px";
+
 function ProductGallery(props: { images: ReadonlyArray<string>; alt: string; nameMn: string }) {
   const [selectedIndex, setSelectedIndex] = createSignal(0);
 
@@ -57,7 +65,15 @@ function ProductGallery(props: { images: ReadonlyArray<string>; alt: string; nam
   return (
     <div class="flex flex-col gap-3">
       <div class="aspect-square w-full overflow-hidden rounded-3xl border border-line bg-surface p-6 sm:p-10">
-        <StoreImage src={activeImage()} alt={props.alt} width={640} eager />
+        <StoreImage
+          src={activeImage()}
+          alt={props.alt}
+          width={640}
+          breakpoints={HERO_BREAKPOINTS}
+          sizes={HERO_SIZES}
+          priority={selectedIndex() === 0}
+          eager
+        />
       </div>
 
       <Show when={props.images.length > 1}>
@@ -76,7 +92,13 @@ function ProductGallery(props: { images: ReadonlyArray<string>; alt: string; nam
                     : "h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-line bg-surface p-1.5 hover:border-ink/30"
                 }
               >
-                <StoreImage src={src()} alt={`${props.nameMn} ${index + 1}`} width={120} />
+                <StoreImage
+                  src={src()}
+                  alt={`${props.nameMn} ${index + 1}`}
+                  width={120}
+                  breakpoints={THUMB_BREAKPOINTS}
+                  sizes={THUMB_SIZES}
+                />
               </button>
             )}
           </For>

@@ -1,3 +1,5 @@
+import { transformProps } from "@unpic/core";
+
 export const IMAGE_HOST = "img.amerikvitamin.mn";
 
 const zone = "Asia/Ulaanbaatar";
@@ -14,13 +16,104 @@ export const money = (amount: number) => `${thousands(amount)}₮`;
 
 const imageOrigin = `https://${IMAGE_HOST}/`;
 
-export const imageUrl = (url: string, width: number) =>
-  url.startsWith(imageOrigin)
-    ? `${imageOrigin}cdn-cgi/image/width=${width},format=auto,quality=80/${url.slice(imageOrigin.length)}`
-    : url;
+export type ResponsiveImageOptions = {
+  readonly src: string;
+  readonly width: number;
+  readonly height?: number;
+  readonly breakpoints?: ReadonlyArray<number>;
+  readonly sizes?: string;
+  readonly priority?: boolean;
+  readonly eager?: boolean;
+};
 
-export const imageSrcset = (url: string, width: number) =>
-  [1, 2, 3].map((density) => `${imageUrl(url, width * density)} ${density}x`).join(", ");
+export type ResponsiveImageProps = {
+  readonly src: string;
+  readonly srcset: string | undefined;
+  readonly sizes: string | undefined;
+  readonly width: number;
+  readonly height: number;
+  readonly loading: "eager" | "lazy";
+  readonly decoding: "async";
+  readonly fetchpriority: "high" | undefined;
+};
+
+export const responsiveImageProps = ({
+  src,
+  width,
+  height = width,
+  breakpoints,
+  sizes,
+  priority = false,
+  eager = false,
+}: ResponsiveImageOptions): ResponsiveImageProps => {
+  const loading: "eager" | "lazy" = priority || eager ? "eager" : "lazy";
+  const fetchpriority: "high" | undefined = priority ? "high" : undefined;
+
+  const isLocal = src.startsWith("/img/");
+  const isCdn = src.startsWith(imageOrigin);
+
+  const passthrough: ResponsiveImageProps = {
+    src,
+    srcset: undefined,
+    sizes: undefined,
+    width,
+    height,
+    loading,
+    decoding: "async",
+    fetchpriority,
+  };
+
+  const transformed =
+    isLocal || !isCdn
+      ? null
+      : transformProps({
+          src: src.slice(imageOrigin.length),
+          width,
+          height,
+          layout: "constrained",
+          cdn: "cloudflare",
+          breakpoints: breakpoints ? [...breakpoints] : [width, width * 2],
+          options: { cloudflare: { domain: IMAGE_HOST } },
+          operations: {
+            cloudflare: {
+              fit: "scale-down",
+              quality: 78,
+              format: "auto",
+              metadata: "none",
+            },
+          },
+        });
+
+  return transformed === null
+    ? passthrough
+    : {
+        src:
+          transformed.src === undefined || transformed.src === null ? src : String(transformed.src),
+        srcset:
+          transformed.srcset === undefined || transformed.srcset === null
+            ? undefined
+            : String(transformed.srcset),
+        sizes:
+          sizes ??
+          (transformed.sizes === undefined || transformed.sizes === null
+            ? undefined
+            : String(transformed.sizes)),
+        width,
+        height,
+        loading,
+        decoding: "async",
+        fetchpriority,
+      };
+};
+
+export const imageUrl = (url: string, width: number) =>
+  responsiveImageProps({ src: url, width, breakpoints: [width] }).src;
+
+export const imageSrcset = (
+  url: string,
+  width: number,
+  breakpoints: ReadonlyArray<number> = [width, width * 2],
+) => responsiveImageProps({ src: url, width, breakpoints }).srcset;
 
 export const devImageFallback = (url: string) =>
   url.startsWith(imageOrigin) ? `/img/${url.slice(imageOrigin.length)}` : url;

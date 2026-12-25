@@ -30,20 +30,9 @@ import { ApiClient, createWrite, runEffect } from "@amerik/sdk";
 import { NavBar } from "../../components/Bars";
 import { FormSkeleton } from "../../components/Skeletons";
 import { Failed, Note, Problem } from "../../components/Ui";
-import { blank, DraftForm } from "../../features/products/ProductForm";
+import { DraftForm, blank } from "../../features/products/ProductForm";
+import { fileToJpegBase64 } from "../../lib/image";
 import { button, cx } from "../../lib/styles";
-
-const toJpeg = async (file: File) => {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  const url = canvas.toDataURL("image/jpeg", 0.85);
-
-  return url.slice(url.indexOf(",") + 1);
-};
 
 export default function NewProductPage() {
   const [params, setParams] = useSearchParams<{ draft?: string; manual?: string; url?: string }>();
@@ -60,7 +49,9 @@ export default function NewProductPage() {
     );
 
   const pickPhoto = async (file: File | undefined) =>
-    file === undefined ? undefined : await start(PhotoSource.make({ jpeg: await toJpeg(file) }));
+    file === undefined
+      ? undefined
+      : await start(PhotoSource.make({ jpeg: await fileToJpegBase64(file) }));
 
   return (
     <div class="pb-28 lg:max-w-[700px]">

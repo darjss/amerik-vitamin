@@ -93,6 +93,7 @@ export {
   DraftState,
   DuplicateProduct,
   IMAGE_HOST,
+  InvalidImage,
   LabelFact,
   NewProduct,
   PhotoSource,
@@ -107,6 +108,7 @@ export {
   SetPrice,
   StockMove,
   UpdateProduct,
+  UploadProductImage,
 } from "./product.ts";
 
 export {
