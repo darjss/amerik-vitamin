@@ -19,6 +19,7 @@ import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Match from "effect/Match";
 import * as Redacted from "effect/Redacted";
+import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import { SchemaBinary } from "effect/encoding";
@@ -59,7 +60,7 @@ import {
 } from "./edge-cache.ts";
 import { openTestShop } from "../test-shop.ts";
 import { paymentLinkRoute } from "./payment-links.ts";
-import { ApiHandlers, HideDefectsLive, domainServices } from "./rpc.ts";
+import { ApiHandlers, HideDefectsLive, OutboxDirty, domainServices } from "./rpc.ts";
 import {
   getStoreProduct,
   listStoreCatalog,
@@ -191,6 +192,7 @@ describe("edge-cache, binary RPC, and storefront perf", () => {
 
   const makeWebHandler = (memoryCache: ReturnType<typeof makeMemoryEdgeCache>) => {
     const baseLayer = Layer.mergeAll(Layer.succeed(Database, db), StubServices, memoryCache.layer);
+    const dispatchLog: Array<boolean> = [];
 
     const rpcDeps = Layer.mergeAll(ApiHandlers, HideDefectsLive).pipe(
       Layer.provideMerge(domainServices(PAYMENT_SECRET)),
@@ -198,9 +200,22 @@ describe("edge-cache, binary RPC, and storefront perf", () => {
     );
 
     const rpcEffect = withServerTiming(
-      Effect.flatten(RpcServer.toHttpEffect(Api)).pipe(
-        Effect.map(HttpServerResponse.setHeader("cache-control", NO_STORE_CACHE_CONTROL)),
-      ),
+      Effect.gen(function* serveRpc() {
+        const dirty = yield* Ref.make(false);
+
+        yield* Effect.addFinalizer(() =>
+          Effect.flatMap(Ref.get(dirty), (needsDispatch) =>
+            Effect.sync(() => {
+              dispatchLog.push(needsDispatch);
+            }),
+          ),
+        );
+
+        return yield* Effect.flatten(RpcServer.toHttpEffect(Api)).pipe(
+          Effect.provideService(OutboxDirty, dirty),
+          Effect.map(HttpServerResponse.setHeader("cache-control", NO_STORE_CACHE_CONTROL)),
+        );
+      }),
       "BYPASS",
     );
 
@@ -270,9 +285,12 @@ describe("edge-cache, binary RPC, and storefront perf", () => {
       ),
     );
 
-    return HttpRouter.toWebHandler(
-      Layer.mergeAll(routes, rpcDeps).pipe(Layer.provide(HttpServer.layerServices)),
-    );
+    return {
+      ...HttpRouter.toWebHandler(
+        Layer.mergeAll(routes, rpcDeps).pipe(Layer.provide(HttpServer.layerServices)),
+      ),
+      dispatchLog,
+    };
   };
 
   const makeClientLayer = (
@@ -399,7 +417,7 @@ describe("edge-cache, binary RPC, and storefront perf", () => {
 
   it("negotiates SchemaBinary vs JSON on /rpc with smaller binary payloads and live tag invalidation", async () => {
     const memoryCache = makeMemoryEdgeCache();
-    const { handler, dispose } = makeWebHandler(memoryCache);
+    const { handler, dispose, dispatchLog } = makeWebHandler(memoryCache);
 
     try {
       const clientScope = await Effect.runPromise(Scope.make());
@@ -434,10 +452,16 @@ describe("edge-cache, binary RPC, and storefront perf", () => {
 
         const adminProducts = await Effect.runPromise(binaryClient.listProducts());
 
+        const readDispatches = [...dispatchLog];
+
         await Effect.runPromise(binaryClient.setPrice({ productId: d3Id, price: 49000 }));
         const afterPriceCatalog = await Effect.runPromise(binaryClient.listStoreCatalog());
 
+        const nonOutboxWriteDispatches = [...dispatchLog];
+
         await Effect.runPromise(binaryClient.countStock({ productId: d3Id, counted: 9 }));
+
+        const countStockDispatches = [...dispatchLog];
 
         const afterStockPdp = await Effect.runPromise(
           binaryClient.getStoreProduct({ slug: "now-d3-5000-120" }),
@@ -470,6 +494,11 @@ describe("edge-cache, binary RPC, and storefront perf", () => {
 
         expect([secondCatalog, firstCatalog]).toEqual([firstCatalog, jsonCatalog]);
         expect(cachedSearch.length >= 2 && adminProducts.length === 4).toBe(true);
+        expect(readDispatches.length).toBe(5);
+        expect(readDispatches.every((dirty) => dirty === false)).toBe(true);
+        expect(nonOutboxWriteDispatches.every((dirty) => dirty === false)).toBe(true);
+        expect(countStockDispatches.at(-1)).toBe(true);
+        expect(dispatchLog.filter(Boolean).length).toBe(2);
         expect(binaryCaptured[0]?.contentType).toContain(SCHEMA_BINARY_CONTENT_TYPE);
         expect(binaryCaptured[0]?.cacheControl).toBe(NO_STORE_CACHE_CONTROL);
         expect(binaryCaptured[0]?.serverTiming).toMatch(/^api;dur=\d+, cache;desc=MISS$/u);

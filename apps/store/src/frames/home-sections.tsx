@@ -43,7 +43,7 @@ const HERO_BOTTLES = [
 
 function HeroBottle(props: { bottle: (typeof HERO_BOTTLES)[number]; product: StoreProductCard }) {
   return (
-    <a href={`/p/${props.product.slug}`} preload="viewport" class="group relative">
+    <a href={`/p/${props.product.slug}`} class="group relative">
       <span
         data-photo="hero"
         class="block transition-transform duration-300 ease-spring group-hover:-translate-y-3"
@@ -54,7 +54,7 @@ function HeroBottle(props: { bottle: (typeof HERO_BOTTLES)[number]; product: Sto
           width={props.bottle.width}
           height={props.bottle.height}
           alt={props.product.nameMn}
-          priority
+          eager
           class={props.bottle.class}
         />
       </span>
@@ -133,7 +133,7 @@ export function HomeHero(props: {
           width={520}
           height={296}
           alt="Amerik Vitamin"
-          priority
+          eager
           class="mx-auto h-auto w-[min(74vw,400px)] -rotate-2 md:w-[clamp(300px,25vw,400px)] drop-shadow-cut"
         />
       </h1>
@@ -143,7 +143,7 @@ export function HomeHero(props: {
         data-jump=""
         aria-label="Нар"
       >
-        <Art name="s1" width={230} height={231} priority />
+        <Art name="s1" width={230} height={231} eager />
       </button>
       <div class="absolute inset-x-0 bottom-8.5 z-2 flex items-end justify-center">
         <For each={HERO_BOTTLES} keyed={false}>
@@ -176,7 +176,6 @@ export function HomeKinds(props: { help: JSX.Element }) {
               {(kind) => (
                 <a
                   href={kind().href}
-                  preload="viewport"
                   class="group flex flex-col items-center gap-1.5 py-1.5 text-center text-xs leading-tight font-bold md:text-base"
                 >
                   <Art
@@ -222,7 +221,7 @@ function RackBottle(props: { product: StoreProductCard }) {
 
   return (
     <li data-hop="" class="group relative w-(--w) flex-none snap-center px-2.5 pb-4.5">
-      <a href={`/p/${props.product.slug}`} preload="viewport">
+      <a href={`/p/${props.product.slug}`}>
         <span class="flex items-baseline gap-1 text-4xl leading-none font-black tracking-tighter text-accent">
           {(props.product.potency ?? "").split(" ")[0]}
           <small class="text-lg tracking-normal">IU</small>
