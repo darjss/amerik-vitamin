@@ -312,6 +312,7 @@ export const UpdateProduct = Schema.Struct({
   servings: Schema.NullOr(Schema.Int),
   dailyUnits: Schema.NullOr(Schema.Int),
   active: Schema.Boolean,
+  label: Schema.optional(Schema.NullOr(ProductLabel)),
   twinProductIds: Schema.optional(Schema.Array(ProductId)),
 });
 
