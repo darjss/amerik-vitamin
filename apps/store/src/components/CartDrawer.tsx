@@ -4,7 +4,7 @@ import { createEffect, createSignal, For, Show } from "solid-js";
 
 import type { CartProductSeed } from "../lib/cart";
 import { useCart } from "../lib/cart";
-import { bundleQuote } from "../lib/bundle-price";
+import { bundleQuote } from "../lib/store-format";
 import { BagFront, BagLines, BagMouth, BagSun, LEAVING, toBottle } from "../ui/Bag";
 import { ButtonLink } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";

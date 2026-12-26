@@ -72,6 +72,10 @@ const IMPORTED = "АНУ-аас импортолсон, Монгол даяар 
 const DOSE =
   /(?: \/)? \d[\d,.]* ?(?:(?:сая|тэрбум|million|billion) )?(?:мг|мкг|г|мл|mg|mcg|g|IU|[A-Z]*FU)(?=[\s,]|$)/gu;
 
+const TITLE_LIMIT = 110;
+
+const NAME_BREAK = /(?<! \p{L}), /u;
+
 const plainName = (product: StoreProductCard) => nameParts(product).name.replaceAll(DOSE, "");
 
 const listText = (names: ReadonlyArray<string>, limit: number) =>
@@ -151,13 +155,22 @@ export const brandSeo = (
 export const productTitle = (product: StoreProductCard) => {
   const { count, variant } = nameParts(product);
   const english = [product.line, product.potency].filter(Boolean).join(" ");
-  const mongolian = plainName(product);
+  const plain = plainName(product);
+  const mongolian = plain === product.line ? "" : plain;
+  const [shortName = ""] = mongolian.split(NAME_BREAK);
 
-  const rest = [mongolian === product.line ? "" : mongolian, count, variant]
-    .filter(Boolean)
-    .join(", ");
+  const titles = [
+    [mongolian, count, variant],
+    [mongolian, variant || count],
+    [mongolian, count],
+    [shortName, count],
+    [count],
+    [],
+  ]
+    .map((parts) => parts.filter(Boolean).join(", "))
+    .map((rest) => `${product.brandName} ${english}${rest ? ` — ${rest}` : ""} | ${SITE_NAME}`);
 
-  return `${product.brandName} ${english} — ${rest} | ${SITE_NAME}`;
+  return titles.find((title) => title.length <= TITLE_LIMIT) ?? titles.at(-1) ?? SITE_NAME;
 };
 
 export const structuredData = (nodes: ReadonlyArray<{ readonly "@type": string }>) =>

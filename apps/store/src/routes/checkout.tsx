@@ -9,7 +9,6 @@ import {
   createMemo,
   createOptimistic,
   createSignal,
-  createStore,
   Errored,
   isHydrating,
   Loading,
@@ -34,7 +33,7 @@ import {
   placeStoreOrderAction,
 } from "../frames/store-actions";
 import { useCart } from "../lib/cart";
-import type { CheckoutErrors } from "../lib/checkout-form";
+import type { CheckoutErrors, UpdateForm } from "../lib/checkout-form";
 import {
   checkoutErrors,
   deliveryEta,
@@ -77,7 +76,17 @@ const nullIfBlank = (value: string) => (value.trim().length > 0 ? value.trim() :
 function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean }) {
   const cart = useCart();
   const navigate = useNavigate();
-  const [form, setForm] = createStore(emptyCheckoutForm());
+  const [form, replaceForm] = createSignal(emptyCheckoutForm());
+
+  const setForm: UpdateForm = (change) => {
+    replaceForm((current) => {
+      const draft = { ...current };
+      change(draft);
+
+      return draft;
+    });
+  };
+
   const [showErrors, setShowErrors] = createSignal(false);
   const [submitError, setSubmitError] = createSignal<string>();
   const [busy, setBusy] = createOptimistic(false);
@@ -109,7 +118,7 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
   let untouched: string | undefined;
 
   createEffect(
-    () => ({ ready: settled(), written: JSON.stringify(form) }),
+    () => ({ ready: settled(), written: JSON.stringify(form()) }),
     ({ ready, written }) => {
       const _saved = ready
         ? untouched === undefined
@@ -157,13 +166,13 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
     return change?.bag === bag() ? { ...totals, grandTotal: change.total } : totals;
   };
 
-  const errors = createMemo(() => checkoutErrors(form));
+  const errors = createMemo(() => checkoutErrors(form()));
   const shownErrors = () => (showErrors() ? errors() : NO_ERRORS);
 
   const placeOrder = action(async function* submitCheckout() {
     setBusy(true);
     setSubmitError(undefined);
-    const sent = { ...form };
+    const sent = form();
     const ordered = lines();
     const photos = cart.state.items.flatMap(({ product }) => product.image ?? []);
     const shown = { bag: bag(), total: summary().grandTotal };
@@ -288,7 +297,7 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
                   <PhoneInput
                     id="checkout-phone"
                     big
-                    value={form.phone}
+                    value={form().phone}
                     aria-invalid={shownErrors().phone ? "true" : undefined}
                     aria-describedby="checkout-phone-error"
                     onPhone={(phone) => setField(setForm, "phone", phone)}
@@ -296,9 +305,9 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
                 </Field>
 
                 <CheckoutDelivery
-                  form={form}
+                  form={form()}
                   errors={shownErrors()}
-                  eta={deliveryEta(form, props.config, props.beforeCutoff)}
+                  eta={deliveryEta(form(), props.config, props.beforeCutoff)}
                   update={setForm}
                 />
 
@@ -306,7 +315,7 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
                   <TextArea
                     id="checkout-notes"
                     rows={3}
-                    value={form.notes}
+                    value={form().notes}
                     placeholder="Жишээ нь: 18 цагаас хойш хүргээрэй, эсвэл өөр хүн авна"
                     onInput={(event) => setField(setForm, "notes", event.currentTarget.value)}
                   />
@@ -317,14 +326,14 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
                     id="checkout-name"
                     type="text"
                     autocomplete="name"
-                    value={form.name}
+                    value={form().name}
                     onInput={(event) => setField(setForm, "name", event.currentTarget.value)}
                   />
                 </Field>
 
                 <Field label="Төлбөр">
                   <PayMethods
-                    method={form.method}
+                    method={form().method}
                     transfer={props.config.khanAccountFull !== null}
                     onSelect={(method) => setField(setForm, "method", method)}
                   />

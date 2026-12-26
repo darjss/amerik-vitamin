@@ -4,10 +4,10 @@ import { isServer } from "@solidjs/web";
 import { For, Show } from "solid-js";
 
 import { readBasketAction } from "../frames/store-actions";
-import { bundleQuote } from "../lib/bundle-price";
 import type { CartApi, CartItem, CartProductSeed } from "../lib/cart";
 import { maxQuantity, useCart } from "../lib/cart";
 import { replyOrOffline } from "../lib/store-failure";
+import { bundleQuote } from "../lib/store-format";
 import { QuantityStepper } from "./QuantityStepper";
 import { PhotoPatch } from "../ui/Photo";
 import { StoreImage } from "./StoreImage";
