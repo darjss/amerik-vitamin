@@ -229,7 +229,7 @@ describe("cross-midnight Postgres packing queue and ticks", () => {
     expect(waitlistNotified).toHaveLength(0);
   });
 
-  it("alerts once per crossing below zero and counts only sales as sold", async () => {
+  it("alerts once per crossing below zero", async () => {
     const productId = await shop.createProduct("oversold-once", { price: 40_000, stock: 2 });
 
     const move = (change: number, reason: "sale" | "cancel" | "edit") =>
@@ -250,11 +250,22 @@ describe("cross-midnight Postgres packing queue and ticks", () => {
     await move(3, "edit");
     await move(-1, "sale");
     expect(await alerts()).toBe(2);
+  });
 
-    const listed = (await shop.run(listProducts())).find((product) => product.id === productId);
+  it("counts ordered units as sold, leaving out cancelled and unpaid orders", async () => {
+    const productId = await shop.createProduct("sold-units", { price: 40_000, stock: 20 });
+    const units = (quantity: number) => ({ productId, quantity, unitPrice: 40_000 });
+
+    await shop.insertOrder({ status: "delivered" }, units(4));
+    await shop.insertOrder({ status: "new", terms: "cod" }, units(3));
+    await shop.insertOrder({ status: "cancelled" }, units(5));
+    await shop.insertOrder({ status: "new", terms: "prepay" }, units(6));
+
+    const now = "2025-12-22T00:00:00Z";
+    const listed = (await shop.run(listProducts(), now)).find(({ id }) => id === productId);
 
     expect(listed?.sold30).toBe(7);
-    expect((await shop.run(getProduct(productId))).sold30).toBe(7);
+    expect((await shop.run(getProduct(productId), now)).sold30).toBe(7);
   });
 
   it("gives Cyrillic names a Latin address and leaves Latin names as they were", async () => {

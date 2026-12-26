@@ -1,4 +1,4 @@
-import { createRouter, intentPreload } from "@solidjs/router";
+import { createRouter, eagerPreload, intentPreload, viewportPreload } from "@solidjs/router";
 import { fileRoutes } from "@solidjs/router/fs";
 import { pageRoutes } from "virtual:file-routes";
 import { Errored, lazy, Loading } from "solid-js";
@@ -6,6 +6,7 @@ import type { JSX } from "@solidjs/web";
 
 import { Analytics } from "./components/Analytics";
 import { Crash } from "./components/Crash";
+import { onceLoaded } from "./lib/after-load";
 import { CartContext, createCartState } from "./lib/cart";
 import { clientHistory, usePageTurns } from "./lib/page-turn";
 
@@ -13,7 +14,11 @@ import "./app.css";
 
 const Router = createRouter({
   routes: fileRoutes(pageRoutes),
-  preloadLinks: [intentPreload()],
+  preloadLinks: [
+    intentPreload(),
+    eagerPreload({ data: true }),
+    onceLoaded(viewportPreload({ data: true, delay: 200 })),
+  ],
   history: clientHistory,
   scrollRestoration: true,
 });

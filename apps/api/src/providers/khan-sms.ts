@@ -54,66 +54,32 @@ const verifyKhanSmsSecret = (expected: string, provided: string | undefined): bo
   return expected.length > 0 && diff === 0;
 };
 
-export interface ParsedKhanSms {
-  readonly account: string;
-  readonly amount: number;
-  readonly description: string;
-  readonly senderName: string | null;
-}
+const CREDIT_SMS =
+  /^\s*Tany\s+\d\*+(\d{4})\s+dansand\s+ORLOGO:\s*([\d,]+(?:\.\d+)?)\s*MNT\s+orj\s+ULDEGDEL:\s*(-?[\d,]+(?:\.\d+)?)\s*MNT\s+bolloo\.\s*Utga:\s*(.*?)\s*$/isu;
 
-const ACCOUNT_PATTERN = /(?:Dans|Данс|Account|Acct)[:\s#-]*([0-9*]{4,24})/iu;
+const MOVEMENT = /(ORLOGO|ОРЛОГО)|ZARLAGA|ЗАРЛАГА/iu;
 
-const AMOUNT_PATTERN = /(?:Orlogo|Орлого|Credit)[:\s+]*([0-9][0-9,\s]*(?:\.[0-9]{1,2})?)/iu;
+const parseKhanCreditSms = (text: string) =>
+  Option.map(
+    Option.fromNullishOr(CREDIT_SMS.exec(text)),
+    ([, account = "", amount = "", balance = "", description = ""]) => ({
+      account,
+      amount: Number(amount.replaceAll(",", "")),
+      balance,
+      description,
+    }),
+  );
 
-const DESCRIPTION_PATTERN = /(?:Utga|Утга|Desc(?:ription)?)\s*:\s*([^\n\r]+)/iu;
+type KhanCredit = Option.Option.Value<ReturnType<typeof parseKhanCreditSms>>;
 
-const SENDER_PATTERN = /(?:Shiljuulegch|Шилжүүлэгч|From)\s*:\s*([^\n\r]+)/iu;
+const creditFingerprint = ({ account, amount, balance, description }: KhanCredit) =>
+  sha256Hex(["sms:v1", account, amount, balance, description].join("|"));
 
-const DEBIT_PATTERN = /(?:Zarlaga|Зарлага|Debit)[:\s-]*/iu;
-
-const parseKhanCreditSms = (rawSms: string): ParsedKhanSms | null => {
-  const accountMatch = ACCOUNT_PATTERN.exec(rawSms);
-  const amountMatch = AMOUNT_PATTERN.exec(rawSms);
-
-  const amount = Number(amountMatch?.[1]?.replace(/[,\s]/gu, ""));
-  const account = accountMatch?.[1];
-
-  return account && Number.isSafeInteger(amount) && amount > 0
-    ? {
-        amount,
-        account,
-        description: DESCRIPTION_PATTERN.exec(rawSms)?.[1]?.trim() ?? "",
-        senderName: SENDER_PATTERN.exec(rawSms)?.[1]?.trim() ?? null,
-      }
-    : null;
-};
-
-const classifyIgnoredReason = (rawSms: string): string => {
-  const hasAccount = ACCOUNT_PATTERN.test(rawSms);
-  const amountMatch = AMOUNT_PATTERN.exec(rawSms);
-  const hasDebit = DEBIT_PATTERN.test(rawSms);
-  const amountText = amountMatch?.[1]?.replace(/[,\s]/gu, "");
-  const amount = Number(amountText);
-
-  return hasDebit && amountMatch === null
-    ? "outgoing_debit"
-    : amountText !== undefined && Number.isFinite(amount) && !Number.isInteger(amount)
-      ? "fractional_credit"
-      : hasAccount && amountMatch === null
-        ? "missing_amount"
-        : "unparsed_format";
-};
-
-const logIgnoredSms = (
-  reason: string,
-  rawSms: string,
-  meta?: Readonly<Record<string, string | number | null>>,
-) =>
+const logIgnoredSms = (reason: string, text: string) =>
   Effect.logWarning("khan-sms ignored", {
     reason,
-    length: rawSms.length,
-    snippet: rawSms.replace(/\s+/gu, " ").trim().slice(0, 80),
-    ...meta,
+    length: text.length,
+    snippet: text.replace(/\s+/gu, " ").trim().slice(0, 80),
   }).pipe(Effect.as({ status: "ignored", reason }));
 
 const applyCredit = Effect.fn("khan.applyCredit")(function* applyCredit(
@@ -198,74 +164,90 @@ const autoMatch = Effect.fn("khan.autoMatch")(function* autoMatch(
   });
 });
 
+const alertUnreadableCredit = Effect.fn("khan.alertUnreadableCredit")(
+  function* alertUnreadableCredit(reason: string, text: string) {
+    yield* notify(
+      "unmatched_transfer",
+      `Орлогын мэдэгдлийг уншиж чадсангүй. Шалгаад гараар бүртгэнэ үү: ${text.trim().slice(0, 500)}`,
+      { idempotencyKey: `unreadable_khan:${yield* sha256Hex(text.trim())}` },
+    );
+    yield* logIgnoredSms(reason, text);
+
+    return { status: "unreadable", reason };
+  },
+);
+
+const saveCredit = Effect.fn("khan.saveCredit")(function* saveCredit(
+  parsed: KhanCredit,
+  input: KhanSmsIncoming,
+  config: typeof schema.storeConfig.$inferSelect,
+) {
+  const db = yield* Database;
+  const received = yield* DateTime.now;
+
+  const happened = Option.fromNullishOr(input.happenedAt).pipe(
+    Option.flatMap(DateTime.make),
+    Option.getOrElse(() => received),
+  );
+
+  const { account, amount, description } = parsed;
+  const sha256 = yield* creditFingerprint(parsed);
+  const creditId = yield* newId(KhanBankCreditId);
+
+  const [inserted] = yield* db
+    .insert(khanBankCredits)
+    .values({
+      id: creditId,
+      account,
+      amount,
+      description,
+      sha256,
+      rawSms: input.text,
+      happenedAt: DateTime.toDateUtc(happened),
+      receivedAt: DateTime.toDateUtc(received),
+    })
+    .onConflictDoNothing({ target: khanBankCredits.sha256 })
+    .returning();
+
+  return yield* Option.match(Option.fromNullishOr(inserted), {
+    onNone: () => Effect.succeed({ status: "duplicate", sha256 }),
+    onSome: (credit) =>
+      Effect.gen(function* process() {
+        const matched = yield* autoMatch(credit, config);
+        yield* notify(
+          "unmatched_transfer",
+          `Таараагүй шилжүүлэг (${config.khanAccount}): ${tugrik(amount)} — ${description}`,
+          {
+            idempotencyKey: `unmatched_khan:${sha256}`,
+            payload: { creditId, sha256, amount, description },
+          },
+        ).pipe(Effect.when(Effect.succeed(matched === undefined)));
+
+        return matched === undefined
+          ? { status: "unmatched", creditId, sha256 }
+          : { status: "matched", creditId, sha256, ...matched };
+      }),
+  });
+});
+
 export const ingestKhanSms = Effect.fn("ingestKhanSms")(function* ingestKhanSms(
   input: KhanSmsIncoming,
 ) {
-  const db = yield* Database;
   const config = yield* loadStoreConfig();
-  const parsed = parseKhanCreditSms(input.rawSms);
+  const incoming = MOVEMENT.exec(input.text)?.[1] !== undefined;
 
-  const timestamp =
-    input.happenedAt === undefined
-      ? Option.some(yield* DateTime.now)
-      : DateTime.make(input.happenedAt);
-
-  return yield* Match.value(parsed).pipe(
-    Match.when(null, () => logIgnoredSms(classifyIgnoredReason(input.rawSms), input.rawSms)),
-    Match.when(
-      (row) => !matchesAccount(row.account, config.khanAccount),
-      (row) => logIgnoredSms("wrong_account", input.rawSms, { account: row.account }),
-    ),
-    Match.orElse((row) =>
-      Option.match(timestamp, {
-        onNone: () =>
-          logIgnoredSms("invalid_time", input.rawSms, { happenedAt: input.happenedAt ?? null }),
-        onSome: (time) =>
-          Effect.gen(function* ingest() {
-            const sha256 = yield* sha256Hex(input.rawSms.trim());
-            const creditId = yield* newId(KhanBankCreditId);
-
-            const [inserted] = yield* db
-              .insert(khanBankCredits)
-              .values({
-                ...row,
-                id: creditId,
-                sha256,
-                rawSms: input.rawSms,
-                happenedAt: DateTime.toDateUtc(time),
-                receivedAt: DateTime.toDateUtc(yield* DateTime.now),
-              })
-              .onConflictDoNothing({ target: khanBankCredits.sha256 })
-              .returning();
-
-            return yield* Option.match(Option.fromNullishOr(inserted), {
-              onNone: () => Effect.succeed({ status: "duplicate", sha256 }),
-              onSome: (credit) =>
-                Effect.gen(function* process() {
-                  const matched = yield* autoMatch(credit, config);
-                  yield* notify(
-                    "unmatched_transfer",
-                    `Таараагүй шилжүүлэг (${config.khanAccount}): ${tugrik(row.amount)} — ${row.description}`,
-                    {
-                      idempotencyKey: `unmatched_khan:${sha256}`,
-                      payload: {
-                        creditId,
-                        sha256,
-                        amount: row.amount,
-                        description: row.description,
-                      },
-                    },
-                  ).pipe(Effect.when(Effect.succeed(matched === undefined)));
-
-                  return matched === undefined
-                    ? { status: "unmatched", creditId, sha256 }
-                    : { status: "matched", creditId, sha256, ...matched };
-                }),
-            });
-          }),
-      }),
-    ),
-  );
+  return yield* Option.match(parseKhanCreditSms(input.text), {
+    onNone: () =>
+      incoming
+        ? alertUnreadableCredit("unparsed_format", input.text)
+        : logIgnoredSms("not_a_credit", input.text),
+    onSome: (credit) =>
+      !matchesAccount(credit.account, config.khanAccount)
+        ? logIgnoredSms("wrong_account", input.text)
+        : Number.isSafeInteger(credit.amount) && credit.amount > 0
+          ? saveCredit(credit, input, config)
+          : alertUnreadableCredit("fractional_credit", input.text),
+  });
 }, transaction);
 
 export const listUnmatchedKhanCredits = Effect.fn("listUnmatchedKhanCredits")(

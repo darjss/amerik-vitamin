@@ -38,6 +38,7 @@ export function CartBar(props: { config: StoreConfigView }) {
         <ButtonLink
           class="flex-1"
           href="/checkout"
+          preload="viewport"
           onClick={() => cart.trackCheckout(props.config)}
         >
           Захиалах

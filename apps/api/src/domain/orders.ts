@@ -31,12 +31,12 @@ import {
   transaction,
   withdrawUnsent,
 } from "@amerik/db";
-import { and, eq, inArray, isNotNull, isNull, like, lt, ne, or, sum } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, lt, ne, or, sum } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
 import { sha256Hex } from "../http/crypto";
-import { findManualCredit } from "./khan-credit";
+import { findCreditedPayment, findManualCredit } from "./khan-credit";
 import { loadStoreConfig } from "./store";
 import * as Option from "effect/Option";
 import { tugrik, ubDate, ubMinuteOfDay } from "../providers/outbox";
@@ -362,7 +362,7 @@ const confirmToBuyer = Effect.fn("orders.confirmToBuyer")(function* confirmToBuy
   );
 });
 
-const settle = Effect.fn("settle")(function* settle(
+export const settle = Effect.fn("settle")(function* settle(
   order: LockedOrder,
   total: number,
   paid: number,
@@ -529,6 +529,22 @@ export const editOrder = Effect.fn("editOrder")(function* editOrder(
   return { total, status };
 }, transaction);
 
+const alertRefundOwed = Effect.fn("orders.alertRefundOwed")(function* alertRefundOwed(
+  order: LockedOrder,
+  payment: { readonly paymentId: PaymentId; readonly amount: number; readonly paid: number },
+) {
+  const cancelled = order.status === "cancelled";
+  const refund = payment.paid - (cancelled ? 0 : order.total);
+
+  yield* notify(
+    "order_paid",
+    cancelled
+      ? `Цуцалсан захиалгад төлбөр орлоо #${order.number}: ${tugrik(payment.amount)}. Мөнгийг буцаах эсвэл захиалгыг сэргээнэ үү.`
+      : `Илүү төлбөр орлоо #${order.number}: ${tugrik(payment.amount)}. Буцаах ${tugrik(refund)}.`,
+    { idempotencyKey: `refund_owed:${payment.paymentId}` },
+  ).pipe(Effect.when(Effect.succeed(payment.amount > 0 && refund > 0)));
+});
+
 export const recordPaymentInTx = Effect.fn("orders.recordPaymentInTx")(function* recordPaymentInTx(
   order: LockedOrder,
   input: Omit<RecordPayment, "orderId">,
@@ -536,27 +552,31 @@ export const recordPaymentInTx = Effect.fn("orders.recordPaymentInTx")(function*
 ) {
   const db = yield* Database;
   const before = yield* paidSum(order.id);
-  const manual = input.method === "transfer" && input.providerRef === undefined && input.amount > 0;
+
+  const [retried] =
+    input.paymentId === undefined
+      ? []
+      : yield* db.select().from(payments).where(eq(payments.id, input.paymentId));
+
+  const manual =
+    retried === undefined &&
+    input.method === "transfer" &&
+    input.providerRef === undefined &&
+    input.amount > 0;
+
   const credit = manual ? yield* findManualCredit(order, input.amount) : undefined;
   const providerRef = credit === undefined ? input.providerRef : `khan:${credit.sha256}`;
 
+  const conflict = () => new PaymentConflict({ providerRef: providerRef ?? input.paymentId ?? "" });
+
   const [existing] =
-    providerRef !== undefined
-      ? yield* db.select().from(payments).where(eq(payments.providerRef, providerRef))
-      : manual && before >= order.total
-        ? yield* db
-            .select()
-            .from(payments)
-            .where(
-              and(
-                eq(payments.orderId, order.id),
-                eq(payments.method, "transfer"),
-                eq(payments.amount, input.amount),
-                like(payments.providerRef, "khan:%"),
-              ),
-            )
-            .limit(1)
-        : [];
+    retried !== undefined
+      ? [retried]
+      : providerRef !== undefined
+        ? yield* db.select().from(payments).where(eq(payments.providerRef, providerRef))
+        : manual && before >= order.total
+          ? yield* findCreditedPayment(order.id, input.amount)
+          : [];
 
   return yield* Option.match(Option.fromNullishOr(existing), {
     onNone: () =>
@@ -565,7 +585,7 @@ export const recordPaymentInTx = Effect.fn("orders.recordPaymentInTx")(function*
         yield* Effect.fail(new RefundExceedsPaid({ orderId: order.id, paid: before })).pipe(
           Effect.when(Effect.succeed(paid < 0)),
         );
-        const paymentId = yield* newId(PaymentId);
+        const paymentId = input.paymentId ?? (yield* newId(PaymentId));
 
         const [inserted] = yield* db
           .insert(payments)
@@ -578,12 +598,10 @@ export const recordPaymentInTx = Effect.fn("orders.recordPaymentInTx")(function*
             actor,
             createdAt: yield* now,
           })
-          .onConflictDoNothing({ target: payments.providerRef })
+          .onConflictDoNothing()
           .returning({ id: payments.id });
 
-        yield* Effect.fromNullishOr(inserted).pipe(
-          Effect.mapError(() => new PaymentConflict({ providerRef: providerRef ?? "" })),
-        );
+        yield* Effect.fromNullishOr(inserted).pipe(Effect.mapError(conflict));
         yield* credit === undefined
           ? Effect.void
           : db
@@ -596,6 +614,7 @@ export const recordPaymentInTx = Effect.fn("orders.recordPaymentInTx")(function*
           method: input.method,
         });
         const status = yield* settle(order, order.total, paid, actor);
+        yield* alertRefundOwed(order, { paymentId, amount: input.amount, paid });
 
         return { paymentId, status, paid, idempotent: false };
       }),
@@ -606,7 +625,7 @@ export const recordPaymentInTx = Effect.fn("orders.recordPaymentInTx")(function*
             payment.orderId === order.id &&
             payment.amount === input.amount &&
             payment.method === input.method,
-          () => new PaymentConflict({ providerRef: providerRef ?? "" }),
+          conflict,
         ),
         Effect.map((payment) => ({
           paymentId: payment.id,

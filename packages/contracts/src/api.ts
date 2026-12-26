@@ -191,6 +191,11 @@ const Dashboard = RpcGroup.make(
   }),
   Rpc.make("markDelivered", { payload: OrderAction, error: OrderWrite }),
   Rpc.make("cancelOrder", { payload: OrderAction, error: OrderWrite }),
+  Rpc.make("reopenOrder", {
+    payload: OrderAction,
+    success: Schema.Struct({ status: OrderStatus }),
+    error: Schema.Union([OrderWrite, ProductUnavailable]),
+  }),
   Rpc.make("countStock", {
     payload: CountStock,
     success: Schema.Struct({ stock: Schema.Int, change: Schema.Int }),

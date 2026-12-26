@@ -2,7 +2,7 @@ import { listPackingQueue, markOrderReadyToPack } from "../domain/packing.ts";
 import { BrandId, CategoryId, OrderEventId, PaymentId, ProductId } from "@amerik/contracts";
 import { Database, schema } from "@amerik/db";
 import { LEGACY_TABLES, testDatabase } from "@amerik/db/testing";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, gte } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import { describe, expect, it } from "vite-plus/test";
@@ -25,6 +25,8 @@ const DIRECT_PRODUCT_ID = ProductId.make("01940000-0102-7123-8000-000000000001")
 const HISTORY_PRODUCT_ID = ProductId.make("01940000-0102-7123-8000-000000000002");
 
 const MOM_EVENT_ID = OrderEventId.make("01940000-0103-7123-8000-000000000001");
+
+const DECISION_EVENT_ID = OrderEventId.make("01940000-0103-7123-8000-000000000002");
 
 const EXISTING_PAYMENT_ID = PaymentId.make("01940000-0104-7123-8000-000000000001");
 
@@ -381,6 +383,80 @@ describe("legacy-mirror (Postgres 17)", () => {
     expect(result.second.paymentsInserted).toBe(1);
     expect(result.statusAfterMirror).toBe("shipped");
     expect(result.orderPayments.map((row) => row.legacyId)).toEqual([2001, 2002, 2005]);
+  });
+
+  it("pays a web order the old store settles late, unless a person touched it here", async () => {
+    const result = await withTestDb(
+      Effect.gen(function* testLatePaidWebOrder() {
+        const db = yield* Database;
+        const lateOrders = gte(orders.legacyId, 1011);
+
+        yield* db.$client.unsafe(`
+          INSERT INTO public.ecom_vit_order
+            (id, order_number, customer_phone, status, source, delivery_provider, address, notes, total, created_at, updated_at, deleted_at)
+          SELECT id, 'ORD' || id, '99110001', 'created', 'web', 'tu-delivery', 'Khan-Uul 11', NULL, 45000, '2026-12-03 06:00:00', '2026-12-03 06:00:00', NULL
+          FROM generate_series(1011, 1015) AS id
+        `);
+        yield* runLegacyOrderMirror();
+
+        const before = yield* db
+          .select()
+          .from(orders)
+          .where(lateOrders)
+          .orderBy(asc(orders.legacyId));
+
+        const [, touched, decided] = before;
+
+        yield* db.insert(orderEvents).values([
+          {
+            id: MOM_EVENT_ID,
+            orderId: touched.id,
+            type: "edited",
+            actor: "mom@amerikvitamin.mn",
+            createdAt: FIXED_DATE,
+          },
+          {
+            id: DECISION_EVENT_ID,
+            orderId: decided.id,
+            type: "cancelled",
+            actor: "legacy-import",
+            data: { legacyStatus: "pending" },
+            createdAt: FIXED_DATE,
+          },
+        ]);
+
+        yield* db.$client.unsafe(`
+          INSERT INTO public.ecom_vit_payment
+            (id, order_id, amount, provider, invoice_id, payment_number, status, created_at, updated_at, deleted_at)
+          SELECT id + 1000, id, 45000, 'qpay', 'qpay-inv-' || id, 'PAY-' || id, 'success', '2026-12-04 06:00:00', '2026-12-04 06:00:00', NULL
+          FROM generate_series(1011, 1014) AS id
+        `);
+        yield* db.$client.unsafe(
+          "UPDATE public.ecom_vit_order SET status = 'pending' WHERE id BETWEEN 1011 AND 1013",
+        );
+
+        const second = yield* runLegacyOrderMirror();
+        const third = yield* runLegacyOrderMirror();
+
+        const after = yield* db
+          .select()
+          .from(orders)
+          .where(lateOrders)
+          .orderBy(asc(orders.legacyId));
+
+        return {
+          before: before.map((row) => row.status),
+          updated: [second.ordersUpdated, third.ordersUpdated],
+          after: after.map((row) => row.status),
+        };
+      }),
+    );
+
+    expect(result).toEqual({
+      before: ["cancelled", "cancelled", "cancelled", "cancelled", "cancelled"],
+      updated: [2, 0],
+      after: ["paid", "cancelled", "cancelled", "paid", "cancelled"],
+    });
   });
 
   it("skips a legacy payment when shop.payments already has the same provider_ref", async () => {

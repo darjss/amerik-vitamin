@@ -4,10 +4,23 @@ import type {
   StoreConfigView,
   StoreProductCard,
 } from "@amerik/contracts";
+import { digits } from "@amerik/sdk/format";
 
 const PHONE_PATTERN = /^[6-9]\d{7}$/u;
 
 export const isValidPhone = (digitsValue: string) => PHONE_PATTERN.test(digitsValue);
+
+const COUNTRY_CODE = "976";
+
+export const localPhone = (text: string) => {
+  const typed = text.replaceAll(/[^\d+]/gu, "");
+  const bare = digits(typed.replace(/^(?:\+|00)976/u, ""));
+  const local = /^976\d{8}/u.test(bare) ? bare.slice(COUNTRY_CODE.length) : bare;
+
+  return /^\+(?:97?)?$/u.test(typed)
+    ? typed
+    : local.slice(0, local.startsWith(COUNTRY_CODE) ? COUNTRY_CODE.length + 8 : 8);
+};
 
 export const formText: Record<ProductForm, string> = {
   softgel: "Зөөлөн капсул",

@@ -6,8 +6,9 @@ import { For, Show } from "solid-js";
 import { Art } from "../components/Art";
 import { SearchForm } from "../components/SearchForm";
 import { toCartProductSeed } from "../lib/cart";
-import { inCollection, POPULAR_SLUGS, potencyNumber, siblingCollection } from "../lib/collections";
+import { inCollection, potencyNumber, sortShelf } from "../lib/collections";
 import { KIND_LINKS } from "../lib/navigation";
+import { familyOf } from "../lib/relatives";
 import { countText, formatCutoffTime, productStockState, supply } from "../lib/store-format";
 import { StaticBottleImage } from "./frame-helpers";
 import { TextLink } from "../ui/Button";
@@ -15,100 +16,201 @@ import { scrap } from "../ui/Form";
 import { PhotoPatch } from "../ui/Photo";
 import { Heading } from "../ui/Text";
 
-const SIDE_BOTTLE = "h-[min(46vw,clamp(230px,17.5vw,300px))] w-auto max-w-none drop-shadow-cut";
+const CUT_OUTS = new Map([
+  [
+    "naturebell-magnesium-glycinate-500-mg-240-capsules",
+    { name: "glycinate", width: 251, height: 470 },
+  ],
+  [
+    "micro-ingredients-vitamin-d3-k2-5-000-iu-100-mcg-300-softgels-in-coconut-oil",
+    { name: "pouch", width: 353, height: 490 },
+  ],
+  [
+    "micro-ingredients-omega-3-fish-oil-4-200-mg-1-200-mg-900-mg-240-softgels-lemon-flavor",
+    { name: "fish", width: 340, height: 463 },
+  ],
+  [
+    "naturebell-vitamin-d3-k2-5-000-iu-100-mcg-240-softgels-in-coconut-oil",
+    { name: "d3", width: 275, height: 490 },
+  ],
+  [
+    "naturebell-vitamin-d3-k2-10-000-iu-200-mcg-240-softgels-in-coconut-oil",
+    { name: "double", width: 262, height: 490 },
+  ],
+  [
+    "naturebell-magnesium-complex-500-mg-300-capsules",
+    { name: "complex", width: 254, height: 470 },
+  ],
+  [
+    "naturebell-antarctic-krill-oil-2-000-mg-240-softgels-vanilla-flavor",
+    { name: "krill", width: 340, height: 441 },
+  ],
+]);
 
-const HERO_BOTTLES = [
+const HERO_COUNT = 3;
+
+const SHELF_COUNT = 8;
+
+const BEST_SELLER_COUNT = 24;
+
+const PLENTY = 10;
+
+const countedStock = ({ stock }: StoreProductCard) => stock ?? 0;
+
+const isPlenty = (product: StoreProductCard) => countedStock(product) >= PLENTY;
+
+const rankForHome = (products: ReadonlyArray<StoreProductCard>) => {
+  const mostStocked = products
+    .filter((product) => productStockState(product.stock) !== "out")
+    .toSorted((a, b) => countedStock(b) - countedStock(a));
+
+  const ranked = sortShelf(mostStocked, undefined);
+  const best = ranked.slice(0, BEST_SELLER_COUNT);
+
+  return [
+    ...best.filter(isPlenty),
+    ...best.filter((product) => !isPlenty(product)),
+    ...ranked.slice(BEST_SELLER_COUNT),
+  ];
+};
+
+const oneOfEach = (
+  products: ReadonlyArray<StoreProductCard>,
+  kindOf: (product: StoreProductCard) => string,
+) => [...Map.groupBy(products, kindOf).values()].flatMap((alike) => alike.slice(0, 1));
+
+const lineupOf = (
+  ranked: ReadonlyArray<StoreProductCard>,
+  shown: ReadonlySet<StoreProductCard>,
+) => {
+  const bottles = oneOfEach(
+    ranked.filter((product) => product.form === "softgel" && inCollection(product, "vitamin-d")),
+    (product) => `${product.potency} ${product.count}`,
+  );
+
+  const unseen = bottles.filter((product) => !shown.has(product));
+
+  return (unseen.length > 2 ? unseen : bottles)
+    .slice(0, SHELF_COUNT)
+    .toSorted((a, b) => potencyNumber(a) - potencyNumber(b) || a.price - b.price);
+};
+
+const PAIRS = [
   {
-    slug: "naturebell-magnesium-glycinate-500-mg-240-capsules",
-    art: "glycinate",
-    width: 251,
-    height: 470,
-    class: SIDE_BOTTLE,
+    kinds: ["vitamin-d-5000", "vitamin-d-10000"],
+    pairShelf: "d3-pair",
+    shelf: "vitamin-d",
+    title: "5,000 уу, 10,000 уу?",
+    text: "Хоёулаа Д3. Нэг удаад уух хэмжээ нь өөр.",
   },
   {
-    slug: "micro-ingredients-vitamin-d3-k2-5-000-iu-100-mcg-300-softgels-in-coconut-oil",
-    art: "pouch",
-    width: 353,
-    height: 490,
-    class: "h-[min(50vw,clamp(250px,21vw,360px))] w-auto max-w-none drop-shadow-cut",
+    kinds: ["magnesium-glycinate", "magnesium-complex"],
+    pairShelf: "magnesium",
+    shelf: "magnesium",
+    title: "Глицинат уу, комплекс уу?",
+    text: "Нэг нь ганц төрлийн магни, нөгөө нь хэд хэд нийлсэн.",
   },
   {
-    slug: "micro-ingredients-omega-3-fish-oil-4-200-mg-1-200-mg-900-mg-240-softgels-lemon-flavor",
-    art: "fish",
-    width: 340,
-    height: 463,
-    class: SIDE_BOTTLE,
+    kinds: ["omega-fish", "omega-krill"],
+    pairShelf: "omega-pair",
+    shelf: "omega",
+    title: "Загас уу, крилл үү?",
+    text: "Омега-3-ын хоёр эх үүсвэр.",
   },
 ] as const;
 
-function HeroBottle(props: { bottle: (typeof HERO_BOTTLES)[number]; product: StoreProductCard }) {
+const pairsOf = (ranked: ReadonlyArray<StoreProductCard>, shown: ReadonlySet<StoreProductCard>) =>
+  PAIRS.flatMap(({ kinds, pairShelf, shelf, title, text }) => {
+    const products = kinds.flatMap((kind) => {
+      const alike = ranked.filter((product) => inCollection(product, kind));
+
+      return alike.find((product) => isPlenty(product) && !shown.has(product)) ?? alike[0] ?? [];
+    });
+
+    const onPairShelf = products.every((product) => inCollection(product, pairShelf));
+
+    return products.length === kinds.length
+      ? [{ products, href: `/c/${onPairShelf ? pairShelf : shelf}`, title, text }]
+      : [];
+  });
+
+export const pickHomeProducts = (products: ReadonlyArray<StoreProductCard>) => {
+  const ranked = rankForHome(products);
+
+  const picks = [...new Set([...oneOfEach(ranked, familyOf), ...ranked])].slice(
+    0,
+    HERO_COUNT + SHELF_COUNT,
+  );
+
+  const hero = [
+    ...picks.filter(({ slug }) => CUT_OUTS.has(slug)),
+    ...picks.filter(({ slug }) => !CUT_OUTS.has(slug)),
+  ].slice(0, HERO_COUNT);
+
+  const lineup = lineupOf(ranked, new Set(picks));
+  const cutOuts = ranked.filter(({ slug }) => CUT_OUTS.has(slug));
+
+  return {
+    hero,
+    shelf: picks.filter((product) => !hero.includes(product)),
+    lineup,
+    pairs: pairsOf(ranked, new Set([...picks, ...lineup])),
+    traveller: cutOuts.find((product) => !hero.includes(product)) ?? cutOuts[0],
+  };
+};
+
+type HomeProducts = ReturnType<typeof pickHomeProducts>;
+
+function Bottle(props: { product: StoreProductCard; eager?: boolean; alt?: string }) {
   return (
-    <a href={`/p/${props.product.slug}`} class="group relative">
+    <Show
+      when={CUT_OUTS.get(props.product.slug)}
+      fallback={
+        <PhotoPatch frame="polaroid" class="aspect-2/3 h-full">
+          <StaticBottleImage
+            src={props.product.images[0]}
+            alt={props.alt ?? ""}
+            width={240}
+            eager={props.eager}
+          />
+        </PhotoPatch>
+      }
+    >
+      {(art) => (
+        <Art
+          {...art()}
+          folder="print"
+          alt={props.alt}
+          eager={props.eager}
+          class="h-full w-auto max-w-none drop-shadow-cut"
+        />
+      )}
+    </Show>
+  );
+}
+
+function HeroBottle(props: { index: number; product: StoreProductCard }) {
+  return (
+    <a href={`/p/${props.product.slug}`} preload="viewport" class="group relative">
       <span
         data-photo="hero"
-        class="block transition-transform duration-300 ease-spring group-hover:-translate-y-3"
+        class={[
+          "flex justify-center transition-transform duration-300 ease-spring group-hover:-translate-y-3",
+          props.index === 1
+            ? "h-[min(50vw,clamp(250px,21vw,360px))]"
+            : "h-[min(46vw,clamp(230px,17.5vw,300px))]",
+        ]}
       >
-        <Art
-          folder="print"
-          name={props.bottle.art}
-          width={props.bottle.width}
-          height={props.bottle.height}
-          alt={props.product.nameMn}
-          eager
-          class={props.bottle.class}
-        />
+        <Bottle product={props.product} alt={props.product.nameMn} eager />
       </span>
       <span class="absolute inset-x-0 -bottom-5 text-center">
         <b class="weave stitched inline-block -rotate-2 rounded-cloth bg-surface px-3 py-2 text-md leading-none font-black tracking-tight shadow-lift outline-accent/30 transition-transform duration-300 ease-spring group-hover:rotate-12 group-odd:rotate-3">
-          {productStockState(props.product.stock) === "out"
-            ? "Дууссан"
-            : money(props.product.price)}
+          {money(props.product.price)}
         </b>
       </span>
     </a>
   );
 }
-
-const GOOD_VALUE = 1.5;
-
-const isGoodValue = (product: StoreProductCard, products: ReadonlyArray<StoreProductCard>) => {
-  const { perDay } = supply(product);
-
-  return products
-    .filter(
-      (other) =>
-        other.stock !== 0 &&
-        other.line === product.line &&
-        other.potency === product.potency &&
-        other.form === product.form,
-    )
-    .every((twin) => (perDay ?? 0) <= (supply(twin).perDay ?? Infinity) * GOOD_VALUE);
-};
-
-const byDayPrice = (products: ReadonlyArray<StoreProductCard>) =>
-  products.toSorted(
-    (a, b) => (supply(a).perDay ?? Infinity) - (supply(b).perDay ?? Infinity) || a.price - b.price,
-  );
-
-export const homeShelf = (products: ReadonlyArray<StoreProductCard>) => {
-  const inStock = products.filter((product) => product.stock !== 0);
-
-  const popular = POPULAR_SLUGS.flatMap(
-    (slug) => inStock.find((p) => p.slug === slug) ?? [],
-  ).filter((product) => isGoodValue(product, inStock));
-
-  const kinds = new Set(popular.map(siblingCollection));
-
-  const cheapestOfOtherKinds = byDayPrice(inStock).filter((product) => {
-    const kind = siblingCollection(product);
-    const isNew = kind !== undefined && !kinds.has(kind);
-    kinds.add(kind);
-
-    return isNew;
-  });
-
-  return [...new Set([...byDayPrice(popular), ...cheapestOfOtherKinds, ...inStock])].slice(0, 8);
-};
 
 export function HomeHero(props: {
   products: ReadonlyArray<StoreProductCard>;
@@ -146,12 +248,8 @@ export function HomeHero(props: {
         <Art name="s1" width={230} height={231} eager />
       </button>
       <div class="absolute inset-x-0 bottom-8.5 z-2 flex items-end justify-center">
-        <For each={HERO_BOTTLES} keyed={false}>
-          {(bottle) => (
-            <Show when={props.products.find((product) => product.slug === bottle().slug)}>
-              {(product) => <HeroBottle bottle={bottle()} product={product()} />}
-            </Show>
-          )}
+        <For each={props.products} keyed={false}>
+          {(product, index) => <HeroBottle index={index} product={product()} />}
         </For>
       </div>
       {props.children}
@@ -176,6 +274,7 @@ export function HomeKinds(props: { help: JSX.Element }) {
               {(kind) => (
                 <a
                   href={kind().href}
+                  preload="viewport"
                   class="group flex flex-col items-center gap-1.5 py-1.5 text-center text-xs leading-tight font-bold md:text-base"
                 >
                   <Art
@@ -221,7 +320,7 @@ function RackBottle(props: { product: StoreProductCard }) {
 
   return (
     <li data-hop="" class="group relative w-(--w) flex-none snap-center px-2.5 pb-4.5">
-      <a href={`/p/${props.product.slug}`}>
+      <a href={`/p/${props.product.slug}`} preload="viewport">
         <span class="flex items-baseline gap-1 text-4xl leading-none font-black tracking-tighter text-accent">
           {(props.product.potency ?? "").split(" ")[0]}
           <small class="text-lg tracking-normal">IU</small>
@@ -262,21 +361,10 @@ function RackBottle(props: { product: StoreProductCard }) {
   );
 }
 
-const lineupProducts = (products: ReadonlyArray<StoreProductCard>) =>
-  products
-    .filter(
-      (product) =>
-        product.stock !== 0 && product.form === "softgel" && inCollection(product, "vitamin-d"),
-    )
-    .toSorted((a, b) => potencyNumber(a) - potencyNumber(b) || a.price - b.price)
-    .slice(0, 8);
-
-export function HomeLineup(props: { products: ReadonlyArray<StoreProductCard> }) {
-  const bottles = () => lineupProducts(props.products);
-
+export function HomeLineup(props: { products: HomeProducts["lineup"] }) {
   return (
-    <Show when={bottles().length > 2}>
-      <section class="pin lineup mt-14" style={{ "--n": String(bottles().length) }}>
+    <Show when={props.products.length > 2}>
+      <section class="pin lineup mt-14" style={{ "--n": String(props.products.length) }}>
         <div class="stage weave bg-peach">
           <div class="relative z-9 mx-auto max-w-270 px-5 pt-6.5">
             <Heading size="display">Аль Д3-ыг авах вэ?</Heading>
@@ -288,7 +376,7 @@ export function HomeLineup(props: { products: ReadonlyArray<StoreProductCard> })
             </TextLink>
           </div>
           <ul class="rack moves no-scrollbar absolute bottom-0 left-0 flex max-w-full snap-x snap-proximity overflow-x-auto px-5">
-            <For each={bottles()} keyed={(product) => product.id}>
+            <For each={props.products} keyed={(product) => product.id}>
               {(product) => <RackBottle product={product()} />}
             </For>
           </ul>
@@ -300,7 +388,9 @@ export function HomeLineup(props: { products: ReadonlyArray<StoreProductCard> })
 
 const SAY = "mt-2 max-w-[26ch] text-md font-medium";
 
-export function HomeJourney() {
+export function HomeJourney(props: { traveller: HomeProducts["traveller"] }) {
+  const bottle = () => CUT_OUTS.get(props.traveller?.slug ?? "");
+
   return (
     <section class="pin journey" aria-label="Бараа яаж ирдэг вэ">
       <div class="stage weave bg-sky">
@@ -319,13 +409,15 @@ export function HomeJourney() {
         </div>
         <div class="crate moves">
           <Art name="bagopen" width={420} height={452} />
-          <Art folder="print" name="d3" width={275} height={490} class="inside moves" />
+          <Show when={bottle()}>
+            {(art) => <Art {...art()} folder="print" class="inside moves" />}
+          </Show>
           <div class="front">
             <Art name="bagopen" width={420} height={452} />
           </div>
         </div>
         <div class="hopper moves">
-          <Art folder="print" name="d3" width={275} height={490} />
+          <Show when={bottle()}>{(art) => <Art {...art()} folder="print" />}</Show>
         </div>
         <div class="lifted moves">
           <Art name="bagshut" width={320} height={257} />
@@ -365,74 +457,55 @@ export function HomeJourney() {
   );
 }
 
-const PAIRS = [
-  {
-    href: "/c/d3-pair",
-    title: "5,000 уу, 10,000 уу?",
-    text: "Naturebell Д3 + К2. Хоёулаа 240 ширхэгтэй.",
-    a: "d3",
-    b: "double",
-  },
-  {
-    href: "/c/magnesium",
-    title: "Глицинат уу, комплекс уу?",
-    text: "Нэг нь ганц төрлийн магни, нөгөө нь хэд хэд нийлсэн.",
-    a: "glycinate",
-    b: "complex",
-  },
-  {
-    href: "/c/omega-pair",
-    title: "Загас уу, крилл үү?",
-    text: "Омега-3-ын хоёр эх үүсвэр. Хоёулаа 240 ширхэгтэй.",
-    a: "fish",
-    b: "krill",
-  },
+const PAIR_TURNS = [
+  "-rotate-5 group-hover:-translate-x-2 group-hover:-rotate-12",
+  "rotate-6 group-hover:translate-x-2 group-hover:rotate-12",
 ] as const;
 
-export function HomePairs() {
+export function HomePairs(props: { pairs: HomeProducts["pairs"] }) {
   return (
-    <section class="gingham pt-11 pb-14">
-      <div class="mx-auto max-w-shell px-4">
-        <Heading size="display">Хоёрын нэг</Heading>
-      </div>
-      <div class="no-scrollbar flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 py-4.5 md:justify-center">
-        <For each={PAIRS} keyed={false}>
-          {(pair, index) => (
-            <a
-              class={[
-                "group weave w-[min(84vw,390px)] flex-none snap-start px-5.5 pt-5 pb-6 shadow-lift transition-transform duration-300 ease-spring hover:-rotate-1",
-                scrap(index + 1),
-              ]}
-              href={pair().href}
-            >
-              <div class="flex h-55 items-end justify-center">
-                <Art
-                  folder="print"
-                  name={pair().a}
-                  width={290}
-                  height={490}
-                  class="h-51 w-auto max-w-37 -rotate-5 object-contain drop-shadow-cut transition-transform duration-300 ease-spring group-hover:-translate-x-2 group-hover:-rotate-12"
-                />
-                <Art
-                  folder="print"
-                  name={pair().b}
-                  width={290}
-                  height={490}
-                  class="h-51 w-auto max-w-37 rotate-6 object-contain drop-shadow-cut transition-transform duration-300 ease-spring group-hover:translate-x-2 group-hover:rotate-12"
-                />
-              </div>
-              <Heading as="h3" class="mt-4">
-                {pair().title}
-              </Heading>
-              <p class="mt-2 text-md">{pair().text}</p>
-              <span class="mt-3 inline-block font-bold text-accent underline decoration-dashed decoration-2 underline-offset-4">
-                Харьцуулах
-              </span>
-            </a>
-          )}
-        </For>
-      </div>
-    </section>
+    <Show when={props.pairs.length > 0}>
+      <section class="gingham pt-11 pb-14">
+        <div class="mx-auto max-w-shell px-4">
+          <Heading size="display">Хоёрын нэг</Heading>
+        </div>
+        <div class="no-scrollbar flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 py-4.5 md:justify-center">
+          <For each={props.pairs} keyed={false}>
+            {(pair, index) => (
+              <a
+                class={[
+                  "group weave w-[min(84vw,390px)] flex-none snap-start px-5.5 pt-5 pb-6 shadow-lift transition-transform duration-300 ease-spring hover:-rotate-1",
+                  scrap(index + 1),
+                ]}
+                href={pair().href}
+              >
+                <div class="flex h-55 items-end justify-center">
+                  <For each={pair().products} keyed={false}>
+                    {(product, side) => (
+                      <span
+                        class={[
+                          "flex h-51 transition-transform duration-300 ease-spring",
+                          PAIR_TURNS[side],
+                        ]}
+                      >
+                        <Bottle product={product()} />
+                      </span>
+                    )}
+                  </For>
+                </div>
+                <Heading as="h3" class="mt-4">
+                  {pair().title}
+                </Heading>
+                <p class="mt-2 text-md">{pair().text}</p>
+                <span class="mt-3 inline-block font-bold text-accent underline decoration-dashed decoration-2 underline-offset-4">
+                  Харьцуулах
+                </span>
+              </a>
+            )}
+          </For>
+        </div>
+      </section>
+    </Show>
   );
 }
 

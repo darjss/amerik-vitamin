@@ -1,6 +1,7 @@
 import { useLocation, useNavigate } from "@solidjs/router";
 import { createEffect, createSignal, lazy, onSettled, Show, untrack } from "solid-js";
 
+import { warmAfterLoad } from "../lib/after-load";
 import { LazyPart } from "./Problem";
 
 const loadOverlay = () => import("./SearchOverlay");
@@ -71,6 +72,8 @@ export function SearchDoor(props: { ref: (onKnock: (event: Event) => void) => vo
   untrack(() => props.ref(onKnock));
 
   onSettled(() => {
+    warmAfterLoad(loadOverlay);
+
     const onIntent = (event: Event) => (doorAt(event) ? void loadOverlay() : undefined);
 
     const onClick = (event: Event) => (event.defaultPrevented ? undefined : onKnock(event));

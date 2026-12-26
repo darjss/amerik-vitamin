@@ -223,3 +223,11 @@ export const rememberDelivery = (form: CheckoutForm) =>
 export const forgetDelivery = () => writeDevice(DELIVERY_KEY, "null");
 
 export const readRememberedForm = () => decodeForm(readDevice(DELIVERY_KEY));
+
+const DRAFT_KEY = "amerik.checkout.v1";
+
+export const readCheckoutDraft = () => decodeForm(readDevice(DRAFT_KEY));
+
+export const saveCheckoutDraft = (serialized: string) => writeDevice(DRAFT_KEY, serialized);
+
+export const forgetCheckoutDraft = () => writeDevice(DRAFT_KEY, "null");
