@@ -1,5 +1,6 @@
 import { stockLevel } from "@amerik/contracts";
 import type { ChatOrder, OrderStatus, StockLevel, StoreConfigView } from "@amerik/contracts";
+import * as Match from "effect/Match";
 
 type Order = typeof ChatOrder.Type;
 
@@ -91,10 +92,19 @@ export const followUpText = (
 ) => {
   const goods = products.length === 0 ? "Асуусан бараагаа" : products.map(productTitle).join(", ");
 
-  const needed =
-    phone === null && address === null ? "хаяг, утсаа" : phone === null ? "утсаа" : "хаягаа";
+  const needed = Match.value({
+    hasGoods: products.length > 0,
+    hasPhone: phone !== null,
+    hasAddress: address !== null,
+  }).pipe(
+    Match.when({ hasPhone: false, hasAddress: false }, () => "хаяг, утсаа үлдээгээрэй"),
+    Match.when({ hasPhone: false }, () => "утсаа үлдээгээрэй"),
+    Match.when({ hasAddress: false }, () => "хаягаа үлдээгээрэй"),
+    Match.when({ hasGoods: true }, () => "байр, тоотоо нэмээд бичээрэй"),
+    Match.orElse(() => "нэрийг нь бичээрэй"),
+  );
 
-  return `${goods} авах бол ${needed} үлдээгээрэй, хүргээд өгье 😊`;
+  return `${goods} авах бол ${needed}, хүргээд өгье 😊`;
 };
 
 export const pickedProduct = (

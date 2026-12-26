@@ -18,7 +18,7 @@ import {
 import { followUpText } from "./copy";
 import { catchUp } from "./deliver";
 import type { StoredMessage } from "./deliver";
-import { nextShopHour } from "./reminder";
+import { nextShopHour, RETRY_MS } from "./reminder";
 import { BotSettings } from "./settings";
 
 const HOUR_MS = 60 * 60_000;
@@ -29,13 +29,13 @@ const SETTLED_FOR_MS = 7 * 24 * HOUR_MS;
 
 const LAST_WORDS = 3;
 
-const ASKED_TO_ORDER = /хаяг|утс|тоот|зөв бол|авах уу|хүргүүлэх/iu;
+const ASKED_TO_ORDER = /хаяг|утс|утасны дугаараа|тоот|зөв бол|авах уу|хүргүүлэх/iu;
 
 const NOT_THE_MOMENT =
-  /шалгаад хэлье|storepay|ирээд авч болно|очиж авах|хүргэлтийн бүсээс гадна|дууссан|байхгүй|эмч/iu;
+  /шалгаад хэлье|storepay|ирээд авч болно|очиж авах|хүргэлтийн бүсээс гадна|дууссан|байхгүй|эмч|утга:/iu;
 
 const WANTS_QUIET =
-  /очиж|ochij|бодо|бодъ|дараа|маргааш|цалин|хэрэггүй|болино|больё|больё|болих|болилоо|авахгүй|үнэтэй|зүгээр|баярла|асуугаад|асууя|ярилцаад|уучлаарай|өөр газ|авчихсан|авсан|ойлголоо|мэдэгд|эргээд|холбогд|үзье|үзээд|bodo|bodyo|daraa|margaash|tsalin|here?ggui|heregui|heregg?ui|bolino|boliy|bolih|boliloo|avahgui|awahgui|unetei|zugeer|zvgeer|bayarla|bayrla|asuugaad|asuuya|yariltsaad|uuchlaa?rai|uur gaz|avchihsan|avsan|awsan|oilgol|medegd|ergeed|ergej|holbogd|uzy|uzii|uzeed|later|thank/iu;
+  /очиж|ochij|бодо|бодъ|дараа|маргааш|цалин|хэрэггүй|болино|больё|больё|болих|болилоо|авахгүй|^үгүй(?!\p{L})|(?<!(?:ямар|хэдэн|хэр)\s+)үнэтэй(?!\s*(?:вэ|бэ|ве|бол|юу|\?))|зүгээр|баярла|асуугаад|асууя|ярилцаад|уучлаарай|өөр газ|авчихсан|авсан|ойлголоо|мэдэгд|эргээд|холбогд|үзье|үзээд|bodo|bodyo|daraa|margaash|tsalin|here?ggui|heregui|heregg?ui|bolino|boliy|bolih|boliloo|avahgui|awahgui|^[uv]g[uv]i(?!\p{L})|(?<!(?:yamar|ymar|heden|hed|her)\s+)[uv]netei(?!\s*(?:ve|we|be|bol|yu|\?))|zugeer|zvgeer|bayarla|bayrla|asuugaad|asuuya|yariltsaad|uuchlaa?rai|uur gaz|avchihsan|avsan|awsan|oilgol|medegd|ergeed|ergej|holbogd|uzy|uzii|uzeed|later|thank/iu;
 
 const isSettled = (
   page: ReadonlyArray<StoredMessage>,
@@ -55,7 +55,7 @@ const wentQuiet = (page: ReadonlyArray<StoredMessage>, last: StoredMessage) => {
 
   const answer = page
     .slice(page.indexOf(last) + 1)
-    .map(({ text }) => text ?? "")
+    .flatMap(({ sendStatus, text }) => (sendStatus === "sent" ? [text ?? ""] : []))
     .join("\n");
 
   return (
@@ -75,13 +75,14 @@ const nudge = Effect.fn("bot.nudge")(function* nudge() {
   const isInStock = products.length === found.length && !products.some(soldOut);
   const cause = { operationId: ChatOperationId.make(`${chatId}:follow-up`), answersId: null };
 
-  const send = Effect.suspend(() => {
-    memory.put("followedUp", true);
+  const send = isBasketReady(basket)
+    ? sendSummary(cause)
+    : say(followUpText(products, basket), cause);
 
-    return isBasketReady(basket) ? sendSummary(cause) : say(followUpText(products, basket), cause);
-  });
-
-  yield* send.pipe(Effect.when(Effect.succeed(isInStock)));
+  yield* send.pipe(
+    Effect.andThen(Effect.sync(() => memory.put("followedUp", true))),
+    Effect.when(Effect.succeed(isInStock)),
+  );
 });
 
 const considerNudge = Effect.fn("bot.considerNudge")(function* considerNudge(
@@ -127,8 +128,10 @@ export const followUp = Effect.gen(function* followUp() {
 
   return yield* isFollowUpOn
     ? lookAtSilence(now).pipe(
-        Effect.tapError((error) => Effect.logWarning("Follow-up not sent", error)),
-        Effect.orElseSucceed(() => undefined),
+        Effect.tapCause((cause) => Effect.logWarning("Follow-up not sent", cause)),
+        Effect.catchCause(() =>
+          Effect.succeed({ rescheduleAt: DateTime.toEpochMillis(now) + RETRY_MS }),
+        ),
       )
     : Effect.succeed(undefined);
 });
