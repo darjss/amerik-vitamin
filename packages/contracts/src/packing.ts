@@ -18,6 +18,7 @@ export class IncompletePackingLines extends Schema.TaggedError<
 
 export const StoreConfigView = Schema.Struct({
   deliveryFee: Tugrik,
+  chatDeliveryFee: Tugrik,
   cutoffHourUb: Schema.Int,
   cutoffMinuteUb: Schema.Int,
   khanAccount: Schema.NonEmptyString,

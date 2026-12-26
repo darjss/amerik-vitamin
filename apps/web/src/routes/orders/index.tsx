@@ -30,7 +30,13 @@ import { KeepPlace } from "../../components/KeepPlace";
 import { Tile } from "../../components/Photos";
 import { PageHead, useIsOwner } from "../../components/Shell";
 import { Drawer, EmptyCard, Failed, Loaded, Pill, Rows, Section, Tag } from "../../components/Ui";
-import { HeldSteps, nextStep, payment, StepButton } from "../../features/orders/OrdersView";
+import {
+  HeldSteps,
+  nextStep,
+  payment,
+  refundDue,
+  StepButton,
+} from "../../features/orders/OrdersView";
 import { LoadMore } from "../../features/products/ProductBrowse";
 import { preloadWith, Reads } from "../../lib/reads";
 import { sourceIcon } from "../../lib/icons";
@@ -61,7 +67,12 @@ const views = [
     count: undefined,
     input: { status: "cancelled" },
   },
-  { key: "khan", label: "Холбогдоогүй", count: undefined, input: { queue: "awaiting_payment" } },
+  {
+    key: "khan",
+    label: "Холбогдоогүй",
+    count: undefined,
+    input: { queue: "owing", limit: 500 },
+  },
 ] satisfies ReadonlyArray<{
   key: string;
   label: string;
@@ -87,10 +98,14 @@ const viewOf = (key: string | undefined) => views.find((view) => view.key === ke
 
 type ListParams = { q?: string; view?: string; shown?: string };
 
-const filterOf = ({ q, view, shown }: ListParams) => ({
-  ...(searchOf(q ?? "") ?? viewOf(view).input),
-  limit: Math.min(5000, Math.max(ORDERS_PER_LOAD, Math.trunc(Number(shown)) || 0)),
-});
+const filterOf = ({ q, view, shown }: ListParams) => {
+  const input: ListOrders = searchOf(q ?? "") ?? viewOf(view).input;
+
+  return {
+    ...input,
+    limit: Math.min(5000, Math.max(input.limit ?? ORDERS_PER_LOAD, Math.trunc(Number(shown)) || 0)),
+  };
+};
 
 export const route = {
   preload: preloadWith((reads, { location }) => {
@@ -251,6 +266,7 @@ export default function Orders() {
           <KhanPanel
             credits={khanCredits()}
             orders={orders()}
+            now={now()}
             locked={reads.orders.isOld(orders()) || reads.khanCredits.isOld(khanCredits())}
             onAssigned={reload}
           />
@@ -263,6 +279,7 @@ export default function Orders() {
 function KhanPanel(props: {
   credits: ReadonlyArray<KhanCreditSummary>;
   orders: ReadonlyArray<OrderSummary>;
+  now: Date;
   locked: boolean;
   onAssigned: () => Promise<void>;
 }) {
@@ -289,7 +306,8 @@ function KhanPanel(props: {
                   <b class="text-[18px] font-bold text-ok">{money(credit().amount)}</b>
                   <span class="pill">{credit().account}</span>
                   <span class="text-[13px] text-ink-3">
-                    {clock.format(credit().happenedAt)} (ирсэн: {clock.format(credit().receivedAt)})
+                    {dayTitle(credit().happenedAt, props.now)} {clock.format(credit().happenedAt)}{" "}
+                    (ирсэн: {clock.format(credit().receivedAt)})
                   </span>
                 </div>
                 <div class="mt-0.5 text-[14px] font-medium text-ink">
@@ -428,6 +446,12 @@ function Row(props: {
             <WarningIcon class="mt-0.5 size-4 flex-none" />
             <span class="min-w-0 truncate">{notes()}</span>
           </div>
+        )}
+      </Show>
+
+      <Show when={refundDue(props.order)}>
+        {(due) => (
+          <div class="num mt-2 text-[14px] font-semibold text-bad">{money(due())} буцааж өгөх</div>
         )}
       </Show>
 

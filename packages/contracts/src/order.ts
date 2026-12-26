@@ -80,10 +80,11 @@ export type PlaceOrder = typeof PlaceOrder.Type;
 
 export const EditOrder = Schema.Struct({
   orderId: OrderId,
+  phone: Schema.optional(Phone),
   address: Schema.optional(Schema.String),
   notes: Schema.optional(Schema.String),
-  deliveryFee: Tugrik,
-  lines: Schema.NonEmptyArray(OrderLineInput),
+  deliveryFee: Schema.optional(Tugrik),
+  lines: Schema.optional(Schema.NonEmptyArray(OrderLineInput)),
 });
 
 export type EditOrder = typeof EditOrder.Type;
@@ -107,7 +108,7 @@ export type ManualPayment = typeof ManualPayment.Type;
 
 export const OrderAction = Schema.Struct({ orderId: OrderId });
 
-export const OrderQueue = Schema.Literals(["to_ship", "awaiting_payment"]);
+export const OrderQueue = Schema.Literals(["to_ship", "awaiting_payment", "owing"]);
 
 export type OrderQueue = typeof OrderQueue.Type;
 

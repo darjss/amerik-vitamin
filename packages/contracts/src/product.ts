@@ -51,6 +51,13 @@ export const CountStock = Schema.Struct({
 
 export type CountStock = typeof CountStock.Type;
 
+export const AdjustStock = Schema.Struct({
+  productId: ProductId,
+  change: Schema.Int.check(Schema.makeFilter((change: number) => change !== 0)),
+});
+
+export type AdjustStock = typeof AdjustStock.Type;
+
 export const ReceiveStock = Schema.Struct({
   productId: ProductId,
   received: Schema.Int.check(Schema.isGreaterThan(0)),

@@ -6,8 +6,11 @@ import { describe, expect, it } from "vite-plus/test";
 import { CUSTOMER_ID, openTestShop, utcDate } from "../test-shop.ts";
 import { listBrands, listCategories, saveBrand, saveCategory } from "./catalog.ts";
 import { getCustomer } from "./customers.ts";
+import { getOrder, listOrders } from "./inbox.ts";
+import { editOrder } from "./orders.ts";
 import { nameProduct } from "./product-names.ts";
 import { createProduct, getProduct, listProducts, updateProduct } from "./products.ts";
+import { adjustStock } from "./stock.ts";
 import { subscribeRestockWaitlist } from "./store.ts";
 import { searchStoreProducts } from "./storefront.ts";
 import { listRestockWaitlist } from "./waitlist.ts";
@@ -73,6 +76,29 @@ describe("cross-midnight Postgres packing queue and ticks", () => {
     );
 
     expect(events.map((event) => event.type)).toEqual(["ready_to_pack"]);
+
+    const { total } = await shop.orderOf(orderId);
+    await shop.run(editOrder({ orderId, phone: "99110022", address: "ХУД 5-р байр" }, "mom"));
+
+    const contact = await shop.run(getOrder(orderId));
+
+    expect(contact).toMatchObject({
+      status: "ready_to_pack",
+      customerPhone: "99110022",
+      address: "ХУД 5-р байр",
+      total,
+    });
+    expect(contact.lines.map((line) => line.quantity)).toEqual([2]);
+
+    const more = await shop.run(editOrder({ orderId, lines: [{ productId, quantity: 3 }] }, "mom"));
+
+    expect(more).toEqual({ status: "ready_to_pack", total: total + 45_000 });
+    expect(await shop.stockOf(productId)).toBe(3);
+    expect(await shop.run(adjustStock({ productId, change: 1 }, "mom"))).toEqual({ stock: 4 });
+
+    const owing = await shop.run(listOrders({ queue: "owing" }));
+
+    expect(owing.map((order) => order.id)).toContain(orderId);
 
     await shop.run(handoffToCourier([orderId], "mom"));
     expect(await shop.stockOf(productId)).toBe(4);

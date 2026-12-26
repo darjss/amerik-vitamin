@@ -471,14 +471,17 @@ export const editOrder = Effect.fn("editOrder")(function* editOrder(
   const order = yield* lockOrder(input.orderId);
 
   yield* ensureMutable(order);
-  yield* checkLines(order.source, input.lines);
+  yield* checkLines(order.source, input.lines ?? []);
 
   const before = yield* db.select().from(orderLines).where(eq(orderLines.orderId, order.id));
 
-  const lines = yield* priceLines(
-    input.lines,
-    new Map(before.map((line) => [line.productId, line.unitPrice])),
-  );
+  const lines =
+    input.lines === undefined
+      ? before
+      : yield* priceLines(
+          input.lines,
+          new Map(before.map((line) => [line.productId, line.unitPrice])),
+        );
 
   const was = new Map(before.map((line) => [line.productId, line.quantity]));
   const will = new Map(lines.map((line) => [line.productId, line.quantity]));
@@ -501,19 +504,31 @@ export const editOrder = Effect.fn("editOrder")(function* editOrder(
   const costs = new Map(moved.map((row) => [row.productId, row.cost]));
 
   for (const line of before) costs.set(line.productId, line.unitCost);
-  const total = totalOf(lines, input.deliveryFee);
+  const deliveryFee = input.deliveryFee ?? order.deliveryFee;
+  const total = order.total + totalOf(lines, deliveryFee) - totalOf(before, order.deliveryFee);
 
-  yield* db.delete(orderLines).where(eq(orderLines.orderId, order.id));
-  yield* db
-    .insert(orderLines)
-    .values(
-      lines.map((line) => ({ ...line, orderId: order.id, unitCost: costs.get(line.productId) })),
-    );
+  const customerId =
+    input.phone === undefined
+      ? order.customerId
+      : yield* customerByPhone({
+          phone: input.phone,
+          address: (input.address ?? order.address) || undefined,
+        });
+
+  yield* Effect.gen(function* replaceLines() {
+    yield* db.delete(orderLines).where(eq(orderLines.orderId, order.id));
+    yield* db
+      .insert(orderLines)
+      .values(
+        lines.map((line) => ({ ...line, orderId: order.id, unitCost: costs.get(line.productId) })),
+      );
+  }).pipe(Effect.when(Effect.succeed(input.lines !== undefined)));
   yield* db
     .update(orders)
     .set({
       total,
-      deliveryFee: input.deliveryFee,
+      deliveryFee,
+      customerId,
       address: input.address ?? order.address,
       notes: input.notes ?? order.notes,
     })
@@ -521,7 +536,7 @@ export const editOrder = Effect.fn("editOrder")(function* editOrder(
 
   yield* logEvent(order.id, "edited", actor, {
     before: { lines: before, deliveryFee: order.deliveryFee, total: order.total },
-    after: { lines, deliveryFee: input.deliveryFee, total },
+    after: { lines, deliveryFee, total },
   });
 
   const status = yield* settle(order, total, yield* paidSum(order.id), actor);

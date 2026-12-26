@@ -43,6 +43,9 @@ const isBaggingStatus = (order: QueueOrder) => order.status === "new" || order.s
 
 const isReadyStatus = (order: QueueOrder) => order.status === "ready_to_pack";
 
+const isShort = ({ needed, onShelf }: Pick<ShelfEntry, "needed" | "onShelf">) =>
+  onShelf !== null && onShelf < needed;
+
 const productImage = (line: QueueLine) => ({
   image: line.images[0] ?? null,
   name: line.nameMn || line.name,
@@ -137,8 +140,8 @@ export default function PackPage() {
             rows={shelf()}
             orderCount={toPack().length}
             busy={locked()}
-            onShortage={({ orderId, productId, needed, stock }) => {
-              const shortageQty = Math.max(1, needed - Math.max(stock ?? 0, 0));
+            onShortage={({ orderId, productId, needed, onShelf }) => {
+              const shortageQty = isShort({ needed, onShelf }) ? needed - (onShelf ?? 0) : needed;
 
               send((api) => api.flagPackingShortage({ orderId, productId, shortageQty }));
             }}
@@ -251,12 +254,7 @@ function ShelfStep(props: {
               const progress = createMemo(() => shelfProgress(entry(), ticks));
               const done = () => progress().done;
 
-              const short = () => {
-                const available = entry().stock;
-
-                return available !== null && available < entry().needed;
-              };
-
+              const short = () => isShort(entry());
               const arming = () => confirmingShortage() === entry().productId;
 
               return (
@@ -271,7 +269,7 @@ function ShelfStep(props: {
                         <span>{entry().count} ш</span>
                         <Show when={short()}>
                           <span class="font-bold text-bad">
-                            {Math.max(entry().stock ?? 0, 0)}/{entry().needed} дутуу
+                            {entry().onShelf}/{entry().needed} дутуу
                           </span>
                         </Show>
                         <Show when={progress().shortageFlagged}>
@@ -310,14 +308,14 @@ function ShelfStep(props: {
 
                   <Failed failure={progress().failure} start />
 
-                  <Show when={short() && !progress().shortageFlagged}>
+                  <Show when={(short() || !done()) && !progress().shortageFlagged}>
                     <div class="mt-2.5 flex items-center gap-2">
                       <Show
                         when={arming()}
                         fallback={
                           <button
                             type="button"
-                            class="btn btn-line btn-sm text-bad"
+                            class={cx("btn btn-sm", short() ? "btn-line text-bad" : "btn-ghost")}
                             onClick={() => setConfirmingShortage(entry().productId)}
                           >
                             <WarningIcon class="size-4" />
@@ -395,7 +393,7 @@ function BagStep(props: {
       }
     >
       <p class="mb-2.5 px-1 text-[13.5px] text-ink-2">
-        Савыг уутанд хийх бүрт зураг дээр дар. Бүх мөр хадгалагдана (Postgres).
+        Савыг уутанд хийх бүрт зураг дээр дар. Бүх мөр хадгалагдана.
       </p>
       <div class="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start">
         <For each={props.orders} keyed={(order) => order.id}>

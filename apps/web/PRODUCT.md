@@ -76,11 +76,11 @@ Screens:
 
 - **Order** has a bar with ‹ Захиалга, the number and ⋯. Under it the status pill with its dot, the payment pill, and the source and time. Then:
   - the stepper in a white section, left to right, a sewn button for each stage done and a dashed circle for the next; COD puts payment last
-  - Захиалагч: the phone with "Нийт N захиалга" (a tap lists them) and a round butter call button, then the address with copy, then the note. Tapping the address or note edits them until the order ships
-  - Бараа: photo, name, qty × price and the line total, then Нийт with the delivery fee it includes
+  - Захиалагч: the phone with "Нийт N захиалга" (a tap lists them) and a round butter call button, then the address with copy, then the note. Tapping the phone, address or note edits them until the order ships
+  - Бараа: photo, name, qty × price and the line total, then Нийт with the delivery fee it includes. "Бараа өөрчлөх" opens a sheet to change items and quantities until the order ships, showing the new total and what's owed or to be returned before saving
   - Төлбөр: each payment, then what's still owed in wine, with "Мөнгө авсан" under the section
 
-  The ⋯ sheet edits the address and note, or cancels the order. The next step stays docked in butter.
+  The ⋯ sheet edits the phone, address and note, changes the items, records a refund, or cancels the order. A cancelled order that still holds money opens with "N₮ буцааж өгөх" and a "Буцаасан" button. The next step stays docked in butter.
 
 - **Савлах** is one parcel at a time as a checklist. Progress segments fill as she ticks. The parcel header has the phone, money, address and note. Each row is the whole tap target: a 112px photo, the name, brand and count, a big ×N, and a square tick that fills ink. Алгасах and Савласан stay docked. After the last parcel come the packed list, the COD total and "N илгээмжийг TU-д өгөх".
 - **Шинэ захиалга** has Болих, then the source (Чат, Утас, Дэлгүүр) and one grouped panel for phone, address and note. A known phone shows "N дахь захиалга", fills the last address and lists Өмнө авсан to add again. Below that is a 3-column photo grid: a tap adds one, the tile gets an ink ring and ×N, and sold-out items fade to the end. Then Сагс with steppers and sums, prepay or COD, and a docked "Захиалга үүсгэх · total" that names what's missing until it's ready. A walk-in order has no delivery fee and needs no phone.
@@ -107,7 +107,7 @@ On 2026-10-19 we ran vit-store's admin on a local copy of its data and used it a
    - Бүгд shows every order, newest first, under day headings (Өнөөдөр, Өчигдөр, Пүрэв 10/16), and loads more as she scrolls.
    - The search field takes a phone or an order number.
    - No date picker, no sort, no payment dropdown.
-6. **Fix stock and price from the list.** On Бараа, tapping a stock number opens a counter (− number +) with an optional note, saved through `countStock`. Tapping a price opens a number pad. vit-store's edit form required stock ≥ 1 and price ≥ 20,000, so a sold-out product couldn't be edited (LEGACY.md bug 2). Here, 0 is a normal count.
+6. **Fix stock and price from the list.** On Бараа, tapping a stock number opens a counter (− number +) with an optional note, saved through `countStock`. − and + on the row save a change of one through `adjustStock`, so a stale screen never overwrites a sale. Tapping a price opens a number pad. vit-store's edit form required stock ≥ 1 and price ≥ 20,000, so a sold-out product couldn't be edited (LEGACY.md bug 2). Here, 0 is a normal count.
 7. **Who is waiting.** A sold-out product shows how many customers asked to be told when it's back, on Бараа and in home's "Удахгүй дуусна". That count is a reorder signal. vit-store kept it on a separate "Нөөц хүлээлт" page she had to remember to open. Telling the customers it's back comes later.
 8. **A phone is the customer.** On the order page, the phone shows the customer's order count ("3 дахь захиалга"), and tapping it lists that phone's orders. There is no separate customers page.
 9. **Write an order by hand.** This is the one-line entry from KILL-THE-NOTEBOOK. One idea is kept from vit-store's add form: typing a known phone fills in that customer's last address.

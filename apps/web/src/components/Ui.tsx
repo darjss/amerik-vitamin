@@ -174,6 +174,7 @@ export function Problem(props: { error: unknown; retry?: () => void }) {
         <Match when={failure().action === "login"}>
           <a
             href={`/login?next=${encodeURIComponent(location.pathname + location.search)}`}
+            target={props.retry && "_blank"}
             class={buttonClasses({ variant: "primary" })}
           >
             Нэвтрэх

@@ -79,7 +79,7 @@ import {
 } from "../domain/products";
 import { browseProducts } from "../domain/product-list";
 import { nameProduct } from "../domain/product-names";
-import { countStock, receiveStock } from "../domain/stock";
+import { adjustStock, countStock, receiveStock } from "../domain/stock";
 import { closeBatch, getBatch, listBatches, receiveBatch } from "../domain/supply";
 
 class StorefrontSecret extends Context.Service<StorefrontSecret, Redacted.Redacted<string>>()(
@@ -135,6 +135,7 @@ export const domainServices = (secret: Redacted.Redacted<string>) =>
           StockService,
           StockService.of({
             countStock: run(countStock),
+            adjustStock: run(adjustStock),
             receiveStock: run(receiveStock),
           }),
         ),
@@ -271,6 +272,9 @@ export const ApiHandlers = Api.toLayer({
   ),
   countStock: withOutboxDispatch(
     withCatalogPurge(withActor(using(StockService, (stock) => stock.countStock))),
+  ),
+  adjustStock: withOutboxDispatch(
+    withCatalogPurge(withActor(using(StockService, (stock) => stock.adjustStock))),
   ),
   receiveStock: withOutboxDispatch(
     withCatalogPurge(withActor(using(StockService, (stock) => stock.receiveStock))),

@@ -60,6 +60,8 @@ const ORDER_PACK_READY = OrderId.make("01940000-1103-7123-8000-000000000005");
 
 const ORDER_PACK_BAGGED = OrderId.make("01940000-1103-7123-8000-000000000006");
 
+const ORDER_PACK_COD = OrderId.make("01940000-1103-7123-8000-000000000007");
+
 const PAY_A = PaymentId.make("01940000-1104-7123-8000-000000000001");
 
 const PAY_B = PaymentId.make("01940000-1104-7123-8000-000000000002");
@@ -67,6 +69,8 @@ const PAY_B = PaymentId.make("01940000-1104-7123-8000-000000000002");
 const PAY_BEFORE = PaymentId.make("01940000-1104-7123-8000-000000000003");
 
 const PAY_AFTER = PaymentId.make("01940000-1104-7123-8000-000000000004");
+
+const REFUND = PaymentId.make("01940000-1104-7123-8000-000000000005");
 
 const utcDate = (iso: string): Date => DateTime.toDateUtc(DateTime.makeUnsafe(iso));
 
@@ -153,7 +157,7 @@ describe("PR-11 packages/ops scheduled operations (Postgres 17 + TestClock)", ()
 
         const orderRow = (
           id: OrderId,
-          status: "delivered" | "shipped" | "ready_to_pack",
+          status: "new" | "delivered" | "shipped" | "ready_to_pack",
           terms: "prepay" | "cod",
           source: "web" | "messenger_bot",
           total: number,
@@ -192,6 +196,7 @@ describe("PR-11 packages/ops scheduled operations (Postgres 17 + TestClock)", ()
               57_000,
               "2026-12-09T11:00:00Z",
             ),
+            orderRow(ORDER_PACK_COD, "new", "cod", "messenger_bot", 55_000, "2026-12-09T12:00:00Z"),
           ]);
 
         yield* db.insert(orderLines).values([
@@ -239,7 +244,7 @@ describe("PR-11 packages/ops scheduled operations (Postgres 17 + TestClock)", ()
           id: PaymentId,
           orderId: OrderId,
           amount: number,
-          method: "qpay" | "cash",
+          method: "qpay" | "cash" | "transfer",
           iso: string,
         ) => ({ id, orderId, amount, method, actor: method, createdAt: utcDate(iso) });
 
@@ -250,6 +255,7 @@ describe("PR-11 packages/ops scheduled operations (Postgres 17 + TestClock)", ()
             payRow(PAY_B, ORDER_B, 57_000, "cash", "2026-12-09T15:30:00Z"),
             payRow(PAY_BEFORE, ORDER_BEFORE, 72_000, "qpay", "2026-12-08T15:30:00Z"),
             payRow(PAY_AFTER, ORDER_AFTER, 87_000, "qpay", "2026-12-09T16:30:00Z"),
+            payRow(REFUND, ORDER_BEFORE, -12_000, "transfer", "2026-12-09T05:00:00Z"),
           ]);
 
         yield* db.insert(khanBankCredits).values([
@@ -312,12 +318,12 @@ describe("PR-11 packages/ops scheduled operations (Postgres 17 + TestClock)", ()
     expect(result.digest.ubDate).toBe("2026-12-09");
     expect(result.digest.windowStartUtc).toBe("2026-12-08T16:00:00.000Z");
     expect(result.digest.windowEndUtc).toBe("2026-12-09T16:00:00.000Z");
-    expect(result.digest.paidRevenueTugrik).toBe(269_000);
+    expect(result.digest.paidRevenueTugrik).toBe(257_000);
     expect(result.digest.paidOrderCount).toBe(2);
     expect(result.digest.averageOrderValueTugrik).toBe(134_500);
     expect(result.digest.channels).toEqual({
       websiteOrders: 1,
-      websiteRevenueTugrik: 212_000,
+      websiteRevenueTugrik: 200_000,
       messengerOrders: 1,
       messengerRevenueTugrik: 57_000,
       otherOrders: 0,
@@ -333,9 +339,9 @@ describe("PR-11 packages/ops scheduled operations (Postgres 17 + TestClock)", ()
       knownCostCoveragePct: 66.7,
     });
     expect(result.digest.pendingPacks).toEqual({
-      readyToPackCount: 1,
+      readyToPackCount: 2,
       packedCount: 1,
-      totalPending: 2,
+      totalPending: 3,
     });
     expect(result.digest.unmatchedKhanCount).toBe(1);
     expect(result.digest.unmatchedKhanAmountTugrik).toBe(72_000);
@@ -349,11 +355,11 @@ describe("PR-11 packages/ops scheduled operations (Postgres 17 + TestClock)", ()
       spendTugrik: 85_000,
       impressions: 12_000,
       clicks: 340,
-      roas: 3.16,
+      roas: 3.02,
     });
     expect(result.text).toContain("Өглөөний тайлан · 2026-12-09 (УБ)");
-    expect(result.text).toContain("269,000₮");
-    expect(result.text).toContain("ROAS 3.16x");
+    expect(result.text).toContain("257,000₮");
+    expect(result.text).toContain("ROAS 3.02x");
     expect(result.text).toContain("Илгээгдээгүй: SMS 1 · Meta 0");
     expect(result.firstEnqueue.idempotencyKey).toBe("daily-digest:2026-12-09");
     expect(result.secondEnqueue.idempotencyKey).toBe("daily-digest:2026-12-09");
