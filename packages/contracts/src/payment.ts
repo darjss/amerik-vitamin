@@ -1,3 +1,4 @@
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import {
@@ -59,8 +60,8 @@ export class TrackingNotFound extends Schema.TaggedError<
 >()("TrackingNotFound", {}) {}
 
 export const KhanSmsIncoming = Schema.Struct({
-  rawSms: Schema.NonEmptyString,
-  happenedAt: Schema.optional(Schema.String),
+  text: Schema.NonEmptyString,
+  happenedAt: Schema.optional(Schema.String).pipe(Schema.catchDecoding(() => Effect.succeedNone)),
 });
 
 export type KhanSmsIncoming = typeof KhanSmsIncoming.Type;

@@ -26,7 +26,7 @@ cancel:  from new, paid, or ready_to_pack. Never after shipped.
 
 **Checkout:** **100% guest checkout** on the storefront with signed `/pay/:order` and `/order/:token` links. No buyer accounts, no OTP login.
 
-**Auto-cancel:** unpaid prepay orders still `new` after `store_config.auto_cancel_prepay_hours` (**24 hours**) get cancelled, but only after QPay answers that nothing was paid. If QPay is down, the order waits for the next run. Stock never moved, so it's harmless. **COD orders never auto-cancel**, and neither do orders mirrored from vit-store, whose invoices this API cannot check.
+**Auto-cancel:** unpaid prepay orders still `new` after `store_config.auto_cancel_prepay_hours` (**24 hours**) get cancelled, but only after QPay answers that nothing was paid. If QPay is down, the order waits for the next run. Stock never moved, so it's harmless. An unmatched bank transfer that names the order or its customer's phone also holds the order. **COD orders never auto-cancel**, and neither do orders mirrored from vit-store, whose invoices this API cannot check.
 
 **Status only moves forward.** Whether an order is paid up is its **balance**, not its status (see Payments).
 
@@ -48,18 +48,20 @@ cancel:  from new, paid, or ready_to_pack. Never after shipped.
 - **Pressing order twice makes one order.** Checkout sends an `orderKey` with the order. The same key with the same details returns the first order; changed details make a new one. The key is stored only as a hash (`orders.placement_key`, unique).
 - **Nobody pays a total they did not see.** Checkout sends the total it showed as `expectedTotal`. A different total fails with `PriceChanged` and places nothing.
 - **A `new` prepay order becomes `paid` (and enters `Савлах`) when its balance reaches zero or below**, from a payment or from an edit that lowers the total.
-- **Money is recorded whatever the status.** A QPay or Khan `7435` payment that lands after auto-cancel still happened. It shows on the cancelled order as a refund owed.
+- **Money is recorded whatever the status.** A QPay or Khan `7435` payment that lands after auto-cancel still happened. It shows on the cancelled order as a refund owed. Every payment on a cancelled order, or above the total, pings Telegram once.
+- **An auto-cancelled order that received money can be reopened** by the owner (`reopenOrder`). It is refused while stock is short. When the money covers the total the order becomes `paid` and stock leaves once. Orders cancelled by a person stay cancelled.
+- **A manual payment carries its own id from the dashboard**, so sending it again after a lost answer records it once.
 - **A refund can't exceed what the order was paid.**
 - **Every payment has a method:** `qpay`, `transfer`, or `cash`.
 - **A provider transaction is counted once.** QPay payment IDs and Khan `7435` SMS `sha256` fingerprints are stored and unique in SQL. Cash payments have none.
 - **Khan `7435` SMS matching (replaces deleted `4145` poller `khaan-client`):**
-  - The forwarding iPhone Shortcut posts incoming credits to `POST /khan-sms`.
-  - Deduplicated in SQL by unique `khan_bank_credit.sha256`.
-  - Auto-matches **only when exactly one open order fits**: exact remaining balance AND standalone order number (`10234` doesn't match inside `102345`) or customer's 8-digit phone in the description, placed from 14 days before the transfer to 10 minutes after it (never cancelled orders).
+  - The forwarding iPhone Shortcut posts `{ "text": "<the SMS>" }` to `POST /khan-sms`. Khan writes `Tany 5***4145 dansand ORLOGO:227,000.00MNT orj ULDEGDEL:227,015.88MNT bolloo.Utga:88489496`.
+  - Deduplicated in SQL by unique `khan_bank_credit.sha256`, a hash of the account, amount, balance after and description. Two equal transfers differ by their balance; a repeated SMS does not.
+  - Auto-matches **only when exactly one open order fits**: exact remaining balance AND standalone order number (`10234` doesn't match inside `102345`) or customer's 8-digit phone in the description, placed from 14 days before the transfer to 10 minutes after it (never cancelled orders). An order number in the description wins over a phone. A customer's settled orders, or ones with another balance, don't make the phone ambiguous.
   - Everything else (short, over, zero matches, two matches, generic note) stays unmatched in `Холбогдоогүй` and triggers a Telegram alert.
-  - Only incoming whole-tugrik transfers are stored. Fractional credits (e.g. interest) are skipped with a log line.
+  - Only incoming whole-tugrik transfers are stored. A fractional credit (e.g. interest) or a credit SMS in another format triggers a Telegram alert. Debits and other accounts are only logged.
 - **Marked paid by hand, then the bank SMS shows up.** If Mom marks an order paid from a screenshot (a `transfer` payment with no provider ref) and the Khan `7435` SMS arrives later with the order's number/phone and same amount, the SMS attaches its fingerprint to her manual payment. It never double-counts.
-- **QPay counts what QPay says was paid.** The callback body is never trusted: re-check the order's invoices directly with QPay and record each `PAID` payment for QPay's amount. On `visibilitychange`, `/pay/:order` polls every 2 seconds for 1 minute. Cron re-checks unpaid invoices in case a callback never arrives: every 5 minutes for 2 hours, then hourly until 96 hours, a day past auto-cancel.
+- **QPay counts what QPay says was paid.** The callback body is never trusted: re-check the order's invoices directly with QPay and record each `PAID` payment for QPay's amount. On `visibilitychange`, `/pay/:order` polls every 2 seconds for 1 minute. Cron re-checks every recent invoice, paid ones too, in case a callback never arrives: every 5 minutes for 2 hours, then hourly until 96 hours, a day past auto-cancel.
 - **Meta CAPI Purchase attribution:** `PaymentService.confirm` writes `capi.purchase` to `shop.outbox` in the **same Postgres transaction** when an order's balance clears — covering QPay, Khan `7435` SMS, and COD cash collections recorded via `/courier`.
 - **Refunds are manual.** Customers can't cancel from the storefront. The bot can cancel an unshipped order from the same chat when the customer asks, also one mom closed there, and every such cancel pings Telegram with the amount to refund. Cancelling a paid order returns stock and shows "refund X₮". Mom/Owner sends money back manually, then taps `Буцаасан`, recording a negative payment.
 

@@ -92,12 +92,14 @@ export const RecordPayment = Schema.Struct({
   orderId: OrderId,
   amount: Schema.Int.check(Schema.makeFilter((amount: number) => amount !== 0)),
   method: PaymentMethod,
+  paymentId: Schema.optional(PaymentId),
   providerRef: Schema.optional(Schema.String),
 });
 
 export type RecordPayment = typeof RecordPayment.Type;
 
 export const ManualPayment = Schema.Struct({
+  paymentId: PaymentId,
   orderId: OrderId,
   amount: RecordPayment.fields.amount,
   method: Schema.Literals(["cash", "transfer"]),

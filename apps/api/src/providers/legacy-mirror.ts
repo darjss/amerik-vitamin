@@ -11,7 +11,7 @@ import {
   readLegacySnapshot,
   saveLegacyCustomers,
 } from "@amerik/ops";
-import { and, eq, inArray, notExists, notInArray } from "drizzle-orm";
+import { and, eq, inArray, ne, notExists, notInArray, or } from "drizzle-orm";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
@@ -26,12 +26,7 @@ export const legacyMirrorEnabled = Config.Boolean("LEGACY_MIRROR_ENABLED").pipe(
   Config.withDefault(false),
 );
 
-const PRESERVED_STATUSES = new Set<OrderStatus>([
-  "ready_to_pack",
-  "shipped",
-  "delivered",
-  "cancelled",
-]);
+const PRESERVED_STATUSES = new Set<OrderStatus>(["ready_to_pack", "shipped", "delivered"]);
 
 type NewOrders = Effect.Success<ReturnType<typeof insertNewLegacyOrders>>;
 
@@ -51,14 +46,29 @@ const updateUntouchedOrders = Effect.fn("LegacyMirror.updateUntouchedOrders")(
         and(eq(deliveryDispatches.orderId, orders.id), eq(deliveryDispatches.status, "pending")),
       );
 
+    const cancelledByDecision = db
+      .select({ id: orderEvents.orderId })
+      .from(orderEvents)
+      .where(
+        and(
+          eq(orderEvents.orderId, orders.id),
+          eq(orderEvents.type, "cancelled"),
+          eq(orderEvents.data, { legacyStatus: "pending" }),
+        ),
+      );
+
     const mutable = and(
+      or(ne(orders.status, "cancelled"), notExists(cancelledByDecision)),
       notInArray(orders.status, [...PRESERVED_STATUSES]),
       notExists(human),
       notExists(pending),
     );
 
     const open = entries.filter(
-      (row) => row.current !== undefined && !PRESERVED_STATUSES.has(row.current.fields.status),
+      ({ current, fields }) =>
+        current !== undefined &&
+        !PRESERVED_STATUSES.has(current.fields.status) &&
+        (current.fields.status !== "cancelled" || fields.status !== "cancelled"),
     );
 
     const locked = yield* db
