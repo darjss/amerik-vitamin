@@ -381,9 +381,16 @@ const nameLoneVitamins = (index: SearchIndex, tokens: ReadonlyArray<string>) => 
         index.bySpelling.has(spellings.slice(at, at + length).join(" ")),
     );
 
+  const restIsBrand = (at: number) =>
+    Option.exists(
+      exactTerm(index, spellings.filter((_, other) => other !== at).join(" ")),
+      (terms) => terms.some((term) => term.kind === "brand"),
+    );
+
   const isLoneVitamin = (at: number) =>
     VITAMIN_LETTERS.has(tokens[at] ?? "") &&
     (tokens.length === 1 ||
+      restIsBrand(at) ||
       (hasAmount && !startsName(at)) ||
       isVitaminWord(index, tokens[at - 1]) ||
       isVitaminWord(index, tokens[at + 1]));

@@ -2555,6 +2555,36 @@
       "group": "prefix",
       "split": "heldout",
       "rule": "glucosamine"
+    },
+    {
+      "query": "uuttai d",
+      "group": "brand",
+      "split": "tune",
+      "rule": "^micro ingredients&vitamin d3"
+    },
+    {
+      "query": "уут е",
+      "group": "brand",
+      "split": "tune",
+      "rule": "^micro ingredients&vitamin e"
+    },
+    {
+      "query": "nb e",
+      "group": "brand",
+      "split": "tune",
+      "rule": "^naturebell&vitamin e"
+    },
+    {
+      "query": "now c",
+      "group": "brand",
+      "split": "tune",
+      "rule": "^now&vitamin c"
+    },
+    {
+      "query": "d naturebell",
+      "group": "brand",
+      "split": "tune",
+      "rule": "^naturebell&vitamin d3"
     }
   ],
   "products": [
