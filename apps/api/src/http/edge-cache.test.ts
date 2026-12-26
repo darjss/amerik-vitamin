@@ -529,10 +529,7 @@ describe("edge-cache, binary RPC, and storefront perf", () => {
         expect(afterPriceCatalog.products.find((p) => p.id === d3Id)?.price).toBe(49000);
         expect(
           [afterStockPdp, afterOrderPdp, afterReadyPdp].map((pdp) =>
-            Match.valueTags(pdp, {
-              Product: ({ product }) => product.stock,
-              Redirect: () => -1,
-            }),
+            Match.valueTags(pdp, { Product: ({ product }) => product.stock, Redirect: () => -1 }),
           ),
         ).toEqual([9, 7, 6]);
         expect(memoryCache.purgeHistory.length >= 3 && memoryCache.hits() >= 2).toBe(true);
