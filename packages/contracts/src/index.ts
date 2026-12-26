@@ -126,6 +126,7 @@ export {
   ProductLabel,
   ProductList,
   ProductRow,
+  ShelfProduct,
   ProductSort,
   ProductUnavailable,
   ProductView,

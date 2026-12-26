@@ -47,7 +47,7 @@ import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 
-import { isUnservedAddress } from "../providers/tu-delivery";
+import { isUnservedAddress } from "./delivery-zone";
 import { loadStoreConfig } from "./store";
 
 const { chatMessages, chats } = schema;

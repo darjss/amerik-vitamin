@@ -294,7 +294,9 @@ export const ApiHandlers = Api.toLayer({
   reopenOrder: withOutboxDispatch(
     withCatalogPurge(withActor(using(OrderService, (orders) => orders.reopenOrder))),
   ),
-  markShipped: withOutboxDispatch(withActor(using(OrderService, (orders) => orders.markShipped))),
+  markShipped: withOutboxDispatch(
+    withCatalogPurge(withActor(using(OrderService, (orders) => orders.markShipped))),
+  ),
   markDelivered: withActor(using(OrderService, (orders) => orders.markDelivered)),
   listPackingQueue: withActor(using(OrderService, (orders) => orders.listPackingQueue)),
   markOrderReadyToPack: withOutboxDispatch(
@@ -344,11 +346,11 @@ export const ApiHandlers = Api.toLayer({
   ),
   createPaymentLink: withActor(using(PaymentService, (payments) => payments.createPaymentLink)),
   dispatchTuBatch: withOutboxDispatch(
-    withActor(using(DeliveryService, (delivery) => delivery.dispatchTuBatch)),
+    withCatalogPurge(withActor(using(DeliveryService, (delivery) => delivery.dispatchTuBatch))),
   ),
   releaseTuDispatch: withActor(using(DeliveryService, (delivery) => delivery.releaseTuDispatch)),
   handoffToCourier: withOutboxDispatch(
-    withActor(using(DeliveryService, (delivery) => delivery.handoffToCourier)),
+    withCatalogPurge(withActor(using(DeliveryService, (delivery) => delivery.handoffToCourier))),
   ),
   collectCourierCash: withOutboxDispatch(
     withActor(using(DeliveryService, (delivery) => delivery.collectCourierCash)),

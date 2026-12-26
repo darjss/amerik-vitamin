@@ -9,13 +9,14 @@ import TruckIcon from "~icons/ph/truck-bold";
 import { money } from "@amerik/sdk";
 import { cx } from "@amerik/ui";
 
-import { phoneText } from "../../lib/words";
+import { phoneText, zoneText } from "../../lib/words";
 
 export type QueueOrder = PackingQueueResponse["orders"][number];
 
 type OrderIds = readonly [OrderId, ...OrderId[]];
 
-const place = (order: QueueOrder) => order.deliveryZone ?? order.aimagName ?? "УБ";
+export const place = ({ deliveryZone, aimagName }: QueueOrder) =>
+  aimagName ?? (deliveryZone === null ? "Ирж авна" : zoneText[deliveryZone]);
 
 const goesByCar = (order: QueueOrder) => order.fulfillment === "courier";
 

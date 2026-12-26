@@ -24,7 +24,7 @@ import { Tile } from "../components/Photos";
 import { PageHead } from "../components/Shell";
 import { EmptyCard, Failed, Loaded, Pill } from "../components/Ui";
 import { reachedTu } from "../features/orders/OrdersView";
-import { DispatchStep } from "../features/pack/PackDispatch";
+import { DispatchStep, place } from "../features/pack/PackDispatch";
 import type { QueueOrder } from "../features/pack/PackDispatch";
 import { groupShelf, PackTicks, shelfProgress } from "../features/pack/ticks";
 import type { QueueLine, ShelfEntry } from "../features/pack/ticks";
@@ -87,6 +87,16 @@ export default function PackPage() {
       for (const orderId of orderIds) draft[orderId] = status;
     });
   };
+
+  createEffect(
+    () => queue(),
+    (answer) => {
+      setMoved((draft) => {
+        for (const { id } of answer.orders) delete draft[id];
+      });
+    },
+    { defer: true },
+  );
 
   const orders = createMemo(() =>
     queue().orders.map((order) => ({ ...order, status: moved[order.id] ?? order.status })),
@@ -166,20 +176,30 @@ export default function PackPage() {
           <DispatchStep
             orders={readyOrders()}
             busy={locked()}
-            onDispatchTu={(orderIds) =>
+            onDispatchTu={(orderIds) => {
+              const numbers = new Map(readyOrders().map((order) => [order.id, order.number]));
+
               send(
                 (api) => api.dispatchTuBatch({ orderIds }),
                 (results) => {
-                  const sent = results.filter(reachedTu);
+                  const notSent = results.flatMap((result) =>
+                    reachedTu(result)
+                      ? []
+                      : [
+                          `#${numbers.get(result.orderId)}: ${(result.status === "refused" ? failureOf(result.reason) : tuDidNotAnswer).text}`,
+                        ],
+                  );
 
                   move(
                     "shipped",
-                    sent.map(({ orderId }) => orderId),
+                    results.filter(reachedTu).map(({ orderId }) => orderId),
                   );
-                  setFailed(sent.length < results.length ? tuDidNotAnswer : undefined);
+                  setFailed(
+                    notSent.length === 0 ? undefined : { text: notSent.join(" "), action: "none" },
+                  );
                 },
-              )
-            }
+              );
+            }}
             onHandOver={(orderIds) =>
               send(
                 (api) => api.handoffToCourier({ orderIds }),
@@ -420,9 +440,7 @@ function BagStep(props: {
                     >
                       #{order().number}
                     </a>
-                    <span class="sep text-[13.5px] font-semibold text-ink-2">
-                      {order().deliveryZone ?? order().aimagName ?? "УБ"}
-                    </span>
+                    <span class="sep text-[13.5px] font-semibold text-ink-2">{place(order())}</span>
                     <span class="ml-auto">
                       <Show when={order().balance > 0} fallback={<Pill tone="ok">Төлсөн</Pill>}>
                         <Pill tone="wait">{money(order().balance)} үлдсэн</Pill>
