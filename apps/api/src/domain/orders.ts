@@ -39,7 +39,7 @@ import { sha256Hex } from "../http/crypto";
 import { findCreditedPayment, findManualCredit } from "./khan-credit";
 import { loadStoreConfig } from "./store";
 import * as Option from "effect/Option";
-import { tugrik, ubDate, ubMinuteOfDay } from "../providers/outbox";
+import { alertRefundOwed, tugrik, ubDate, ubMinuteOfDay } from "../providers/outbox";
 
 const {
   customers,
@@ -543,22 +543,6 @@ export const editOrder = Effect.fn("editOrder")(function* editOrder(
 
   return { total, status };
 }, transaction);
-
-const alertRefundOwed = Effect.fn("orders.alertRefundOwed")(function* alertRefundOwed(
-  order: LockedOrder,
-  payment: { readonly paymentId: PaymentId; readonly amount: number; readonly paid: number },
-) {
-  const cancelled = order.status === "cancelled";
-  const refund = payment.paid - (cancelled ? 0 : order.total);
-
-  yield* notify(
-    "order_paid",
-    cancelled
-      ? `Цуцалсан захиалгад төлбөр орлоо #${order.number}: ${tugrik(payment.amount)}. Мөнгийг буцаах эсвэл захиалгыг сэргээнэ үү.`
-      : `Илүү төлбөр орлоо #${order.number}: ${tugrik(payment.amount)}. Буцаах ${tugrik(refund)}.`,
-    { idempotencyKey: `refund_owed:${payment.paymentId}` },
-  ).pipe(Effect.when(Effect.succeed(payment.amount > 0 && refund > 0)));
-});
 
 export const recordPaymentInTx = Effect.fn("orders.recordPaymentInTx")(function* recordPaymentInTx(
   order: LockedOrder,

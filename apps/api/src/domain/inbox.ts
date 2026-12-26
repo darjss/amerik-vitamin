@@ -1,6 +1,6 @@
 import { LOW_STOCK, OrderNotFound } from "@amerik/contracts";
 import type { ListOrders, OrderId, OrderQueue } from "@amerik/contracts";
-import { Database, dieOnDatabaseError, owing, schema, toShip } from "@amerik/db";
+import { AUTO_CANCEL_ACTOR, Database, dieOnDatabaseError, owing, schema, toShip } from "@amerik/db";
 import {
   and,
   asc,
@@ -65,11 +65,15 @@ const startOfToday = DateTime.now.pipe(
 
 const awaitingPayment = and(eq(orders.status, "new"), eq(orders.terms, "prepay"));
 
-const inQueue = (queue: OrderQueue) =>
+const AUTO_CANCELLED_MATCH_DAYS = 14;
+
+const inQueue = (queue: OrderQueue, now: DateTime.Utc) =>
   Match.value(queue).pipe(
     Match.when("to_ship", () => toShip),
     Match.when("awaiting_payment", () => awaitingPayment),
-    Match.when("owing", () => owing),
+    Match.when("owing", () =>
+      owing(DateTime.toDateUtc(DateTime.subtract(now, { days: AUTO_CANCELLED_MATCH_DAYS }))),
+    ),
     Match.exhaustive,
   );
 
@@ -163,7 +167,7 @@ export const orderSummaries = Effect.fn("orderSummaries")(function* orderSummari
 export const listOrders = Effect.fn("listOrders")(function* listOrders(input: ListOrders) {
   return yield* orderSummaries(
     and(
-      input.queue === undefined ? undefined : inQueue(input.queue),
+      input.queue === undefined ? undefined : inQueue(input.queue, yield* DateTime.now),
       input.status === undefined ? undefined : eq(orders.status, input.status),
       input.today === true ? gte(orders.createdAt, yield* startOfToday) : undefined,
       input.phone === undefined ? undefined : like(customers.phone, `%${input.phone}%`),
@@ -225,6 +229,9 @@ export const getOrder = Effect.fn("getOrder")(function* getOrder(orderId: OrderI
     Effect.mapError(() => new OrderNotFound({ orderId })),
   );
 
+  const summed = withBalance(order);
+  const cancellation = events.findLast((event) => event.type === "cancelled");
+
   const [history] =
     order.customerId === null
       ? [{ orders: 0 }]
@@ -235,7 +242,9 @@ export const getOrder = Effect.fn("getOrder")(function* getOrder(orderId: OrderI
           .pipe(dieOnDatabaseError);
 
   return {
-    ...withBalance(order),
+    ...summed,
+    reopenable:
+      summed.status === "cancelled" && summed.paid > 0 && cancellation?.actor === AUTO_CANCEL_ACTOR,
     lines: lines.get(orderId) ?? [],
     unlinkedLines: unlinked.get(orderId) ?? [],
     payments: paid,
@@ -249,8 +258,8 @@ const queueCounts = Effect.fn("queueCounts")(function* queueCounts() {
   const db = yield* Database;
 
   const [[shipping], [awaiting]] = yield* Effect.all([
-    db.select({ orders: count() }).from(orders).where(inQueue("to_ship")),
-    db.select({ orders: count() }).from(orders).where(inQueue("awaiting_payment")),
+    db.select({ orders: count() }).from(orders).where(toShip),
+    db.select({ orders: count() }).from(orders).where(awaitingPayment),
   ]).pipe(dieOnDatabaseError);
 
   return { toShip: shipping?.orders ?? 0, awaitingPayment: awaiting?.orders ?? 0 };

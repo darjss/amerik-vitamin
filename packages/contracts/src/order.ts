@@ -207,6 +207,7 @@ export const OrderDetail = Schema.Struct({
   customerId: Schema.NullOr(CustomerId),
   deliveryFee: Schema.Int,
   tuUnanswered: Schema.Boolean,
+  reopenable: Schema.Boolean,
 
   customerOrders: Schema.Int,
   payments: Schema.Array(

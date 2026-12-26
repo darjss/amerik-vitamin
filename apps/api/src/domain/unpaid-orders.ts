@@ -1,5 +1,12 @@
 import { type OrderId, ProductUnavailable, WrongOrderStatus } from "@amerik/contracts";
-import { Database, dieOnDatabaseError, notify, schema, transaction } from "@amerik/db";
+import {
+  AUTO_CANCEL_ACTOR,
+  Database,
+  dieOnDatabaseError,
+  notify,
+  schema,
+  transaction,
+} from "@amerik/db";
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -13,8 +20,6 @@ import { abandonedReminderKey, cancelOrder, lockOrder, logEvent, paidSum, settle
 import { loadStoreConfig } from "./store";
 
 const { customers, orderEvents, orderLines, orders, outbox, payments, products } = schema;
-
-const AUTO_CANCEL_ACTOR = "system:auto-cancel";
 
 const ABANDONED_REMINDER_MINUTES = 30;
 

@@ -1,6 +1,6 @@
 import { OrderNumber } from "@amerik/contracts";
 import type { KhanCreditSummary, ListOrders, OrderCounts, OrderSummary } from "@amerik/contracts";
-import { useSearchParams } from "@solidjs/router";
+import { useNavigate, useSearchParams } from "@solidjs/router";
 import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
@@ -284,6 +284,7 @@ function KhanPanel(props: {
   onAssigned: () => Promise<void>;
 }) {
   const isOwner = useIsOwner();
+  const navigate = useNavigate();
   const [matching, setMatching] = createSignal<KhanCreditSummary>();
   const { send, busy, failed, setFailed } = createApiWrite();
 
@@ -355,7 +356,7 @@ function KhanPanel(props: {
                   class="px-pad flex w-full items-center gap-3 py-3 text-left hover:bg-sunk/60"
                   onClick={() => {
                     const credit = matching();
-                    const orderId = order().id;
+                    const { id: orderId, status } = order();
 
                     return credit === undefined
                       ? undefined
@@ -363,7 +364,9 @@ function KhanPanel(props: {
                           (api) => api.assignKhanCredit({ creditId: credit.id, orderId }),
                           () => {
                             setMatching(undefined);
-                            void props.onAssigned();
+                            void (status === "cancelled"
+                              ? navigate(`/orders/${orderId}`)
+                              : props.onAssigned());
                           },
                         );
                   }}
@@ -374,6 +377,9 @@ function KhanPanel(props: {
                       <span class="sep text-[13.5px] text-ink-2">
                         {phoneText(order().customerPhone)}
                       </span>
+                      <Show when={order().status === "cancelled"}>
+                        <span class="sep text-[13.5px] text-ink-3">{statusText.cancelled}</span>
+                      </Show>
                     </div>
                     <div class="truncate text-[13px] text-ink-3">
                       {order().address ?? "Хаяггүй"}

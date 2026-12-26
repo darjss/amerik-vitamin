@@ -43,7 +43,7 @@ import {
 import type { Failure } from "@amerik/sdk";
 import { buttonClasses, cx } from "@amerik/ui";
 
-import { Drawer, SaveButton, Segmented } from "../../components/Ui";
+import { Drawer, Failed, SaveButton, Segmented } from "../../components/Ui";
 import { methodText } from "../../lib/words";
 
 export const nextStep = (order: {
@@ -344,6 +344,36 @@ function MoneyBody(props: MoneyProps) {
         {tooMuch() ? `Хамгийн ихдээ ${money(props.max ?? 0)}` : `${money(amount())} ${props.label}`}
       </SaveButton>
     </>
+  );
+}
+
+export function CancelSheet(props: {
+  open: boolean;
+  busy: boolean;
+  failed: Failure | undefined;
+  onClose: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <Drawer open={props.open} title="Захиалга цуцлах уу?" onClose={props.onClose}>
+      <p class="pb-4 text-[14px] text-ink-2">
+        Цуцалсан захиалгыг буцааж сэргээх боломжгүй. Төлсөн мөнгийг өөрөө буцааж өгнө.
+      </p>
+      <Failed failure={props.failed} />
+      <div class="flex gap-2.5">
+        <button type="button" onClick={() => props.onClose()} class={buttonClasses({ wide: true })}>
+          Үгүй
+        </button>
+        <button
+          type="button"
+          disabled={props.busy}
+          onClick={() => props.onCancel()}
+          class={buttonClasses({ variant: "danger", wide: true })}
+        >
+          Цуцлах
+        </button>
+      </div>
+    </Drawer>
   );
 }
 

@@ -13,7 +13,7 @@ export {
 
 export { claimOutbox, markFailed, markSent, notify, withdrawUnsent } from "./outbox.ts";
 
-export { owing, toShip } from "./orders.ts";
+export { AUTO_CANCEL_ACTOR, owing, toShip } from "./orders.ts";
 
 export * as schema from "./schema.ts";
 

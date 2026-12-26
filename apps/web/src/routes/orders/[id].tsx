@@ -25,6 +25,7 @@ import { useIsOwner } from "../../components/Shell";
 import { DetailSkeleton } from "../../components/Skeletons";
 import { createCopied, Dock, Drawer, Failed, Loaded, Pill, Section } from "../../components/Ui";
 import {
+  CancelSheet,
   EditSheet,
   HeldSteps,
   nextStep,
@@ -43,7 +44,11 @@ export const route = {
   preload: preloadWith((reads, { params }) => reads.order.preload(params.id)),
 };
 
-type SheetKind = "menu" | "pay" | "refund" | "edit" | "items" | "cancel";
+type MoneySheetKind = "pay" | "refund";
+
+type SheetKind = "menu" | MoneySheetKind | "edit" | "items" | "cancel";
+
+type HeldPayment = { orderId: OrderId; paymentId: PaymentId };
 
 const shownStatus = (order: OrderDetail) =>
   order.status === "new" && order.terms === "cod" ? "paid" : order.status;
@@ -64,7 +69,11 @@ export default function OrderPage() {
   const now = createMemo(() => runEffect(DateTime.nowAsDate));
   const { failure, forgetFailure } = useContext(HeldSteps);
   const [sheet, setSheet] = createSignal<SheetKind>();
-  const [heldPayment, setHeldPayment] = createSignal<{ orderId: OrderId; paymentId: PaymentId }>();
+
+  const [heldPayments, setHeldPayments] = createSignal<
+    Partial<Record<MoneySheetKind, HeldPayment>>
+  >({});
+
   const [payLink, setPayLink] = createSignal<string>();
   const { send, busy, failed, setFailed } = createApiWrite({ source: order });
   const locked = () => busy() || reads.order.isOld(order());
@@ -77,21 +86,23 @@ export default function OrderPage() {
 
   const close = () => open(undefined);
 
-  const openPayment = () => {
-    const held = heldPayment();
+  const openMoney = (kind: MoneySheetKind) => {
+    const held = heldPayments()[kind];
     const current = order();
 
     const retryable =
       held?.orderId === current.id && current.payments.every(({ id }) => id !== held.paymentId);
 
-    setHeldPayment(
-      retryable ? held : { orderId: current.id, paymentId: Effect.runSync(newId(PaymentId)) },
-    );
-    open("pay");
+    const next = retryable
+      ? held
+      : { orderId: current.id, paymentId: Effect.runSync(newId(PaymentId)) };
+
+    setHeldPayments((all) => ({ ...all, [kind]: next }));
+    open(kind);
   };
 
-  const savePayment = (amount: number, method: ManualPayment["method"]) => {
-    const held = heldPayment();
+  const saveMoney = (kind: MoneySheetKind, amount: number, method: ManualPayment["method"]) => {
+    const held = heldPayments()[kind];
 
     return held === undefined
       ? undefined
@@ -104,6 +115,25 @@ export default function OrderPage() {
 
   const edit = (change: Omit<EditOrder, "orderId">) =>
     send((api) => api.editOrder({ ...change, orderId: orderId() }), close);
+
+  const reopen = () =>
+    send(
+      (api) =>
+        api.reopenOrder({ orderId: orderId() }).pipe(
+          Effect.as(undefined),
+          Effect.catchTag("ProductUnavailable", ({ productId }) => Effect.succeed(productId)),
+        ),
+      (soldOut) => {
+        const line = order().lines.find(({ productId }) => productId === soldOut);
+
+        return soldOut === undefined
+          ? undefined
+          : setFailed({
+              text: `${line?.name ?? "Бараа"} хүрэлцэхгүй байгаа тул сэргээж чадсангүй.`,
+              action: "none",
+            });
+      },
+    );
 
   const makePaymentLink = () => {
     send(
@@ -169,14 +199,32 @@ export default function OrderPage() {
               <section class="card pad" aria-label="Мөнгө буцаах">
                 <h2 class="h-sec num text-bad">{money(due())} буцааж өгөх</h2>
                 <Show when={isOwner()}>
-                  <button
-                    type="button"
-                    disabled={locked()}
-                    onClick={() => open("refund")}
-                    class={cx(buttonClasses({ variant: "primary", wide: true }), "mt-3")}
-                  >
-                    Буцаасан
-                  </button>
+                  <div class="mt-3 flex gap-2.5">
+                    <button
+                      type="button"
+                      disabled={locked()}
+                      onClick={() => openMoney("refund")}
+                      class={buttonClasses({
+                        variant: order().reopenable ? undefined : "primary",
+                        wide: true,
+                      })}
+                    >
+                      Буцаасан
+                    </button>
+                    <Show when={order().reopenable}>
+                      <button
+                        type="button"
+                        disabled={locked()}
+                        onClick={reopen}
+                        class={buttonClasses({ variant: "primary", wide: true })}
+                      >
+                        Захиалга сэргээх
+                      </button>
+                    </Show>
+                  </div>
+                  <Show when={order().reopenable && sheet() === undefined}>
+                    <Failed failure={failed()} start />
+                  </Show>
                 </Show>
               </section>
             )}
@@ -191,7 +239,7 @@ export default function OrderPage() {
             failed={failed()}
             payLink={payLink()}
             linkCopied={linkCopied()}
-            onPay={openPayment}
+            onPay={() => openMoney("pay")}
             onCreateLink={makePaymentLink}
             onCopyLink={(url) => void copyLink(url)}
           />
@@ -230,7 +278,7 @@ export default function OrderPage() {
             <Show when={isOwner() && order().paid > 0}>
               <button
                 type="button"
-                onClick={() => open("refund")}
+                onClick={() => openMoney("refund")}
                 class={buttonClasses({ wide: true })}
               >
                 Мөнгө буцаасан
@@ -271,7 +319,7 @@ export default function OrderPage() {
           busy={locked()}
           failed={failed()}
           onClose={close}
-          onSave={savePayment}
+          onSave={(amount, method) => saveMoney("pay", amount, method)}
         />
 
         <MoneySheet
@@ -284,9 +332,7 @@ export default function OrderPage() {
           busy={locked()}
           failed={failed()}
           onClose={close}
-          onSave={(amount, method) =>
-            send((api) => api.recordPayment({ orderId: orderId(), amount: -amount, method }), close)
-          }
+          onSave={(amount, method) => saveMoney("refund", -amount, method)}
         />
 
         <ItemsSheet
@@ -595,35 +641,5 @@ function Payment(props: {
         </Show>
       </Section>
     </Show>
-  );
-}
-
-function CancelSheet(props: {
-  open: boolean;
-  busy: boolean;
-  failed: Failure | undefined;
-  onClose: () => void;
-  onCancel: () => void;
-}) {
-  return (
-    <Drawer open={props.open} title="Захиалга цуцлах уу?" onClose={props.onClose}>
-      <p class="pb-4 text-[14px] text-ink-2">
-        Цуцалсан захиалгыг буцааж сэргээх боломжгүй. Төлсөн мөнгийг өөрөө буцааж өгнө.
-      </p>
-      <Failed failure={props.failed} />
-      <div class="flex gap-2.5">
-        <button type="button" onClick={() => props.onClose()} class={buttonClasses({ wide: true })}>
-          Үгүй
-        </button>
-        <button
-          type="button"
-          disabled={props.busy}
-          onClick={() => props.onCancel()}
-          class={buttonClasses({ variant: "danger", wide: true })}
-        >
-          Цуцлах
-        </button>
-      </div>
-    </Drawer>
   );
 }
