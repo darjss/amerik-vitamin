@@ -77,6 +77,7 @@ function SortChoices(props: { path: string; sort: ShelfSort }) {
         {(choice) => (
           <a
             href={pageHref(props.path, 1, choice().sort)}
+            preload="viewport"
             class={[
               "py-2",
               choice().sort === props.sort
@@ -457,6 +458,7 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
                   <Show when={page < pageCount}>
                     <ButtonLink
                       rel="next"
+                      preload="eager"
                       href={`${pageHref(canonicalPath, page + 1, sort)}#shelf`}
                     >
                       Дараах
