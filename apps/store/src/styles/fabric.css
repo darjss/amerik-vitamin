@@ -14,6 +14,35 @@
     #fff6df;
 }
 
+@utility tabletop {
+  overflow: hidden;
+  container-type: size;
+  perspective: 260px;
+  border-top: 3px solid #fff6df;
+  &:before {
+    content: "";
+    position: absolute;
+    inset: 0 -40% -90%;
+    transform: rotateX(38deg);
+    transform-origin: top;
+    background:
+      linear-gradient(#5fa8dc80 50%, #0000 0) 0 -5cqw/11cqw 11cqw,
+      linear-gradient(90deg, #5fa8dc80 50%, #0000 0) 50% 0/11cqw 11cqw,
+      #fff6df;
+  }
+  &:after {
+    content: "";
+    position: absolute;
+    inset: 5px 0 auto;
+    border-top: 2px dashed #e2574c;
+  }
+}
+
+@utility contact-shadow {
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #28283c80, #28283c33 55%, #0000);
+}
+
 @utility stitched {
   outline-width: 2px;
   outline-style: dashed;

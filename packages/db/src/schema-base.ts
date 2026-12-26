@@ -1,4 +1,6 @@
 import {
+  CutoutCharm,
+  CutoutSide,
   Fulfillment,
   OrderEventType,
   OrderSource,
@@ -224,6 +226,17 @@ export const storeConfig = shop.table(
     check("store_config_cutoff_minute_ub_check", sql`${table.cutoffMinuteUb} BETWEEN 0 AND 59`),
   ],
 );
+
+export const cutoutCharm = shop.enum("cutout_charm", CutoutCharm.literals);
+
+export const cutoutSide = shop.enum("cutout_side", CutoutSide.literals);
+
+export const photoCutouts = shop.table("photo_cutouts", {
+  photo: text("photo").primaryKey(),
+  image: text("image").notNull(),
+  charm: cutoutCharm("charm"),
+  side: cutoutSide("side").notNull(),
+});
 
 export const slugHistory = shop.table("slug_history", {
   slug: text("slug").primaryKey(),

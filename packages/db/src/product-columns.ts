@@ -1,7 +1,8 @@
-import { and, eq, gte, sum } from "drizzle-orm";
+import type { PhotoCutout } from "@amerik/contracts";
+import { and, eq, gte, sql, sum } from "drizzle-orm";
 
 import type { Database } from "./database.ts";
-import { brands, categories, products, stockMoves } from "./schema.ts";
+import { brands, categories, photoCutouts, products, stockMoves } from "./schema.ts";
 
 export const storeCardColumns = {
   id: products.id,
@@ -26,6 +27,15 @@ export const storeCardColumns = {
   servingSize: products.servingSize,
   servings: products.servings,
   dailyUnits: products.dailyUnits,
+  cutout: sql<PhotoCutout | null>`(
+    SELECT json_build_object(
+      'image', ${photoCutouts.image},
+      'charm', ${photoCutouts.charm},
+      'side', ${photoCutouts.side}
+    )
+    FROM ${photoCutouts}
+    WHERE ${photoCutouts.photo} = ${products.images}[1]
+  )`.as("cutout"),
 };
 
 export const productRowColumns = {

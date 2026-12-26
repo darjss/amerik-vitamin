@@ -26,6 +26,7 @@ The picture Facebook and Messenger show for a link is 1200x630. Home and the neu
 - `Form.tsx`: `Field` wraps `Input`, `TextArea` and `Select` with a label, hint and error. `Chip`, `ChipLink`, `Choice` and `ChoiceLink` are for picking.
 - `Dialog.tsx`: a native `<dialog>` from the `left` or `middle`, or as the cart's `bag` on the right.
 - `Photo.tsx`: `PhotoPatch` frames a product photo.
+- `Tabletop.tsx`: a product's cut-out standing on the gingham tablecloth, with at most one small sewn charm that matches what is inside (fish for omega, sun for D3, orange for vitamin C, crystal for minerals, bolt for sport, moon for sleep). Product cards use it when `shop.photo_cutouts` has a cut-out of the product's first photo, and fall back to `PhotoPatch` when it does not. A new first photo needs a new cut-out.
 - `Pocket.tsx`: a cloth pocket link with artwork or a product photo standing in it.
 - `BrandPatch.tsx`: a cloth patch link with the brand's name stitched on it, or its own unaltered logo on a cream label. Logos live in `public/brands` on one 480×168 canvas, evened out by visual weight.
 - `Bag.tsx`: `BagMouth` is the open bag with product photos standing in it, and `BagFront` is its cloth front at any size. `TiedBag.tsx` packs and ties it once. Their CSS modules load with the component, so the bag costs the first page nothing.
@@ -39,7 +40,8 @@ The picture Facebook and Messenger show for a link is 1200x630. Home and the neu
 
 ## Rules lint cannot check
 
-- Product photos sit on plain white. No blend mode, filter or texture goes over them.
+- Product photos sit on plain white, except the cut-outs on product cards. No blend mode, filter or texture goes over either.
+- Cut-outs are finished 360 and 720 px files, so the store never asks Cloudflare to resize them. `saveCutout` points a photo at its files.
 - Changed artwork gets a new filename, because `/sewn/*` is cached for 7 days.
 - Hero artwork has a phone source and a wide source. Never stretch the phone one across a desktop.
 - A pinned scene must read correctly without scroll-driven animation: one caption, no loose props.

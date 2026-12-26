@@ -6,6 +6,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { CUSTOMER_ID, openTestShop, utcDate } from "../test-shop.ts";
 import { listBrands, listCategories, saveBrand, saveCategory } from "./catalog.ts";
 import { getCustomer } from "./customers.ts";
+import { saveCutout } from "./cutouts.ts";
 import { nameProduct } from "./product-names.ts";
 import { createProduct, getProduct, listProducts, updateProduct } from "./products.ts";
 import { subscribeRestockWaitlist } from "./store.ts";
@@ -205,6 +206,22 @@ describe("cross-midnight Postgres packing queue and ticks", () => {
 
     await shop.run(nameProduct({ productId: primaryId, names: [] }, "ops-cli"));
     expect(await shop.run(searchStoreProducts("blue lid big one"))).toEqual([]);
+
+    const [photo] = detail.images;
+
+    const cutout = {
+      image: "https://img.example.com/cutouts/mag",
+      charm: "crystal" as const,
+      side: "right" as const,
+    };
+
+    await shop.run(saveCutout({ photo: photo ?? "", cutout }));
+    const [cutCard] = await shop.run(searchStoreProducts("магни"));
+    expect(cutCard?.cutout).toEqual(cutout);
+
+    await shop.run(saveCutout({ photo: photo ?? "", cutout: null }));
+    const [plainCard] = await shop.run(searchStoreProducts("магни"));
+    expect(plainCard?.cutout).toBeNull();
 
     const customersFound = await shop.run(listCustomersQuery({ query: "9944" }));
     expect(customersFound.some((row) => row.id === CUSTOMER_ID)).toBe(true);

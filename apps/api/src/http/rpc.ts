@@ -78,6 +78,7 @@ import {
   updateProduct,
 } from "../domain/products";
 import { browseProducts } from "../domain/product-list";
+import { saveCutout } from "../domain/cutouts";
 import { nameProduct } from "../domain/product-names";
 import { countStock, receiveStock } from "../domain/stock";
 import { closeBatch, getBatch, listBatches, receiveBatch } from "../domain/supply";
@@ -149,6 +150,7 @@ export const domainServices = (secret: Redacted.Redacted<string>) =>
             updateProduct: run(updateProduct),
             archiveProduct: run(archiveProduct),
             nameProduct: run(nameProduct),
+            saveCutout: run(saveCutout),
             catalogOptions: run(catalogOptions),
           }),
         ),
@@ -297,6 +299,7 @@ export const ApiHandlers = Api.toLayer({
     withActor(using(CatalogService, (catalog) => catalog.archiveProduct)),
   ),
   nameProduct: withCatalogPurge(withActor(using(CatalogService, (catalog) => catalog.nameProduct))),
+  saveCutout: withCatalogPurge(withActor(using(CatalogService, (catalog) => catalog.saveCutout))),
   catalogOptions: withActor(using(CatalogService, (catalog) => catalog.catalogOptions)),
   recordPayment: withOutboxDispatch(
     withCatalogPurge(withActor(using(PaymentService, (payments) => payments.recordPayment))),
