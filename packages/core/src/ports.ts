@@ -96,7 +96,7 @@ export type PaymentServicePort = DomainMethods<
   "recordPayment" | "listUnmatchedKhanCredits" | "assignKhanCredit" | "createPaymentLink"
 >;
 
-export type StockServicePort = DomainMethods<"countStock" | "receiveStock">;
+export type StockServicePort = DomainMethods<"countStock" | "adjustStock" | "receiveStock">;
 
 export type CatalogServicePort = DomainMethods<
   | "listProducts"

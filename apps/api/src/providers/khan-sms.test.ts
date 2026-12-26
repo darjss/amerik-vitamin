@@ -23,6 +23,7 @@ import * as Schema from "effect/Schema";
 import { beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { cancelOrder, markShipped, placeOrder, recordPayment } from "../domain/orders.ts";
+import { getOrder, listOrders } from "../domain/inbox.ts";
 import { cancelExpiredPrepayOrders, reopenOrder } from "../domain/unpaid-orders.ts";
 import { openTestShop, utcDate, withPorts } from "../test-shop.ts";
 import {
@@ -393,6 +394,20 @@ describe("khan-sms, heartbeat, outbox dispatcher, and v2.2 order rules", () => {
     expect(await statusOf(unpaid.orderId)).toBe("cancelled");
     expect(await statusOf(legacy.orderId)).toBe("new");
 
+    const matchable = (time: string) =>
+      run(
+        listOrders({ queue: "owing" }).pipe(
+          Effect.map((owing) => owing.some((order) => order.id === unpaid.orderId)),
+        ),
+        time,
+      );
+
+    const reopenable = async () => (await run(getOrder(unpaid.orderId))).reopenable;
+
+    expect(await matchable("2027-01-05T05:00:00.000Z")).toBe(true);
+    expect(await matchable("2027-01-05T07:00:00.000Z")).toBe(false);
+    expect(await reopenable()).toBe(false);
+
     const reopen = reopenOrder(unpaid.orderId, "owner");
     const notReopenable = new WrongOrderStatus({ orderId: unpaid.orderId, status: "cancelled" });
     expect(await failureOf(reopen)).toEqual(notReopenable);
@@ -413,6 +428,8 @@ describe("khan-sms, heartbeat, outbox dispatcher, and v2.2 order rules", () => {
       `Цуцалсан захиалгад төлбөр орлоо #${unpaid.number}: 62,000₮. Мөнгийг буцаах эсвэл захиалгыг сэргээнэ үү.`,
     ]);
 
+    expect(await reopenable()).toBe(true);
+
     await query((db) => db.update(products).set({ stock: 0 }).where(eq(products.id, productId)));
     expect(await failureOf(reopen)).toEqual(new ProductUnavailable({ productId }));
     expect(await statusOf(unpaid.orderId)).toBe("cancelled");
@@ -426,6 +443,8 @@ describe("khan-sms, heartbeat, outbox dispatcher, and v2.2 order rules", () => {
 
     await run(cancelOrder(unpaid.orderId, "owner"), "2026-12-22T08:00:00.000Z");
     expect(await failureOf(reopen)).toEqual(notReopenable);
+    expect(await reopenable()).toBe(false);
+    expect(await matchable("2026-12-22T09:00:00.000Z")).toBe(false);
     expect(await stockOf(productId)).toBe(5);
   });
 

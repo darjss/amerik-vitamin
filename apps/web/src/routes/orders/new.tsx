@@ -13,8 +13,10 @@ import {
   For,
   latest,
   Loading,
+  refresh,
   Show,
   untrack,
+  useContext,
 } from "solid-js";
 import BankIcon from "~icons/ph/bank";
 import MessengerIcon from "~icons/ph/messenger-logo";
@@ -35,6 +37,7 @@ import { GridSkeleton } from "../../components/Skeletons";
 import { Dock, Pill, Problem, SaveButton, Segmented } from "../../components/Ui";
 import type { Icon } from "../../components/Ui";
 import { ProductPicker } from "../../features/orders/ProductPicker";
+import { Reads } from "../../lib/reads";
 import { sourceText } from "../../lib/words";
 import { createApiWrite } from "../../lib/writes";
 
@@ -49,10 +52,11 @@ type Lines = Record<ProductId, { readonly product: ProductRow; readonly quantity
 const liveProducts = (ids: ReadonlyArray<ProductId>) =>
   ApiClient.use((api) => api.browseProducts({ view: "to_order", ids, limit: ids.length })).pipe(
     Effect.map((list) => list.products),
+    Effect.catchCause(() => Effect.succeed([])),
   );
 
 export default function NewOrder() {
-  const config = createMemo(() => runEffect(ApiClient.use((api) => api.storeConfig())));
+  const config = useContext(Reads).storeConfig.createRead(() => []);
   const navigate = useNavigate();
 
   const [phone, setPhone] = createSignal("");
@@ -81,10 +85,8 @@ export default function NewOrder() {
     return runEffect(
       typed.length !== 8
         ? Effect.succeed(undefined)
-        : ApiClient.use((api) =>
-            api
-              .findCustomer({ phone: typed })
-              .pipe(Effect.catchTag("CustomerNotFound", () => Effect.succeed(undefined))),
+        : ApiClient.use((api) => api.findCustomer({ phone: typed })).pipe(
+            Effect.catchCause(() => Effect.succeed(undefined)),
           ),
     );
   });
@@ -95,14 +97,19 @@ export default function NewOrder() {
     return runEffect(
       typed.length !== 8
         ? Effect.succeed([])
-        : ApiClient.use((api) => api.listOrders({ phone: typed })),
+        : ApiClient.use((api) => api.listOrders({ phone: typed })).pipe(
+            Effect.catchCause(() => Effect.succeed([])),
+          ),
     );
   });
 
   const address = () => typedAddress() ?? customer()?.address ?? "";
   const terms = () => chosenTerms() ?? (source() === "messenger_human" ? "cod" : "prepay");
   const walkIn = () => source() === "walk_in";
-  const fee = () => (walkIn() ? 0 : config().deliveryFee);
+
+  const fee = () =>
+    walkIn() ? 0 : source() === "messenger_human" ? config().chatDeliveryFee : config().deliveryFee;
+
   const quantityOf = (id: ProductId) => lines[id]?.quantity ?? (id === added ? 1 : 0);
 
   const picked = () =>
@@ -165,21 +172,21 @@ export default function NewOrder() {
     <div class="pb-32 lg:max-w-[780px]">
       <NavBar back="/orders" backLabel="Захиалга" title="Шинэ захиалга" />
 
-      <Errored fallback={(error) => <Problem error={error()} />}>
-        <div class="space-y-4 pt-2">
-          <Segmented options={sources} value={source()} onChange={setSource} />
-          <ContactFields
-            walkIn={walkIn()}
-            phone={phone()}
-            address={address()}
-            notes={notes()}
-            orders={customer()?.orders}
-            onPhone={setPhone}
-            onAddress={setAddress}
-            onNotes={setNotes}
-          />
-        </div>
+      <div class="space-y-4 pt-2">
+        <Segmented options={sources} value={source()} onChange={setSource} />
+        <ContactFields
+          walkIn={walkIn()}
+          phone={phone()}
+          address={address()}
+          notes={notes()}
+          orders={customer()?.orders}
+          onPhone={setPhone}
+          onAddress={setAddress}
+          onNotes={setNotes}
+        />
+      </div>
 
+      <Errored fallback={(error) => <Problem error={error()} retry={() => void refresh(config)} />}>
         <Loading fallback={<GridSkeleton />}>
           <div class="enter">
             <Loading on={phone()} fallback={null}>

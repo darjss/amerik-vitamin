@@ -56,6 +56,11 @@ export const StoreConfigView = Schema.Struct({
 
 export type StoreConfigView = typeof StoreConfigView.Type;
 
+export const ShopConfigView = Schema.Struct({
+  ...StoreConfigView.fields,
+  chatDeliveryFee: Tugrik,
+});
+
 export const WaitlistSubscribeInput = Schema.Struct({ productId: ProductId, phone: Phone });
 
 export type WaitlistSubscribeInput = typeof WaitlistSubscribeInput.Type;

@@ -88,7 +88,7 @@ export default function Products() {
   };
 
   const adjustStock = ({ id: productId }: ProductRow, delta: number) =>
-    change(productId, (api) => api.countStock({ kind: "adjust", productId, change: delta }));
+    change(productId, (api) => api.adjustStock({ productId, change: delta }));
 
   const adjustPrice = ({ id: productId, price }: ProductRow, delta: number) =>
     change(productId, (api) =>

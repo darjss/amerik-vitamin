@@ -73,6 +73,12 @@ const pay = (order: Expected, id: PaymentId, amount: number): Expected => {
 
 const edit = (order: Expected, quantity: number): Expected => ({
   ...(bottlesTaken(order) > 0 ? takeBottles(order, quantity, "edit") : order),
+  status:
+    order.status === "ready_to_pack" && order.quantity !== quantity
+      ? order.terms === "cod"
+        ? "new"
+        : "paid"
+      : order.status,
   quantity,
 });
 
@@ -88,6 +94,7 @@ const sequence = fc.record({
   actions: fc.constantFrom(
     ["cancel"] as const,
     ["prepare", "ready", "edit", "cancel"] as const,
+    ["prepare", "ready", "edit", "ready", "ship", "collect"] as const,
     ["edit", "prepare", "ready", "ship", "collect"] as const,
     ["edit", "cancel"] as const,
     ["cancel", "settle"] as const,
@@ -258,7 +265,7 @@ describe("real order ledger parity on Postgres", () => {
             }),
             ship: Effect.gen(function* ship() {
               const [handoff] = yield* handoffToCourier([orderId], "mom");
-              expect(handoff.getMoney).toBe(balanceOf(expected));
+              expect(handoff.getMoney).toBe(Math.max(0, balanceOf(expected)));
               expected = sell(expected, "shipped");
             }),
             collect: Effect.gen(function* collect() {

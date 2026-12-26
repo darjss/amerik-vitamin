@@ -2,7 +2,7 @@ import * as Schema from "effect/Schema";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 
-import { StoreConfigView, WaitlistSubscribeInput } from "./packing.ts";
+import { ShopConfigView, WaitlistSubscribeInput } from "./packing.ts";
 import {
   OrderAlreadySettled,
   PaymentLinkExpired,
@@ -37,7 +37,7 @@ export class DatabaseUnavailable extends Schema.TaggedError<
 >()("DatabaseUnavailable", {}) {}
 
 export const StoreApi = RpcGroup.make(
-  Rpc.make("storeConfig", { success: StoreConfigView }),
+  Rpc.make("storeConfig", { success: ShopConfigView }),
   Rpc.make("subscribeRestockWaitlist", {
     payload: WaitlistSubscribeInput,
     error: ProductUnavailable,

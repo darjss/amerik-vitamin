@@ -37,9 +37,10 @@ import * as Effect from "effect/Effect";
 
 import { sha256Hex } from "../http/crypto";
 import { findCreditedPayment, findManualCredit } from "./khan-credit";
+import { recheckBag } from "./stock";
 import { loadStoreConfig } from "./store";
 import * as Option from "effect/Option";
-import { tugrik, ubDate, ubMinuteOfDay } from "../providers/outbox";
+import { alertRefundOwed, tugrik, ubDate, ubMinuteOfDay } from "../providers/outbox";
 
 const {
   customers,
@@ -471,14 +472,17 @@ export const editOrder = Effect.fn("editOrder")(function* editOrder(
   const order = yield* lockOrder(input.orderId);
 
   yield* ensureMutable(order);
-  yield* checkLines(order.source, input.lines);
+  yield* checkLines(order.source, input.lines ?? []);
 
   const before = yield* db.select().from(orderLines).where(eq(orderLines.orderId, order.id));
 
-  const lines = yield* priceLines(
-    input.lines,
-    new Map(before.map((line) => [line.productId, line.unitPrice])),
-  );
+  const lines =
+    input.lines === undefined
+      ? before
+      : yield* priceLines(
+          input.lines,
+          new Map(before.map((line) => [line.productId, line.unitPrice])),
+        );
 
   const was = new Map(before.map((line) => [line.productId, line.quantity]));
   const will = new Map(lines.map((line) => [line.productId, line.quantity]));
@@ -501,19 +505,35 @@ export const editOrder = Effect.fn("editOrder")(function* editOrder(
   const costs = new Map(moved.map((row) => [row.productId, row.cost]));
 
   for (const line of before) costs.set(line.productId, line.unitCost);
-  const total = totalOf(lines, input.deliveryFee);
+  const deliveryFee = input.deliveryFee ?? order.deliveryFee;
+  const total = order.total + totalOf(lines, deliveryFee) - totalOf(before, order.deliveryFee);
 
-  yield* db.delete(orderLines).where(eq(orderLines.orderId, order.id));
-  yield* db
-    .insert(orderLines)
-    .values(
-      lines.map((line) => ({ ...line, orderId: order.id, unitCost: costs.get(line.productId) })),
-    );
+  const customerId =
+    input.phone === undefined
+      ? order.customerId
+      : yield* customerByPhone({
+          phone: input.phone,
+          address: (input.address ?? order.address) || undefined,
+        });
+
+  yield* Effect.gen(function* replaceLines() {
+    yield* db.delete(orderLines).where(eq(orderLines.orderId, order.id));
+    yield* db
+      .insert(orderLines)
+      .values(
+        lines.map((line) => ({ ...line, orderId: order.id, unitCost: costs.get(line.productId) })),
+      );
+  }).pipe(Effect.when(Effect.succeed(input.lines !== undefined)));
+
+  const packing = changes.length > 0 ? yield* recheckBag(order, was, will, actor) : order;
+
   yield* db
     .update(orders)
     .set({
+      status: packing.status,
       total,
-      deliveryFee: input.deliveryFee,
+      deliveryFee,
+      customerId,
       address: input.address ?? order.address,
       deliveryZone: (input.address ?? order.address) === order.address ? order.deliveryZone : null,
       notes: input.notes ?? order.notes,
@@ -522,29 +542,13 @@ export const editOrder = Effect.fn("editOrder")(function* editOrder(
 
   yield* logEvent(order.id, "edited", actor, {
     before: { lines: before, deliveryFee: order.deliveryFee, total: order.total },
-    after: { lines, deliveryFee: input.deliveryFee, total },
+    after: { lines, deliveryFee, total },
   });
 
-  const status = yield* settle(order, total, yield* paidSum(order.id), actor);
+  const status = yield* settle(packing, total, yield* paidSum(order.id), actor);
 
   return { total, status };
 }, transaction);
-
-const alertRefundOwed = Effect.fn("orders.alertRefundOwed")(function* alertRefundOwed(
-  order: LockedOrder,
-  payment: { readonly paymentId: PaymentId; readonly amount: number; readonly paid: number },
-) {
-  const cancelled = order.status === "cancelled";
-  const refund = payment.paid - (cancelled ? 0 : order.total);
-
-  yield* notify(
-    "order_paid",
-    cancelled
-      ? `Цуцалсан захиалгад төлбөр орлоо #${order.number}: ${tugrik(payment.amount)}. Мөнгийг буцаах эсвэл захиалгыг сэргээнэ үү.`
-      : `Илүү төлбөр орлоо #${order.number}: ${tugrik(payment.amount)}. Буцаах ${tugrik(refund)}.`,
-    { idempotencyKey: `refund_owed:${payment.paymentId}` },
-  ).pipe(Effect.when(Effect.succeed(payment.amount > 0 && refund > 0)));
-});
 
 export const recordPaymentInTx = Effect.fn("orders.recordPaymentInTx")(function* recordPaymentInTx(
   order: LockedOrder,

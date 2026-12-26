@@ -28,7 +28,7 @@ cancel:  from new, paid, or ready_to_pack. Never after shipped.
 
 **Auto-cancel:** unpaid prepay orders still `new` after `store_config.auto_cancel_prepay_hours` (**24 hours**) get cancelled, but only after QPay answers that nothing was paid. If QPay is down, the order waits for the next run. Stock never moved, so it's harmless. An unmatched bank transfer that names the order or its customer's phone also holds the order. **COD orders never auto-cancel**, and neither do orders mirrored from vit-store, whose invoices this API cannot check.
 
-**Status only moves forward**, with one exception: when TU cancels a parcel, its `shipped` order goes back to `ready_to_pack` and Telegram gets a message. The stock stays out until someone sends the order again or cancels it. Whether an order is paid up is its **balance**, not its status (see Payments).
+**Status only moves forward**, with two exceptions. Changing the items of a `ready_to_pack` order puts it back in the packing queue (see Editing an order). And when TU cancels a parcel, its `shipped` order goes back to `ready_to_pack` and Telegram gets a message. The stock stays out until someone sends the order again or cancels it. Whether an order is paid up is its **balance**, not its status (see Payments).
 
 **TU sends:**
 
@@ -45,12 +45,12 @@ cancel:  from new, paid, or ready_to_pack. Never after shipped.
 - **Counts are corrected by hand with a reason.** Opening counts in `/count` are corrections too.
 - **A count is what stands on the shelf, sold bottles included.** The system takes off the bottles that have left stock but not the shelf: 10 on the shelf with 3 sold and unpacked leaves 7 to sell. The count screens start from that same shelf number (10), so saving without a change moves nothing.
   - Prepay leaves stock at `paid`. Its bottles are on the shelf until they are ticked as picked or bagged, so unticked ones are taken off the count.
-  - Pay-later leaves stock at `ready_to_pack`, when it is already in a bag. Before that it is `new`, its bottles are still in stock, and nothing is taken off.
-- **The `-` and `+` steppers in the product list change stock by one.** They are not a shelf count.
+  - Pay-later leaves stock at `ready_to_pack`, when it is already in a bag. Before that it is `new`, its bottles are still in stock, and nothing is taken off. One sent back to `new` by an item change has already left stock, so its unpicked bottles are taken off.
+- **The `-` and `+` steppers in the product list change stock by one** (`adjustStock`), never below zero. They are not a shelf count.
 - **Saving product details never overwrites live stock.** Stock changes only through inline `- / N / +` steppers, receipts, counts, or order moves.
 - **One function moves stock.** Every move writes a `stock_log` line: product, change, reason, the order or receipt, who, when.
 - **Stock can go negative.** The order still goes through, and Telegram gets one ping: "oversold, or the count is wrong." Negative stock is a signal to count, never a reason to block a paid order. The ping fires once when a move crosses `stock < 0`, never again on returns while still negative.
-- **Restock waitlist:** when an arrival or a count moves a watched SKU from `0 → >0`, the transactional outbox automatically notifies waitlisted buyers (idempotent per restock event).
+- **Restock waitlist:** when an arrival, a count or the `+` stepper moves a watched SKU from `0 → >0`, the transactional outbox automatically notifies waitlisted buyers (idempotent per restock event).
 - **Packing ticks live in Postgres**, never in `localStorage` (`amerik/no-localstorage-ops-state`), so Mom's iPhone and iPad stay synced across midnight.
 
 ## Payments
@@ -69,7 +69,7 @@ cancel:  from new, paid, or ready_to_pack. Never after shipped.
   - The forwarding iPhone Shortcut posts `{ "text": "<the SMS>" }` to `POST /khan-sms`. Khan writes `Tany 5***4145 dansand ORLOGO:227,000.00MNT orj ULDEGDEL:227,015.88MNT bolloo.Utga:88489496`.
   - Deduplicated in SQL by unique `khan_bank_credit.sha256`, a hash of the account, amount, balance after and description. Two equal transfers differ by their balance; a repeated SMS does not.
   - Auto-matches **only when exactly one open order fits**: exact remaining balance AND standalone order number (`10234` doesn't match inside `102345`) or customer's 8-digit phone in the description, placed from 14 days before the transfer to 10 minutes after it (never cancelled orders). An order number in the description wins over a phone. A customer's settled orders, or ones with another balance, don't make the phone ambiguous.
-  - Everything else (short, over, zero matches, two matches, generic note) stays unmatched in `Холбогдоогүй` and triggers a Telegram alert.
+  - Everything else (short, over, zero matches, two matches, generic note) stays unmatched in `Холбогдоогүй` and triggers a Telegram alert. There it can be assigned by hand to any order that still owes money, or to one auto-cancelled in the last 14 days.
   - Only incoming whole-tugrik transfers are stored. A fractional credit (e.g. interest) or a credit SMS in another format triggers a Telegram alert. Debits and other accounts are only logged.
 - **Marked paid by hand, then the bank SMS shows up.** If Mom marks an order paid from a screenshot (a `transfer` payment with no provider ref) and the Khan `7435` SMS arrives later with the order's number/phone and same amount, the SMS attaches its fingerprint to her manual payment. It never double-counts.
 - **QPay counts what QPay says was paid.** The callback body is never trusted: re-check the order's invoices directly with QPay and record each `PAID` payment for QPay's amount. On `visibilitychange`, `/pay/:order` polls every 2 seconds for 1 minute. Cron re-checks every recent invoice, paid ones too, in case a callback never arrives: every 5 minutes for 2 hours, then hourly until 96 hours, a day past auto-cancel.
@@ -104,13 +104,14 @@ Every outbound message is written to `shop.outbox` inside the **same Postgres tr
 - **Payment confirmed:** 1 message on the buyer's own channel with order `#` and delivery date, sent at once at any hour. The date comes from the payment time and the cutoff, and is left out once it has passed. Website orders get it by SMS with the signed `/order` link.
 - **Dispatched:** nothing from us. TU tells the customer itself.
 - **Abandoned `/pay/:order`:** 1 WeSend SMS reminder at **30 min** if still unpaid, guarded by **09:00–21:30 UB quiet hours**, with the signed `/pay` link. An unsent reminder is withdrawn when the order is paid or cancelled, and checked again right before sending.
-- **Restock waitlist:** auto-fires when watched SKU crosses `0 → >0` in an arrival or a count, with the product link.
+- **Restock waitlist:** auto-fires when watched SKU crosses `0 → >0` in an arrival, a count or the `+` stepper, with the product link.
 
 ## Editing an order
 
 - **Allowed until `shipped`.**
 - **Stock already moved?** It adjusts by the difference. Add a bottle → stock down 1. Remove one → stock up 1.
-- **The total changed?** The balance shows what's owed or what to refund. Status doesn't change.
+- **The total changed?** The balance shows what's owed or what to refund.
+- **Items changed?** The bag is checked again. A `ready_to_pack` order goes back to `paid` (`new` for COD) and every bag tick is cleared. Its stock stays out, so bagging it again takes nothing more. Bottles already off the shelf stay counted as picked. Changing only the phone, address, note or fee leaves the bag as it was.
 
 ## Products & search
 

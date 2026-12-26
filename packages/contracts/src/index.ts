@@ -130,6 +130,7 @@ export {
   ProductSort,
   ProductUnavailable,
   ProductView,
+  AdjustStock,
   ReceiveStock,
   SetPrice,
   StockMove,

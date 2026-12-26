@@ -1,4 +1,4 @@
-import { and, eq, gte, isNotNull, ne, or, sql, sum } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, ne, or, sql, sum } from "drizzle-orm";
 
 import type { Database } from "./database.ts";
 import { brands, categories, orderLines, orders, packingTicks, products } from "./schema.ts";
@@ -60,7 +60,7 @@ export const soldOnShelf = (db: typeof Database.Service) =>
         eq(packingTicks.productId, orderLines.productId),
       ),
     )
-    .where(and(eq(orders.status, "paid"), isNotNull(orders.stockDeductedAt)))
+    .where(and(inArray(orders.status, ["new", "paid"]), isNotNull(orders.stockDeductedAt)))
     .groupBy(orderLines.productId)
     .as("sold_on_shelf");
 

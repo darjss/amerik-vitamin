@@ -2,6 +2,7 @@ import {
   MetaCapiUnavailable,
   OrderId,
   type OutboxId,
+  type PaymentId,
   TelegramUnavailable,
   WeSendUnavailable,
 } from "@amerik/contracts";
@@ -11,6 +12,7 @@ import {
   dieOnDatabaseError,
   markFailed,
   markSent,
+  notify,
   schema,
   withdrawUnsent,
 } from "@amerik/db";
@@ -111,6 +113,22 @@ export const reminderHoursOpen = (now: DateTime.Utc) => {
 
   return ubMinute >= REMINDER_OPENS_UB_MINUTE && ubMinute < REMINDER_CLOSES_UB_MINUTE;
 };
+
+export const alertRefundOwed = Effect.fn("orders.alertRefundOwed")(function* alertRefundOwed(
+  order: Pick<typeof schema.orders.$inferSelect, "number" | "status" | "total">,
+  payment: { readonly paymentId: PaymentId; readonly amount: number; readonly paid: number },
+) {
+  const cancelled = order.status === "cancelled";
+  const refund = payment.paid - (cancelled ? 0 : order.total);
+
+  yield* notify(
+    "order_paid",
+    cancelled
+      ? `Цуцалсан захиалгад төлбөр орлоо #${order.number}: ${tugrik(payment.amount)}. Мөнгийг буцаах эсвэл захиалгыг сэргээнэ үү.`
+      : `Илүү төлбөр орлоо #${order.number}: ${tugrik(payment.amount)}. Буцаах ${tugrik(refund)}.`,
+    { idempotencyKey: `refund_owed:${payment.paymentId}` },
+  ).pipe(Effect.when(Effect.succeed(payment.amount > 0 && refund > 0)));
+});
 
 const NON_WESEND_LATIN_RE = /[^A-Za-z0-9 \n!"#$%&'()*+,\-./:;<=>?@_]/gu;
 

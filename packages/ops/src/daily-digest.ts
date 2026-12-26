@@ -1,6 +1,14 @@
 import type { OrderSource } from "@amerik/contracts";
-import { Database, dieOnDatabaseError, notify, schema, soldSince, transaction } from "@amerik/db";
-import { and, asc, count, eq, gt, gte, inArray, isNull, lt, ne } from "drizzle-orm";
+import {
+  Database,
+  dieOnDatabaseError,
+  notify,
+  schema,
+  soldSince,
+  toShip,
+  transaction,
+} from "@amerik/db";
+import { and, asc, count, eq, gte, inArray, isNull, lt } from "drizzle-orm";
 import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -74,24 +82,18 @@ export const buildDailyDigest = Effect.fn("Ops.buildDailyDigest")(function* buil
         orderId: payments.orderId,
         amount: payments.amount,
         source: orders.source,
+        status: orders.status,
       })
       .from(payments)
       .innerJoin(orders, eq(orders.id, payments.orderId))
-      .where(
-        and(
-          gte(payments.createdAt, windowStartUtc),
-          lt(payments.createdAt, windowEndUtc),
-          gt(payments.amount, 0),
-          ne(orders.status, "cancelled"),
-        ),
-      ),
+      .where(and(gte(payments.createdAt, windowStartUtc), lt(payments.createdAt, windowEndUtc))),
     db
       .select({
         id: orders.id,
         status: orders.status,
       })
       .from(orders)
-      .where(inArray(orders.status, ["paid", "ready_to_pack"])),
+      .where(toShip),
     db
       .select({
         amount: khanBankCredits.amount,
@@ -140,15 +142,21 @@ export const buildDailyDigest = Effect.fn("Ops.buildDailyDigest")(function* buil
       .groupBy(outbox.kind),
   ]).pipe(dieOnDatabaseError);
 
-  const paidOrders = [...Map.groupBy(paidPaymentRows, (payment) => payment.orderId)].map(
+  const moneyByOrder = [...Map.groupBy(paidPaymentRows, (payment) => payment.orderId)].map(
     ([orderId, rows]) => ({
       orderId,
       source: rows[0].source,
+      status: rows[0].status,
       amount: sumBy(rows, (row) => row.amount),
     }),
   );
 
-  const paidOrderIds = paidOrders.map((order) => order.orderId);
+  const paidOrders = moneyByOrder.filter((order) => order.amount > 0);
+
+  const soldOrderIds = paidOrders.flatMap((order) =>
+    order.status === "cancelled" ? [] : [order.orderId],
+  );
+
   const pendingPackOrderIds = pendingPackOrders.map((order) => order.id);
 
   const [paidOrderLineRows, pendingOrderLineRows, pendingTickRows] = yield* Effect.all([
@@ -161,7 +169,7 @@ export const buildDailyDigest = Effect.fn("Ops.buildDailyDigest")(function* buil
       })
       .from(orderLines)
       .innerJoin(products, eq(products.id, orderLines.productId))
-      .where(inArray(orderLines.orderId, paidOrderIds)),
+      .where(inArray(orderLines.orderId, soldOrderIds)),
     db
       .select({ orderId: orderLines.orderId, productId: orderLines.productId })
       .from(orderLines)
@@ -175,19 +183,24 @@ export const buildDailyDigest = Effect.fn("Ops.buildDailyDigest")(function* buil
   ]).pipe(dieOnDatabaseError);
 
   const channelTotals = (bucket: ChannelBucket) => {
-    const channelOrders = paidOrders.filter((order) => classifyChannel(order.source) === bucket);
+    const channelMoney = moneyByOrder.filter((order) => classifyChannel(order.source) === bucket);
 
-    return { orders: channelOrders.length, revenue: sumBy(channelOrders, (order) => order.amount) };
+    return {
+      orders: channelMoney.filter((order) => order.amount > 0).length,
+      revenue: sumBy(channelMoney, (order) => order.amount),
+    };
   };
 
   const website = channelTotals("website");
   const messenger = channelTotals("messenger");
   const other = channelTotals("other");
-  const paidRevenueTugrik = sumBy(paidOrders, (order) => order.amount);
+  const paidRevenueTugrik = sumBy(moneyByOrder, (order) => order.amount);
   const paidOrderCount = paidOrders.length;
 
   const averageOrderValueTugrik =
-    paidOrderCount > 0 ? Math.round(paidRevenueTugrik / paidOrderCount) : 0;
+    paidOrderCount > 0
+      ? Math.round(sumBy(paidOrders, (order) => order.amount) / paidOrderCount)
+      : 0;
 
   const costed = paidOrderLineRows.flatMap(({ unitCost, productCost, ...line }) => {
     const cost = unitCost ?? productCost;
@@ -309,7 +322,7 @@ type DailyDigest = Effect.Success<ReturnType<typeof buildDailyDigest>>;
 
 export const formatDailyDigestText = (digest: DailyDigest): string => {
   const channelExtra =
-    digest.channels.otherOrders > 0
+    digest.channels.otherOrders > 0 || digest.channels.otherRevenueTugrik !== 0
       ? ` · Бусад ${digest.channels.otherOrders} (${formatTugrik(digest.channels.otherRevenueTugrik)})`
       : "";
 

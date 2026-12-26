@@ -91,12 +91,22 @@ type Ticks = ReturnType<typeof createPackTicks>;
 export const PackTicks = createContext<Ticks>();
 
 export const groupShelf = (orders: ReadonlyArray<QueueOrder>) => {
-  const wanted = orders.flatMap(({ number, lines }) => lines.map((line) => ({ number, line })));
+  const wanted = orders.flatMap(({ number, stockDeductedAt, lines }) =>
+    lines.map((line) => ({
+      number,
+      line,
+      setAside: stockDeductedAt === null ? 0 : line.quantity,
+    })),
+  );
 
   return [...Map.groupBy(wanted, ({ line }) => line.productId).values()]
     .map((lines) => ({
       ...lines[0].line,
       needed: lines.reduce((sum, { line }) => sum + line.quantity, 0),
+      onShelf:
+        lines[0].line.stock === null
+          ? null
+          : Math.max(0, lines[0].line.stock + lines.reduce((sum, line) => sum + line.setAside, 0)),
       lines,
     }))
     .sort((a, b) => a.nameMn.localeCompare(b.nameMn));

@@ -43,21 +43,20 @@ export const ProductLabel = Schema.Struct({
 
 export type ProductLabel = typeof ProductLabel.Type;
 
-export const CountStock = Schema.Union([
-  Schema.Struct({
-    productId: ProductId,
-    counted: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
-    note: Schema.optional(Schema.String),
-  }),
-  Schema.Struct({
-    kind: Schema.Literal("adjust"),
-    productId: ProductId,
-    change: Schema.Int,
-    note: Schema.optional(Schema.String),
-  }),
-]);
+export const CountStock = Schema.Struct({
+  productId: ProductId,
+  counted: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  note: Schema.optional(Schema.String),
+});
 
 export type CountStock = typeof CountStock.Type;
+
+export const AdjustStock = Schema.Struct({
+  productId: ProductId,
+  change: Schema.Int.check(Schema.makeFilter((change: number) => change !== 0)),
+});
+
+export type AdjustStock = typeof AdjustStock.Type;
 
 export const ReceiveStock = Schema.Struct({
   productId: ProductId,
