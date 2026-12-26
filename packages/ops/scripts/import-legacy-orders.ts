@@ -16,12 +16,12 @@ class Rehearsal extends Data.TaggedError("Rehearsal") {}
 
 const flags = new Set(process.argv.slice(2));
 
-const scope = flags.has("--with-open") ? "all" : "finished";
-
 const decisionFiles = process.argv
   .slice(2)
   .filter((flag) => flag.startsWith("--decisions="))
   .map((flag) => flag.slice("--decisions=".length));
+
+const scope = flags.has("--with-open") || decisionFiles.length > 0 ? "all" : "finished";
 
 const readDecisions = Effect.fn("readDecisions")(function* readDecisions(path: string) {
   const text = yield* Effect.promise(() => readFile(path, "utf8"));

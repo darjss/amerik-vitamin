@@ -75,7 +75,7 @@ Since vit-store #115 (2026-06-30) `created` means unpaid and `pending` means pai
 
 - Without flags it is a rehearsal and saves nothing. `--apply` saves. A second run adds only what is new.
 - `pending` orders are left out, because every one of them would land in the packing list. `--with-open` includes them. After a `--with-open` run, always use that flag.
-- `--decisions=<file>` settles the `pending` orders the old store never closed. Those created before `deliveredBefore` become `delivered`, the listed `cancelled` ones become `cancelled`, and `keepOpen` ones stay as they are. Orders created before `paidBefore`, and the ones listed in `paid`, get a transfer payment for what is still owed, marked `legacy-settled:<id>`. Each run rebuilds those payments, so it can run again on switch day. After a `--decisions` run, always pass the file.
+- `--decisions=<file>` includes the `pending` orders and settles the ones the old store never closed. Those created before `deliveredBefore` become `delivered`, the listed `cancelled` ones become `cancelled`, and `keepOpen` ones stay as they are. Orders created before `paidBefore`, and the ones listed in `paid`, get a transfer payment for what is still owed, marked `legacy-settled:<id>`. Each run rebuilds those payments, so it can run again on switch day. After a `--decisions` run, always pass the file.
 - It changes no stock and queues no messages.
 - Lines whose old slug matches no product keep the slug in `legacy_order_lines`. A run after the product exists, or after its old slug is in `slug_history`, links them.
 
