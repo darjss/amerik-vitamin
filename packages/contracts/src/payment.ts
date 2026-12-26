@@ -59,6 +59,11 @@ export class TrackingNotFound extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("TrackingNotFound", {}) {}
 
+export class TooManyTries extends Schema.TaggedError<
+  TooManyTries,
+  { readonly brand: unique symbol }
+>()("TooManyTries", {}) {}
+
 export const KhanSmsIncoming = Schema.Struct({
   text: Schema.NonEmptyString,
   happenedAt: Schema.optional(Schema.String).pipe(Schema.catchDecoding(() => Effect.succeedNone)),

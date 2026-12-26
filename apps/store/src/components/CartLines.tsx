@@ -3,7 +3,10 @@ import { money } from "@amerik/sdk/format";
 import { isServer } from "@solidjs/web";
 import { For, Show } from "solid-js";
 
-import { useCart } from "../lib/cart";
+import { readBasketAction } from "../frames/store-actions";
+import type { CartApi, CartItem, CartProductSeed } from "../lib/cart";
+import { maxQuantity, useCart } from "../lib/cart";
+import { replyOrOffline } from "../lib/store-failure";
 import { bundleQuote } from "../lib/store-format";
 import { QuantityStepper } from "./QuantityStepper";
 import { PhotoPatch } from "../ui/Photo";
@@ -31,6 +34,94 @@ export const readCachedCheckoutConfig = () =>
   !isServer && cachedCheckoutConfig && cachedCheckoutConfig.expiresAt > performance.now()
     ? cachedCheckoutConfig.config
     : undefined;
+
+const checkItem = (item: CartItem, fresh: CartProductSeed | undefined) => {
+  const left = fresh ? maxQuantity(fresh) : 0;
+  const was = item.product.price;
+
+  const changes = fresh
+    ? [
+        left === 0 ? "Дууссан тул сагснаас хаслаа." : [],
+        left > 0 && fresh.price !== was
+          ? `Үнэ нь ${money(was)} байсан, одоо ${money(fresh.price)} болсон.`
+          : [],
+        left > 0 && left < item.quantity ? `${left} ширхэг л үлдсэн тул тоог нь багасгалаа.` : [],
+      ].flat()
+    : ["Одоо зарагдахгүй байгаа тул сагснаас хаслаа."];
+
+  return {
+    items: fresh && left > 0 ? [{ product: fresh, quantity: Math.min(item.quantity, left) }] : [],
+    notices:
+      changes.length > 0
+        ? [
+            {
+              id: item.product.id,
+              name: item.product.nameMn,
+              href: fresh ? `/p/${fresh.slug}` : undefined,
+              text: changes.join(" "),
+            },
+          ]
+        : [],
+  };
+};
+
+let checking: Promise<void> | undefined;
+
+const checkCart = async (cart: CartApi) => {
+  const asked = cart.state.items.map(({ product }) => product.id);
+  const reply = asked.length > 0 ? await replyOrOffline(readBasketAction(asked)) : undefined;
+
+  const checked = reply?.ok
+    ? cart.state.items.map((item) =>
+        asked.includes(item.product.id)
+          ? checkItem(
+              item,
+              reply.products.find(({ id }) => id === item.product.id),
+            )
+          : { items: [item], notices: [] },
+      )
+    : undefined;
+
+  const _applied = checked
+    ? cart.applyChecked(
+        checked.flatMap(({ items }) => items),
+        checked.flatMap(({ notices }) => notices),
+      )
+    : undefined;
+};
+
+export const refreshCart = (cart: CartApi) => {
+  checking ??= checkCart(cart).finally(() => {
+    checking = undefined;
+  });
+
+  return checking;
+};
+
+export function CartNotices(props: { class?: string }) {
+  const cart = useCart();
+
+  return (
+    <Show when={cart.state.notices.length > 0}>
+      <ul role="status" class={["space-y-2", props.class]}>
+        <For each={cart.state.notices} keyed={(notice) => notice.id}>
+          {(notice) => (
+            <li class="rounded-cloth bg-butter-soft px-4 py-3 text-base leading-snug">
+              <Show when={notice().href} fallback={<b class="block">{notice().name}</b>}>
+                {(href) => (
+                  <a href={href()} class="block font-bold">
+                    {notice().name}
+                  </a>
+                )}
+              </Show>
+              {notice().text}
+            </li>
+          )}
+        </For>
+      </ul>
+    </Show>
+  );
+}
 
 export function CartLines(props: { config: StoreConfigView }) {
   const cart = useCart();

@@ -17,37 +17,68 @@ import { Patch } from "../../ui/Patch";
 import { SewingLoader } from "../../ui/Loader";
 import { Heading } from "../../ui/Text";
 
-const TIMELINE_STEPS = [
-  { key: "new", title: "Шинэ", note: "Захиалга бүртгэгдсэн" },
-  { key: "paid", title: "Төлөгдсөн", note: "Төлбөр баталгаажсан" },
-  { key: "ready_to_pack", title: "Савласан", note: "Барааг бэлтгэж савласан" },
-  { key: "shipped", title: "Хүргэлтэд", note: "Жолоочид хүлээлгэн өгсөн" },
-  { key: "delivered", title: "Хүргэгдсэн", note: "Захиалга амжилттай хүргэгдсэн" },
-] as const;
+type TrackedOrder = ResolvedOrderTracking["order"];
 
-const STATUS_INDEX: Record<OrderStatus, number> = {
+const PROGRESS: Record<OrderStatus, number> = {
+  cancelled: -1,
   new: 0,
   paid: 1,
   ready_to_pack: 2,
   shipped: 3,
   delivered: 4,
-  cancelled: -1,
 };
 
-const STATUS_LABEL: Record<OrderStatus, string> = {
-  new: "Төлбөр хүлээж байна",
-  paid: "Төлөгдсөн",
-  ready_to_pack: "Савлагаанд",
-  shipped: "Хүргэлтэд гарсан",
-  delivered: "Хүргэгдсэн",
-  cancelled: "Цуцлагдсан",
+const orderSteps = ({ status, terms, fulfillment }: TrackedOrder) => {
+  const reached = (step: OrderStatus) => PROGRESS[status] >= PROGRESS[step];
+  const byCourier = fulfillment === "courier";
+  const packing = status === "ready_to_pack";
+
+  return [
+    { title: "Захиалсан", note: "Захиалгыг тань хүлээж авлаа", done: true, now: false },
+    terms === "cod"
+      ? []
+      : reached("paid")
+        ? { title: "Төлсөн", note: "Төлбөр орсон", done: true, now: false }
+        : { title: "Төлбөр", note: "Төлбөрийг тань хүлээж байна", done: false, now: true },
+    reached("shipped")
+      ? { title: "Савласан", note: "Барааг тань савлаж дууссан", done: true, now: false }
+      : packing
+        ? { title: "Савлаж байна", note: "Барааг тань бэлтгэж байна", done: false, now: true }
+        : { title: "Савлах", note: "Барааг тань бэлтгэнэ", done: false, now: false },
+    byCourier
+      ? {
+          title: "Хүргэлтэд гарсан",
+          note: reached("shipped") ? "Барааг тань явуулсан" : "Савласны дараа гарна",
+          done: reached("shipped"),
+          now: false,
+        }
+      : [],
+    {
+      title: byCourier ? "Хүргэсэн" : "Авсан",
+      note: byCourier ? "Бараа таны гарт очсон" : "Бараагаа авсан",
+      done: reached("delivered"),
+      now: false,
+    },
+  ].flat();
 };
+
+const statusLabel = (order: TrackedOrder) =>
+  order.status === "cancelled"
+    ? "Цуцлагдсан"
+    : order.status === "new" && order.terms === "prepay"
+      ? "Төлбөр хүлээж байна"
+      : (orderSteps(order).findLast((step) => step.done || step.now)?.title ?? "");
 
 function OrderStatusView(props: { data: ResolvedOrderTracking }) {
   const order = () => props.data.order;
   const config = () => props.data.storeConfig;
-  const stepIndex = () => STATUS_INDEX[order().status];
-  const isUnpaid = () => order().status === "new" && order().balance > 0;
+  const steps = () => orderSteps(order());
+  const reachedIndex = () => steps().findLastIndex((step) => step.done || step.now);
+
+  const isUnpaid = () =>
+    order().status === "new" &&
+    order().balance > 0 &&
+    (order().terms === "prepay" || props.data.paymentCode !== null);
 
   return (
     <div class="flex min-h-dvh flex-col">
@@ -62,7 +93,7 @@ function OrderStatusView(props: { data: ResolvedOrderTracking }) {
           <a href="/" class="text-base font-medium text-ink-muted">
             ← Дэлгүүр рүү буцах
           </a>
-          <span class="font-bold text-accent">{STATUS_LABEL[order().status]}</span>
+          <span class="font-bold text-accent">{statusLabel(order())}</span>
         </div>
 
         <Heading as="h1" class="mt-3">
@@ -102,18 +133,18 @@ function OrderStatusView(props: { data: ResolvedOrderTracking }) {
             }
           >
             <ol class="mt-4 space-y-0">
-              <For each={TIMELINE_STEPS} keyed={(step) => step.key}>
+              <For each={steps()} keyed={(step) => step.title}>
                 {(step, index) => {
-                  const done = () => index() <= stepIndex();
-                  const current = () => index() === stepIndex();
-                  const isLast = () => index() === TIMELINE_STEPS.length - 1;
+                  const done = () => step().done;
+                  const current = () => index() === reachedIndex();
+                  const isLast = () => index() === steps().length - 1;
 
                   return (
                     <li class="relative grid grid-cols-[24px_minmax(0,1fr)] gap-3 pb-5 last:pb-0">
                       <Show when={!isLast()}>
                         <span
                           class={
-                            index() < stepIndex()
+                            index() < reachedIndex()
                               ? "absolute left-[11px] top-6 bottom-0 w-0.5 bg-accent"
                               : "absolute left-[11px] top-6 bottom-0 w-0.5 bg-line"
                           }
@@ -123,7 +154,9 @@ function OrderStatusView(props: { data: ResolvedOrderTracking }) {
                         class={
                           done()
                             ? "relative z-10 flex h-6 w-6 items-center justify-center rounded-full bg-accent text-base font-bold text-surface"
-                            : "relative z-10 flex h-6 w-6 items-center justify-center rounded-full border-2 border-line bg-surface text-base text-ink-muted"
+                            : current()
+                              ? "relative z-10 flex h-6 w-6 items-center justify-center rounded-full border-2 border-accent bg-butter text-base font-bold text-ink"
+                              : "relative z-10 flex h-6 w-6 items-center justify-center rounded-full border-2 border-line bg-surface text-base text-ink-muted"
                         }
                       >
                         {done() ? "✓" : index() + 1}

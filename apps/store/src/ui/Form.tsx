@@ -1,6 +1,8 @@
 import type { JSX } from "@solidjs/web";
 import { omit, Show } from "solid-js";
 
+import { localPhone } from "../lib/store-format";
+
 const CONTROL =
   "block min-h-14 w-full rounded-cloth border-2 border-line-strong bg-surface px-4 py-3 text-lg font-semibold outline-0 placeholder:font-medium placeholder:text-ink-muted/80 focus:border-thread focus:ring-4 focus:ring-butter/50 aria-invalid:border-danger";
 
@@ -60,6 +62,34 @@ export function Input(
     <input
       {...rest}
       class={[CONTROL, props.big ? "text-2xl font-bold tracking-widest" : "", props.class]}
+    />
+  );
+}
+
+export function PhoneInput(
+  props: Omit<JSX.InputHTMLAttributes<HTMLInputElement>, "onInput"> & {
+    big?: boolean;
+    class?: string;
+    onPhone: (phone: string) => void;
+  },
+) {
+  const rest = omit(props, "onPhone");
+
+  const read = (field: HTMLInputElement) => {
+    const phone = localPhone(field.value);
+    const _tidied = field.value === phone ? undefined : (field.value = phone);
+
+    props.onPhone(phone);
+  };
+
+  return (
+    <Input
+      type="tel"
+      inputmode="numeric"
+      autocomplete="tel-national"
+      placeholder="99112233"
+      {...rest}
+      onInput={(event) => read(event.currentTarget)}
     />
   );
 }

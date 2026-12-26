@@ -7,6 +7,7 @@ import {
   type ProductId,
   QPayUnavailable,
   StoreCatalog,
+  TooManyTries,
   TuDeliveryUnavailable,
 } from "@amerik/contracts";
 import { QPayPort, TelegramPort, TuDeliveryPort } from "@amerik/core";
@@ -61,7 +62,7 @@ import {
 } from "./edge-cache.ts";
 import { openTestShop } from "../test-shop.ts";
 import { paymentLinkRoute } from "./payment-links.ts";
-import { ApiHandlers, HideDefectsLive, OutboxDirty, domainServices } from "./rpc.ts";
+import * as Rpc from "./rpc.ts";
 import {
   getStoreProduct,
   listStoreCatalog,
@@ -87,6 +88,7 @@ const StubServices = Layer.mergeAll(
     validateZone: () => Effect.void,
     dispatchOrder: () => Effect.fail(new TuDeliveryUnavailable()),
   }),
+  Layer.succeed(Rpc.FindOrderLimit, { allows: () => Effect.succeed(false) }),
   Layer.succeed(RuntimeContext, {} as never),
   Layer.succeed(Drafts, {
     workflow: { create: () => Effect.die("unused"), get: () => Effect.die("unused") } as never,
@@ -195,8 +197,8 @@ describe("edge-cache, binary RPC, and storefront perf", () => {
     const baseLayer = Layer.mergeAll(Layer.succeed(Database, db), StubServices, memoryCache.layer);
     const dispatchLog: Array<boolean> = [];
 
-    const rpcDeps = Layer.mergeAll(ApiHandlers, HideDefectsLive).pipe(
-      Layer.provideMerge(domainServices(PAYMENT_SECRET)),
+    const rpcDeps = Layer.mergeAll(Rpc.ApiHandlers, Rpc.HideDefectsLive).pipe(
+      Layer.provideMerge(Rpc.domainServices(PAYMENT_SECRET)),
       Layer.provideMerge(baseLayer),
     );
 
@@ -213,7 +215,7 @@ describe("edge-cache, binary RPC, and storefront perf", () => {
         );
 
         return yield* Effect.flatten(RpcServer.toHttpEffect(Api)).pipe(
-          Effect.provideService(OutboxDirty, dirty),
+          Effect.provideService(Rpc.OutboxDirty, dirty),
           Effect.map(HttpServerResponse.setHeader("cache-control", NO_STORE_CACHE_CONTROL)),
         );
       }),
@@ -476,6 +478,16 @@ describe("edge-cache, binary RPC, and storefront perf", () => {
             lines: [{ productId: d3Id, quantity: 2 }],
           }),
         );
+
+        const [basket] = await Effect.runPromise(binaryClient.readBasket({ productIds: [d3Id] }));
+        expect(basket).toMatchObject({ slug: "now-d3-5000-120", price: 49000, stock: 7 });
+
+        const find = binaryClient.findOrder({
+          number: String(placed.number),
+          phone: Phone.make("99112233"),
+        });
+
+        expect(await Effect.runPromise(Effect.flip(find))).toEqual(new TooManyTries());
 
         await Effect.runPromise(
           binaryClient.recordPayment({
