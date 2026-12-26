@@ -107,7 +107,7 @@ export const findProducts = Effect.fn("findProducts")(function* findProducts(inp
   return yield* db
     .select({
       ...storeCardColumns,
-      soldChange: sold30.change,
+      soldUnits: sold30.units,
       coreMatched: coreMatched.mapWith(Number).as("core_matched"),
       allMatched: allMatched.mapWith(Number).as("all_matched"),
     })
@@ -131,7 +131,7 @@ export const findProducts = Effect.fn("findProducts")(function* findProducts(inp
       asc(topicDistance(input.groups)),
       desc(amountMatches(input.amounts)),
       desc(sql<number>`round(word_similarity(${input.text}, ${products.name})::numeric, 1)`),
-      desc(sql<number>`GREATEST(0, -COALESCE(${sold30.change}, 0))`),
+      desc(sql<number>`COALESCE(${sold30.units}, 0)`),
       asc(products.name),
     )
     .limit(input.limit ?? DEFAULT_SEARCH_LIMIT);

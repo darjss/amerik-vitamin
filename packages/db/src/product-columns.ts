@@ -1,7 +1,7 @@
-import { and, eq, gte, sum } from "drizzle-orm";
+import { and, eq, gte, ne, or, sum } from "drizzle-orm";
 
 import type { Database } from "./database.ts";
-import { brands, categories, products, stockMoves } from "./schema.ts";
+import { brands, categories, orderLines, orders, products } from "./schema.ts";
 
 export const storeCardColumns = {
   id: products.id,
@@ -45,10 +45,17 @@ export const productRowColumns = {
 export const soldSince = (db: typeof Database.Service, since: Date) =>
   db
     .select({
-      productId: stockMoves.productId,
-      change: sum(stockMoves.change).mapWith(Number).as("sold_change"),
+      productId: orderLines.productId,
+      units: sum(orderLines.quantity).mapWith(Number).as("sold_units"),
     })
-    .from(stockMoves)
-    .where(and(eq(stockMoves.reason, "sale"), gte(stockMoves.createdAt, since)))
-    .groupBy(stockMoves.productId)
+    .from(orderLines)
+    .innerJoin(orders, eq(orders.id, orderLines.orderId))
+    .where(
+      and(
+        gte(orders.createdAt, since),
+        ne(orders.status, "cancelled"),
+        or(ne(orders.status, "new"), ne(orders.terms, "prepay")),
+      ),
+    )
+    .groupBy(orderLines.productId)
     .as("sold30");

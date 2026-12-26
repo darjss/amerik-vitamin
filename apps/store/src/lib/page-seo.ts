@@ -250,7 +250,11 @@ export const productNode = (product: StoreProductDetail, config: StoreConfigView
     seller: { "@type": "Organization", name: SITE_NAME, url: `${SITE_ORIGIN}/` },
     shippingDetails: {
       "@type": "OfferShippingDetails",
-      shippingDestination: { "@type": "DefinedRegion", addressCountry: "MN" },
+      shippingDestination: {
+        "@type": "DefinedRegion",
+        addressCountry: "MN",
+        addressRegion: "Улаанбаатар",
+      },
       shippingRate: {
         "@type": "MonetaryAmount",
         value: config.deliveryFee,

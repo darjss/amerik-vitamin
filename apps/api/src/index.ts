@@ -145,7 +145,7 @@ export default ApiWorker.make(
         Effect.map(
           Effect.all(
             [
-              withinLimit(orderTries, `number:${number}`),
+              withinLimit(orderTries, `number:${number.toUpperCase().replace(/^0+(?=\d+$)/u, "")}`),
               withinLimit(orderTries, `phone:${phone}`),
               ...Option.toArray(caller).map((ip) => withinLimit(callerTries, ip)),
             ],

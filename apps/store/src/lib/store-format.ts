@@ -13,10 +13,13 @@ export const isValidPhone = (digitsValue: string) => PHONE_PATTERN.test(digitsVa
 const COUNTRY_CODE = "976";
 
 export const localPhone = (text: string) => {
-  const typed = digits(text).replace(/^00(?=976)/u, "");
-  const local = /^976\d{8}/u.test(typed) ? typed.slice(COUNTRY_CODE.length) : typed;
+  const typed = text.replaceAll(/[^\d+]/gu, "");
+  const bare = digits(typed.replace(/^(?:\+|00)976/u, ""));
+  const local = /^976\d{8}/u.test(bare) ? bare.slice(COUNTRY_CODE.length) : bare;
 
-  return local.slice(0, local.startsWith(COUNTRY_CODE) ? COUNTRY_CODE.length + 8 : 8);
+  return /^\+(?:97?)?$/u.test(typed)
+    ? typed
+    : local.slice(0, local.startsWith(COUNTRY_CODE) ? COUNTRY_CODE.length + 8 : 8);
 };
 
 export const formText: Record<ProductForm, string> = {
