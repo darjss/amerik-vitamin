@@ -157,10 +157,17 @@ export const confirmSummary = (basket: {
 
 export type Bank = Pick<StoreConfigView, "khanAccount" | "khanAccountName">;
 
-const bankLine = ({ khanAccount, khanAccountName }: Bank) =>
-  khanAccountName === null
-    ? `Хаан банк ${khanAccount}`
-    : `Хаан банк ${khanAccount} (${khanAccountName})`;
+const transferMessages = (
+  { khanAccount, khanAccountName }: Bank,
+  { ask, reference }: { readonly ask: string; readonly reference: string | null },
+) => {
+  const owner = khanAccountName === null ? "" : ` (${khanAccountName})`;
+
+  return [
+    `${ask} доорх Хаан банкны данс руу${owner} шилжүүлээд баримтаа явуулаарай.\nУтга: ${reference ?? "утасны дугаар"}`,
+    khanAccount,
+  ];
+};
 
 const orderPrice = (order: Order) =>
   `${itemsInline(order.lines)} · ${priceEquation(order.total, order.lines)}`;
@@ -172,40 +179,38 @@ export const orderCreated = (order: Order, bank: Bank, payUrl: string | undefine
   order.terms === "cod"
     ? [
         `За баярлалаа, захиалга авлаа 😊 ${orderPrice(order)}, ${DELIVERY_UB}.`,
-        "Бараагаа хүлээж аваад шилжүүлээрэй:",
-        bankLine(bank),
-        `Утга: ${order.customerPhone} · шилжүүлээд баримтаа явуулаарай`,
-      ].join("\n")
+        ...transferMessages(bank, {
+          ask: "Бараагаа хүлээж аваад",
+          reference: order.customerPhone,
+        }),
+      ]
     : [
         `За авлаа. ${orderPrice(order)}, ${DISPATCH_COUNTRYSIDE}.`,
-        bankLine(bank),
-        `Утга: ${order.customerPhone} · шилжүүлээд баримтаа явуулаарай`,
+        ...transferMessages(bank, { ask: "Төлбөрөө", reference: order.customerPhone }),
         ...paymentLinkLine(payUrl),
-      ].join("\n");
+      ];
 
 const amountDue = (order: Order) =>
   order.balance < order.total
     ? `${itemsInline(order.lines)} · үлдэгдэл ${mnt(order.balance)}`
     : orderPrice(order);
 
-export const orderDue = (order: Order, bank: Bank, payUrl: string | undefined) =>
-  [
-    order.status === "delivered"
-      ? `Бараа очлоо. ${amountDue(order)}`
-      : `${amountDue(order)} шилжүүлээрэй`,
-    bankLine(bank),
-    `Утга: ${order.customerPhone} · баримтаа явуулаарай`,
-    ...paymentLinkLine(payUrl),
-  ].join("\n");
+export const orderDue = (order: Order, bank: Bank, payUrl: string | undefined) => [
+  order.status === "delivered" ? `Бараа очлоо. ${amountDue(order)}` : amountDue(order),
+  ...transferMessages(bank, { ask: "Төлбөрөө", reference: order.customerPhone }),
+  ...paymentLinkLine(payUrl),
+];
 
-export const countrysidePaysFirst = (order: Order, bank: Bank, payUrl: string | undefined) =>
-  [`Орон нутаг руу ${DISPATCH_COUNTRYSIDE}.`, orderDue(order, bank, payUrl)].join("\n");
+export const countrysidePaysFirst = (order: Order, bank: Bank, payUrl: string | undefined) => [
+  `Орон нутаг руу ${DISPATCH_COUNTRYSIDE}.`,
+  ...orderDue(order, bank, payUrl),
+];
 
 export const bankDetails = (bank: Bank, phone: string | null, chatFee: number) =>
-  [
-    bankLine(bank),
-    `Утга: ${phone ?? "утасны дугаар"} (барааны үнэ + хүргэлт ${mnt(chatFee)}) · шилжүүлээд баримтаа явуулаарай`,
-  ].join("\n");
+  transferMessages(bank, {
+    ask: `Барааны үнэ + хүргэлт ${mnt(chatFee)}-г`,
+    reference: phone,
+  });
 
 const STATUS_LABELS = {
   new: "Өнөөдөр эсвэл маргааш 12-с хойш хүргэнэ",

@@ -35,7 +35,7 @@ const NOT_THE_MOMENT =
   /шалгаад хэлье|storepay|ирээд авч болно|очиж авах|хүргэлтийн бүсээс гадна|дууссан|байхгүй|эмч|утга:/iu;
 
 const WANTS_QUIET =
-  /очиж|ochij|бодо|бодъ|дараа|маргааш|цалин|хэрэггүй|болино|больё|больё|болих|болилоо|авахгүй|^үгүй(?!\p{L})|(?<!(?:ямар|хэдэн|хэр)\s+)үнэтэй(?!\s*(?:вэ|бэ|ве|бол|юу|\?))|зүгээр|баярла|асуугаад|асууя|ярилцаад|уучлаарай|өөр газ|авчихсан|авсан|ойлголоо|мэдэгд|эргээд|холбогд|үзье|үзээд|bodo|bodyo|daraa|margaash|tsalin|here?ggui|heregui|heregg?ui|bolino|boliy|bolih|boliloo|avahgui|awahgui|^[uv]g[uv]i(?!\p{L})|(?<!(?:yamar|ymar|heden|hed|her)\s+)[uv]netei(?!\s*(?:ve|we|be|bol|yu|\?))|zugeer|zvgeer|bayarla|bayrla|asuugaad|asuuya|yariltsaad|uuchlaa?rai|uur gaz|avchihsan|avsan|awsan|oilgol|medegd|ergeed|ergej|holbogd|uzy|uzii|uzeed|later|thank/iu;
+  /очиж|ochij|бодо|бодъ|дараа|маргааш|цалин|хэрэггүй|болино|больё|больё|болих|болилоо|авахгүй|^үгүй(?!\p{L})|(?:яагаад|ийм|арай|дэндүү|хэтэрхий)\s+үнэтэй|(?<!(?:ямар|хэдэн|хэр)\s+)үнэтэй(?!\s*(?:вэ|бэ|ве|бол|юу|\?))|зүгээр|баярла|асуугаад|асууя|ярилцаад|уучлаарай|өөр газ|авчихсан|авсан|ойлголоо|мэдэгд|эргээд|холбогд|үзье|үзээд|bodo|bodyo|daraa|margaash|tsalin|here?ggui|heregui|heregg?ui|bolino|boliy|bolih|boliloo|avahgui|awahgui|^[uv]g[uv]i(?!\p{L})|(?:yagaad|iim|arai|denduu|heterhii)\s+[uv]netei|(?<!(?:yamar|ymar|heden|hed|her)\s+)[uv]netei(?!\s*(?:ve|we|be|bol|yu|\?))|zugeer|zvgeer|bayarla|bayrla|asuugaad|asuuya|yariltsaad|uuchlaa?rai|uur gaz|avchihsan|avsan|awsan|oilgol|medegd|ergeed|ergej|holbogd|uzy|uzii|uzeed|later|thank/iu;
 
 const isSettled = (
   page: ReadonlyArray<StoredMessage>,

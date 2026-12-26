@@ -20,6 +20,7 @@ import {
   payUrlFor,
   saveBasket,
   say,
+  sayEach,
   sendSummary,
   soldOut,
 } from "./checkout";
@@ -192,7 +193,7 @@ const changeAddress = Effect.fn("tool.changeAddress")(function* changeAddress(
       `№${order.number} орон нутгийн хаяг руу солих хүсэлт, төлбөрөө эхэлж төлнө:\n${address}`,
     );
 
-    yield* say(
+    yield* sayEach(
       countrysidePaysFirst(order, yield* shop.storeConfig(), yield* payUrlFor(order.id)),
       cause,
     );
@@ -268,12 +269,12 @@ const paymentHelp = Effect.fn("tool.paymentHelp")(function* paymentHelp(
   const orders = (yield* listOrders()).filter(({ status }) => status !== "cancelled");
   const unpaid = orders.find(({ balance }) => balance > 0);
 
-  const text = yield* Match.value({ kind, unpaid, orders: orders.length }).pipe(
+  const texts = yield* Match.value({ kind, unpaid, orders: orders.length }).pipe(
     Match.when({ unpaid: undefined, orders: (count) => count > 0 }, () =>
-      Effect.succeed(ALREADY_PAID),
+      Effect.succeed([ALREADY_PAID]),
     ),
     Match.when({ kind: "claim" }, () =>
-      Effect.succeed(hasReceiptPhoto === true ? RECEIPT_ACK : CLAIM_ACK),
+      Effect.succeed([hasReceiptPhoto === true ? RECEIPT_ACK : CLAIM_ACK]),
     ),
     Match.orElse(() =>
       unpaid === undefined
@@ -291,9 +292,9 @@ const paymentHelp = Effect.fn("tool.paymentHelp")(function* paymentHelp(
     Effect.when(Effect.succeed(kind === "claim" && (orders.length === 0 || unpaid !== undefined))),
   );
 
-  yield* say(text, cause);
+  yield* sayEach(texts, cause);
 
-  return done(text);
+  return done(texts.join("\n"));
 });
 
 const tellMomWanted = Effect.fn("tool.tellMomWanted")(function* tellMomWanted(product: string) {
