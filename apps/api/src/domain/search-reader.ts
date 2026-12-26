@@ -201,11 +201,16 @@ const tokenize = (query: string, isWord: (spelling: string) => boolean) =>
 export const spellSearchWord = (word: string) =>
   normalizeSearchText(word).split(" ").map(latinCodeLetters).map(spellWord).join(" ");
 
+const MIXED_UP_VOWELS = ["a", "o"];
+
+const lettersHeardAs = (letter: string) =>
+  MIXED_UP_VOWELS.includes(letter) ? MIXED_UP_VOWELS : [letter];
+
 export const firstSearchLetters = (query: string) =>
   Arr.dedupe([
     "b",
-    ...[...normalizeSearchText(query).split(" "), ...tokenize(query, () => false)].map((token) =>
-      spellWord(token).slice(0, 1),
+    ...[...normalizeSearchText(query).split(" "), ...tokenize(query, () => false)].flatMap(
+      (token) => lettersHeardAs(spellWord(token).slice(0, 1)),
     ),
   ]);
 
@@ -236,6 +241,13 @@ const editDistance = (left: string, right: string) => {
 };
 
 const allowedTypos = (length: number) => (length >= 8 ? 2 : length >= 5 ? 1 : 0);
+
+const dropsOneVowel = (spelling: string, full: string) =>
+  spelling.length === 4 &&
+  Array.from(full).some(
+    (letter, at) =>
+      /[aeiou]/u.test(letter) && `${full.slice(0, at)}${full.slice(at + 1)}` === spelling,
+  );
 
 const inAnyOrder = (spelling: string) => spelling.split(" ").toSorted().join(" ");
 
@@ -292,10 +304,14 @@ const similarTerms = (index: SearchIndex, spelling: string) => {
         term.kind !== "filler" &&
         term.spelling.length >= 4 &&
         !term.spelling.includes(" ") &&
-        term.spelling[0] === spelling[0] &&
-        Math.abs(term.spelling.length - spelling.length) <= allowedTypos(spelling.length),
+        lettersHeardAs(spelling.slice(0, 1)).includes(term.spelling.slice(0, 1)) &&
+        (dropsOneVowel(spelling, term.spelling) ||
+          Math.abs(term.spelling.length - spelling.length) <= allowedTypos(spelling.length)),
     )
-    .map((term) => ({ term, distance: editDistance(spelling, term.spelling) }));
+    .map((term) => ({
+      term,
+      distance: dropsOneVowel(spelling, term.spelling) ? 0 : editDistance(spelling, term.spelling),
+    }));
 
   const nearest = Math.min(...close.map(({ distance }) => distance));
 

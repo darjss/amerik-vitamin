@@ -1,10 +1,11 @@
 import type { StoreConfigView } from "@amerik/contracts";
 import { clock } from "@amerik/sdk/clock";
-import { digits, money } from "@amerik/sdk/format";
+import { money } from "@amerik/sdk/format";
 import { useNavigate } from "@solidjs/router";
 import { isServer } from "@solidjs/web";
 import {
   action,
+  createEffect,
   createMemo,
   createOptimistic,
   createSignal,
@@ -18,7 +19,7 @@ import {
 
 import { Art } from "../components/Art";
 import { LazyCartDrawer } from "../components/CatalogFrameView";
-import { readCachedCheckoutConfig } from "../components/CartLines";
+import { CartNotices, readCachedCheckoutConfig, refreshCart } from "../components/CartLines";
 import { CheckoutBag } from "../components/CheckoutBag";
 import { CheckoutDelivery } from "../components/CheckoutDelivery";
 import { Footer } from "../components/Footer";
@@ -47,16 +48,19 @@ import { leavesToday } from "../lib/store-format";
 import {
   currentOrderKey,
   findSameUnpaidOrder,
+  forgetCheckoutDraft,
   forgetDelivery,
   forgetOrderKey,
   orderFingerprint,
+  readCheckoutDraft,
   readRememberedForm,
   rememberDelivery,
   rememberUnpaidOrder,
+  saveCheckoutDraft,
 } from "../lib/unpaid-orders";
 import { Button, ButtonLink, TextButton } from "../ui/Button";
 import { Patch } from "../ui/Patch";
-import { Field, Input, TextArea } from "../ui/Form";
+import { Field, Input, PhoneInput, TextArea } from "../ui/Form";
 import { SewingLoader } from "../ui/Loader";
 import { Heading } from "../ui/Text";
 
@@ -87,20 +91,46 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
   onSettled(() => {
     setSettled(true);
     const _checked = cart.ready() ? void cart.dropPaidOrders() : undefined;
-    const remembered = readRememberedForm();
+    const unfinished = readCheckoutDraft();
+    const saved = unfinished ?? readRememberedForm();
 
-    const _prefilled = remembered
+    const _restored = saved
       ? (setForm((draft) => {
-          Object.assign(draft, remembered, {
-            method: props.config.khanAccountFull === null ? "qpay" : remembered.method,
+          Object.assign(draft, saved, {
+            method: props.config.khanAccountFull === null ? "qpay" : saved.method,
           });
         }),
-        setPrefilled(true))
+        setPrefilled(unfinished === undefined))
       : undefined;
+
+    return () => cart.clearNotices();
   });
+
+  let untouched: string | undefined;
+
+  createEffect(
+    () => ({ ready: settled(), written: JSON.stringify(form) }),
+    ({ ready, written }) => {
+      const _saved = ready
+        ? untouched === undefined
+          ? (untouched = written)
+          : written === untouched
+            ? undefined
+            : ((untouched = ""), saveCheckoutDraft(written))
+        : undefined;
+    },
+  );
+
+  createEffect(
+    () => cart.ready(),
+    (ready) => {
+      const _checking = ready ? void refreshCart(cart) : undefined;
+    },
+  );
 
   const startBlank = () => {
     forgetDelivery();
+    forgetCheckoutDraft();
     setPrefilled(false);
     setForm((draft) => {
       Object.assign(draft, emptyCheckoutForm());
@@ -174,6 +204,7 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
           photos,
         }),
         rememberDelivery(sent),
+        forgetCheckoutDraft(),
         forgetOrderKey())
       : undefined;
 
@@ -185,7 +216,7 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
         result.changed
           ? (cart.updatePrices(result.changed.prices),
             setChanged({ ...result.changed, bag: shown.bag }))
-          : undefined);
+          : void refreshCart(cart));
   });
 
   const handleSubmit = (event: SubmitEvent) => {
@@ -210,6 +241,7 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
       />
       <Header bare />
       <main class="mx-auto w-full max-w-5xl flex-1 px-4 pt-4">
+        <CartNotices class="mb-4" />
         <Show
           when={showForm()}
           fallback={
@@ -253,20 +285,13 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
                   error={shownErrors().phone}
                   hint="Хүргэлтийн жолооч энэ дугаар руу залгана."
                 >
-                  <Input
+                  <PhoneInput
                     id="checkout-phone"
                     big
-                    type="tel"
-                    inputmode="numeric"
-                    autocomplete="tel-national"
-                    maxlength={8}
                     value={form.phone}
                     aria-invalid={shownErrors().phone ? "true" : undefined}
                     aria-describedby="checkout-phone-error"
-                    placeholder="99112233"
-                    onInput={(event) =>
-                      setField(setForm, "phone", digits(event.currentTarget.value))
-                    }
+                    onPhone={(phone) => setField(setForm, "phone", phone)}
                   />
                 </Field>
 

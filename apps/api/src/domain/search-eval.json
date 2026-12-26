@@ -931,6 +931,18 @@
       "rule": "omega-3|omega \\d|krill"
     },
     {
+      "query": "омга",
+      "group": "cyrillic",
+      "split": "tune",
+      "rule": "omega-3|omega \\d|krill"
+    },
+    {
+      "query": "amega",
+      "group": "typo",
+      "split": "tune",
+      "rule": "omega-3|omega \\d|krill"
+    },
+    {
       "query": "цайр",
       "group": "cyrillic",
       "split": "tune",

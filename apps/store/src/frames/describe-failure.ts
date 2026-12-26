@@ -49,6 +49,8 @@ const describeError = Match.typeTags<StoreError | SchemaError | RpcClientError, 
     describe(_tag, "Энэ захиалгыг QPay-ээр төлөх боломжгүй болсон.", { kind: "contact" }),
   TrackingNotFound: ({ _tag }) =>
     describe(_tag, "Захиалгын холбоос хүчингүй байна", { kind: "contact" }),
+  TooManyTries: ({ _tag }) =>
+    describe(_tag, "Олон удаа оролдлоо. Нэг минутын дараа дахин оролдоорой.", { kind: "retry" }),
   QPayUnavailable: ({ _tag }) =>
     describe(_tag, "QPay түр ажиллахгүй байна.", { kind: "payByTransfer" }),
   SchemaError: () => describe("InvalidInput", "Мэдээллээ зөв бөглөнө үү.", { kind: "fixInput" }),

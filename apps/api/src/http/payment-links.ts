@@ -1,6 +1,8 @@
 import {
+  type FindOrder,
   newId,
   OrderId,
+  OrderNumber,
   PaymentLinkExpired,
   PaymentLinkId,
   PaymentLinkNotFound,
@@ -20,7 +22,7 @@ import { lockOrder, paidSum } from "../domain/orders";
 import { loadStoreConfig } from "../domain/store";
 import type { SmsDetails } from "../providers/outbox";
 
-const { orderLines, orders, products, qpayInvoices } = schema;
+const { customers, orderLines, orders, products, qpayInvoices } = schema;
 
 const { paymentLinks } = schema;
 
@@ -266,6 +268,32 @@ export const resolveOrderTracking = Effect.fn("resolveOrderTracking")(
   },
   dieOnDatabaseError,
 );
+
+const numberedAs = (number: string) =>
+  /^[0-9]{1,9}$/u.test(number) && Number(number) > 0
+    ? or(eq(orders.number, OrderNumber.make(Number(number))), eq(orders.legacyNumber, number))
+    : eq(orders.legacyNumber, number.toUpperCase());
+
+export const findOrder = Effect.fn("findOrder")(function* findOrder(
+  { number, phone }: FindOrder,
+  secret: Redacted.Redacted<string>,
+) {
+  const db = yield* Database;
+
+  const [found] = yield* db
+    .select({ id: orders.id })
+    .from(orders)
+    .innerJoin(customers, eq(customers.id, orders.customerId))
+    .where(and(eq(customers.phone, phone), numberedAs(number)))
+    .orderBy(desc(orders.createdAt))
+    .limit(1);
+
+  const { id } = yield* Effect.fromNullishOr(found).pipe(
+    Effect.mapError(() => new TrackingNotFound()),
+  );
+
+  return { trackingToken: yield* createTrackingToken(id, secret) };
+}, dieOnDatabaseError);
 
 const linkNotFound = () =>
   Effect.succeed(

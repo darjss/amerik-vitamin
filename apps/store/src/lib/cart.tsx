@@ -51,13 +51,21 @@ export const toCartProductSeed = (
   image: product.images[0] ?? null,
 });
 
-type CartItem = {
+export type CartItem = {
   product: CartProductSeed;
   quantity: number;
 };
 
+export type CartNotice = {
+  readonly id: ProductId;
+  readonly name: string;
+  readonly href: string | undefined;
+  readonly text: string;
+};
+
 type CartState = {
   items: Array<CartItem>;
+  notices: Array<CartNotice>;
   open: boolean;
 };
 
@@ -130,7 +138,7 @@ const withoutOrdered = (items: ReadonlyArray<CartItem>, ordered: ReadonlyArray<O
     return quantity > 0 ? [{ product: item.product, quantity }] : [];
   });
 
-const maxQuantity = (product: CartProductSeed) =>
+export const maxQuantity = (product: CartProductSeed) =>
   product.stock === null ? 99 : Math.max(0, product.stock);
 
 const withStored = (added: ReadonlyArray<CartItem>, stored: ReadonlyArray<CartItem>) => [
@@ -163,6 +171,7 @@ export const createCartState = () => {
 
   const [state, setState] = createStore<CartState>({
     items: [],
+    notices: [],
     open: false,
   });
 
@@ -299,9 +308,24 @@ export const createCartState = () => {
       }
     });
 
+  const applyChecked = (items: ReadonlyArray<CartItem>, notices: ReadonlyArray<CartNotice>) =>
+    setState((draft) => {
+      draft.items = [...items];
+      draft.notices = [
+        ...draft.notices.filter(({ id }) => notices.every((notice) => notice.id !== id)),
+        ...notices,
+      ];
+    });
+
+  const clearNotices = () =>
+    setState((draft) => {
+      draft.notices = [];
+    });
+
   const setOpen = (open: boolean) =>
     setState((draft) => {
       draft.open = open;
+      draft.notices = open ? [] : draft.notices;
     });
 
   const fullPrice = () =>
@@ -344,6 +368,8 @@ export const createCartState = () => {
     addItem,
     setQuantity,
     updatePrices,
+    applyChecked,
+    clearNotices,
     removeOrdered,
     dropPaidOrders,
     trackCheckout,

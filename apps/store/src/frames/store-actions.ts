@@ -1,12 +1,15 @@
 "use server";
 
 import {
+  FindOrder,
   PaymentLinkExpired,
   PlaceStoreOrder,
   PriceChanged,
+  SHOPPER_IP_HEADER,
   WaitlistSubscribeInput,
 } from "@amerik/contracts";
 import type { DeliveryZone, ProductId, ResolvedPaymentLink } from "@amerik/contracts";
+import { getRequestEvent } from "@solidjs/web";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -18,6 +21,7 @@ import { StoreClient } from "../api/binding";
 import { describeFailure, runServerExit } from "../api/server-rpc";
 import { cacheFrame, fetchCatalogIfUp, fetchStoreCatalog } from "../api/store-read";
 import { bundleLineUnitPrice } from "../lib/bundle-price";
+import { toCartProductSeed } from "../lib/cart";
 import { filledGoals, inCollection } from "../lib/collections";
 import { SHOP_LINKS } from "../lib/navigation";
 import { isOrderPaid } from "../lib/store-format";
@@ -74,6 +78,32 @@ export async function menuShelves() {
       .map(({ slug, name, art }) => ({ ...photoOf(slug), label: name, art })),
     photos: PHOTO_SHELVES.map(photoOf),
   };
+}
+
+export async function readBasketAction(productIds: ReadonlyArray<ProductId>) {
+  const exit = await runServerExit(StoreClient.use((api) => api.readBasket({ productIds })));
+
+  return Exit.isSuccess(exit)
+    ? { ok: true as const, products: exit.value.map(toCartProductSeed) }
+    : failed(exit.cause);
+}
+
+export async function findOrderAction(input: typeof FindOrder.Encoded) {
+  const shopperIp = getRequestEvent()?.request.headers.get("cf-connecting-ip");
+
+  const exit = await runServerExit(
+    Effect.gen(function* searchOrder() {
+      const decoded = yield* Schema.decodeUnknownEffect(FindOrder)(input);
+
+      return yield* StoreClient.use((api) =>
+        api.findOrder(decoded, { headers: shopperIp ? { [SHOPPER_IP_HEADER]: shopperIp } : {} }),
+      );
+    }),
+  );
+
+  return Exit.isSuccess(exit)
+    ? { ok: true as const, token: exit.value.trackingToken }
+    : failed(exit.cause);
 }
 
 export type PlaceStoreOrderActionInput = {
