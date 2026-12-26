@@ -24,7 +24,7 @@ cancel:  from new, paid, or ready_to_pack. Never after shipped.
 - **Nearby orders:** there is no separate courier. The admin may choose to walk an order over (`Өөрсдөө өгөх`); it never goes to TU.
 - **Manual / phone / walk-in orders** can be COD or prepay.
 
-**Checkout:** **100% guest checkout** on the storefront with signed `/pay/:order` and `/order/:token` links. No buyer accounts, no OTP login.
+**Checkout:** **100% guest checkout** on the storefront with signed `/pay/:order` and `/order/:token` links. `/order-tracking` also opens an order from its number plus the phone it was placed with. A mismatch gives one answer that never says which part was wrong, and Cloudflare rate limits the tries. No buyer accounts, no OTP login.
 
 **Auto-cancel:** unpaid prepay orders still `new` after `store_config.auto_cancel_prepay_hours` (**24 hours**) get cancelled, but only after QPay answers that nothing was paid. If QPay is down, the order waits for the next run. Stock never moved, so it's harmless. An unmatched bank transfer that names the order or its customer's phone also holds the order. **COD orders never auto-cancel**, and neither do orders mirrored from vit-store, whose invoices this API cannot check.
 

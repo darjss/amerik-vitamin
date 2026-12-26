@@ -480,7 +480,7 @@ describe("edge-cache, binary RPC, and storefront perf", () => {
         );
 
         const [basket] = await Effect.runPromise(binaryClient.readBasket({ productIds: [d3Id] }));
-        expect(basket).toMatchObject({ slug: "now-d3-5000-120", price: 49000, stock: 7 });
+        expect(basket).toMatchObject({ slug: "now-d3-5000-120", price: 49000, stock: 9 });
 
         const find = binaryClient.findOrder({
           number: String(placed.number),

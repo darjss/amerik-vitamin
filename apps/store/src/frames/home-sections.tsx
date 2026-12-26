@@ -55,12 +55,14 @@ const BEST_SELLER_COUNT = 24;
 
 const PLENTY = 10;
 
-const isPlenty = ({ stock }: StoreProductCard) => stock === null || stock >= PLENTY;
+const countedStock = ({ stock }: StoreProductCard) => stock ?? 0;
+
+const isPlenty = (product: StoreProductCard) => countedStock(product) >= PLENTY;
 
 const rankForHome = (products: ReadonlyArray<StoreProductCard>) => {
   const mostStocked = products
     .filter((product) => productStockState(product.stock) !== "out")
-    .toSorted((a, b) => (b.stock ?? Infinity) - (a.stock ?? Infinity) || 0);
+    .toSorted((a, b) => countedStock(b) - countedStock(a));
 
   const ranked = sortShelf(mostStocked, undefined);
   const best = ranked.slice(0, BEST_SELLER_COUNT);
@@ -122,7 +124,7 @@ const pairsOf = (ranked: ReadonlyArray<StoreProductCard>, shown: ReadonlySet<Sto
     const products = kinds.flatMap((kind) => {
       const alike = ranked.filter((product) => inCollection(product, kind));
 
-      return alike.find((product) => !shown.has(product)) ?? alike[0] ?? [];
+      return alike.find((product) => isPlenty(product) && !shown.has(product)) ?? alike[0] ?? [];
     });
 
     const onPairShelf = products.every((product) => inCollection(product, pairShelf));

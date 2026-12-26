@@ -85,7 +85,9 @@ const checkCart = async (cart: CartApi) => {
   const _applied = checked
     ? cart.applyChecked(
         checked.flatMap(({ items }) => items),
-        checked.flatMap(({ notices }) => notices),
+        checked
+          .toSorted((a, b) => a.items.length - b.items.length)
+          .flatMap(({ notices }) => notices),
       )
     : undefined;
 };
@@ -106,10 +108,10 @@ export function CartNotices(props: { class?: string }) {
       <ul role="status" class={["space-y-2", props.class]}>
         <For each={cart.state.notices} keyed={(notice) => notice.id}>
           {(notice) => (
-            <li class="rounded-cloth bg-butter-soft px-4 py-3 text-base leading-snug">
-              <Show when={notice().href} fallback={<b class="block">{notice().name}</b>}>
+            <li class="rounded-cloth bg-butter-soft px-4 py-2.5 text-base leading-snug">
+              <Show when={notice().href} fallback={<b class="line-clamp-1">{notice().name}</b>}>
                 {(href) => (
-                  <a href={href()} class="block font-bold">
+                  <a href={href()} class="line-clamp-1 font-bold">
                     {notice().name}
                   </a>
                 )}

@@ -46,19 +46,13 @@ const orderSteps = ({ status, terms, fulfillment }: TrackedOrder) => {
         ? { title: "Савлаж байна", note: "Барааг тань бэлтгэж байна", done: false, now: true }
         : { title: "Савлах", note: "Барааг тань бэлтгэнэ", done: false, now: false },
     byCourier
-      ? {
-          title: "Хүргэлтэд гарсан",
-          note: reached("shipped") ? "Барааг тань явуулсан" : "Савласны дараа гарна",
-          done: reached("shipped"),
-          now: false,
-        }
+      ? reached("shipped")
+        ? { title: "Хүргэлтэд гарсан", note: "Барааг тань явуулсан", done: true, now: false }
+        : { title: "Хүргэлт", note: "Савласны дараа гарна", done: false, now: false }
       : [],
-    {
-      title: byCourier ? "Хүргэсэн" : "Авсан",
-      note: byCourier ? "Бараа таны гарт очсон" : "Бараагаа авсан",
-      done: reached("delivered"),
-      now: false,
-    },
+    reached("delivered")
+      ? { title: "Хүлээж авсан", note: "Бараа таны гарт очсон", done: true, now: false }
+      : { title: "Хүлээж авах", note: "Бараа таны гарт очно", done: false, now: false },
   ].flat();
 };
 
