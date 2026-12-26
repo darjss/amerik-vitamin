@@ -1,6 +1,8 @@
 import { useLocation } from "@solidjs/router";
 import { createSignal, For, lazy, onSettled, Show } from "solid-js";
 
+import { readMenuShelves } from "../frames/reads";
+import { warmAfterLoad } from "../lib/after-load";
 import { useCart } from "../lib/cart";
 import { SHOP_LINKS } from "../lib/navigation";
 import { IconButton } from "../ui/Button";
@@ -12,7 +14,9 @@ import { SearchForm } from "./SearchForm";
 
 const Finder = lazy(() => import("./Finder").then((mod) => ({ default: mod.Finder })));
 
-const Menu = lazy(() => import("./Menu").then((mod) => ({ default: mod.Menu })));
+const loadMenu = () => import("./Menu");
+
+const Menu = lazy(() => loadMenu().then((mod) => ({ default: mod.Menu })));
 
 const KIND_ROW = SHOP_LINKS.filter((link) => link.href !== "/c/all");
 
@@ -28,6 +32,8 @@ export function Header(props: { bare?: boolean }) {
   let knock!: (event: Event) => void;
 
   onSettled(() => {
+    warmAfterLoad(() => Promise.all([loadMenu(), readMenuShelves()]));
+
     let last = window.scrollY;
 
     const onScroll = () => {

@@ -56,10 +56,7 @@ export function CartDrawer(props: { config?: StoreConfigView }) {
   createEffect(
     () => ({ open: cart.state.open, filled: filled(), config: props.config }),
     ({ open, filled: hasItems, config }) => {
-      const _warm =
-        open && hasItems
-          ? (void import("../routes/checkout"), config ? rememberCheckoutConfig(config) : undefined)
-          : undefined;
+      const _remembered = open && hasItems && config ? rememberCheckoutConfig(config) : undefined;
     },
   );
 
@@ -201,6 +198,7 @@ export function CartDrawer(props: { config?: StoreConfigView }) {
                 <Show when={summary()}>{(totals) => <CartTotals tight totals={totals()} />}</Show>
                 <ButtonLink
                   href="/checkout"
+                  preload="viewport"
                   onClick={() => (
                     props.config ? rememberCheckoutConfig(props.config) : undefined,
                     cart.trackCheckout(props.config),
