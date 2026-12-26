@@ -59,6 +59,8 @@ type Memory = {
   readonly advertised: ReadonlyArray<ProductId>;
   readonly warned: { readonly address: string; readonly operationId: ChatOperationId };
   readonly sales: SalesReading;
+  readonly followedUp: true;
+  readonly askedMomAt: number;
 };
 
 const OUTLIVES_REBUILD: ReadonlySet<string> = new Set<keyof Memory>([
@@ -66,6 +68,8 @@ const OUTLIVES_REBUILD: ReadonlySet<string> = new Set<keyof Memory>([
   "tries",
   "handoffs",
   "sales",
+  "followedUp",
+  "askedMomAt",
 ]);
 
 const HANDLED_LIMIT = 300;
@@ -82,7 +86,7 @@ export const chatMemory = (kv: SyncKvStorage) => ({
     ),
 });
 
-class LookNotPlanned extends Data.TaggedError("LookNotPlanned")<{ readonly cause: unknown }> {}
+class JobNotPlanned extends Data.TaggedError("JobNotPlanned")<{ readonly cause: unknown }> {}
 
 class ChatUnknown extends Data.TaggedError("ChatUnknown") {}
 
@@ -90,7 +94,9 @@ export const MOM_ANSWERS_WITHIN_MS = 15 * 60_000;
 
 const LOOK_FOR_SALES_AFTER_MS = 5 * 60_000;
 
-export type Job = "remindMom" | "lookForSales";
+export const FOLLOW_UP_AFTER_MS = 3 * 60 * 60_000;
+
+export type Job = "remindMom" | "lookForSales" | "followUp";
 
 type PlanJob = (job: Job, time: number) => Promise<void>;
 
@@ -119,18 +125,25 @@ const makeChat = Effect.fn("bot.makeChat")(function* makeChat(kv: SyncKvStorage,
     }),
   );
 
-  const planLook = Effect.flatMap(DateTime.now, (now) =>
-    Effect.tryPromise({
-      try: () => planJob("lookForSales", DateTime.toEpochMillis(now) + LOOK_FOR_SALES_AFTER_MS),
-      catch: (cause) => new LookNotPlanned({ cause }),
-    }),
-  ).pipe(Effect.ignore({ log: true }));
+  const planLater = (job: Job, afterMs: number) =>
+    Effect.flatMap(DateTime.now, (now) =>
+      Effect.tryPromise({
+        try: () => planJob(job, DateTime.toEpochMillis(now) + afterMs),
+        catch: (cause) => new JobNotPlanned({ cause }),
+      }),
+    ).pipe(Effect.ignore({ log: true }));
+
+  const planLook = Effect.andThen(
+    planLater("lookForSales", LOOK_FOR_SALES_AFTER_MS),
+    planLater("followUp", FOLLOW_UP_AFTER_MS),
+  );
 
   const awaitMom = Effect.fn("bot.awaitMom")(function* awaitMom(
     handoff: Pick<Handoff, "operationId" | "note">,
   ) {
     const at = DateTime.toEpochMillis(yield* DateTime.now);
     const others = memory.get("handoffs") ?? [];
+    memory.put("askedMomAt", at);
 
     memory.put(
       "handoffs",

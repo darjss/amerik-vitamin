@@ -414,7 +414,7 @@ export const lookForSales = Effect.gen(function* lookForSales() {
   const now = DateTime.toEpochMillis(yield* DateTime.now);
 
   return yield* lookAtChat(now).pipe(
-    Effect.tapError((error) => Effect.logWarning("Look for sales failed", error)),
-    Effect.orElseSucceed(() => ({ rescheduleAt: now + FIRST_LOOK_MS })),
+    Effect.tapCause((cause) => Effect.logWarning("Look for sales failed", cause)),
+    Effect.catchCause(() => Effect.succeed({ rescheduleAt: now + FIRST_LOOK_MS })),
   );
 });

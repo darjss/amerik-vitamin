@@ -11,9 +11,9 @@ import { catchUp, tellMom } from "./deliver";
 
 const UB_OFFSET_MS = 8 * 60 * 60_000;
 
-const RETRY_MS = 60_000;
+export const RETRY_MS = 60_000;
 
-const nextShopHour = (now: DateTime.Utc) => {
+export const nextShopHour = (now: DateTime.Utc) => {
   const today = DateTime.startOf(DateTime.setZoneOffset(now, UB_OFFSET_MS), "day");
   const opens = DateTime.add(today, { hours: 9 });
   const closes = DateTime.add(today, { hours: 21 });
@@ -73,7 +73,9 @@ export const remindMom = Effect.gen(function* remindMom() {
   const now = yield* DateTime.now;
 
   return yield* checkHandoffs(now).pipe(
-    Effect.tapError((error) => Effect.logWarning("Reminder for mom failed", error)),
-    Effect.orElseSucceed(() => ({ rescheduleAt: DateTime.toEpochMillis(now) + RETRY_MS })),
+    Effect.tapCause((cause) => Effect.logWarning("Reminder for mom failed", cause)),
+    Effect.catchCause(() =>
+      Effect.succeed({ rescheduleAt: DateTime.toEpochMillis(now) + RETRY_MS }),
+    ),
   );
 });

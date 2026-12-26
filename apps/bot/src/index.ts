@@ -6,6 +6,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
+import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import * as Semaphore from "effect/Semaphore";
@@ -15,6 +16,7 @@ import { createBrain, createHarness } from "./brain";
 import { Chat, chatLayer, chatMemory } from "./chat-memory";
 import type { Job, Visit } from "./chat-memory";
 import { attend } from "./conversation";
+import { followUp } from "./follow-up";
 import { remindMom } from "./reminder";
 import { saleReaderLayer } from "./sale-reader";
 import { lookForSales } from "./sales";
@@ -64,9 +66,13 @@ export class CustomerChat extends DurableObject<BotEnv> {
 
   onJob({ job }: LifecycleJobContext) {
     return this.runtime.runPromise(
-      job.fn === ("lookForSales" satisfies Job)
-        ? lookForSales.pipe(this.attending.withPermits(1))
-        : remindMom,
+      Match.value(job.fn).pipe(
+        Match.when("lookForSales" satisfies Job, () =>
+          lookForSales.pipe(this.attending.withPermits(1)),
+        ),
+        Match.when("followUp" satisfies Job, () => followUp.pipe(this.attending.withPermits(1))),
+        Match.orElse(() => remindMom),
+      ),
     );
   }
 }

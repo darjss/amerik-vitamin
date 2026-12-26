@@ -25,6 +25,7 @@ export const botWorker = <Api extends Cloudflare.Worker>(api: Api) =>
       STORE_URL: Config.String("STORE_URL"),
       PHOTO_HOSTS: Config.String("PHOTO_HOSTS").pipe(Config.withDefault(".fbcdn.net,.fbsbx.com")),
       PICKUP_LANDMARK: optional("PICKUP_LANDMARK"),
+      FOLLOW_UP: optional("BOT_FOLLOW_UP"),
       IGNORED_PARTICIPANT_IDS: optional("IGNORED_PARTICIPANT_IDS"),
       IGNORED_PARTICIPANT_NAMES: optional("IGNORED_PARTICIPANT_NAMES"),
     },
