@@ -1,6 +1,6 @@
-import type { OrderSource, ProductId } from "@amerik/contracts";
-import { Database, dieOnDatabaseError, notify, schema, transaction } from "@amerik/db";
-import { and, asc, count, eq, gt, gte, inArray, isNull, lt, lte, ne, sum } from "drizzle-orm";
+import type { OrderSource } from "@amerik/contracts";
+import { Database, dieOnDatabaseError, notify, schema, soldSince, transaction } from "@amerik/db";
+import { and, asc, count, eq, gt, gte, inArray, isNull, lt, ne } from "drizzle-orm";
 import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -24,7 +24,6 @@ const {
   packingTicks,
   payments,
   products,
-  stockMoves,
 } = schema;
 
 const VELOCITY_WINDOW_DAYS = 30;
@@ -59,7 +58,7 @@ export const buildDailyDigest = Effect.fn("Ops.buildDailyDigest")(function* buil
     DateTime.subtract(now, { days: VELOCITY_WINDOW_DAYS }),
   );
 
-  const nowUtc = DateTime.toDateUtc(now);
+  const sold = soldSince(db, velocitySinceUtc);
 
   const [
     paidPaymentRows,
@@ -111,20 +110,7 @@ export const buildDailyDigest = Effect.fn("Ops.buildDailyDigest")(function* buil
       .innerJoin(brands, eq(brands.id, products.brandId))
       .where(and(eq(products.active, true), isNull(products.archivedAt)))
       .orderBy(asc(products.name)),
-    db
-      .select({
-        productId: stockMoves.productId,
-        change: sum(stockMoves.change).mapWith(Number),
-      })
-      .from(stockMoves)
-      .where(
-        and(
-          eq(stockMoves.reason, "sale"),
-          gte(stockMoves.createdAt, velocitySinceUtc),
-          lte(stockMoves.createdAt, nowUtc),
-        ),
-      )
-      .groupBy(stockMoves.productId),
+    db.select({ productId: sold.productId, units: sold.units }).from(sold),
     db
       .select({
         spendUsdCents: adSpendDaily.spendUsdCents,
@@ -238,9 +224,7 @@ export const buildDailyDigest = Effect.fn("Ops.buildDailyDigest")(function* buil
     );
   }).length;
 
-  const sold30ByProduct = new Map<ProductId, number>(
-    sold30Rows.map((row) => [row.productId, Math.max(0, -(row.change ?? 0))]),
-  );
+  const sold30ByProduct = new Map(sold30Rows.map((row) => [row.productId, row.units]));
 
   const lowStockFastMovers = Arr.filterMap(activeProductRows, (product) => {
     const sold30 = sold30ByProduct.get(product.id) ?? 0;

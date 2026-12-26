@@ -14,7 +14,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
 import { transliterateCyrillicToLatin } from "./search-reader";
-import { sold30ByProduct, sold30Since, soldUnits } from "./sold30";
+import { sold30ByProduct, sold30Since } from "./sold30";
 
 const { brands, categories, orders, products, productTwins, stockMoves, supplierOrderLines } =
   schema;
@@ -25,17 +25,17 @@ export const listProducts = Effect.fn("listProducts")(function* listProducts() {
   const sold = soldSince(db, yield* sold30Since());
 
   const rows = yield* db
-    .select({ ...productRowColumns, soldChange: sold.change })
+    .select({ ...productRowColumns, soldUnits: sold.units })
     .from(products)
     .innerJoin(brands, eq(brands.id, products.brandId))
     .leftJoin(sold, eq(sold.productId, products.id))
     .orderBy(asc(brands.name), asc(products.name))
     .pipe(dieOnDatabaseError);
 
-  return rows.map(({ images, soldChange, ...product }) => ({
+  return rows.map(({ images, soldUnits, ...product }) => ({
     ...product,
     image: images[0] ?? null,
-    sold30: soldUnits(soldChange),
+    sold30: soldUnits ?? 0,
   }));
 });
 

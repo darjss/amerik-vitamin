@@ -7,7 +7,6 @@ import {
   OutboxId,
   PaymentId,
   ProductId,
-  StockMoveId,
 } from "@amerik/contracts";
 import { Database, schema } from "@amerik/db";
 import { testDatabase } from "@amerik/db/testing";
@@ -31,7 +30,6 @@ const {
   packingTicks,
   payments,
   products,
-  stockMoves,
 } = schema;
 
 const DIGEST_RUN_MS = DateTime.toEpochMillis(DateTime.makeUnsafe("2026-12-10T00:00:00Z"));
@@ -59,6 +57,8 @@ const ORDER_AFTER = OrderId.make("01940000-1103-7123-8000-000000000004");
 const ORDER_PACK_READY = OrderId.make("01940000-1103-7123-8000-000000000005");
 
 const ORDER_PACK_BAGGED = OrderId.make("01940000-1103-7123-8000-000000000006");
+
+const ORDER_VELOCITY = OrderId.make("01940000-1103-7123-8000-000000000007");
 
 const PAY_A = PaymentId.make("01940000-1104-7123-8000-000000000001");
 
@@ -115,23 +115,25 @@ const seedCatalogAndSales = Effect.fn("OpsJobsTest.seedCatalogAndSales")(
         makeProduct(PROD_WATCH, "zinc-60", "NatureBell Zinc 60", 16, 50_000, 28_000),
       ]);
 
-    const saleMove = (suffix: string, productId: ProductId, iso: string) => ({
-      id: StockMoveId.make(`01940000-1108-7123-8000-00000000000${suffix}`),
-      productId,
-      change: -30,
-      reason: "sale" as const,
-      actor: "seed",
-      createdAt: utcDate(iso),
+    yield* db.insert(orders).values({
+      id: ORDER_VELOCITY,
+      status: "delivered",
+      terms: "prepay",
+      source: "web",
+      fulfillment: "courier",
+      deliveryFee: 0,
+      total: 6_000_000,
+      createdAt: utcDate("2026-12-05T04:00:00Z"),
     });
 
-    yield* db
-      .insert(stockMoves)
-      .values([
-        saleMove("1", PROD_OUT, "2026-12-05T04:00:00Z"),
-        saleMove("2", PROD_LOW, "2026-12-06T04:00:00Z"),
-        saleMove("3", PROD_COVERED, "2026-12-07T04:00:00Z"),
-        saleMove("4", PROD_WATCH, "2026-12-08T04:00:00Z"),
-      ]);
+    yield* db.insert(orderLines).values(
+      [PROD_OUT, PROD_LOW, PROD_COVERED, PROD_WATCH].map((productId) => ({
+        orderId: ORDER_VELOCITY,
+        productId,
+        quantity: 30,
+        unitPrice: 50_000,
+      })),
+    );
   },
 );
 

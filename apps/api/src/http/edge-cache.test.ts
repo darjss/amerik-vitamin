@@ -10,7 +10,7 @@ import {
   TuDeliveryUnavailable,
 } from "@amerik/contracts";
 import { QPayPort, TelegramPort, TuDeliveryPort } from "@amerik/core";
-import { Database, moveStock, schema } from "@amerik/db";
+import { Database, schema } from "@amerik/db";
 import { RuntimeContext } from "alchemy";
 import { isNotNull } from "drizzle-orm";
 import * as Context from "effect/Context";
@@ -59,7 +59,7 @@ import {
   productCacheTag,
   withServerTiming,
 } from "./edge-cache.ts";
-import { openTestShop } from "../test-shop.ts";
+import { openTestShop, utcDate } from "../test-shop.ts";
 import { paymentLinkRoute } from "./payment-links.ts";
 import { ApiHandlers, HideDefectsLive, OutboxDirty, domainServices } from "./rpc.ts";
 import {
@@ -112,9 +112,10 @@ interface CapturedExchange {
 }
 
 describe("edge-cache, binary RPC, and storefront perf", () => {
-  const { run, query, createProduct } = openTestShop(FIXED_ISO);
+  const { run, query, createProduct, insertOrder } = openTestShop(FIXED_ISO);
   let db: typeof Database.Service;
   let d3Id: ProductId;
+  let d3LargeId: ProductId;
   let magId: ProductId;
 
   beforeAll(async () => {
@@ -142,14 +143,7 @@ describe("edge-cache, binary RPC, and storefront perf", () => {
 
     d3Id = await createNowProduct("Vitamin D-3", "5000 IU", 120, "now-d3-5000-120", 45000, 16);
 
-    const d3LargeId = await createNowProduct(
-      "Vitamin D-3",
-      "5000 IU",
-      240,
-      "now-d3-5000-240",
-      78000,
-      8,
-    );
+    d3LargeId = await createNowProduct("Vitamin D-3", "5000 IU", 240, "now-d3-5000-240", 78000, 8);
 
     magId = await createNowProduct(
       "Magnesium Glycinate",
@@ -167,12 +161,6 @@ describe("edge-cache, binary RPC, and storefront perf", () => {
         db
           .insert(schema.productTwins)
           .values({ productId: d3Id, twinProductId: d3LargeId, priority: 1 }),
-      ]),
-    );
-    await run(
-      Effect.all([
-        moveStock({ productId: d3Id, change: -4, reason: "sale", actor: "test" }),
-        moveStock({ productId: d3LargeId, change: -2, reason: "sale", actor: "test" }),
       ]),
     );
   });
@@ -650,6 +638,12 @@ describe("edge-cache, binary RPC, and storefront perf", () => {
   });
 
   it("computes accurate sold30, twins, and slug redirects after SQL query optimization", async () => {
+    await insertOrder(
+      { status: "shipped", createdAt: utcDate(FIXED_ISO) },
+      { productId: d3Id, quantity: 4, unitPrice: 45_000 },
+      { productId: d3LargeId, quantity: 2, unitPrice: 78_000 },
+    );
+
     const catalog = await run(listStoreCatalog());
     expect(catalog.products.find((p) => p.id === d3Id)?.sold30).toBe(4);
 
