@@ -91,6 +91,7 @@ function StaticProductCard(props: {
       <a
         class={["snipped weave relative block p-2.5 md:p-4", scrap(props.product.slug.length)]}
         href={`/p/${props.product.slug}`}
+        preload="viewport"
       >
         <Blossom kind={props.product.slug.length} />
         <Show when={stockState() !== "in"}>

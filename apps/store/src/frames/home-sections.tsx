@@ -43,7 +43,7 @@ const HERO_BOTTLES = [
 
 function HeroBottle(props: { bottle: (typeof HERO_BOTTLES)[number]; product: StoreProductCard }) {
   return (
-    <a href={`/p/${props.product.slug}`} class="group relative">
+    <a href={`/p/${props.product.slug}`} preload="viewport" class="group relative">
       <span
         data-photo="hero"
         class="block transition-transform duration-300 ease-spring group-hover:-translate-y-3"
@@ -176,6 +176,7 @@ export function HomeKinds(props: { help: JSX.Element }) {
               {(kind) => (
                 <a
                   href={kind().href}
+                  preload="viewport"
                   class="group flex flex-col items-center gap-1.5 py-1.5 text-center text-xs leading-tight font-bold md:text-base"
                 >
                   <Art
@@ -221,7 +222,7 @@ function RackBottle(props: { product: StoreProductCard }) {
 
   return (
     <li data-hop="" class="group relative w-(--w) flex-none snap-center px-2.5 pb-4.5">
-      <a href={`/p/${props.product.slug}`}>
+      <a href={`/p/${props.product.slug}`} preload="viewport">
         <span class="flex items-baseline gap-1 text-4xl leading-none font-black tracking-tighter text-accent">
           {(props.product.potency ?? "").split(" ")[0]}
           <small class="text-lg tracking-normal">IU</small>
