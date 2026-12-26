@@ -3,7 +3,7 @@ import { withoutAddressNote } from "@amerik/contracts";
 const PHONE = /^[6-9]\d{7}$/u;
 
 const COUNTRYSIDE =
-  /(?:аймаг|дархан|эрдэнэт|орон нутаг|хөдөө|замын унаа|драгон|автобус(?!н)|хот хоорондын|aimag|darhan|darkhan|erdenet|oron nutag|huduu|hodoo|dragon|(?<!\p{L})сум(?:ын|анд)?(?!\p{L})|\bsum\b)/iu;
+  /(?:аймаг|дархан|эрдэнэт|орон нутаг|хөдөө|замын унаа|драгон|автобус(?!(?:ны)?\s*(?:буу|зогс|урд|хойд|ард|эсрэг|хажуу))|хот хоорондын|aimag|darhan|darkhan|erdenet|oron nutag|huduu|hodoo|dragon|(?<!\p{L})сум(?:ын|анд)?(?!\p{L})|\bsum\b)/iu;
 
 const COMPLEX_NUMBERS =
   /(?:(?:хүннү|hunnu)\s*2222|(?<!\d)\d{1,2}\s*-?\s*(?:р|r)?\s*(?:хороолол|хороо|horoolol|horoo)(?![\p{L}\p{N}]))/giu;
