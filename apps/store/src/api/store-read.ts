@@ -141,18 +141,6 @@ export const isMissing = Exit.match({
   onSuccess: () => false,
 });
 
-export const fetchPageChanges = async (): Promise<ReadonlyMap<string, string>> => {
-  const exit = await runServerExit(StoreClient.use((api) => api.listStorePageChanges()));
-
-  const _logged = Exit.isFailure(exit)
-    ? console.warn("Sitemap written without lastmod", { cause: Cause.pretty(exit.cause) })
-    : undefined;
-
-  return new Map(
-    Exit.isSuccess(exit) ? exit.value.map((page) => [page.slug, page.changedAt] as const) : [],
-  );
-};
-
 export const fetchStoreProduct = async (
   slug: string,
 ): Promise<

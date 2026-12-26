@@ -22,7 +22,6 @@ import {
   ResolvedOrderTracking,
   ResolvedPaymentLink,
   StoreCatalog,
-  StorePageChange,
   StoreProductCard,
   StoreProductLookup,
   StoreProductNotFound,
@@ -40,7 +39,6 @@ export const StoreApi = RpcGroup.make(
     error: ProductUnavailable,
   }),
   Rpc.make("listStoreCatalog", { success: StoreCatalog }),
-  Rpc.make("listStorePageChanges", { success: Schema.Array(StorePageChange) }),
   Rpc.make("getStoreProduct", {
     payload: { slug: Schema.String },
     success: StoreProductLookup,

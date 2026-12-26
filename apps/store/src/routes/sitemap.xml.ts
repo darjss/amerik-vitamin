@@ -1,6 +1,4 @@
-import type { StoreProductCard } from "@amerik/contracts";
-
-import { fetchPageChanges, fetchStoreCatalog } from "../api/store-read";
+import { fetchStoreCatalog } from "../api/store-read";
 import { inCollection, shelvesBesideCategories } from "../lib/collections";
 import { ALL_BRANDS_HREF } from "../lib/navigation";
 import { HIDDEN_INFO_PATHS, PUBLIC_INFO_PATHS, SITE_ORIGIN } from "../lib/seo";
@@ -13,17 +11,10 @@ const escapeXml = (value: string) =>
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&apos;");
 
-const urlEntry = (path: string, changedAt?: string) =>
-  `  <url><loc>${escapeXml(`${SITE_ORIGIN}${path}`)}</loc>${changedAt ? `<lastmod>${changedAt}</lastmod>` : ""}</url>`;
+const urlEntry = (path: string) => `  <url><loc>${escapeXml(`${SITE_ORIGIN}${path}`)}</loc></url>`;
 
 export const GET = async () => {
-  const [catalog, changes] = await Promise.all([fetchStoreCatalog(), fetchPageChanges()]);
-
-  const lastChange = (products: ReadonlyArray<StoreProductCard>) =>
-    products
-      .flatMap((product) => changes.get(product.slug) ?? [])
-      .toSorted()
-      .at(-1);
+  const catalog = await fetchStoreCatalog();
 
   const shelves = [
     ...[
@@ -40,16 +31,12 @@ export const GET = async () => {
   ].filter((shelf) => shelf.products.length > 0);
 
   const entries = [
-    urlEntry("/", lastChange(catalog.products)),
-    urlEntry(ALL_BRANDS_HREF),
-    ...shelves.map((shelf) => urlEntry(shelf.path, lastChange(shelf.products))),
-    ...catalog.products.map((product) =>
-      urlEntry(`/p/${encodeURIComponent(product.slug)}`, changes.get(product.slug)),
-    ),
-    ...PUBLIC_INFO_PATHS.filter((path) => !HIDDEN_INFO_PATHS.has(path)).map((path) =>
-      urlEntry(path),
-    ),
-  ];
+    "/",
+    ALL_BRANDS_HREF,
+    ...shelves.map((shelf) => shelf.path),
+    ...catalog.products.map((product) => `/p/${encodeURIComponent(product.slug)}`),
+    ...PUBLIC_INFO_PATHS.filter((path) => !HIDDEN_INFO_PATHS.has(path)),
+  ].map(urlEntry);
 
   const xml = [
     '<?xml version="1.0" encoding="UTF-8"?>',

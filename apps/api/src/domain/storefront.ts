@@ -116,20 +116,6 @@ export const listStoreCatalog = Effect.fn("listStoreCatalog")(function* listStor
   };
 });
 
-export const listStorePageChanges = Effect.fn("listStorePageChanges")(
-  function* listStorePageChanges() {
-    const db = yield* Database;
-
-    const rows = yield* db
-      .select({ slug: products.slug, changedAt: products.pageChangedAt })
-      .from(products)
-      .where(onSale)
-      .pipe(dieOnDatabaseError);
-
-    return rows.map((row) => ({ slug: row.slug, changedAt: row.changedAt.toISOString() }));
-  },
-);
-
 export const getStoreProduct = Effect.fn("getStoreProduct")(function* getStoreProduct(
   slug: string,
 ) {

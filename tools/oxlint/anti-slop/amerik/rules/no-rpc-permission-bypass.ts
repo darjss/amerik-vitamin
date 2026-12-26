@@ -10,7 +10,6 @@ const PUBLIC_ROUTES = new Set([
   "subscribeRestockWaitlist",
   "logStoreSearch",
   "listStoreCatalog",
-  "listStorePageChanges",
   "getStoreProduct",
   "searchStoreProducts",
   "placeStoreOrder",

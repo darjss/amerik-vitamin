@@ -14,7 +14,7 @@ The site was pulled from Search Console and the Facebook page went quiet while r
 ## SEO
 
 - [x] **301 map:** every old vit-store URL goes to its new URL in one hop and keeps its query string. That covers `/products/{slug}-{id}/`, old slugs, brand and category pages, their numbered pages, and the old basket, account and payment pages. An old product with no page in the new store, and `/black-friday/`, stay 404.
-- [x] A database-driven `sitemap.xml` with only canonical, indexable URLs. `lastmod` is `products.page_changed_at`, which a database trigger moves only when something the page shows changes. A restock from 4 to 9 does not move it, a sell-out does.
+- [x] A database-driven `sitemap.xml` with only canonical, indexable URLs. It has no `lastmod`, because nothing records when a page last changed.
 - [ ] The same sitemap for each brand site.
 - [x] Product JSON-LD: name, image, brand, `gtin`, offer with price and availability, shipping and return details. Organization logo as PNG.
 - [ ] Canonicals: brand-site products are canonical on the brand site, and amerikvitamin.mn points to them.
