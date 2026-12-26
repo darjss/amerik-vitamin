@@ -39,7 +39,7 @@ export const StoreProductCard = Schema.Struct({
   servings: Schema.NullOr(Schema.Int),
   dailyUnits: Schema.NullOr(Schema.Int),
   sold30: Schema.Int,
-  cutout: Schema.NullOr(PhotoCutout),
+  cutout: Schema.optional(Schema.NullOr(PhotoCutout)),
 });
 
 export type StoreProductCard = typeof StoreProductCard.Type;

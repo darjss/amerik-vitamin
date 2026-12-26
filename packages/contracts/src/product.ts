@@ -83,7 +83,7 @@ export type CutoutCharm = typeof CutoutCharm.Type;
 export const CutoutSide = Schema.Literals(["left", "right"]);
 
 export const PhotoCutout = Schema.Struct({
-  image: Schema.String.check(Schema.isStartingWith("https://")),
+  image: Schema.String.check(Schema.isNonEmpty()),
   charm: Schema.NullOr(CutoutCharm),
   side: CutoutSide,
 });
@@ -91,7 +91,7 @@ export const PhotoCutout = Schema.Struct({
 export type PhotoCutout = typeof PhotoCutout.Type;
 
 export const SaveCutout = Schema.Struct({
-  photo: Schema.String.check(Schema.isStartingWith("https://")),
+  photo: Schema.String.check(Schema.isNonEmpty()),
   cutout: Schema.NullOr(PhotoCutout),
 });
 
