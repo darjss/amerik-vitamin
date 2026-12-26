@@ -10,6 +10,7 @@ import { Blossom } from "../ui/Blossom";
 import { ButtonLink } from "../ui/Button";
 import { scrap } from "../ui/Form";
 import { PhotoPatch } from "../ui/Photo";
+import { Tabletop } from "../ui/Tabletop";
 import { countText, productStockState, stockLabel, supply } from "../lib/store-format";
 
 export const applyResponseStatus = (status: number, location?: string) => {
@@ -86,6 +87,8 @@ function StaticProductCard(props: {
 
   const amounts = () => supply(props.product);
 
+  const photoAlt = () => `${props.product.brandName} ${props.product.name}`;
+
   return (
     <article class="product-card group relative flex h-full flex-col" data-hop="">
       <a
@@ -98,15 +101,31 @@ function StaticProductCard(props: {
             {stockLabel(props.product.stock)}
           </span>
         </Show>
-        <PhotoPatch frame="card" class="group-hover:scale-103 group-hover:-rotate-2">
-          <StaticBottleImage
-            src={props.product.images[0]}
-            alt={`${props.product.brandName} ${props.product.name}`}
-            width={360}
-            priority={props.priority}
-            eager={props.eager}
-          />
-        </PhotoPatch>
+        <Show
+          when={props.product.cutout}
+          fallback={
+            <PhotoPatch frame="card" class="group-hover:scale-103 group-hover:-rotate-2">
+              <StaticBottleImage
+                src={props.product.images[0]}
+                alt={photoAlt()}
+                width={360}
+                priority={props.priority}
+                eager={props.eager}
+              />
+            </PhotoPatch>
+          }
+        >
+          {(cutout) => (
+            <Tabletop
+              cutout={cutout()}
+              alt={photoAlt()}
+              sizes={CARD_IMAGE_SIZES}
+              tagged={stockState() !== "in"}
+              priority={props.priority}
+              eager={props.eager}
+            />
+          )}
+        </Show>
       </a>
 
       <div class="flex flex-1 flex-col gap-1 pt-3">

@@ -13,7 +13,7 @@ import {
 } from "./ids.ts";
 import { Fulfillment, OrderStatus, PaymentTerms, Phone, Tugrik } from "./order.ts";
 import { StoreConfigView } from "./packing.ts";
-import { ProductForm, ProductLabel } from "./product.ts";
+import { PhotoCutout, ProductForm, ProductLabel } from "./product.ts";
 
 export const StoreProductCard = Schema.Struct({
   id: ProductId,
@@ -39,6 +39,7 @@ export const StoreProductCard = Schema.Struct({
   servings: Schema.NullOr(Schema.Int),
   dailyUnits: Schema.NullOr(Schema.Int),
   sold30: Schema.Int,
+  cutout: Schema.NullOr(PhotoCutout),
 });
 
 export type StoreProductCard = typeof StoreProductCard.Type;

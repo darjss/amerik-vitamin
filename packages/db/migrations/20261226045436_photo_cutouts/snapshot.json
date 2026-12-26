@@ -1,0 +1,182 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "de39391e-8361-46bb-947a-f4961a18e636",
+  "prevIds": [
+    "8994333c-19fc-4fe1-bdeb-caba12a34d54"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "shop",
+        "cutout_charm"
+      ],
+      "writes": [
+        "s|enum|shop.cutout_charm",
+        "n|enum|shop.cutout_charm",
+        "e|enum|shop.cutout_charm",
+        "n|type|shop.cutout_charm"
+      ],
+      "reads": [
+        "n|sch|shop"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "shop",
+        "cutout_side"
+      ],
+      "writes": [
+        "s|enum|shop.cutout_side",
+        "n|enum|shop.cutout_side",
+        "e|enum|shop.cutout_side",
+        "n|type|shop.cutout_side"
+      ],
+      "reads": [
+        "n|sch|shop"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "shop",
+        "photo_cutouts"
+      ],
+      "writes": [
+        "s|tbl|shop.photo_cutouts",
+        "n|tbl|shop.photo_cutouts",
+        "e|tbl|shop.photo_cutouts",
+        "n|rel|shop.photo_cutouts",
+        "n|type|shop.photo_cutouts",
+        "n|rel|shop.photo_cutouts_pkey"
+      ],
+      "reads": [
+        "n|sch|shop",
+        "n|enum|shop.cutout_charm",
+        "n|enum|shop.cutout_side"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "name": "photo_cutouts",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "name": "cutout_charm",
+        "values": [
+          "fish",
+          "sun",
+          "orange",
+          "crystal",
+          "bolt",
+          "moon"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "name": "cutout_side",
+        "values": [
+          "left",
+          "right"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "photo_cutouts",
+        "name": "photo",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "photo_cutouts",
+        "name": "image",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "photo_cutouts",
+        "name": "charm",
+        "type": "cutout_charm",
+        "typeSchema": "shop",
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "photo_cutouts",
+        "name": "side",
+        "type": "cutout_side",
+        "typeSchema": "shop",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "photo_cutouts",
+        "name": "photo_cutouts_pkey",
+        "columns": [
+          "photo"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

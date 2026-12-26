@@ -76,6 +76,27 @@ export const NameProduct = Schema.Struct({
 
 export type NameProduct = typeof NameProduct.Type;
 
+export const CutoutCharm = Schema.Literals(["fish", "sun", "orange", "crystal", "bolt", "moon"]);
+
+export type CutoutCharm = typeof CutoutCharm.Type;
+
+export const CutoutSide = Schema.Literals(["left", "right"]);
+
+export const PhotoCutout = Schema.Struct({
+  image: Schema.String.check(Schema.isStartingWith("https://")),
+  charm: Schema.NullOr(CutoutCharm),
+  side: CutoutSide,
+});
+
+export type PhotoCutout = typeof PhotoCutout.Type;
+
+export const SaveCutout = Schema.Struct({
+  photo: Schema.String.check(Schema.isStartingWith("https://")),
+  cutout: Schema.NullOr(PhotoCutout),
+});
+
+export type SaveCutout = typeof SaveCutout.Type;
+
 export const StockMove = Schema.Struct({
   id: StockMoveId,
   change: Schema.Int,

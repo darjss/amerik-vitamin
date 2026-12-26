@@ -106,6 +106,7 @@ export type CatalogServicePort = DomainMethods<
   | "updateProduct"
   | "archiveProduct"
   | "nameProduct"
+  | "saveCutout"
   | "catalogOptions"
 >;
 
