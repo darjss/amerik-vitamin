@@ -44,7 +44,7 @@ export const findProductPage = Effect.fn("findProductPage")(function* findProduc
   const isSearch = query !== "";
 
   const sold = soldSince(db, input.since);
-  const sold30 = sql<number>`GREATEST(0, -COALESCE(${sold.change}, 0))`.mapWith(Number);
+  const sold30 = sql<number>`COALESCE(${sold.units}, 0)`.mapWith(Number);
   const isLive = sql`${products.archivedAt} IS NULL`;
 
   const inView: Record<ProductView, SQL> = {
