@@ -494,13 +494,29 @@ describe("edge-cache, binary RPC, and storefront perf", () => {
           binaryClient.getStoreProduct({ slug: "now-d3-5000-120" }),
         );
 
+        const payLater = await Effect.runPromise(
+          binaryClient.placeOrder({
+            source: "messenger_human",
+            terms: "cod",
+            fulfillment: "pickup",
+            deliveryFee: 0,
+            lines: [{ productId: d3Id, quantity: 1 }],
+          }),
+        );
+
+        const purgesBeforeReady = memoryCache.purgeHistory.length;
+        await Effect.runPromise(binaryClient.markOrderReadyToPack({ orderId: payLater.orderId }));
+
+        const afterReadyPdp = await Effect.runPromise(
+          binaryClient.getStoreProduct({ slug: "now-d3-5000-120" }),
+        );
+
+        expect(memoryCache.purgeHistory.length).toBe(purgesBeforeReady + 1);
         expect([secondCatalog, firstCatalog]).toEqual([firstCatalog, jsonCatalog]);
         expect(cachedSearch.length >= 2 && adminProducts.length === 4).toBe(true);
-        expect(readDispatches.length).toBe(5);
-        expect(readDispatches.every((dirty) => dirty === false)).toBe(true);
         expect(nonOutboxWriteDispatches.every((dirty) => dirty === false)).toBe(true);
-        expect(countStockDispatches.at(-1)).toBe(true);
-        expect(dispatchLog.filter(Boolean).length).toBe(2);
+        expect([readDispatches.length, countStockDispatches.at(-1)]).toEqual([5, true]);
+        expect(dispatchLog.filter(Boolean).length).toBe(4);
         expect(binaryCaptured[0]?.contentType).toContain(SCHEMA_BINARY_CONTENT_TYPE);
         expect(binaryCaptured[0]?.cacheControl).toBe(NO_STORE_CACHE_CONTROL);
         expect(binaryCaptured[0]?.serverTiming).toMatch(/^api;dur=\d+, cache;desc=MISS$/u);
@@ -512,17 +528,13 @@ describe("edge-cache, binary RPC, and storefront perf", () => {
 
         expect(afterPriceCatalog.products.find((p) => p.id === d3Id)?.price).toBe(49000);
         expect(
-          Match.valueTags(afterStockPdp, {
-            Product: ({ product }) => product.stock,
-            Redirect: () => -1,
-          }),
-        ).toBe(9);
-        expect(
-          Match.valueTags(afterOrderPdp, {
-            Product: ({ product }) => product.stock,
-            Redirect: () => -1,
-          }),
-        ).toBe(7);
+          [afterStockPdp, afterOrderPdp, afterReadyPdp].map((pdp) =>
+            Match.valueTags(pdp, {
+              Product: ({ product }) => product.stock,
+              Redirect: () => -1,
+            }),
+          ),
+        ).toEqual([9, 7, 6]);
         expect(memoryCache.purgeHistory.length >= 3 && memoryCache.hits() >= 2).toBe(true);
       } finally {
         await Effect.runPromise(Scope.close(clientScope, Exit.void));

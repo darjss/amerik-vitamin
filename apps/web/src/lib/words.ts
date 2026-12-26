@@ -1,4 +1,5 @@
 import type {
+  DeliveryZone,
   OrderSource,
   OrderStatus,
   PaymentMethod,
@@ -51,6 +52,13 @@ export const methodText: Record<PaymentMethod, string> = {
   qpay: "QPay",
   transfer: "Шилжүүлэг",
   cash: "Бэлэн",
+};
+
+export const zoneText: Record<DeliveryZone, string> = {
+  green: "Ногоон бүс",
+  yellow: "Шар бүс",
+  red: "Улаан бүс",
+  aimag: "Орон нутаг",
 };
 
 export const phoneText = (digits: string | null) => (digits ? phone(digits) : "Утасгүй");

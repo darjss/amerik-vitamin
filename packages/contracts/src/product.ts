@@ -43,11 +43,19 @@ export const ProductLabel = Schema.Struct({
 
 export type ProductLabel = typeof ProductLabel.Type;
 
-export const CountStock = Schema.Struct({
-  productId: ProductId,
-  counted: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
-  note: Schema.optional(Schema.String),
-});
+export const CountStock = Schema.Union([
+  Schema.Struct({
+    productId: ProductId,
+    counted: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+    note: Schema.optional(Schema.String),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("adjust"),
+    productId: ProductId,
+    change: Schema.Int,
+    note: Schema.optional(Schema.String),
+  }),
+]);
 
 export type CountStock = typeof CountStock.Type;
 

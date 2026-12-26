@@ -100,6 +100,9 @@ export default function CountPage() {
       >
         <div class="mt-2 space-y-2 lg:mt-4">
           <Meter class="max-w-xl" done={countedCount()} total={active().length} />
+          <p class="max-w-xl text-[13.5px] text-ink-2">
+            Тавиур дээр байгаа бүх савыг тоол. Зарагдсан ч уутлаагүй савыг систем өөрөө хасна.
+          </p>
           <div class="scroll-x -mx-4 flex gap-1.5 px-4 lg:mx-0 lg:px-0" role="tablist">
             <For each={FILTERS}>
               {(candidate) => (
