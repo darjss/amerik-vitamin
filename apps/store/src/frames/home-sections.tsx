@@ -61,7 +61,7 @@ const isPlenty = (product: StoreProductCard) => countedStock(product) >= PLENTY;
 
 const rankForHome = (products: ReadonlyArray<StoreProductCard>) => {
   const mostStocked = products
-    .filter((product) => productStockState(product.stock) !== "out")
+    .filter((product) => productStockState(product.stock) === "in")
     .toSorted((a, b) => countedStock(b) - countedStock(a));
 
   const ranked = sortShelf(mostStocked, undefined);
