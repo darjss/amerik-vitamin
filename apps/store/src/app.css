@@ -245,7 +245,7 @@
   content-visibility: auto;
   contain-intrinsic-size: auto 340px auto calc(50vw + 138px);
 
-  @media (width >= 768px) {
+  @variant md {
     contain-intrinsic-size: auto 340px auto min(25vw + 141px, 451px);
   }
 }
