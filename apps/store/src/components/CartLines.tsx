@@ -4,7 +4,7 @@ import { isServer } from "@solidjs/web";
 import { For, Show } from "solid-js";
 
 import { useCart } from "../lib/cart";
-import { bundleQuote } from "../lib/store-format";
+import { bundleQuote } from "../lib/bundle-price";
 import { QuantityStepper } from "./QuantityStepper";
 import { PhotoPatch } from "../ui/Photo";
 import { StoreImage } from "./StoreImage";

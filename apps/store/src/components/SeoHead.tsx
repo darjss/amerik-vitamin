@@ -31,7 +31,9 @@ export type SeoHeadProps = {
   canonical?: string;
   image?: string;
   imageAlt?: string;
-  product?: { brand: string; price: number; inStock: boolean };
+  brand?: string;
+  price?: number;
+  inStock?: boolean;
   noindex?: boolean;
 };
 
@@ -39,7 +41,7 @@ export function SeoHead(props: SeoHeadProps) {
   const origin = pageOrigin();
 
   useHead(() => {
-    const { canonical, product, jsonLd } = props;
+    const { brand, canonical, jsonLd } = props;
     const url = canonical ? `${SITE_ORIGIN}${canonical}` : undefined;
     const description = url ? props.description : PRIVATE_SHARE_TEXT;
 
@@ -53,7 +55,7 @@ export function SeoHead(props: SeoHeadProps) {
           ]
         : [],
       props.noindex || !url ? named("robots", "noindex, nofollow") : [],
-      shared("og:type", product ? "product" : "website"),
+      shared("og:type", brand ? "product" : "website"),
       shared("og:site_name", SITE_NAME),
       shared("og:locale", "mn_MN"),
       shared("og:title", url ? withoutSiteName(props.title) : SITE_NAME),
@@ -64,12 +66,12 @@ export function SeoHead(props: SeoHeadProps) {
       shared("og:image:height", "630"),
       shared("og:image:alt", props.imageAlt ?? SITE_NAME),
       named("twitter:card", "summary_large_image"),
-      product
+      brand
         ? [
-            shared("product:brand", product.brand),
-            shared("product:price:amount", String(product.price)),
+            shared("product:brand", brand),
+            shared("product:price:amount", String(props.price)),
             shared("product:price:currency", "MNT"),
-            shared("product:availability", product.inStock ? "in stock" : "out of stock"),
+            shared("product:availability", props.inStock ? "in stock" : "out of stock"),
             shared("product:condition", "new"),
           ]
         : [],

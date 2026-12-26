@@ -10,6 +10,7 @@ import {
 } from "solid-js";
 
 import { trackAddToCart, trackInitiateCheckout } from "../components/Analytics";
+import { bundleQuote } from "./bundle-price";
 import type { JsonValue } from "./device-store";
 import {
   hasUnpaidOrders,
@@ -20,7 +21,6 @@ import {
   toEntryMap,
   writeDevice,
 } from "./device-store";
-import { bundleQuote } from "./store-format";
 import type { OrderedLine } from "./unpaid-orders";
 
 const CART_STORAGE_KEY = "amerik.store.cart.v1";

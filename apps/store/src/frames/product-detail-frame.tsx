@@ -143,11 +143,9 @@ export async function productDetailFrame(slug: string) {
                 canonical={`/p/${product.slug}`}
                 image={shareImage}
                 imageAlt={`${product.brandName} ${product.name}`}
-                product={{
-                  brand: product.brandName,
-                  price: product.price,
-                  inStock: stockState !== "out",
-                }}
+                brand={product.brandName}
+                price={product.price}
+                inStock={stockState !== "out"}
                 jsonLd={jsonLd}
               />
               <Show when={primaryImage}>

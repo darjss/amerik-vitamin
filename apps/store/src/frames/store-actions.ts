@@ -17,9 +17,10 @@ import * as Schema from "effect/Schema";
 import { StoreClient } from "../api/binding";
 import { describeFailure, runServerExit } from "../api/server-rpc";
 import { cacheFrame, fetchCatalogIfUp, fetchStoreCatalog } from "../api/store-read";
+import { bundleLineUnitPrice } from "../lib/bundle-price";
 import { filledGoals, inCollection } from "../lib/collections";
 import { SHOP_LINKS } from "../lib/navigation";
-import { bundleLineUnitPrice, isOrderPaid } from "../lib/store-format";
+import { isOrderPaid } from "../lib/store-format";
 import { isLinkClosed } from "../lib/store-failure";
 import { isBeforeCutoffNow, isIsoExpiredNow } from "./server-time";
 

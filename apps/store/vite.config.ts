@@ -74,12 +74,12 @@ export default defineConfig({
               groups: [
                 {
                   name: "store-core",
-                  test: /[\\/]src[\\/](?:lib[\\/](?:cart\.tsx|store-format\.ts|device-store\.ts|page-turn\.ts)|frames[\\/](?:reads\.ts|store-actions\.ts|catalog-frame\.tsx)|components[\\/]Crash\.tsx)(?:\?|$)/u,
+                  test: /[\\/]src[\\/](?:lib[\\/](?:cart\.tsx|bundle-price\.ts|device-store\.ts|page-turn\.ts|after-load\.ts)|frames[\\/](?:reads\.ts|store-actions\.ts|catalog-frame\.tsx)|components[\\/]Crash\.tsx)(?:\?|$)/u,
                   priority: 20,
                 },
                 {
                   name: "store-shared",
-                  test: /(?:[\\/]src[\\/](?:ui[\\/](?:Art|Button|Form|Loader|Text)\.tsx|components[\\/]SearchForm\.tsx|lib[\\/](?:navigation|quick-add|search-words|seo)\.ts)|[\\/]sdk[\\/]src[\\/]format\.ts|[\\/]unpic[\\/])/u,
+                  test: /(?:[\\/]src[\\/](?:ui[\\/](?:Art|Button|Form|Loader|Text)\.tsx|components[\\/]SearchForm\.tsx|lib[\\/](?:navigation|quick-add|search-words|seo|store-format)\.ts)|[\\/]sdk[\\/]src[\\/]format\.ts|[\\/]unpic[\\/])/u,
                   priority: 10,
                 },
               ],

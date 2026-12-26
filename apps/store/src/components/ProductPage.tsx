@@ -32,9 +32,9 @@ import {
   PRODUCT_GALLERY_SIZES,
   PRODUCT_GALLERY_WIDTH,
 } from "../lib/seo";
+import { bundleQuote } from "../lib/bundle-price";
 import { toCartProductSeed, useCart } from "../lib/cart";
 import {
-  bundleQuote,
   formatCutoffTime,
   isValidPhone,
   leavesToday,

@@ -1,9 +1,4 @@
-import type {
-  ProductForm,
-  ResolvedPaymentLink,
-  StoreConfigView,
-  StoreProductCard,
-} from "@amerik/contracts";
+import type { ProductForm, ResolvedPaymentLink, StoreProductCard } from "@amerik/contracts";
 
 const PHONE_PATTERN = /^[6-9]\d{7}$/u;
 
@@ -79,27 +74,6 @@ const UNWRITTEN = /^(?:null|undefined|unknown|n\/a|[-–])?$/iu;
 export const isWritten = (text: string) => !UNWRITTEN.test(text.trim());
 
 export const writtenAmount = (text: string | null) => (text && /\d/u.test(text) ? text : undefined);
-
-const bundleDiscountPct = (quantity: number, config: StoreConfigView) =>
-  quantity >= 3 ? config.bundle3DiscountPct : quantity === 2 ? config.bundle2DiscountPct : 0;
-
-export const bundleLineUnitPrice = (
-  unitPrice: number,
-  quantity: number,
-  config: StoreConfigView,
-) => {
-  const discountPct = bundleDiscountPct(quantity, config);
-
-  return discountPct > 0 ? Math.round((unitPrice * (100 - discountPct)) / 100) : unitPrice;
-};
-
-export const bundleQuote = (unitPrice: number, quantity: number, config: StoreConfigView) => {
-  const full = unitPrice * quantity;
-  const discountPct = bundleDiscountPct(quantity, config);
-  const total = bundleLineUnitPrice(unitPrice, quantity, config) * quantity;
-
-  return { full, total, saved: full - total, discountPct };
-};
 
 export type CutoffConfig = {
   readonly cutoffHourUb: number;
