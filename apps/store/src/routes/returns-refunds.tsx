@@ -20,7 +20,6 @@ export default function ReturnsRefundsPage() {
         "Amerik Vitamin-ийн бараа буцаалт, буцаан олголтын бодлого. Бид бараа буцаалт хүлээн авдаггүй."
       }
       canonical="/returns-refunds"
-      noindex
     >
       {() => (
         <div class="space-y-5">

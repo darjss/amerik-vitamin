@@ -1,5 +1,3 @@
-import type { APIEvent } from "filesystem-routing/api";
+import { redirectTo } from "../lib/seo";
 
-import { redirect301 } from "../lib/seo";
-
-export const GET = ({ request }: APIEvent) => redirect301(`/c/all${new URL(request.url).search}`);
+export const GET = redirectTo("/c/all");

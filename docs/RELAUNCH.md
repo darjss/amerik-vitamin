@@ -13,13 +13,24 @@ The site was pulled from Search Console and the Facebook page went quiet while r
 
 ## SEO
 
-- [ ] **301 map:** every old vit-store URL goes to its new URL in one hop. That covers `/products/{slug}-{id}/`, old slugs, brand and category pages. Old URLs never 404.
-- [ ] A database-driven `sitemap.xml` per host, with real `lastmod` and only canonical, indexable URLs.
-- [ ] Product JSON-LD: name, image, brand, `gtin`, offer with price and availability, shipping and return details. Organization logo as PNG.
+- [x] **301 map:** every old vit-store URL goes to its new URL in one hop and keeps its query string. That covers `/products/{slug}-{id}/`, old slugs, brand and category pages, their numbered pages, and the old basket, account and payment pages. An old product with no page in the new store, and `/black-friday/`, stay 404.
+- [x] A database-driven `sitemap.xml` with only canonical, indexable URLs. It has no `lastmod`, because nothing records when a page last changed.
+- [ ] The same sitemap for each brand site.
+- [x] Product JSON-LD: name, image, brand, `gtin`, offer with price and availability, shipping and return details. Organization logo as PNG.
 - [ ] Canonicals: brand-site products are canonical on the brand site, and amerikvitamin.mn points to them.
 - [ ] OG images are PNG, not SVG, and cacheable.
 - [ ] `robots.txt` per host points to that host's sitemap.
-- [ ] Remove the `X-Robots-Tag: noindex` middleware in `apps/web/src/middleware.ts`.
+- [ ] Check that `https://amerikvitamin.mn/` answers without `X-Robots-Tag`. There is nothing to remove by hand: `apps/store/src/middleware.ts` sends `noindex` on every host except `amerikvitamin.mn`, so it stops by itself on the real domain. The dashboard (`apps/web/src/middleware.ts`) keeps its `noindex` for good.
+
+## Moving the store to amerikvitamin.mn
+
+Three settings hold the store's address. Change them together, then deploy the stack and the bot:
+
+- [ ] `storeBetaHost` in `apps/api/infra/stage.ts`: the domain the store Worker answers on.
+- [ ] `STORE_PUBLIC_URL`: the address in SMS links and the one the API purges the cache on. When unset it follows `storeBetaHost`, and `deploy.yml` does not set it.
+- [ ] `STORE_URL` for the bot (`apps/bot/infra/worker.ts`): the address in Messenger links.
+
+Keep `beta.amerikvitamin.mn` answering with a 301 to the same path on `amerikvitamin.mn`. Payment and order links already sent by SMS point at it.
 
 ## Search Console
 

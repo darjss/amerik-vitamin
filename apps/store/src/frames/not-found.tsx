@@ -1,13 +1,15 @@
 import type { StoreCatalog } from "@amerik/contracts";
 import type { JSX } from "@solidjs/web";
+import type { Slot } from "@solidjs/web/frames/server";
 import { For, Show } from "solid-js";
 
 import { Art } from "../components/Art";
 import { Footer } from "../components/Footer";
 import { SearchForm } from "../components/SearchForm";
-import { SeoHead } from "../components/SeoHead";
+import type { SeoHeadProps } from "../components/SeoHead";
 import { POPULAR_SLUGS } from "../lib/collections";
 import { SHOP_LINKS } from "../lib/navigation";
+import { SITE_NAME } from "../lib/seo";
 import { ButtonLink } from "../ui/Button";
 import { ChipLink } from "../ui/Form";
 import { Heading } from "../ui/Text";
@@ -44,6 +46,7 @@ function StitchedNumber() {
 export function NotFoundPage(props: {
   title: string;
   catalog: StoreCatalog | undefined;
+  head: Slot<SeoHeadProps>;
   header: JSX.Element;
   cartDrawer: JSX.Element;
 }) {
@@ -56,7 +59,7 @@ export function NotFoundPage(props: {
 
   return (
     <div class="flex min-h-dvh flex-col">
-      <SeoHead title={`${props.title} | Amerik Vitamin`} description="Хуудас олдсонгүй." noindex />
+      <props.head title={`${props.title} | ${SITE_NAME}`} description="Хуудас олдсонгүй." noindex />
       {props.header}
       <main class="mx-auto w-full max-w-shell flex-1 overflow-x-clip px-4 pt-7 pb-6">
         <StitchedNumber />

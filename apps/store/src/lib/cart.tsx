@@ -1,13 +1,6 @@
 import type { ProductId, StoreConfigView } from "@amerik/contracts";
 import { getRequestEvent, isServer } from "@solidjs/web";
-import {
-  createContext,
-  createEffect,
-  createSignal,
-  createStore,
-  onSettled,
-  useContext,
-} from "solid-js";
+import { createContext, createEffect, createSignal, onSettled, useContext } from "solid-js";
 
 import { trackAddToCart, trackInitiateCheckout } from "../components/Analytics";
 import type { JsonValue } from "./device-store";
@@ -52,8 +45,8 @@ export const toCartProductSeed = (
 });
 
 export type CartItem = {
-  product: CartProductSeed;
-  quantity: number;
+  readonly product: CartProductSeed;
+  readonly quantity: number;
 };
 
 export type CartNotice = {
@@ -61,12 +54,6 @@ export type CartNotice = {
   readonly name: string;
   readonly href: string | undefined;
   readonly text: string;
-};
-
-type CartState = {
-  items: Array<CartItem>;
-  notices: Array<CartNotice>;
-  open: boolean;
 };
 
 const readNullable = <A,>(
@@ -169,22 +156,18 @@ export const createCartState = () => {
   const [hydrated, setHydrated] = createSignal(false);
   const [helpOpen, setHelpOpen] = createSignal(false);
 
-  const [state, setState] = createStore<CartState>({
-    items: [],
-    notices: [],
-    open: false,
-  });
+  const [items, setItems] = createSignal<ReadonlyArray<CartItem>>([]);
+  const [notices, setNotices] = createSignal<ReadonlyArray<CartNotice>>([]);
+  const [open, showCart] = createSignal(false);
 
-  const count = () => state.items.reduce((sum, item) => sum + item.quantity, 0);
+  const count = () => items().reduce((sum, item) => sum + item.quantity, 0);
 
   const removeOrdered = (ordered: ReadonlyArray<OrderedLine>) => {
     const _removed =
       ordered.length === 0
         ? undefined
         : hydrated()
-          ? setState((draft) => {
-              draft.items = withoutOrdered(draft.items, ordered);
-            })
+          ? setItems((current) => withoutOrdered(current, ordered))
           : writeDevice(
               CART_STORAGE_KEY,
               JSON.stringify(withoutOrdered(readStoredCart() ?? [], ordered)),
@@ -203,11 +186,7 @@ export const createCartState = () => {
     const stored = readStoredCart() ?? [];
 
     const _restored =
-      stored.length > 0
-        ? setState((draft) => {
-            draft.items = withStored(draft.items, stored);
-          })
-        : undefined;
+      stored.length > 0 ? setItems((current) => withStored(current, stored)) : undefined;
 
     setHydrated(true);
   };
@@ -216,10 +195,8 @@ export const createCartState = () => {
     const stored = hydrated() ? readStoredCart() : undefined;
 
     const _followed =
-      stored !== undefined && JSON.stringify(stored) !== JSON.stringify(state.items)
-        ? setState((draft) => {
-            draft.items = stored;
-          })
+      stored !== undefined && JSON.stringify(stored) !== JSON.stringify(items())
+        ? setItems(stored)
         : undefined;
   };
 
@@ -249,8 +226,8 @@ export const createCartState = () => {
   createEffect(
     () => ({
       ready: hydrated(),
-      filled: state.items.length > 0,
-      serialized: JSON.stringify(state.items),
+      filled: items().length > 0,
+      serialized: JSON.stringify(items()),
     }),
     (next) => {
       const _saved = next.ready
@@ -260,20 +237,19 @@ export const createCartState = () => {
   );
 
   const addItem = (product: CartProductSeed, quantity = 1) => {
-    const current = state.items.find((item) => item.product.id === product.id)?.quantity ?? 0;
+    const current = items().find((item) => item.product.id === product.id)?.quantity ?? 0;
     const nextQty = Math.min(maxQuantity(product), current + quantity);
     const added = nextQty - current;
 
-    setState((draft) => {
-      const existing = draft.items.find((item) => item.product.id === product.id);
-
-      const _updated =
-        nextQty <= 0
-          ? undefined
-          : existing
-            ? (existing.quantity = nextQty)
-            : draft.items.push({ product, quantity: nextQty });
-    });
+    setItems((held) =>
+      nextQty <= 0
+        ? held
+        : held.some((item) => item.product.id === product.id)
+          ? held.map((item) =>
+              item.product.id === product.id ? { ...item, quantity: nextQty } : item,
+            )
+          : [...held, { product, quantity: nextQty }],
+    );
 
     const _tracked =
       added > 0
@@ -286,56 +262,51 @@ export const createCartState = () => {
         : undefined;
   };
 
-  const setQuantity = (productId: ProductId, quantity: number) => {
-    setState((draft) => {
-      const index = draft.items.findIndex((item) => item.product.id === productId);
-      const item = draft.items[index];
-      const allowed = item ? Math.min(maxQuantity(item.product), quantity) : 0;
+  const setQuantity = (productId: ProductId, quantity: number) =>
+    setItems((held) =>
+      held.flatMap((item) => {
+        const allowed = Math.min(maxQuantity(item.product), quantity);
 
-      const _updated = item
-        ? allowed <= 0
-          ? draft.items.splice(index, 1)
-          : (item.quantity = allowed)
-        : undefined;
-    });
-  };
+        return item.product.id !== productId
+          ? [item]
+          : allowed > 0
+            ? [{ ...item, quantity: allowed }]
+            : [];
+      }),
+    );
 
   const updatePrices = (prices: ReadonlyArray<Pick<CartProductSeed, "id" | "price">>) =>
-    setState((draft) => {
-      for (const item of draft.items) {
+    setItems((held) =>
+      held.map((item) => {
         const price = prices.find(({ id }) => id === item.product.id)?.price;
-        item.product = { ...item.product, price: price ?? item.product.price };
-      }
-    });
 
-  const applyChecked = (items: ReadonlyArray<CartItem>, notices: ReadonlyArray<CartNotice>) =>
-    setState((draft) => {
-      draft.items = [...items];
-      draft.notices = [
-        ...draft.notices.filter(({ id }) => notices.every((notice) => notice.id !== id)),
-        ...notices,
-      ];
-    });
+        return { ...item, product: { ...item.product, price: price ?? item.product.price } };
+      }),
+    );
 
-  const clearNotices = () =>
-    setState((draft) => {
-      draft.notices = [];
-    });
+  const applyChecked = (kept: ReadonlyArray<CartItem>, found: ReadonlyArray<CartNotice>) => {
+    setItems(kept);
+    setNotices((shown) => [
+      ...shown.filter(({ id }) => found.every((notice) => notice.id !== id)),
+      ...found,
+    ]);
+  };
 
-  const setOpen = (open: boolean) =>
-    setState((draft) => {
-      draft.open = open;
-      draft.notices = open ? [] : draft.notices;
-    });
+  const clearNotices = () => setNotices([]);
+
+  const openCart = () => {
+    showCart(true);
+    clearNotices();
+  };
 
   const fullPrice = () =>
-    state.items.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
+    items().reduce((sum, item) => sum + item.product.price * item.quantity, 0);
 
   const totals = (config: StoreConfigView) => {
     const totalBottles = count();
     const subtotal = fullPrice();
 
-    const discountedSubtotal = state.items.reduce(
+    const discountedSubtotal = items().reduce(
       (sum, item) => sum + bundleQuote(item.product.price, item.quantity, config).total,
       0,
     );
@@ -354,12 +325,22 @@ export const createCartState = () => {
 
   const trackCheckout = (config: StoreConfigView | undefined) =>
     trackInitiateCheckout({
-      items: state.items.map((item) => ({ id: item.product.id, quantity: item.quantity })),
+      items: items().map((item) => ({ id: item.product.id, quantity: item.quantity })),
       value: config ? totals(config).discountedSubtotal : fullPrice(),
     });
 
   return {
-    state,
+    state: {
+      get items() {
+        return items();
+      },
+      get notices() {
+        return notices();
+      },
+      get open() {
+        return open();
+      },
+    },
     ready: hydrated,
     expectedFilled,
     helpOpen,
@@ -373,8 +354,8 @@ export const createCartState = () => {
     removeOrdered,
     dropPaidOrders,
     trackCheckout,
-    openCart: () => setOpen(true),
-    closeCart: () => setOpen(false),
+    openCart,
+    closeCart: () => showCart(false),
     totals,
   };
 };

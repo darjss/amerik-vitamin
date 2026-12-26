@@ -163,7 +163,7 @@ function PayView(props: {
   return (
     <div class="flex min-h-dvh flex-col">
       <SeoHead
-        title={`Захиалга #${order().number} төлбөр — Amerik Vitamin`}
+        title={`Захиалга #${order().number} төлбөр | Америк Витамин`}
         description={`Захиалга #${order().number} төлбөрийн мэдээлэл.`}
       />
       <Header bare />
