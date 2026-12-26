@@ -1,3 +1,4 @@
+import type { ProductId } from "@amerik/contracts";
 import { and, asc, desc, eq, inArray, isNull, or, type SQL, sql } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 
@@ -93,6 +94,7 @@ export const findProducts = Effect.fn("findProducts")(function* findProducts(inp
   readonly amounts: ReadonlyArray<string>;
   readonly since: Date;
   readonly limit?: number;
+  readonly productId?: ProductId;
 }) {
   const db = yield* Database;
   const core = input.groups.filter((group) => group.core);
@@ -117,6 +119,7 @@ export const findProducts = Effect.fn("findProducts")(function* findProducts(inp
       and(
         eq(products.active, true),
         isNull(products.archivedAt),
+        input.productId === undefined ? undefined : eq(products.id, input.productId),
         ...input.groups.filter((group) => group.required).map(groupMatches),
         searched.length === 0 ? undefined : or(...searched.map(groupMatches)),
       ),

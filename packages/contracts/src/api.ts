@@ -79,6 +79,7 @@ import {
   DraftState,
   DuplicateProduct,
   InvalidImage,
+  NameProduct,
   NewProduct,
   ProductList,
   ProductUnavailable,
@@ -215,6 +216,11 @@ const Dashboard = RpcGroup.make(
     error: DuplicateProduct,
   }),
   Rpc.make("archiveProduct", { payload: ArchiveProduct, error: ProductUnavailable }),
+  Rpc.make("nameProduct", {
+    payload: NameProduct,
+    success: Schema.Struct({ saved: Schema.Array(Schema.String) }),
+    error: ProductUnavailable,
+  }),
   Rpc.make("listBatches", { success: Schema.Array(Batch) }),
   Rpc.make("getBatch", { payload: { batch: Day }, success: BatchDetail, error: BatchNotFound }),
   Rpc.make("receiveBatch", {

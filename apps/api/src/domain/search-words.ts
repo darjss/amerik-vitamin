@@ -207,7 +207,7 @@ export const learnSearchWords = Effect.fn("learnSearchWords")(function* learnSea
 
   const kinds = new Map(
     terms.flatMap((term) =>
-      term.kind === "link" || term.kind === "filler" ? [] : [[term.target, term.kind] as const],
+      ["link", "filler", "product"].includes(term.kind) ? [] : [[term.target, term.kind] as const],
     ),
   );
 

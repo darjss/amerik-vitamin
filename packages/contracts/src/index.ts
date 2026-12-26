@@ -115,6 +115,7 @@ export {
   IMAGE_HOST,
   InvalidImage,
   LabelFact,
+  NameProduct,
   NewProduct,
   PhotoSource,
   priceFromAmazon,

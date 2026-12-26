@@ -48,6 +48,7 @@ const authConfig = Config.all({
 const OWNER_ONLY_RPCS: ReadonlySet<string> = new Set([
   "setPrice",
   "archiveProduct",
+  "nameProduct",
   "createProduct",
   "updateProduct",
   "uploadProductImage",
@@ -107,6 +108,7 @@ export const OPS_CLI_SCOPES: ReadonlySet<string> = new Set([
   "setPrice",
   "createProduct",
   "archiveProduct",
+  "nameProduct",
   "storeConfig",
   "listStoreCatalog",
   "getStoreProduct",

@@ -67,6 +67,15 @@ export const ArchiveProduct = Schema.Struct({ productId: ProductId, archived: Sc
 
 export type ArchiveProduct = typeof ArchiveProduct.Type;
 
+export const NameProduct = Schema.Struct({
+  productId: ProductId,
+  names: Schema.Array(
+    Schema.String.check(Schema.isTrimmed(), Schema.isMinLength(1), Schema.isMaxLength(60)),
+  ).check(Schema.isMaxLength(20)),
+});
+
+export type NameProduct = typeof NameProduct.Type;
+
 export const StockMove = Schema.Struct({
   id: StockMoveId,
   change: Schema.Int,

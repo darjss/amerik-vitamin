@@ -1,0 +1,1 @@
+ALTER TYPE "shop"."search_term_kind" ADD VALUE 'product';
