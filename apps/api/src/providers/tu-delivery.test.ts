@@ -153,6 +153,9 @@ describe("TU Delivery v3.2", () => {
     expect(classifyDeliveryZone("Чингэлтэй, Увсанхүү гудамж")).toBe("green");
     expect(classifyDeliveryZone("Налайхын төв, 3-р байр")).toBe("red");
     expect(classifyDeliveryZone("Дарханд автобусаар")).toBe("aimag");
+    expect(classifyDeliveryZone("СБД6-р хороо")).toBe("green");
+    expect(classifyDeliveryZone("БГД3 хороолол")).toBe("green");
+    expect(classifyDeliveryZone("налайх2")).toBe("red");
   });
 
   it("sends the zone chosen at checkout and shows the same one on the pack screen", async () => {

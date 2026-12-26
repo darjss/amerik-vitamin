@@ -138,7 +138,7 @@ const mentions = (address: string, keywords: ReadonlyArray<string>) => {
     word.length < SHORTEST_INFLECTED_KEYWORD ? word : `${word}(?:${CASE_ENDINGS})?`,
   );
 
-  return new RegExp(String.raw`(?<![\p{L}\p{N}])(?:${words.join("|")})(?![\p{L}\p{N}])`, "u").test(
+  return new RegExp(String.raw`(?<![\p{L}\p{N}])(?:${words.join("|")})(?!\p{L})`, "u").test(
     address.toLowerCase(),
   );
 };
