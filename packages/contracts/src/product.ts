@@ -123,6 +123,7 @@ export const ProductDetail = Schema.Struct({
   archivedAt: Schema.NullOr(Schema.Date),
   twinProductIds: Schema.Array(ProductId),
   sold30: Schema.Int,
+  soldOnShelf: Schema.Int,
   moves: Schema.Array(StockMove),
 });
 
@@ -144,6 +145,10 @@ export const ProductRow = Schema.Struct({
 });
 
 export type ProductRow = typeof ProductRow.Type;
+
+export const ShelfProduct = Schema.Struct({ ...ProductRow.fields, soldOnShelf: Schema.Int });
+
+export type ShelfProduct = typeof ShelfProduct.Type;
 
 export const ProductView = Schema.Literals(["attention", "top", "all", "archived", "to_order"]);
 

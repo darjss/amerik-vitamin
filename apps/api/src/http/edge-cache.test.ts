@@ -7,10 +7,11 @@ import {
   type ProductId,
   QPayUnavailable,
   StoreCatalog,
+  TooManyTries,
   TuDeliveryUnavailable,
 } from "@amerik/contracts";
 import { QPayPort, TelegramPort, TuDeliveryPort } from "@amerik/core";
-import { Database, moveStock, schema } from "@amerik/db";
+import { Database, schema } from "@amerik/db";
 import { RuntimeContext } from "alchemy";
 import { isNotNull } from "drizzle-orm";
 import * as Context from "effect/Context";
@@ -59,9 +60,9 @@ import {
   productCacheTag,
   withServerTiming,
 } from "./edge-cache.ts";
-import { openTestShop } from "../test-shop.ts";
+import { openTestShop, utcDate } from "../test-shop.ts";
 import { paymentLinkRoute } from "./payment-links.ts";
-import { ApiHandlers, HideDefectsLive, OutboxDirty, domainServices } from "./rpc.ts";
+import * as Rpc from "./rpc.ts";
 import {
   getStoreProduct,
   listStoreCatalog,
@@ -87,6 +88,7 @@ const StubServices = Layer.mergeAll(
     validateZone: () => Effect.void,
     dispatchOrder: () => Effect.fail(new TuDeliveryUnavailable()),
   }),
+  Layer.succeed(Rpc.FindOrderLimit, { allows: () => Effect.succeed(false) }),
   Layer.succeed(RuntimeContext, {} as never),
   Layer.succeed(Drafts, {
     workflow: { create: () => Effect.die("unused"), get: () => Effect.die("unused") } as never,
@@ -112,9 +114,10 @@ interface CapturedExchange {
 }
 
 describe("edge-cache, binary RPC, and storefront perf", () => {
-  const { run, query, createProduct } = openTestShop(FIXED_ISO);
+  const { run, query, createProduct, insertOrder } = openTestShop(FIXED_ISO);
   let db: typeof Database.Service;
   let d3Id: ProductId;
+  let d3LargeId: ProductId;
   let magId: ProductId;
 
   beforeAll(async () => {
@@ -142,14 +145,7 @@ describe("edge-cache, binary RPC, and storefront perf", () => {
 
     d3Id = await createNowProduct("Vitamin D-3", "5000 IU", 120, "now-d3-5000-120", 45000, 16);
 
-    const d3LargeId = await createNowProduct(
-      "Vitamin D-3",
-      "5000 IU",
-      240,
-      "now-d3-5000-240",
-      78000,
-      8,
-    );
+    d3LargeId = await createNowProduct("Vitamin D-3", "5000 IU", 240, "now-d3-5000-240", 78000, 8);
 
     magId = await createNowProduct(
       "Magnesium Glycinate",
@@ -167,12 +163,6 @@ describe("edge-cache, binary RPC, and storefront perf", () => {
         db
           .insert(schema.productTwins)
           .values({ productId: d3Id, twinProductId: d3LargeId, priority: 1 }),
-      ]),
-    );
-    await run(
-      Effect.all([
-        moveStock({ productId: d3Id, change: -4, reason: "sale", actor: "test" }),
-        moveStock({ productId: d3LargeId, change: -2, reason: "sale", actor: "test" }),
       ]),
     );
   });
@@ -195,8 +185,8 @@ describe("edge-cache, binary RPC, and storefront perf", () => {
     const baseLayer = Layer.mergeAll(Layer.succeed(Database, db), StubServices, memoryCache.layer);
     const dispatchLog: Array<boolean> = [];
 
-    const rpcDeps = Layer.mergeAll(ApiHandlers, HideDefectsLive).pipe(
-      Layer.provideMerge(domainServices(PAYMENT_SECRET)),
+    const rpcDeps = Layer.mergeAll(Rpc.ApiHandlers, Rpc.HideDefectsLive).pipe(
+      Layer.provideMerge(Rpc.domainServices(PAYMENT_SECRET)),
       Layer.provideMerge(baseLayer),
     );
 
@@ -213,7 +203,7 @@ describe("edge-cache, binary RPC, and storefront perf", () => {
         );
 
         return yield* Effect.flatten(RpcServer.toHttpEffect(Api)).pipe(
-          Effect.provideService(OutboxDirty, dirty),
+          Effect.provideService(Rpc.OutboxDirty, dirty),
           Effect.map(HttpServerResponse.setHeader("cache-control", NO_STORE_CACHE_CONTROL)),
         );
       }),
@@ -477,6 +467,13 @@ describe("edge-cache, binary RPC, and storefront perf", () => {
           }),
         );
 
+        const [basket] = await Effect.runPromise(binaryClient.readBasket({ productIds: [d3Id] }));
+        expect(basket).toMatchObject({ slug: "now-d3-5000-120", price: 49000, stock: 9 });
+
+        const find = binaryClient.findOrder({ number: "1", phone: Phone.make("99112233") });
+
+        expect(await Effect.runPromise(Effect.flip(find))).toEqual(new TooManyTries());
+
         await Effect.runPromise(
           binaryClient.recordPayment({
             paymentId: PaymentId.make("01940000-5000-7123-8000-000000000001"),
@@ -659,6 +656,12 @@ describe("edge-cache, binary RPC, and storefront perf", () => {
   });
 
   it("computes accurate sold30, twins, and slug redirects after SQL query optimization", async () => {
+    await insertOrder(
+      { status: "shipped", createdAt: utcDate(FIXED_ISO) },
+      { productId: d3Id, quantity: 4, unitPrice: 45_000 },
+      { productId: d3LargeId, quantity: 2, unitPrice: 78_000 },
+    );
+
     const catalog = await run(listStoreCatalog());
     expect(catalog.products.find((p) => p.id === d3Id)?.sold30).toBe(4);
 

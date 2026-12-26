@@ -1,7 +1,7 @@
-import { and, eq, gte, sum } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, ne, or, sql, sum } from "drizzle-orm";
 
 import type { Database } from "./database.ts";
-import { brands, categories, products, stockMoves } from "./schema.ts";
+import { brands, categories, orderLines, orders, packingTicks, products } from "./schema.ts";
 
 export const storeCardColumns = {
   id: products.id,
@@ -42,13 +42,42 @@ export const productRowColumns = {
   archivedAt: products.archivedAt,
 };
 
+export const soldOnShelf = (db: typeof Database.Service) =>
+  db
+    .select({
+      productId: orderLines.productId,
+      units:
+        sql<number>`SUM(CASE WHEN ${packingTicks.bagged} THEN 0 ELSE GREATEST(0, ${orderLines.quantity} - COALESCE(${packingTicks.pickedQty}, 0)) END)`
+          .mapWith(Number)
+          .as("sold_on_shelf_units"),
+    })
+    .from(orderLines)
+    .innerJoin(orders, eq(orders.id, orderLines.orderId))
+    .leftJoin(
+      packingTicks,
+      and(
+        eq(packingTicks.orderId, orderLines.orderId),
+        eq(packingTicks.productId, orderLines.productId),
+      ),
+    )
+    .where(and(inArray(orders.status, ["new", "paid"]), isNotNull(orders.stockDeductedAt)))
+    .groupBy(orderLines.productId)
+    .as("sold_on_shelf");
+
 export const soldSince = (db: typeof Database.Service, since: Date) =>
   db
     .select({
-      productId: stockMoves.productId,
-      change: sum(stockMoves.change).mapWith(Number).as("sold_change"),
+      productId: orderLines.productId,
+      units: sum(orderLines.quantity).mapWith(Number).as("sold_units"),
     })
-    .from(stockMoves)
-    .where(and(eq(stockMoves.reason, "sale"), gte(stockMoves.createdAt, since)))
-    .groupBy(stockMoves.productId)
+    .from(orderLines)
+    .innerJoin(orders, eq(orders.id, orderLines.orderId))
+    .where(
+      and(
+        gte(orders.createdAt, since),
+        ne(orders.status, "cancelled"),
+        or(ne(orders.status, "new"), ne(orders.terms, "prepay")),
+      ),
+    )
+    .groupBy(orderLines.productId)
     .as("sold30");

@@ -24,7 +24,7 @@ cancel:  from new, paid, or ready_to_pack. Never after shipped.
 - **Nearby orders:** there is no separate courier. The admin may choose to walk an order over (`Өөрсдөө өгөх`); it never goes to TU.
 - **Manual / phone / walk-in orders** can be COD or prepay.
 
-**Checkout:** **100% guest checkout** on the storefront with signed `/pay/:order` and `/order/:token` links. No buyer accounts, no OTP login.
+**Checkout:** **100% guest checkout** on the storefront with signed `/pay/:order` and `/order/:token` links. `/order-tracking` also opens an order from its number plus the phone it was placed with. A mismatch gives one answer that never says which part was wrong, and Cloudflare rate limits the tries. No buyer accounts, no OTP login.
 
 **Auto-cancel:** unpaid prepay orders still `new` after `store_config.auto_cancel_prepay_hours` (**24 hours**) get cancelled, but only after QPay answers that nothing was paid. If QPay is down, the order waits for the next run. Stock never moved, so it's harmless. An unmatched bank transfer that names the order or its customer's phone also holds the order. **COD orders never auto-cancel**, and neither do orders mirrored from vit-store, whose invoices this API cannot check.
 
@@ -34,6 +34,7 @@ cancel:  from new, paid, or ready_to_pack. Never after shipped.
 
 - **One order never stops a batch.** Each order TU can't take is refused on its own, with its reason, and the rest go.
 - **What TU says beats a release.** When a released or cancelled send turns out to be with TU after all, the order becomes `shipped`, a second send is refused and Telegram gets a message. If the order was already cancelled or sent another way, its status stays and Telegram warns of a second parcel.
+- **A late event never undoes TU's own cancel.** After TU cancels a parcel, an event for the same parcel counts only if its `updatedAt` is later than the last one heard, or if it says `delivered` and carries no older time. A new send is a new parcel and is followed on its own.
 - **Zone:** the one chosen at checkout, or a guess from whole words in the address. Changing the address drops the checkout zone. The packing screen shows the zone TU gets.
 
 ## Stock
@@ -42,7 +43,7 @@ cancel:  from new, paid, or ready_to_pack. Never after shipped.
 - **Stock goes back up when a `paid` or `ready_to_pack` order is cancelled** (once stock has moved).
 - **Stock goes up when a shipment is received in `/arrivals`.**
 - **Counts are corrected by hand with a reason.** Opening counts in `/count` are corrections too.
-- **A count is what stands on the shelf, sold bottles included.** The system takes off the bottles that have left stock but not the shelf: 10 on the shelf with 3 sold and unpacked leaves 7 to sell.
+- **A count is what stands on the shelf, sold bottles included.** The system takes off the bottles that have left stock but not the shelf: 10 on the shelf with 3 sold and unpacked leaves 7 to sell. The count screens start from that same shelf number (10), so saving without a change moves nothing.
   - Prepay leaves stock at `paid`. Its bottles are on the shelf until they are ticked as picked or bagged, so unticked ones are taken off the count.
   - Pay-later leaves stock at `ready_to_pack`, when it is already in a bag. Before that it is `new`, its bottles are still in stock, and nothing is taken off. One sent back to `new` by an item change has already left stock, so its unpicked bottles are taken off.
 - **The `-` and `+` steppers in the product list change stock by one** (`adjustStock`), never below zero. They are not a shelf count.

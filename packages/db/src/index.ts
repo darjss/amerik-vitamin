@@ -17,7 +17,7 @@ export { AUTO_CANCEL_ACTOR, owing, toShip } from "./orders.ts";
 
 export * as schema from "./schema.ts";
 
-export { productRowColumns, soldSince, storeCardColumns } from "./product-columns.ts";
+export { productRowColumns, soldOnShelf, soldSince, storeCardColumns } from "./product-columns.ts";
 
 export { findProductPage } from "./product-list.ts";
 

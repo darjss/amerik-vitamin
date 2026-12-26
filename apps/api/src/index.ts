@@ -6,6 +6,7 @@ import { RuntimeContext } from "alchemy";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Ref from "effect/Ref";
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
@@ -25,7 +26,14 @@ import {
 } from "./http/edge-cache";
 import { apiRoutes } from "./http/routes";
 import { smsLinkTo } from "./http/payment-links";
-import { ApiHandlers, domainServices, HideDefectsLive, OutboxDirty } from "./http/rpc";
+import {
+  ApiHandlers,
+  domainServices,
+  FindOrderLimit,
+  HideDefectsLive,
+  OutboxDirty,
+} from "./http/rpc";
+import { stockMovedRecently } from "./domain/stock";
 import { learnSearchWords, searchWordsEnabled } from "./domain/search-words";
 import { cancelExpiredPrepayOrders, remindAbandonedCheckouts } from "./domain/unpaid-orders";
 import { AuthenticatedLive, authSettings } from "./providers/auth";
@@ -113,6 +121,40 @@ export default ApiWorker.make(
       runtime,
     );
 
+    const orderTries = yield* Cloudflare.RateLimit("ORDER_TRIES", {
+      namespaceId: 743501,
+      simple: { limit: 5, period: 60 },
+    });
+
+    const callerTries = yield* Cloudflare.RateLimit("CALLER_TRIES", {
+      namespaceId: 743502,
+      simple: { limit: 20, period: 60 },
+    });
+
+    const withinLimit = (limiter: typeof orderTries, key: string) =>
+      limiter.limit({ key }).pipe(
+        Effect.map(({ success }) => success),
+        Effect.catchTag("RateLimitError", ({ message }) =>
+          Effect.as(Effect.logError("find order limit unavailable", { message }), true),
+        ),
+        Effect.provide(runtime),
+      );
+
+    const findOrderLimit = Layer.succeed(FindOrderLimit, {
+      allows: ({ number, phone }, caller) =>
+        Effect.map(
+          Effect.all(
+            [
+              withinLimit(orderTries, `number:${number.toUpperCase().replace(/^0+(?=\d+$)/u, "")}`),
+              withinLimit(orderTries, `phone:${phone}`),
+              ...Option.toArray(caller).map((ip) => withinLimit(callerTries, ip)),
+            ],
+            { concurrency: "unbounded" },
+          ),
+          (answers) => answers.every(Boolean),
+        ),
+    });
+
     const khanSmsSecret = yield* runtimeSecret("KHAN_SMS_SECRET");
     const tu = yield* tuConfig;
     const tuWebhookSecret = yield* runtimeSecret("TU_WEBHOOK_SECRET");
@@ -152,6 +194,13 @@ export default ApiWorker.make(
       logFailure("outbox dispatch"),
     );
 
+    const refreshShelves = purgeCatalogCache().pipe(
+      Effect.when(stockMovedRecently()),
+      Effect.asVoid,
+      Effect.provide(Layer.merge(services, edgeCache)),
+      logFailure("shelf refresh"),
+    );
+
     yield* Cloudflare.Workers.cron("*/5 * * * *", () =>
       Effect.all(
         [
@@ -167,7 +216,7 @@ export default ApiWorker.make(
           ),
         ],
         { discard: true },
-      ).pipe(Effect.andThen(dispatch)),
+      ).pipe(Effect.andThen(refreshShelves), Effect.andThen(dispatch)),
     );
 
     yield* Cloudflare.Workers.cron("0 0 * * *", () =>
@@ -199,7 +248,7 @@ export default ApiWorker.make(
     );
 
     const rpcBaseLayer = Layer.mergeAll(ApiHandlers, AuthenticatedLive(auth), HideDefectsLive).pipe(
-      Layer.provide(domainServices(paymentSecret)),
+      Layer.provide([domainServices(paymentSecret), findOrderLimit]),
       Layer.provide(draftsLayer),
     );
 
@@ -250,6 +299,7 @@ export default ApiWorker.make(
         Cloudflare.Hyperdrive.ConnectBinding,
         Cloudflare.Workers.CronEventSourceLive,
         Cloudflare.R2.ReadWriteBucketBinding,
+        Cloudflare.Workers.RateLimitBinding,
       ),
     ),
   ),

@@ -8,6 +8,7 @@ import {
   PaymentLinkNotFound,
   type PlaceStoreOrder,
   PriceChanged,
+  type ProductId,
   ProductUnavailable,
   QPayUnavailable,
   StoreProductNotFound,
@@ -37,7 +38,7 @@ import {
 } from "../http/payment-links";
 import { createQPayInvoice } from "../providers/qpay";
 import { findStoreProducts } from "./product-search";
-import { sold30ByProduct, sold30Since, soldUnits } from "./sold30";
+import { sold30ByProduct, sold30Since } from "./sold30";
 import { loadStoreConfig } from "./store";
 
 const { brands, categories, orderEvents, orderLines, orders, products, productTwins, slugHistory } =
@@ -46,12 +47,12 @@ const { brands, categories, orderEvents, orderLines, orders, products, productTw
 const onSale = and(eq(products.active, true), isNull(products.archivedAt));
 
 const toCard = <
-  Row extends { readonly images: ReadonlyArray<string>; readonly soldChange: number | null },
+  Row extends { readonly images: ReadonlyArray<string>; readonly soldUnits: number | null },
 >({
-  soldChange,
+  soldUnits,
   images,
   ...row
-}: Row) => ({ ...row, images: images.slice(0, 1), sold30: soldUnits(soldChange) });
+}: Row) => ({ ...row, images: images.slice(0, 1), sold30: soldUnits ?? 0 });
 
 const bundleUnitPrice = (basePrice: number, qty: number, bundle2Pct: number, bundle3Pct: number) =>
   qty >= 3
@@ -69,7 +70,7 @@ export const listStoreCatalog = Effect.fn("listStoreCatalog")(function* listStor
       db
         .select({
           ...storeCardColumns,
-          soldChange: sold30.change,
+          soldUnits: sold30.units,
         })
         .from(products)
         .innerJoin(brands, eq(brands.id, products.brandId))
@@ -194,6 +195,26 @@ export const searchStoreProducts = Effect.fn("searchStoreProducts")(function* se
 
   return found.products.map(toCard);
 });
+
+export const readBasket = Effect.fn("readBasket")(function* readBasket(
+  productIds: ReadonlyArray<ProductId>,
+) {
+  const db = yield* Database;
+
+  return yield* db
+    .select({
+      id: products.id,
+      slug: products.slug,
+      nameMn: products.nameMn,
+      brandName: brands.name,
+      price: products.price,
+      stock: products.stock,
+      images: products.images,
+    })
+    .from(products)
+    .innerJoin(brands, eq(brands.id, products.brandId))
+    .where(and(inArray(products.id, productIds), onSale));
+}, dieOnDatabaseError);
 
 const placementKeyOf = (input: PlaceStoreOrder) =>
   input.orderKey === undefined

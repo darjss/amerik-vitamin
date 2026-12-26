@@ -65,6 +65,7 @@ export const TuWebhookPayload = Schema.Struct({
   ]),
   externalId: Schema.optional(Schema.String),
   driverComment: Schema.optional(Schema.NullOr(Schema.String)),
+  updatedAt: Schema.optional(Schema.NullOr(Schema.String)),
 });
 
 export type TuWebhookPayload = typeof TuWebhookPayload.Type;

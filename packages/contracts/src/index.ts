@@ -61,6 +61,7 @@ export {
   PaymentLinkExpired,
   PaymentLinkNotFound,
   QPayUnavailable,
+  TooManyTries,
   TrackingNotFound,
   TransferUnavailable,
 } from "./payment.ts";
@@ -125,6 +126,7 @@ export {
   ProductLabel,
   ProductList,
   ProductRow,
+  ShelfProduct,
   ProductSort,
   ProductUnavailable,
   ProductView,
