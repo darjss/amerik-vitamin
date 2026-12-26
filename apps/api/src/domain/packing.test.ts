@@ -143,9 +143,22 @@ describe("cross-midnight Postgres packing queue and ticks", () => {
     const primaryId = await shop.createProduct("mag-primary", { price: 65_000, stock: 7 });
     const twinId = await shop.createProduct("mag-twin", { price: 75_000, stock: 3 });
 
+    const label = {
+      servingSize: "2 Capsules",
+      facts: [{ name: "Magnesium", amount: "400 mg", dailyValue: "95%" }],
+      otherIngredients: [],
+      allergens: [],
+      freeOf: [],
+      suggestedUse: null,
+      warnings: null,
+      certifications: [],
+      source: "https://example.com/magnesium",
+    };
+
     await shop.run(
       updateProduct({
         productId: primaryId,
+        label,
         name: "Magnesium Glycinate 400mg",
         nameMn: "Магни Глицинат 400мг",
         brand: "Test Brand",
@@ -171,6 +184,7 @@ describe("cross-midnight Postgres packing queue and ticks", () => {
     const detail = await shop.run(getProduct(primaryId));
     expect(detail.stock).toBe(7);
     expect(detail.weightGrams).toBe(180);
+    expect(detail.label).toEqual(label);
     expect(detail.categorySlug).toBe("test-category");
     expect(detail.twinProductIds).toEqual([twinId]);
 
