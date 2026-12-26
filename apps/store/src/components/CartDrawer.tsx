@@ -138,7 +138,9 @@ export function CartDrawer(props: { config?: StoreConfigView }) {
               when={filled()}
               fallback={
                 <div class="relative px-2 pt-6 pb-2 text-center">
-                  <BagSun />
+                  <Show when={cart.state.notices.length === 0}>
+                    <BagSun />
+                  </Show>
                   <Heading>Сагс хоосон байна</Heading>
                   <p class="mt-1 mb-4 text-base text-ink-muted">Сонгосон бараа чинь энд орно.</p>
                   <ButtonLink href="/c/all" onClick={close}>
