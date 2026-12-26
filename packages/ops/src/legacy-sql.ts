@@ -108,6 +108,7 @@ export const selectOrdersSql = (scope: LegacyScope) => `
     customer_phone_normalized AS "customerPhone",
     status AS "legacyStatus",
     CASE
+      WHEN status = 'created' AND is_paid AND total > 0 THEN 'paid'
       WHEN status = 'created' THEN 'cancelled'
       WHEN status = 'pending' AND is_paid THEN 'paid'
       WHEN status = 'pending' THEN 'new'

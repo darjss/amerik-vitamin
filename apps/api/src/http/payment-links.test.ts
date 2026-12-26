@@ -424,6 +424,7 @@ describe("payment-links", () => {
       "archiveProduct",
       "setPrice",
       "cancelOrder",
+      "reopenOrder",
       "createPaymentLink",
       "editOrder",
       "getOrder",
@@ -486,6 +487,7 @@ describe("payment-links", () => {
     expect(await allowed(packer, "recordPayment", true)).toBe(false);
     expect(await allowed(packer, "setPrice")).toBe(false);
     expect(await allowed(packer, "cancelOrder")).toBe(false);
+    expect(await allowed(packer, "reopenOrder")).toBe(false);
     expect(await allowed(packer, "cancelChatOrder")).toBe(false);
     expect(await allowed(packer, "uploadProductImage")).toBe(false);
   });

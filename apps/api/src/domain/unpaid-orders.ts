@@ -1,6 +1,6 @@
-import type { OrderId } from "@amerik/contracts";
+import { type OrderId, ProductUnavailable, WrongOrderStatus } from "@amerik/contracts";
 import { Database, dieOnDatabaseError, notify, schema, transaction } from "@amerik/db";
-import { and, asc, eq, gt, inArray, isNotNull, isNull, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import type * as Redacted from "effect/Redacted";
@@ -8,10 +8,13 @@ import type * as Redacted from "effect/Redacted";
 import { createPaymentLinkInTx } from "../http/payment-links";
 import { nothingPaid, reminderHoursOpen, tugrik } from "../providers/outbox";
 import { checkQPayInvoices } from "../providers/qpay";
-import { abandonedReminderKey, cancelOrder, lockOrder, paidSum } from "./orders";
+import { waitingCredits } from "./khan-credit";
+import { abandonedReminderKey, cancelOrder, lockOrder, logEvent, paidSum, settle } from "./orders";
 import { loadStoreConfig } from "./store";
 
-const { customers, orders, outbox, payments } = schema;
+const { customers, orderEvents, orderLines, orders, outbox, payments, products } = schema;
+
+const AUTO_CANCEL_ACTOR = "system:auto-cancel";
 
 const ABANDONED_REMINDER_MINUTES = 30;
 
@@ -123,9 +126,54 @@ export const remindAbandonedCheckouts = Effect.fn("orders.remindAbandonedCheckou
 const cancelIfUnpaid = Effect.fn("orders.cancelIfUnpaid")(function* cancelIfUnpaid(
   orderId: OrderId,
 ) {
-  const { unpaid } = yield* lockUnpaidOrder(orderId);
+  const { order, unpaid } = yield* lockUnpaidOrder(orderId);
+  const credits = yield* waitingCredits(order);
 
-  yield* cancelOrder(orderId, "system:auto-cancel").pipe(Effect.when(Effect.succeed(unpaid)));
+  yield* cancelOrder(orderId, AUTO_CANCEL_ACTOR).pipe(
+    Effect.when(Effect.succeed(unpaid && credits.length === 0)),
+  );
+}, transaction);
+
+export const reopenOrder = Effect.fn("reopenOrder")(function* reopenOrder(
+  orderId: OrderId,
+  actor: string,
+) {
+  const db = yield* Database;
+  const order = yield* lockOrder(orderId);
+  const paid = yield* paidSum(orderId);
+
+  const [cancellation] = yield* db
+    .select({ actor: orderEvents.actor })
+    .from(orderEvents)
+    .where(and(eq(orderEvents.orderId, orderId), eq(orderEvents.type, "cancelled")))
+    .orderBy(desc(orderEvents.createdAt), desc(orderEvents.id))
+    .limit(1);
+
+  yield* Effect.fail(new WrongOrderStatus({ orderId, status: order.status })).pipe(
+    Effect.when(
+      Effect.succeed(
+        order.status !== "cancelled" || cancellation?.actor !== AUTO_CANCEL_ACTOR || paid <= 0,
+      ),
+    ),
+  );
+
+  const lines = yield* db
+    .select({ productId: products.id, stock: products.stock, quantity: orderLines.quantity })
+    .from(orderLines)
+    .innerJoin(products, eq(products.id, orderLines.productId))
+    .where(eq(orderLines.orderId, orderId))
+    .orderBy(products.id)
+    .for("update", { of: products });
+
+  yield* Effect.forEach(
+    lines.filter((line) => line.stock !== null && line.stock < line.quantity),
+    ({ productId }) => Effect.fail(new ProductUnavailable({ productId })),
+  );
+
+  yield* db.update(orders).set({ status: "new", cancelledAt: null }).where(eq(orders.id, orderId));
+  yield* logEvent(orderId, "edited", actor);
+
+  return { status: yield* settle({ ...order, status: "new" }, order.total, paid, actor) };
 }, transaction);
 
 export const cancelExpiredPrepayOrders = Effect.fn("orders.cancelExpiredPrepayOrders")(

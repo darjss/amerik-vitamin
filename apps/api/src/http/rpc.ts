@@ -81,6 +81,7 @@ import { browseProducts } from "../domain/product-list";
 import { nameProduct } from "../domain/product-names";
 import { countStock, receiveStock } from "../domain/stock";
 import { closeBatch, getBatch, listBatches, receiveBatch } from "../domain/supply";
+import { reopenOrder } from "../domain/unpaid-orders";
 
 class StorefrontSecret extends Context.Service<StorefrontSecret, Redacted.Redacted<string>>()(
   "amerik/StorefrontSecret",
@@ -105,6 +106,7 @@ export const domainServices = (secret: Redacted.Redacted<string>) =>
             placeOrder: run(placeOrder),
             editOrder: run(editOrder),
             cancelOrder: run((input, actor) => cancelOrder(input.orderId, actor)),
+            reopenOrder: run((input, actor) => reopenOrder(input.orderId, actor)),
             markShipped: run((input, actor) => markShipped(input.orderId, actor)),
             markDelivered: run((input, actor) => markDelivered(input.orderId, actor)),
             listPackingQueue: run(listPackingQueue),
@@ -258,6 +260,9 @@ export const ApiHandlers = Api.toLayer({
   ),
   cancelOrder: withOutboxDispatch(
     withCatalogPurge(withActor(using(OrderService, (orders) => orders.cancelOrder))),
+  ),
+  reopenOrder: withOutboxDispatch(
+    withCatalogPurge(withActor(using(OrderService, (orders) => orders.reopenOrder))),
   ),
   markShipped: withOutboxDispatch(withActor(using(OrderService, (orders) => orders.markShipped))),
   markDelivered: withActor(using(OrderService, (orders) => orders.markDelivered)),

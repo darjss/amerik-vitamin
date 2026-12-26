@@ -51,23 +51,23 @@ Where these bugs came from, what the owner kept asking agents to do, and the rep
 
 It's a reconciliation, rehearsed on a local dump first:
 
-| Legacy                                                 | v2                                                              |
-| ------------------------------------------------------ | --------------------------------------------------------------- |
-| `created` orders                                       | `cancelled`, because they were never paid                       |
-| `pending` orders with a successful payment             | `paid`                                                          |
-| `pending` orders without a successful payment          | `new`                                                           |
-| `shipped` or `delivered` orders                        | `delivered`                                                     |
-| `cancelled` or `refunded` orders                       | `cancelled`                                                     |
-| soft-deleted orders and their payments                 | skipped                                                         |
-| `source = 'messenger'` (migration `0026_order_source`) | `cod`, `messenger_bot`                                          |
-| `source = 'admin'` (migration `0026_order_source`)     | `cod`, `messenger_human`                                        |
-| `source = 'web'` (migration `0026_order_source`)       | `prepay`, `web`                                                 |
-| `source IS NULL` and priced lines sum exactly to total | `cod`, `messenger_human`, delivery fee 0                        |
-| `source IS NULL` and every other order                 | `prepay`, `web` (delivery fee from `total - line_amount`)       |
-| `sales.product_cost = 0`                               | `null`                                                          |
-| successful payments                                    | payments, `provider_ref` = QPay invoice id or Khaan fingerprint |
-| customer phone integer                                 | 8-digit text                                                    |
-| current slug and `oldSlugs`                            | slug history                                                    |
+| Legacy                                                 | v2                                                                                                                         |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `created` orders                                       | `cancelled` while unpaid. Payment makes them `paid` on the next mirror run, unless a person changed or cancelled them here |
+| `pending` orders with a successful payment             | `paid`                                                                                                                     |
+| `pending` orders without a successful payment          | `new`                                                                                                                      |
+| `shipped` or `delivered` orders                        | `delivered`                                                                                                                |
+| `cancelled` or `refunded` orders                       | `cancelled`                                                                                                                |
+| soft-deleted orders and their payments                 | skipped                                                                                                                    |
+| `source = 'messenger'` (migration `0026_order_source`) | `cod`, `messenger_bot`                                                                                                     |
+| `source = 'admin'` (migration `0026_order_source`)     | `cod`, `messenger_human`                                                                                                   |
+| `source = 'web'` (migration `0026_order_source`)       | `prepay`, `web`                                                                                                            |
+| `source IS NULL` and priced lines sum exactly to total | `cod`, `messenger_human`, delivery fee 0                                                                                   |
+| `source IS NULL` and every other order                 | `prepay`, `web` (delivery fee from `total - line_amount`)                                                                  |
+| `sales.product_cost = 0`                               | `null`                                                                                                                     |
+| successful payments                                    | payments, `provider_ref` = QPay invoice id or Khaan fingerprint                                                            |
+| customer phone integer                                 | 8-digit text                                                                                                               |
+| current slug and `oldSlugs`                            | slug history                                                                                                               |
 
 Since vit-store #115 (2026-06-30) `created` means unpaid and `pending` means paid and waiting to ship. `legacy-mirror.ts` never blindly flips pre-2026-10-15 `pending` orders to `delivered`; it maps strictly by real payment and fulfillment state. It reads `ecom_vit_order.source` (`web` | `messenger` | `admin`, migration `0026_order_source`) explicitly, falling back to the priced-line heuristic only when `source` is `NULL`, and uses a `LEFT JOIN` on `ecom_vit_customer` so orphan orders are never dropped. All v2 deliveries use the flat `7,000₮` fee from `shop.store_config`.
 
