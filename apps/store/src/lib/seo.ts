@@ -31,8 +31,11 @@ export const PUBLIC_INFO_PATHS: ReadonlyArray<string> = [
   "/terms-of-service",
 ];
 
-export const stripLegacyProductId = (rawSlug: string) =>
-  decodeURIComponent(rawSlug).replace(/\/+$/u, "").replace(/-\d+$/u, "").trim();
+export const legacyProductKey = (rawSlug: string) => {
+  const slug = decodeURIComponent(rawSlug).replace(/\/+$/u, "").trim();
+
+  return /-(?<id>\d+)$/u.exec(slug)?.groups?.id ?? slug;
+};
 
 export const redirect301 = (location: string) =>
   new Response(null, {
@@ -62,11 +65,20 @@ const RENAMED_CATEGORIES = new Map([
   ["vitamin-b-tsogts", "vitamins"],
 ]);
 
+const RENAMED_BRANDS = new Map([
+  ["dorado-nutrition", "dorado"],
+  ["double-wood-supplements", "double-wood"],
+  ["now-foods", "now"],
+  ["now-sports", "now"],
+]);
+
+const RENAMED_SHELVES = { b: RENAMED_BRANDS, c: RENAMED_CATEGORIES };
+
 export const redirectOldShelf =
   (kind: "b" | "c") =>
   ({ params }: { readonly params?: Record<string, string | undefined> }) => {
     const oldSlug = (params?.slug ?? "").replace(/\/+$/u, "").trim();
-    const slug = (kind === "c" ? RENAMED_CATEGORIES.get(oldSlug) : undefined) ?? oldSlug;
+    const slug = RENAMED_SHELVES[kind].get(oldSlug) ?? oldSlug;
 
     return redirect301(slug.length > 0 ? `/${kind}/${encodeURIComponent(slug)}` : "/");
   };
