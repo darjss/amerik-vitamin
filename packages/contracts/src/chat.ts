@@ -8,6 +8,7 @@ import {
   MessengerEventId,
   MessengerPageId,
   OrderId,
+  OrderNumber,
   ProductId,
 } from "./ids.ts";
 import { OrderSummary, PaymentTerms, Phone, Tugrik } from "./order.ts";
@@ -26,7 +27,7 @@ export type ChatAttachment = typeof ChatAttachment.Type;
 
 export const ChatDriver = Schema.TaggedUnion({
   Bot: {},
-  Mom: { lastAt: Schema.Date },
+  Mom: { lastAt: Schema.Date, isClosingSale: Schema.Boolean },
 });
 
 export type ChatDriver = typeof ChatDriver.Type;
@@ -81,6 +82,7 @@ export const ChatView = Schema.Struct({
   driver: ChatDriver,
   next: ChatStep,
   basket: ChatBasket,
+  isAddressUnserved: Schema.Boolean,
   deliveryFee: Tugrik,
 });
 
@@ -144,6 +146,16 @@ export const ChatMessage = Schema.Struct({
   writtenAt: Schema.Date,
 });
 
+export const AgreedSale = Schema.Struct({
+  agreedAt: Schema.Date,
+  lines: Schema.NonEmptyArray(Schema.Struct({ ...StoreOrderLineInput.fields, unitPrice: Tugrik })),
+  phone: Phone,
+  address: Schema.NullOr(Schema.String),
+  deliveryFee: Tugrik,
+});
+
+export type AgreedSale = typeof AgreedSale.Type;
+
 export const PlaceChatOrder = Schema.Struct({
   chatId: ChatId,
   operationId: ChatOperationId,
@@ -153,6 +165,7 @@ export const PlaceChatOrder = Schema.Struct({
   fulfillment: Schema.Literals(["courier", "pickup"]),
   name: Schema.optional(Schema.String),
   notes: Schema.optional(Schema.String),
+  sale: Schema.optional(AgreedSale),
 });
 
 export type PlaceChatOrder = typeof PlaceChatOrder.Type;
@@ -174,6 +187,10 @@ export const ADDRESS_NOTE_SEPARATOR = " · ";
 
 export const withoutAddressNote = (address: string) =>
   address.split(ADDRESS_NOTE_SEPARATOR, 1).join("");
+
+const PHONE_NUMBER = /(?<!\d)(?:976[\s-]?)?[6-9]\d{3}[\s-]?\d{4}(?!\d)/u;
+
+export const mentionsPhone = (text: string) => PHONE_NUMBER.test(text);
 
 export const TellMom = Schema.Struct({
   chatId: ChatId,
@@ -214,6 +231,11 @@ export class ChatBasketIncomplete extends Schema.TaggedError<
 >()("ChatBasketIncomplete", {
   missing: Schema.Array(Schema.Literals(["lines", "phone", "address"])),
 }) {}
+
+export class ChatSaleRecorded extends Schema.TaggedError<
+  ChatSaleRecorded,
+  { readonly brand: unique symbol }
+>()("ChatSaleRecorded", { number: OrderNumber, placedAt: Schema.Date }) {}
 
 export class ChatOrderChanged extends Schema.TaggedError<
   ChatOrderChanged,

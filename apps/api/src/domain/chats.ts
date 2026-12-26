@@ -5,8 +5,10 @@ import {
   ChatNotFound,
   ChatSendNotFound,
   ChatSendTaken,
+  mentionsPhone,
   MomHasChat,
   newId,
+  withoutAddressNote,
 } from "@amerik/contracts";
 import type {
   ChatAction,
@@ -39,11 +41,13 @@ import {
 } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 
+import { isUnservedAddress } from "../providers/tu-delivery";
 import { loadStoreConfig } from "./store";
 
 const { chatMessages, chats } = schema;
@@ -55,6 +59,38 @@ export const lockChat = Effect.fn("chats.lockChat")(function* lockChat(chatId: C
   return yield* Effect.fromNullishOr(chat).pipe(
     Effect.mapError(() => new ChatNotFound({ chatId })),
   );
+});
+
+const SALE_TALK = { minutes: 30 };
+
+const isClosingSale = Effect.fn("chats.isClosingSale")(function* isClosingSale(
+  chatId: ChatId,
+  momWroteAt: Date,
+) {
+  const db = yield* Database;
+
+  const recent = yield* db
+    .select({
+      sender: chatMessages.sender,
+      text: chatMessages.text,
+      writtenAt: chatMessages.writtenAt,
+    })
+    .from(chatMessages)
+    .where(
+      and(
+        eq(chatMessages.chatId, chatId),
+        gte(
+          chatMessages.writtenAt,
+          DateTime.toDateUtc(DateTime.subtract(DateTime.fromDateUnsafe(momWroteAt), SALE_TALK)),
+        ),
+      ),
+    )
+    .orderBy(asc(chatMessages.writtenAt), asc(chatMessages.id));
+
+  return Array.takeWhile(
+    recent,
+    ({ sender, writtenAt }) => sender !== "bot" || writtenAt <= momWroteAt,
+  ).some(({ sender, text }) => sender !== "bot" && mentionsPhone(text ?? ""));
 });
 
 export const chatDriver = Effect.fn("chats.chatDriver")(function* chatDriver(chatId: ChatId) {
@@ -69,7 +105,10 @@ export const chatDriver = Effect.fn("chats.chatDriver")(function* chatDriver(cha
 
   return last === undefined
     ? ChatDriver.cases.Bot.make({})
-    : ChatDriver.cases.Mom.make({ lastAt: last.lastAt });
+    : ChatDriver.cases.Mom.make({
+        lastAt: last.lastAt,
+        isClosingSale: yield* isClosingSale(chatId, last.lastAt),
+      });
 });
 
 const openChat = Effect.fn("chats.openChat")(function* openChat({
@@ -149,6 +188,7 @@ export const getChat = Effect.fn("getChat")(function* getChat({ chatId }: ChatAc
     driver,
     next: nextStep(driver, yield* DateTime.now),
     basket: { lines: basket, phone, address, quotedTotal },
+    isAddressUnserved: isUnservedAddress(withoutAddressNote(address ?? "")),
     deliveryFee: chatDeliveryFee,
   };
 }, dieOnDatabaseError);

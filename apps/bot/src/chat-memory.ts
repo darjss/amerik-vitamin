@@ -37,6 +37,11 @@ export type Handoff = {
   readonly at: number;
 };
 
+export type SalesReading = {
+  readonly messageIds: ReadonlyArray<ChatMessageId>;
+  readonly isUnclear: boolean;
+};
+
 type Memory = {
   readonly place: Omit<Visit, "writtenAt">;
   readonly since: Date;
@@ -52,9 +57,16 @@ type Memory = {
   readonly tries: number;
   readonly handoffs: ReadonlyArray<Handoff>;
   readonly advertised: ReadonlyArray<ProductId>;
+  readonly warned: { readonly address: string; readonly operationId: ChatOperationId };
+  readonly sales: SalesReading;
 };
 
-const OUTLIVES_REBUILD: ReadonlySet<string> = new Set<keyof Memory>(["place", "tries", "handoffs"]);
+const OUTLIVES_REBUILD: ReadonlySet<string> = new Set<keyof Memory>([
+  "place",
+  "tries",
+  "handoffs",
+  "sales",
+]);
 
 const HANDLED_LIMIT = 300;
 
@@ -70,16 +82,19 @@ export const chatMemory = (kv: SyncKvStorage) => ({
     ),
 });
 
+class LookNotPlanned extends Data.TaggedError("LookNotPlanned")<{ readonly cause: unknown }> {}
+
 class ChatUnknown extends Data.TaggedError("ChatUnknown") {}
 
 export const MOM_ANSWERS_WITHIN_MS = 15 * 60_000;
 
-type RemindAt = (time: number) => Promise<void>;
+const LOOK_FOR_SALES_AFTER_MS = 5 * 60_000;
 
-const makeChat = Effect.fn("bot.makeChat")(function* makeChat(
-  kv: SyncKvStorage,
-  remindAt: RemindAt,
-) {
+export type Job = "remindMom" | "lookForSales";
+
+type PlanJob = (job: Job, time: number) => Promise<void>;
+
+const makeChat = Effect.fn("bot.makeChat")(function* makeChat(kv: SyncKvStorage, planJob: PlanJob) {
   const messenger = yield* Messenger;
   const memory = chatMemory(kv);
 
@@ -100,9 +115,16 @@ const makeChat = Effect.fn("bot.makeChat")(function* makeChat(
   const planReminder = Effect.suspend(() =>
     Option.match(Option.fromNullishOr(memory.get("handoffs")?.[0]), {
       onNone: () => Effect.void,
-      onSome: ({ at }) => Effect.promise(() => remindAt(at + MOM_ANSWERS_WITHIN_MS)),
+      onSome: ({ at }) => Effect.promise(() => planJob("remindMom", at + MOM_ANSWERS_WITHIN_MS)),
     }),
   );
+
+  const planLook = Effect.flatMap(DateTime.now, (now) =>
+    Effect.tryPromise({
+      try: () => planJob("lookForSales", DateTime.toEpochMillis(now) + LOOK_FOR_SALES_AFTER_MS),
+      catch: (cause) => new LookNotPlanned({ cause }),
+    }),
+  ).pipe(Effect.ignore({ log: true }));
 
   const awaitMom = Effect.fn("bot.awaitMom")(function* awaitMom(
     handoff: Pick<Handoff, "operationId" | "note">,
@@ -120,12 +142,12 @@ const makeChat = Effect.fn("bot.makeChat")(function* makeChat(
     yield* planReminder;
   });
 
-  return { memory, thread, awaitMom, planReminder, sending: yield* Semaphore.make(1) };
+  return { memory, thread, awaitMom, planReminder, planLook, sending: yield* Semaphore.make(1) };
 });
 
 export class Chat extends Context.Service<Chat, Effect.Success<ReturnType<typeof makeChat>>>()(
   "amerik/bot/Chat",
 ) {}
 
-export const chatLayer = (kv: SyncKvStorage, remindAt: RemindAt) =>
-  Layer.effect(Chat, makeChat(kv, remindAt));
+export const chatLayer = (kv: SyncKvStorage, planJob: PlanJob) =>
+  Layer.effect(Chat, makeChat(kv, planJob));

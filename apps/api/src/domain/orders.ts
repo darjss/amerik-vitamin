@@ -406,6 +406,7 @@ export const insertOrder = Effect.fn("orders.insertOrder")(function* insertOrder
   buyer: { readonly customerId: CustomerId | undefined },
   lines: ReadonlyArray<Effect.Success<ReturnType<typeof priceLines>>[number]>,
   actor: string,
+  sale?: { readonly note: string; readonly prices: OrderEventData },
 ) {
   const db = yield* Database;
   const id = yield* newId(OrderId);
@@ -419,11 +420,12 @@ export const insertOrder = Effect.fn("orders.insertOrder")(function* insertOrder
   const order = yield* Effect.fromNullishOr(inserted).pipe(Effect.orDie);
 
   yield* db.insert(orderLines).values(lines.map((line) => ({ ...line, orderId: id })));
-  yield* logEvent(id, "placed", actor);
+  yield* logEvent(id, "placed", actor, sale?.prices);
 
-  yield* notify("order_placed", `Шинэ захиалга #${order.number}: ${tugrik(total)}`).pipe(
-    Effect.when(Effect.succeed(!WEB_PREPAY_ONLY.has(details.source))),
-  );
+  yield* notify(
+    "order_placed",
+    `Шинэ захиалга #${order.number}: ${tugrik(total)}${sale?.note ?? ""}`,
+  ).pipe(Effect.when(Effect.succeed(!WEB_PREPAY_ONLY.has(details.source))));
 
   return { orderId: id, number: order.number, total };
 });

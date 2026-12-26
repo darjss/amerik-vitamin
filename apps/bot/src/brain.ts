@@ -1,13 +1,5 @@
 import type { ChatOperationId } from "@amerik/contracts";
-import type {
-  Message,
-  Model,
-  OpenAICompletionsOptions,
-  TranscriptContext,
-  Usage,
-} from "@earendil-works/pi-ai";
-import { stream } from "@earendil-works/pi-ai/api/openai-completions";
-import { createModels, createProvider } from "@earendil-works/pi-ai/models";
+import type { Message } from "@earendil-works/pi-ai";
 import {
   AssistantEntry,
   createRegistry,
@@ -27,13 +19,12 @@ import { findProduct, getChat, listOrders } from "./checkout";
 import { BrainFailed } from "./conversation";
 import type { Brain, HistoryLine } from "./conversation";
 import { productTitle } from "./copy";
+import { connectModel, MODEL_ID, NO_USAGE } from "./model";
 import { stateNote, systemPrompt } from "./prompt";
 import { BotSettings } from "./settings";
 import { Shop } from "./shop";
 import { shopTools } from "./tools";
 import type { BotServices } from "./tools";
-
-const MODEL_ID = "gpt-6.1-terra";
 
 const REQUEST_TIMEOUT_MS = 25_000;
 
@@ -42,15 +33,6 @@ const ANSWER_TIMEOUT_MS = 4 * 60_000;
 const TURNS_IN_CONTEXT = 15;
 
 const TURNS_WITH_PHOTOS = 3;
-
-const NO_USAGE: Usage = {
-  input: 0,
-  output: 0,
-  cacheRead: 0,
-  cacheWrite: 0,
-  totalTokens: 0,
-  cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-};
 
 type RunEffect = <A, E>(effect: Effect.Effect<A, E, BotServices>) => Promise<A>;
 
@@ -112,45 +94,7 @@ const recentWithState = (messages: ReadonlyArray<Message>, state: string) => {
 };
 
 export const createHarness = (env: BotEnv, run: RunEffect) => {
-  const model: Model<"openai-completions"> = {
-    id: MODEL_ID,
-    name: MODEL_ID,
-    api: "openai-completions",
-    provider: "proxy",
-    baseUrl: env.MODEL_BASE_URL,
-    reasoning: true,
-    thinkingLevelMap: { off: "none" },
-    input: ["text", "image"],
-    cost: NO_USAGE.cost,
-    contextWindow: 128_000,
-    maxTokens: 4000,
-  };
-
-  const alwaysWithTool = (
-    target: Model<"openai-completions">,
-    context: TranscriptContext,
-    options?: OpenAICompletionsOptions,
-  ) => stream(target, context, { ...options, toolChoice: "required" });
-
-  const models = createModels();
-
-  models.setProvider(
-    createProvider({
-      id: "proxy",
-      auth: {
-        apiKey: {
-          name: "Proxy",
-          resolve: () => Promise.resolve({ auth: { apiKey: env.MODEL_API_KEY } }),
-        },
-      },
-      models: [model],
-      api: {
-        stream: alwaysWithTool,
-        streamSimple: alwaysWithTool,
-      },
-    }),
-  );
-
+  const { model, models } = connectModel(env);
   const registry = createRegistry();
 
   registry.install({
