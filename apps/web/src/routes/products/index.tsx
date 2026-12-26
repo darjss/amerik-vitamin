@@ -87,10 +87,8 @@ export default function Products() {
     send(call, () => setPendingId(undefined));
   };
 
-  const adjustStock = ({ id: productId, stock }: ProductRow, delta: number) =>
-    change(productId, (api) =>
-      api.countStock({ productId, counted: Math.max(0, (stock ?? 0) + delta) }),
-    );
+  const adjustStock = ({ id: productId }: ProductRow, delta: number) =>
+    change(productId, (api) => api.adjustStock({ productId, change: delta }));
 
   const adjustPrice = ({ id: productId, price }: ProductRow, delta: number) =>
     change(productId, (api) =>

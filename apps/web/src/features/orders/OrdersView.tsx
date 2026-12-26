@@ -1,5 +1,6 @@
 import { TuDeliveryUnavailable } from "@amerik/contracts";
 import type {
+  EditOrder,
   Fulfillment,
   ManualPayment,
   OrderDetail,
@@ -12,6 +13,7 @@ import type {
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Match from "effect/Match";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import {
   action,
   createContext,
@@ -19,7 +21,9 @@ import {
   createSignal,
   createStore,
   For,
+  onSettled,
   Show,
+  untrack,
   useContext,
 } from "solid-js";
 import BankIcon from "~icons/ph/bank";
@@ -77,6 +81,7 @@ const advance = (orderId: OrderId, step: Step) =>
     Match.when("ship", () => ApiClient.use((api) => api.markShipped({ orderId }))),
     Match.when("deliver", () => ApiClient.use((api) => api.markDelivered({ orderId }))),
     Match.exhaustive,
+    Effect.provideService(FetchHttpClient.RequestInit, { keepalive: true }),
   );
 
 const HOLD_SECONDS = 5;
@@ -86,11 +91,15 @@ export const createHeldSteps = () => {
   const [held, setHeld] = createStore<Record<OrderId, number>>({});
   const [running, setRunning] = createOptimisticStore<Record<OrderId, boolean>>({});
   const [failures, setFailures] = createStore<Record<OrderId, Failure>>({});
-  const timers = new Map<OrderId, ReturnType<typeof setInterval>>();
+
+  const waiting = new Map<
+    OrderId,
+    { readonly timer: ReturnType<typeof setInterval>; readonly run: () => void }
+  >();
 
   const release = (orderId: OrderId) => {
-    clearInterval(timers.get(orderId));
-    timers.delete(orderId);
+    clearInterval(waiting.get(orderId)?.timer);
+    waiting.delete(orderId);
     setHeld((draft) => {
       delete draft[orderId];
     });
@@ -130,9 +139,14 @@ export const createHeldSteps = () => {
       draft[orderId] = HOLD_SECONDS;
     });
 
-    timers.set(
-      orderId,
-      setInterval(() => {
+    const run = () => {
+      release(orderId);
+      void take(orderId, step, reload);
+    };
+
+    waiting.set(orderId, {
+      run,
+      timer: setInterval(() => {
         const left = (held[orderId] ?? 1) - 1;
 
         const _tick =
@@ -140,10 +154,25 @@ export const createHeldSteps = () => {
             ? setHeld((draft) => {
                 draft[orderId] = left;
               })
-            : (release(orderId), void take(orderId, step, reload));
+            : run();
       }, 1000),
-    );
+    });
   };
+
+  onSettled(() => {
+    const runAll = () => {
+      for (const { run } of waiting.values()) run();
+    };
+
+    const onHide = () => (document.visibilityState === "hidden" ? runAll() : undefined);
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", runAll);
+
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", runAll);
+    };
+  });
 
   return {
     secondsLeft: (orderId: OrderId) => held[orderId],
@@ -219,6 +248,9 @@ export const payment = (order: Pick<OrderSummary, "status" | "terms" | "balance"
         ? { text: "Дараа төлнө", tone: "wait" as const }
         : { text: "Төлөөгүй", tone: "owe" as const };
 
+export const refundDue = (order: Pick<OrderSummary, "status" | "paid" | "balance">) =>
+  order.status === "cancelled" ? order.paid : Math.max(0, -order.balance);
+
 const stages = (order: OrderDetail) => {
   const placed = { label: "Захиалсан", done: true };
   const isPaid = order.paid > 0 && order.balance <= 0;
@@ -257,20 +289,36 @@ export function Stepper(props: { order: OrderDetail }) {
   );
 }
 
-export function PaySheet(props: {
-  open: boolean;
-  balance: number;
+type MoneyProps = {
+  amount: number;
+  method: ManualPayment["method"];
+  max?: number;
+  label: string;
   busy: boolean;
-  onClose: () => void;
   failed: Failure | undefined;
   onSave: (amount: number, method: ManualPayment["method"]) => void;
-}) {
-  const [method, setMethod] = createSignal<ManualPayment["method"]>("cash");
+};
+
+export function MoneySheet(
+  props: MoneyProps & { open: boolean; title: string; onClose: () => void },
+) {
+  return (
+    <Drawer open={props.open} title={props.title} onClose={() => props.onClose()}>
+      <Show when={props.open}>
+        <MoneyBody {...props} />
+      </Show>
+    </Drawer>
+  );
+}
+
+function MoneyBody(props: MoneyProps) {
+  const [method, setMethod] = createSignal(untrack(() => props.method));
   const [typed, setTyped] = createSignal<string>();
-  const amount = () => Number(digits(typed() ?? String(props.balance)));
+  const amount = () => Number(digits(typed() ?? String(props.amount)));
+  const tooMuch = () => props.max !== undefined && amount() > props.max;
 
   return (
-    <Drawer open={props.open} title="Мөнгө авсан" onClose={() => props.onClose()}>
+    <>
       <Segmented
         options={[
           ["cash", methodText.cash, MoneyIcon],
@@ -290,33 +338,57 @@ export function PaySheet(props: {
       </label>
       <SaveButton
         failed={props.failed}
-        disabled={props.busy || amount() <= 0}
+        disabled={props.busy || amount() <= 0 || tooMuch()}
         onClick={() => props.onSave(amount(), method())}
       >
-        {money(amount())} бүртгэх
+        {tooMuch() ? `Хамгийн ихдээ ${money(props.max ?? 0)}` : `${money(amount())} ${props.label}`}
       </SaveButton>
+    </>
+  );
+}
+
+type EditProps = {
+  order: OrderDetail;
+  busy: boolean;
+  failed: Failure | undefined;
+  onSave: (change: Pick<EditOrder, "phone" | "address" | "notes">) => void;
+};
+
+export function EditSheet(props: EditProps & { open: boolean; onClose: () => void }) {
+  return (
+    <Drawer open={props.open} title="Утас, хаяг, тэмдэглэл" onClose={() => props.onClose()}>
+      <Show when={props.open}>
+        <EditBody {...props} />
+      </Show>
     </Drawer>
   );
 }
 
-export function EditSheet(props: {
-  open: boolean;
-  order: OrderDetail;
-  busy: boolean;
-  failed: Failure | undefined;
-  onClose: () => void;
-  onSave: (address: string, notes: string) => void;
-}) {
-  const [address, setAddress] = createSignal<string>();
-  const [notes, setNotes] = createSignal<string>();
+function EditBody(props: EditProps) {
+  const saved = untrack(() => props.order);
+  const [phone, setPhone] = createSignal(saved.customerPhone ?? "");
+  const [address, setAddress] = createSignal(saved.address ?? "");
+  const [notes, setNotes] = createSignal(saved.notes ?? "");
+  const newPhone = () => (phone() === (saved.customerPhone ?? "") ? undefined : phone());
+  const phoneFits = () => newPhone() === undefined || phone().length === 8;
 
   return (
-    <Drawer open={props.open} title="Хаяг, тэмдэглэл" onClose={() => props.onClose()}>
+    <>
+      <label class="block pb-3.5">
+        <span class="label mb-1.5 block">Утас</span>
+        <input
+          inputmode="numeric"
+          autocomplete="off"
+          value={phone()}
+          onInput={(event) => setPhone(digits(event.currentTarget.value).slice(-8))}
+          class="input num"
+        />
+      </label>
       <label class="block pb-3.5">
         <span class="label mb-1.5 block">Хаяг</span>
         <textarea
           rows={3}
-          value={address() ?? props.order.address ?? ""}
+          value={address()}
           onInput={(event) => setAddress(event.currentTarget.value)}
           class="textarea"
         />
@@ -324,20 +396,20 @@ export function EditSheet(props: {
       <label class="block pb-5">
         <span class="label mb-1.5 block">Тэмдэглэл</span>
         <input
-          value={notes() ?? props.order.notes ?? ""}
+          value={notes()}
           onInput={(event) => setNotes(event.currentTarget.value)}
           class="input"
         />
       </label>
       <SaveButton
         failed={props.failed}
-        disabled={props.busy}
+        disabled={props.busy || !phoneFits()}
         onClick={() =>
-          props.onSave(address() ?? props.order.address ?? "", notes() ?? props.order.notes ?? "")
+          props.onSave({ phone: newPhone(), address: address().trim(), notes: notes().trim() })
         }
       >
-        Хадгалах
+        {phoneFits() ? "Хадгалах" : "Утасны дугаар 8 оронтой"}
       </SaveButton>
-    </Drawer>
+    </>
   );
 }

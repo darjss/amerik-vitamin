@@ -5,11 +5,10 @@ import {
   type SetPackingTick,
   type FlagPackingShortage,
 } from "@amerik/contracts";
-import { Database, dieOnDatabaseError, notify, schema, transaction } from "@amerik/db";
+import { Database, dieOnDatabaseError, notify, schema, toShip, transaction } from "@amerik/db";
 import { and, asc, eq, inArray, isNull, sum, getTableColumns } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import { toShip } from "./inbox";
 import { deductOrderStockOnce, lockOrder, requireShippable, setStatus } from "./orders";
 import { loadStoreConfig } from "./store";
 

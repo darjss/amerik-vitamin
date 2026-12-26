@@ -69,6 +69,7 @@ import {
   WrongOrderStatus,
 } from "./order.ts";
 import {
+  AdjustStock,
   ArchiveProduct,
   CatalogOptions,
   BrowseProducts,
@@ -202,6 +203,11 @@ const Dashboard = RpcGroup.make(
     error: ProductUnavailable,
   }),
   getProduct,
+  Rpc.make("adjustStock", {
+    payload: AdjustStock,
+    success: Schema.Struct({ stock: Schema.Int }),
+    error: ProductUnavailable,
+  }),
   Rpc.make("receiveStock", {
     payload: ReceiveStock,
     success: Schema.Struct({ stock: Schema.Int }),

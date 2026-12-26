@@ -2,11 +2,11 @@ import { newId, OrderId, PaymentId } from "@amerik/contracts";
 import type { EditOrder, ManualPayment, OrderDetail } from "@amerik/contracts";
 import { useParams } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
-import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { createMemo, createSignal, For, refresh, Show, useContext } from "solid-js";
+import ReturnIcon from "~icons/ph/arrow-u-up-left-bold";
 import CheckIcon from "~icons/ph/check-bold";
 import CheckCircleIcon from "~icons/ph/check-circle-fill";
 import CopyIcon from "~icons/ph/copy-bold";
@@ -28,11 +28,13 @@ import {
   EditSheet,
   HeldSteps,
   nextStep,
+  MoneySheet,
   payment,
-  PaySheet,
+  refundDue,
   StepButton,
   Stepper,
 } from "../../features/orders/OrdersView";
+import { ItemsSheet } from "../../features/orders/ItemsSheet";
 import { preloadWith, Reads } from "../../lib/reads";
 import { methodText, sourceText, statusText } from "../../lib/words";
 import { createApiWrite } from "../../lib/writes";
@@ -41,12 +43,14 @@ export const route = {
   preload: preloadWith((reads, { params }) => reads.order.preload(params.id)),
 };
 
-type SheetKind = "menu" | "pay" | "edit" | "cancel";
+type SheetKind = "menu" | "pay" | "refund" | "edit" | "items" | "cancel";
 
 const shownStatus = (order: OrderDetail) =>
   order.status === "new" && order.terms === "cod" ? "paid" : order.status;
 
-const editable = (order: OrderDetail) => order.status === "new" || order.status === "paid";
+const editable = (order: OrderDetail) =>
+  !order.tuUnanswered &&
+  (order.status === "new" || order.status === "paid" || order.status === "ready_to_pack");
 
 const owing = (order: OrderDetail) => order.balance > 0 && order.status !== "cancelled";
 
@@ -98,24 +102,8 @@ export default function OrderPage() {
     await refresh(order);
   };
 
-  const edit = (address: string, notes: string) => {
-    const current = order();
-    const lines = current.lines.map(({ productId, quantity }) => ({ productId, quantity }));
-
-    return !Arr.isArrayNonEmpty(lines)
-      ? undefined
-      : send(
-          (api) =>
-            api.editOrder({
-              orderId: current.id,
-              address,
-              notes,
-              deliveryFee: current.deliveryFee,
-              lines,
-            } satisfies EditOrder),
-          close,
-        );
-  };
+  const edit = (change: Omit<EditOrder, "orderId">) =>
+    send((api) => api.editOrder({ ...change, orderId: orderId() }), close);
 
   const makePaymentLink = () => {
     send(
@@ -176,8 +164,26 @@ export default function OrderPage() {
             />
           </Show>
 
+          <Show when={refundDue(order())}>
+            {(due) => (
+              <section class="card pad" aria-label="Мөнгө буцаах">
+                <h2 class="h-sec num text-bad">{money(due())} буцааж өгөх</h2>
+                <Show when={isOwner()}>
+                  <button
+                    type="button"
+                    disabled={locked()}
+                    onClick={() => open("refund")}
+                    class={cx(buttonClasses({ variant: "primary", wide: true }), "mt-3")}
+                  >
+                    Буцаасан
+                  </button>
+                </Show>
+              </section>
+            )}
+          </Show>
+
           <Customer order={order()} onEdit={() => open("edit")} />
-          <Lines order={order()} />
+          <Lines order={order()} onEdit={() => open("items")} />
           <Payment
             order={order()}
             now={now()}
@@ -211,8 +217,25 @@ export default function OrderPage() {
               onClick={() => open("edit")}
               class={buttonClasses({ wide: true })}
             >
-              Хаяг, тэмдэглэл засах
+              Утас, хаяг, тэмдэглэл засах
             </button>
+            <button
+              type="button"
+              disabled={!editable(order())}
+              onClick={() => open("items")}
+              class={buttonClasses({ wide: true })}
+            >
+              Бараа өөрчлөх
+            </button>
+            <Show when={isOwner() && order().paid > 0}>
+              <button
+                type="button"
+                onClick={() => open("refund")}
+                class={buttonClasses({ wide: true })}
+              >
+                Мөнгө буцаасан
+              </button>
+            </Show>
             <Show when={nextStep(order())?.step === "send_tu" && !order().tuUnanswered}>
               <button
                 type="button"
@@ -239,13 +262,40 @@ export default function OrderPage() {
           </div>
         </Drawer>
 
-        <PaySheet
+        <MoneySheet
           open={sheet() === "pay"}
-          balance={order().balance}
+          title="Мөнгө авсан"
+          label="бүртгэх"
+          amount={order().balance}
+          method="cash"
           busy={locked()}
           failed={failed()}
           onClose={close}
           onSave={savePayment}
+        />
+
+        <MoneySheet
+          open={sheet() === "refund"}
+          title="Мөнгө буцаасан"
+          label="буцаасан"
+          amount={refundDue(order()) || order().paid}
+          max={order().paid}
+          method="transfer"
+          busy={locked()}
+          failed={failed()}
+          onClose={close}
+          onSave={(amount, method) =>
+            send((api) => api.recordPayment({ orderId: orderId(), amount: -amount, method }), close)
+          }
+        />
+
+        <ItemsSheet
+          open={sheet() === "items"}
+          order={order()}
+          busy={locked()}
+          failed={failed()}
+          onClose={close}
+          onSave={(lines) => edit({ lines })}
         />
 
         <EditSheet
@@ -315,7 +365,14 @@ function Customer(props: { order: OrderDetail; onEdit: () => void }) {
           {(digits) => (
             <div class="flex items-center gap-3 px-4 py-3">
               <div class="min-w-0 flex-1">
-                <div class="num text-[19px] font-bold tracking-tight">{phone(digits())}</div>
+                <button
+                  type="button"
+                  disabled={!editable(props.order)}
+                  onClick={() => props.onEdit()}
+                  class="num block text-[19px] font-bold tracking-tight disabled:cursor-default"
+                >
+                  {phone(digits())}
+                </button>
                 <Show
                   when={props.order.customerOrders > 1}
                   fallback={<span class="text-[13px] text-ink-3">Анхны захиалга</span>}
@@ -379,7 +436,7 @@ function Customer(props: { order: OrderDetail; onEdit: () => void }) {
   );
 }
 
-function Lines(props: { order: OrderDetail }) {
+function Lines(props: { order: OrderDetail; onEdit: () => void }) {
   const pieceCount = () =>
     [...props.order.lines, ...props.order.unlinkedLines].reduce(
       (total, line) => total + line.quantity,
@@ -411,6 +468,15 @@ function Lines(props: { order: OrderDetail }) {
           <b class="num text-[20px] font-bold">{money(props.order.total)}</b>
         </div>
       </div>
+      <Show when={editable(props.order)}>
+        <button
+          type="button"
+          onClick={() => props.onEdit()}
+          class={cx(buttonClasses({ wide: true }), "mt-2.5")}
+        >
+          Бараа өөрчлөх
+        </button>
+      </Show>
     </Section>
   );
 }
@@ -454,15 +520,28 @@ function Payment(props: {
         <div class="card divide overflow-hidden">
           <For each={props.order.payments} keyed={(paid) => paid.id}>
             {(paid) => (
-              <div class="flex items-center gap-3 px-4 py-3">
-                <CheckCircleIcon class="size-5 flex-none text-ok" />
+              <div
+                class={cx(
+                  "flex items-center gap-3 px-4 py-3",
+                  paid().amount < 0 ? "text-ink" : "text-ok",
+                )}
+              >
+                <Show
+                  when={paid().amount > 0}
+                  fallback={<ReturnIcon class="size-5 flex-none text-ink-3" />}
+                >
+                  <CheckCircleIcon class="size-5 flex-none" />
+                </Show>
                 <div class="min-w-0 flex-1">
-                  <b class="block font-semibold text-ok">{methodText[paid().method]}</b>
+                  <b class="block font-semibold">
+                    {paid().amount < 0 && "Буцаасан · "}
+                    {methodText[paid().method]}
+                  </b>
                   <span class="num block text-[13px] text-ink-3">
                     {dayTitle(paid().createdAt, props.now)} {clock.format(paid().createdAt)}
                   </span>
                 </div>
-                <b class="num font-bold text-ok">{money(paid().amount)}</b>
+                <b class="num font-bold">{money(paid().amount)}</b>
               </div>
             )}
           </For>

@@ -1,7 +1,16 @@
 import type { ProductRow } from "@amerik/contracts";
 import { money } from "@amerik/sdk";
 import { buttonClasses, cx } from "@amerik/ui";
-import { createSignal, Errored, For, isPending, Loading, Show, useContext } from "solid-js";
+import {
+  createSignal,
+  Errored,
+  For,
+  isPending,
+  Loading,
+  refresh,
+  Show,
+  useContext,
+} from "solid-js";
 
 import { Tile } from "../../components/Photos";
 import { GridSkeleton } from "../../components/Skeletons";
@@ -14,7 +23,7 @@ import {
   ProductSearch,
 } from "../products/ProductBrowse";
 
-type Line = { readonly product: ProductRow; readonly quantity: number };
+type Line = { readonly product: Pick<ProductRow, "id" | "price">; readonly quantity: number };
 
 export function ProductPicker(props: {
   open: boolean;
@@ -79,17 +88,21 @@ function Choices(props: {
         class="sticky top-0 sheet z-10 -mx-5 grid gap-1.5 px-5 pb-3"
       >
         <ProductSearch query={query()} onQuery={fromTheTop(setQuery)} />
-        <ProductFilters
-          options={options()}
-          brand={brand()}
-          category={category()}
-          onBrand={fromTheTop(setBrand)}
-          onCategory={fromTheTop(setCategory)}
-        />
+        <Errored fallback={null}>
+          <Loading fallback={null}>
+            <ProductFilters
+              options={options()}
+              brand={brand()}
+              category={category()}
+              onBrand={fromTheTop(setBrand)}
+              onCategory={fromTheTop(setCategory)}
+            />
+          </Loading>
+        </Errored>
       </div>
 
       <div class="flex-1">
-        <Errored fallback={(error) => <Problem error={error()} />}>
+        <Errored fallback={(error) => <Problem error={error()} retry={() => void refresh(list)} />}>
           <Loading fallback={<GridSkeleton />}>
             <div
               class={cx(

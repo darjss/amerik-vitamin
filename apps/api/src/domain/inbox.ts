@@ -1,6 +1,6 @@
 import { LOW_STOCK, OrderNotFound } from "@amerik/contracts";
 import type { ListOrders, OrderId, OrderQueue } from "@amerik/contracts";
-import { Database, dieOnDatabaseError, schema } from "@amerik/db";
+import { Database, dieOnDatabaseError, owing, schema, toShip } from "@amerik/db";
 import {
   and,
   asc,
@@ -13,12 +13,12 @@ import {
   isNull,
   like,
   lte,
-  or,
   sum,
 } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Match from "effect/Match";
 
 import { unansweredByTu } from "./orders";
 
@@ -63,13 +63,15 @@ const startOfToday = DateTime.now.pipe(
   ),
 );
 
-export const toShip = or(
-  inArray(orders.status, ["paid", "ready_to_pack"]),
-  and(eq(orders.status, "new"), eq(orders.terms, "cod")),
-);
+const awaitingPayment = and(eq(orders.status, "new"), eq(orders.terms, "prepay"));
 
 const inQueue = (queue: OrderQueue) =>
-  queue === "to_ship" ? toShip : and(eq(orders.status, "new"), eq(orders.terms, "prepay"));
+  Match.value(queue).pipe(
+    Match.when("to_ship", () => toShip),
+    Match.when("awaiting_payment", () => awaitingPayment),
+    Match.when("owing", () => owing),
+    Match.exhaustive,
+  );
 
 const lineViews = Effect.fn("lineViews")(function* lineViews(orderIds: ReadonlyArray<OrderId>) {
   const db = yield* Database;
