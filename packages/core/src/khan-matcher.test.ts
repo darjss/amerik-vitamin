@@ -11,7 +11,6 @@ const config = {
   khanAccount: "12345678",
   bundle2DiscountPct: 8,
   bundle3DiscountPct: 12,
-  chatDeliveryFee: 5_000,
   autoCancelPrepayHours: 72,
   smsWindowBeforeDays: 14,
   smsWindowAfterMinutes: 10,
