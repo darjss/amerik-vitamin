@@ -4,7 +4,10 @@ import * as Console from "effect/Console";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Schema from "effect/Schema";
+import { readFile } from "node:fs/promises";
 
+import { LegacyDecisions } from "../src/legacy-decisions.ts";
 import { importAndVerifyLegacySnapshot } from "../src/verify-legacy-import.ts";
 
 class ParityMismatch extends Data.TaggedError("ParityMismatch") {}
@@ -15,9 +18,21 @@ const flags = new Set(process.argv.slice(2));
 
 const scope = flags.has("--with-open") ? "all" : "finished";
 
+const decisionFiles = process.argv
+  .slice(2)
+  .filter((flag) => flag.startsWith("--decisions="))
+  .map((flag) => flag.slice("--decisions=".length));
+
+const readDecisions = Effect.fn("readDecisions")(function* readDecisions(path: string) {
+  const text = yield* Effect.promise(() => readFile(path, "utf8"));
+
+  return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(LegacyDecisions))(text);
+});
+
 const importOrders = transaction(
   Effect.gen(function* importOrders() {
-    const result = yield* importAndVerifyLegacySnapshot("legacy-import", scope);
+    const [decisions] = yield* Effect.forEach(decisionFiles, readDecisions);
+    const result = yield* importAndVerifyLegacySnapshot("legacy-import", scope, decisions);
 
     yield* Console.log(JSON.stringify({ scope, ...result }, null, 2));
 

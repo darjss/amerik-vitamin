@@ -255,6 +255,7 @@ describe("Scenario 02 — legacy import parity (Postgres 17)", () => {
       ordersInserted: 0,
       ordersUpdated: 0,
       paymentsInserted: 0,
+      settledByDecision: null,
       orderEventsInserted: 0,
       legacyLinesInserted: 0,
       legacyLinesResolvedBackfill: 0,
