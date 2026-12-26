@@ -208,7 +208,16 @@ const brandsFrame = async (catalog: StoreCatalog) => {
 
 const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
   const [
-    { HomeBand, HomeHero, HomeJourney, HomeKinds, HomeLineup, HomePairs, HomeQuestions, homeShelf },
+    {
+      HomeBand,
+      HomeHero,
+      HomeJourney,
+      HomeKinds,
+      HomeLineup,
+      HomePairs,
+      HomeQuestions,
+      pickHomeProducts,
+    },
     { GuideText, GuideTop, SHELF_GUIDES },
   ] = await Promise.all([import("./home-sections"), import("./shelf-guide")]);
 
@@ -223,8 +232,10 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
 
   const featured = POPULAR_SLUGS.flatMap((id) => map.get(id) ?? []).filter((p) => p.stock !== 0);
 
+  const homeProducts = pickHomeProducts(home ? catalog.products : []);
+
   const filteredProducts = home
-    ? homeShelf(catalog.products)
+    ? homeProducts.shelf
     : sortShelf(
         filterProducts(catalog.products, input.activeCategorySlug, input.activeBrandSlug),
         sort,
@@ -320,7 +331,7 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
 
       <main class="flex-1 overflow-x-clip">
         <Show when={home}>
-          <HomeHero products={catalog.products}>
+          <HomeHero products={homeProducts.hero}>
             <props.unpaid />
           </HomeHero>
           <HomeKinds help={<props.help />} />
@@ -332,9 +343,9 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
             </ButtonLink>
           </section>
           <HomeBand total={catalog.products.length} />
-          <HomeLineup products={catalog.products} />
-          <HomeJourney />
-          <HomePairs />
+          <HomeLineup products={homeProducts.lineup} />
+          <HomeJourney traveller={homeProducts.traveller} />
+          <HomePairs pairs={homeProducts.pairs} />
           <HomeQuestions config={catalog.storeConfig} />
         </Show>
         <Show when={!home}>

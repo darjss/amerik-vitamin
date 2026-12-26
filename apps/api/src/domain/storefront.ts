@@ -8,6 +8,7 @@ import {
   PaymentLinkNotFound,
   type PlaceStoreOrder,
   PriceChanged,
+  type ProductId,
   ProductUnavailable,
   QPayUnavailable,
   StoreProductNotFound,
@@ -194,6 +195,26 @@ export const searchStoreProducts = Effect.fn("searchStoreProducts")(function* se
 
   return found.products.map(toCard);
 });
+
+export const readBasket = Effect.fn("readBasket")(function* readBasket(
+  productIds: ReadonlyArray<ProductId>,
+) {
+  const db = yield* Database;
+
+  return yield* db
+    .select({
+      id: products.id,
+      slug: products.slug,
+      nameMn: products.nameMn,
+      brandName: brands.name,
+      price: products.price,
+      stock: products.stock,
+      images: products.images,
+    })
+    .from(products)
+    .innerJoin(brands, eq(brands.id, products.brandId))
+    .where(and(inArray(products.id, productIds), onSale));
+}, dieOnDatabaseError);
 
 const placementKeyOf = (input: PlaceStoreOrder) =>
   input.orderKey === undefined

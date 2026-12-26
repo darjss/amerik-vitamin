@@ -1,12 +1,28 @@
 import { ProductUnavailable } from "@amerik/contracts";
 import type { CountStock, ProductId, ReceiveStock } from "@amerik/contracts";
-import { Database, moveStock, schema, transaction } from "@amerik/db";
-import { eq } from "drizzle-orm";
+import { Database, dieOnDatabaseError, moveStock, schema, transaction } from "@amerik/db";
+import { eq, gte } from "drizzle-orm";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
 import { wakeRestockWaitlist } from "./store";
 
-const { products } = schema;
+const { products, stockMoves } = schema;
+
+const RECENT_MINUTES = 10;
+
+export const stockMovedRecently = Effect.fn("stockMovedRecently")(function* stockMovedRecently() {
+  const db = yield* Database;
+  const since = DateTime.subtract(yield* DateTime.now, { minutes: RECENT_MINUTES });
+
+  const moves = yield* db
+    .select({ id: stockMoves.id })
+    .from(stockMoves)
+    .where(gte(stockMoves.createdAt, DateTime.toDateUtc(since)))
+    .limit(1);
+
+  return moves.length > 0;
+}, dieOnDatabaseError);
 
 const lockStock = Effect.fn("lockStock")(function* lockStock(productId: ProductId) {
   const db = yield* Database;

@@ -8,11 +8,15 @@ import {
   PaymentLinkExpired,
   PaymentLinkNotFound,
   QPayUnavailable,
+  TooManyTries,
   TrackingNotFound,
 } from "./payment.ts";
+import { ProductId } from "./ids.ts";
 import { InvalidOrder, WrongOrderStatus } from "./order.ts";
 import { ProductUnavailable } from "./product.ts";
 import {
+  BasketProduct,
+  FindOrder,
   InsufficientStock,
   LogStoreSearch,
   PlaceStoreOrder,
@@ -49,6 +53,10 @@ export const StoreApi = RpcGroup.make(
     success: Schema.Array(StoreProductCard),
   }),
   Rpc.make("logStoreSearch", { payload: LogStoreSearch }),
+  Rpc.make("readBasket", {
+    payload: { productIds: Schema.Array(ProductId) },
+    success: Schema.Array(BasketProduct),
+  }),
   Rpc.make("placeStoreOrder", {
     payload: PlaceStoreOrder,
     success: PlaceStoreOrderResult,
@@ -63,6 +71,11 @@ export const StoreApi = RpcGroup.make(
     payload: { token: Schema.String },
     success: ResolvedOrderTracking,
     error: TrackingNotFound,
+  }),
+  Rpc.make("findOrder", {
+    payload: FindOrder,
+    success: Schema.Struct({ trackingToken: Schema.String }),
+    error: Schema.Union([TrackingNotFound, TooManyTries]),
   }),
   Rpc.make("createQPayForLink", {
     payload: { code: Schema.String },

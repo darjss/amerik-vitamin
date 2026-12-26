@@ -7,6 +7,7 @@ type StoreOperation =
   | "resolvePaymentLink"
   | "createQPayForLink"
   | "resolveOrderTracking"
+  | "findOrder"
   | "subscribeRestockWaitlist";
 
 export type StoreError = Rpc.Error<
