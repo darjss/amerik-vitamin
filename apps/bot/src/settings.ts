@@ -13,6 +13,7 @@ export const commaList = (list: string) =>
 const readSettings = (env: BotEnv) => ({
   storeUrl: env.STORE_URL,
   photoHosts: commaList(env.PHOTO_HOSTS),
+  isFollowUpOn: env.FOLLOW_UP === "on",
   pickupText: env.PICKUP_LANDMARK === "" ? undefined : pickupInfo(env.PICKUP_LANDMARK),
 });
 

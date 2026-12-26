@@ -85,6 +85,18 @@ export const productTitle = ({
   return title.length <= TITLE_LIMIT ? title : shortened(title);
 };
 
+export const followUpText = (
+  products: ReadonlyArray<Parameters<typeof productTitle>[0]>,
+  { phone, address }: { readonly phone: string | null; readonly address: string | null },
+) => {
+  const goods = products.length === 0 ? "Асуусан бараагаа" : products.map(productTitle).join(", ");
+
+  const needed =
+    phone === null && address === null ? "хаяг, утсаа" : phone === null ? "утсаа" : "хаягаа";
+
+  return `${goods} авах бол ${needed} үлдээгээрэй, хүргээд өгье 😊`;
+};
+
 export const pickedProduct = (
   product: Parameters<typeof productTitle>[0] & { readonly price: number },
 ) => `${productTitle(product)}, ${mnt(product.price)}. `;

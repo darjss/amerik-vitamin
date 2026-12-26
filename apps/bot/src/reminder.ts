@@ -13,7 +13,7 @@ const UB_OFFSET_MS = 8 * 60 * 60_000;
 
 const RETRY_MS = 60_000;
 
-const nextShopHour = (now: DateTime.Utc) => {
+export const nextShopHour = (now: DateTime.Utc) => {
   const today = DateTime.startOf(DateTime.setZoneOffset(now, UB_OFFSET_MS), "day");
   const opens = DateTime.add(today, { hours: 9 });
   const closes = DateTime.add(today, { hours: 21 });

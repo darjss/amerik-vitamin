@@ -128,6 +128,8 @@ const missingDetail = ({ lines, phone, address }: Basket) =>
     Match.orElse(() => undefined),
   );
 
+export const isBasketReady = (basket: Basket) => missingDetail(basket) === undefined;
+
 const warnUnserved = Effect.fn("bot.warnUnserved")(function* warnUnserved(
   address: string,
   { operationId }: Cause,
