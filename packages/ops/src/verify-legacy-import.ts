@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
 import * as Schema from "effect/Schema";
 
+import { decideOrder, type LegacyDecisions, settleDecidedOrders } from "./legacy-decisions.ts";
 import {
   backfillLegacyLineProducts,
   insertLegacyLines,
@@ -145,6 +146,7 @@ const linkCustomersByPhone = Effect.fn("Ops.linkCustomersByPhone")(function* lin
 const importLegacySnapshot = Effect.fn("Ops.importLegacySnapshot")(function* importLegacySnapshot(
   legacy: Effect.Success<ReturnType<typeof readLegacySnapshot>>,
   actor: string,
+  decisions: typeof LegacyDecisions.Type | undefined,
 ) {
   const db = yield* Database;
   yield* linkCustomersByPhone(legacy.customers);
@@ -155,7 +157,9 @@ const importLegacySnapshot = Effect.fn("Ops.importLegacySnapshot")(function* imp
   }));
 
   const { entries, fresh, orderIds } = yield* insertNewLegacyOrders(
-    legacy.orders,
+    decisions === undefined
+      ? legacy.orders
+      : legacy.orders.map((order) => decideOrder(order, decisions)),
     imported.customerIds,
   );
 
@@ -175,6 +179,17 @@ const importLegacySnapshot = Effect.fn("Ops.importLegacySnapshot")(function* imp
 
   const paymentsInserted = yield* insertLegacyPayments(legacy.payments, orderIds, actor);
 
+  const settledByDecision =
+    decisions === undefined
+      ? null
+      : yield* settleDecidedOrders({
+          orders: legacy.orders,
+          payments: legacy.payments,
+          orderIds,
+          decisions,
+          actor,
+        });
+
   const { lines, productBySlug, unresolved } = yield* prepareLegacyLines(legacy.lines, orderIds);
 
   const legacyLinesResolvedBackfill = yield* backfillLegacyLineProducts(productBySlug);
@@ -188,6 +203,7 @@ const importLegacySnapshot = Effect.fn("Ops.importLegacySnapshot")(function* imp
     ordersInserted: fresh.length,
     ordersUpdated: changed.length,
     paymentsInserted,
+    settledByDecision,
     orderEventsInserted,
     legacyLinesInserted,
     legacyLinesResolvedBackfill,
@@ -197,8 +213,16 @@ const importLegacySnapshot = Effect.fn("Ops.importLegacySnapshot")(function* imp
 }, transaction);
 
 export const importAndVerifyLegacySnapshot = Effect.fn("Ops.importAndVerifyLegacySnapshot")(
-  function* importAndVerifyLegacySnapshot(actor: string, scope: LegacyScope) {
-    const importSummary = yield* importLegacySnapshot(yield* readLegacySnapshot(scope), actor);
+  function* importAndVerifyLegacySnapshot(
+    actor: string,
+    scope: LegacyScope,
+    decisions?: typeof LegacyDecisions.Type,
+  ) {
+    const importSummary = yield* importLegacySnapshot(
+      yield* readLegacySnapshot(scope),
+      actor,
+      decisions,
+    );
 
     return { importSummary, parity: yield* verifyLegacyParity(scope) };
   },
