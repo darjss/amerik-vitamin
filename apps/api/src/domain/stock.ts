@@ -1,6 +1,13 @@
 import { ProductUnavailable } from "@amerik/contracts";
 import type { CountStock, ProductId, ReceiveStock } from "@amerik/contracts";
-import { Database, dieOnDatabaseError, moveStock, schema, transaction } from "@amerik/db";
+import {
+  Database,
+  dieOnDatabaseError,
+  moveStock,
+  schema,
+  soldOnShelf,
+  transaction,
+} from "@amerik/db";
 import { eq, gte } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -38,12 +45,31 @@ const lockStock = Effect.fn("lockStock")(function* lockStock(productId: ProductI
     : Effect.succeed(product.stock);
 });
 
+export const soldUnitsOnShelf = Effect.fn("soldUnitsOnShelf")(function* soldUnitsOnShelf(
+  productId: ProductId,
+) {
+  const db = yield* Database;
+  const shelf = soldOnShelf(db);
+
+  const [sold] = yield* db
+    .select({ units: shelf.units })
+    .from(shelf)
+    .where(eq(shelf.productId, productId));
+
+  return sold?.units ?? 0;
+});
+
 export const countStock = Effect.fn("countStock")(function* countStock(
   input: CountStock,
   actor: string,
 ) {
-  const stock = yield* lockStock(input.productId);
-  const change = input.counted - (stock ?? 0);
+  const previous = yield* lockStock(input.productId);
+  const stock = previous ?? 0;
+
+  const change =
+    "counted" in input
+      ? input.counted - (yield* soldUnitsOnShelf(input.productId)) - stock
+      : Math.max(input.change, -Math.max(stock, 0));
 
   yield* moveStock({
     productId: input.productId,
@@ -53,7 +79,9 @@ export const countStock = Effect.fn("countStock")(function* countStock(
     actor,
   });
 
-  return { stock: input.counted, change };
+  yield* wakeRestockWaitlist(input.productId, previous, stock + change);
+
+  return { stock: stock + change, change };
 }, transaction);
 
 export const receiveStock = Effect.fn("receiveStock")(function* receiveStock(

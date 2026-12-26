@@ -7,6 +7,7 @@ import type {
   OrderStatus,
   OrderSummary,
   PaymentTerms,
+  TuDispatchRefused,
   TuDispatchResult,
 } from "@amerik/contracts";
 import * as Effect from "effect/Effect";
@@ -59,16 +60,21 @@ export const nextStep = (order: {
 
 export type Step = NonNullable<ReturnType<typeof nextStep>>["step"];
 
-export const reachedTu = (result: TuDispatchResult) =>
-  result.status !== "pending" && result.status !== "cancelled";
+export const reachedTu = ({ status }: TuDispatchResult | TuDispatchRefused) =>
+  status !== "pending" && status !== "cancelled" && status !== "refused";
 
 const sendToTu = (orderId: OrderId) =>
   ApiClient.use((api) => api.dispatchTuBatch({ orderIds: [orderId] })).pipe(
-    Effect.filterOrFail(
-      (results) => results.every(reachedTu),
-      () => new TuDeliveryUnavailable(),
+    Effect.flatMap((results) =>
+      Effect.forEach(
+        results,
+        (result) =>
+          Effect.fail(
+            result.status === "refused" ? result.reason : new TuDeliveryUnavailable(),
+          ).pipe(Effect.when(Effect.succeed(!reachedTu(result)))),
+        { discard: true },
+      ),
     ),
-    Effect.asVoid,
   );
 
 const advance = (orderId: OrderId, step: Step) =>

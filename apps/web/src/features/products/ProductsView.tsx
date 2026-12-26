@@ -11,6 +11,14 @@ import type { BadgeTone } from "@amerik/ui";
 
 import { Drawer, SaveButton, Segmented } from "../../components/Ui";
 
+export const shelfCount = ({
+  stock,
+  soldOnShelf,
+}: {
+  readonly stock: number | null;
+  readonly soldOnShelf: number;
+}) => Math.max(0, (stock ?? 0) + soldOnShelf);
+
 export const stockText = (stock: number | null) =>
   Match.value(stock).pipe(
     Match.when(null, () => "Тоолоогүй"),
@@ -110,7 +118,13 @@ type StockProps = {
   onReceive: (received: number) => void;
 };
 
-type StockProduct = { nameMn: string; brand: string; count: number; stock: number | null };
+type StockProduct = {
+  nameMn: string;
+  brand: string;
+  count: number;
+  stock: number | null;
+  soldOnShelf: number;
+};
 
 export function StockSheet(
   props: StockProps & {
@@ -152,11 +166,11 @@ function StockBody(props: StockProps & { product: StockProduct; mode: StockMode 
           <>
             <p class="-mt-1 pb-4 text-[13.5px] text-ink-2">
               {current === "count"
-                ? `${props.product.brand} · ${props.product.count} ш. Тавиур дээр хэд байна?`
+                ? `${props.product.brand} · ${props.product.count} ш. Тавиур дээр хэд байна? Зарагдсан ч уутлаагүй савыг оруулж тоол, систем өөрөө хасна.`
                 : `Хэдэн ширхэг ирсэн бэ? Одоо ${stockText(props.product.stock)}.`}
             </p>
             <NumberInput
-              start={current === "count" ? (props.product.stock ?? 0) : 1}
+              start={current === "count" ? shelfCount(props.product) : 1}
               min={current === "count" ? 0 : 1}
               busy={props.busy}
               failed={props.failed}

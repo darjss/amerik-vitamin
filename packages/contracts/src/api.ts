@@ -7,6 +7,7 @@ import {
   PackingTick,
   IncompletePackingLines,
   InvalidPackingQuantity,
+  TuDispatchRefused,
 } from "./packing.ts";
 import {
   InvalidCourierCashAmount,
@@ -127,7 +128,7 @@ const Dashboard = RpcGroup.make(
   }),
   Rpc.make("dispatchTuBatch", {
     payload: BatchOrders,
-    success: Schema.Array(TuDispatchResult),
+    success: Schema.Array(Schema.Union([TuDispatchResult, TuDispatchRefused])),
     error: Schema.Union([
       OrderWrite,
       TuDeliveryUnavailable,

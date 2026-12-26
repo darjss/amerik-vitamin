@@ -1,6 +1,16 @@
 import * as Schema from "effect/Schema";
 import { CustomerId, OrderId, OrderNumber, ProductId, LegacyOrderLineId } from "./ids.ts";
-import { OrderStatus, OrderSource, PaymentTerms, Fulfillment, Phone, Tugrik } from "./order.ts";
+import {
+  Fulfillment,
+  OrderNotFound,
+  OrderSource,
+  OrderStatus,
+  PaymentTerms,
+  Phone,
+  Tugrik,
+  WrongOrderStatus,
+} from "./order.ts";
+import { DeliveryZone, OrderUnpaidForTu, TuZoneNotConfigured } from "./delivery.ts";
 
 export class InvalidPackingQuantity extends Schema.TaggedError<
   InvalidPackingQuantity,
@@ -15,6 +25,20 @@ export class IncompletePackingLines extends Schema.TaggedError<
   IncompletePackingLines,
   { readonly brand: unique symbol }
 >()("IncompletePackingLines", { orderId: OrderId }) {}
+
+export const TuDispatchRefused = Schema.Struct({
+  orderId: OrderId,
+  status: Schema.Literal("refused"),
+  reason: Schema.Union([
+    OrderNotFound,
+    WrongOrderStatus,
+    OrderUnpaidForTu,
+    TuZoneNotConfigured,
+    IncompletePackingLines,
+  ]),
+});
+
+export type TuDispatchRefused = typeof TuDispatchRefused.Type;
 
 export const StoreConfigView = Schema.Struct({
   deliveryFee: Tugrik,
@@ -85,7 +109,7 @@ export const PackingQueueResponse = Schema.Struct({
       balance: Schema.Int,
       address: Schema.NullOr(Schema.String),
       notes: Schema.NullOr(Schema.String),
-      deliveryZone: Schema.NullOr(Schema.String),
+      deliveryZone: Schema.NullOr(DeliveryZone),
       aimagName: Schema.NullOr(Schema.String),
       createdAt: Schema.Date,
       stockDeductedAt: Schema.NullOr(Schema.Date),

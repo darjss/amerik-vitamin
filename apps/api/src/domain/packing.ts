@@ -10,6 +10,7 @@ import { and, asc, eq, inArray, isNull, sum, getTableColumns } from "drizzle-orm
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import { toShip } from "./inbox";
+import { deliveryZoneOf } from "./delivery-zone";
 import { deductOrderStockOnce, lockOrder, requireShippable, setStatus } from "./orders";
 import { loadStoreConfig } from "./store";
 
@@ -81,6 +82,7 @@ export const listPackingQueue = Effect.fn("packing.listQueue")(function* listPac
     config,
     orders: queueOrders.map(({ paid, ...order }) => ({
       ...order,
+      deliveryZone: order.fulfillment === "courier" ? deliveryZoneOf(order) : null,
       balance: order.total - (paid ?? 0),
       lines: linesByOrder.get(order.id) ?? [],
       unresolvedLegacyLines: unresolvedByOrder.get(order.id) ?? [],
