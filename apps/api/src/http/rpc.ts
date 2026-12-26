@@ -37,21 +37,36 @@ import {
 } from "../domain/packing";
 import { dispatchTuBatch, releaseTuDispatch } from "../providers/tu-delivery";
 import { listUnmatchedKhanCredits, assignKhanCredit } from "../providers/khan-sms";
-import { createPaymentLink, resolveOrderTracking, resolvePaymentLink } from "./payment-links";
+import {
+  createPaymentLink,
+  findOrder,
+  resolveOrderTracking,
+  resolvePaymentLink,
+} from "./payment-links";
 import { loadStoreConfig, subscribeRestockWaitlist } from "../domain/store";
 import {
   createQPayForLink,
   getStoreProduct,
   listStoreCatalog,
   placeStoreOrder,
+  readBasket,
   searchStoreProducts,
 } from "../domain/storefront";
 import { logStoreSearch } from "../domain/search-log";
-import { Api, CurrentUser, HideDefects } from "@amerik/contracts";
+import {
+  Api,
+  CurrentUser,
+  type FindOrder,
+  HideDefects,
+  SHOPPER_IP_HEADER,
+  TooManyTries,
+} from "@amerik/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
+import * as Headers from "effect/http/Headers";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
 
 import { findCustomer, getCustomer } from "../domain/customers";
 import { listBrands, listCategories, saveBrand, saveCategory } from "../domain/catalog";
@@ -86,6 +101,21 @@ import { reopenOrder } from "../domain/unpaid-orders";
 class StorefrontSecret extends Context.Service<StorefrontSecret, Redacted.Redacted<string>>()(
   "amerik/StorefrontSecret",
 ) {}
+
+export class FindOrderLimit extends Context.Service<
+  FindOrderLimit,
+  {
+    readonly allows: (input: FindOrder, caller: Option.Option<string>) => Effect.Effect<boolean>;
+  }
+>()("amerik/FindOrderLimit") {}
+
+const callerAddress = (rpcHeaders: Headers.Headers) =>
+  Effect.map(Effect.serviceOption(HttpServerRequest.HttpServerRequest), (request) =>
+    Option.orElse(
+      Option.flatMap(request, ({ headers }) => Headers.get(headers, "cf-connecting-ip")),
+      () => Headers.get(rpcHeaders, SHOPPER_IP_HEADER),
+    ),
+  );
 
 export const domainServices = (secret: Redacted.Redacted<string>) =>
   Layer.effectContext(
@@ -357,6 +387,7 @@ export const ApiHandlers = Api.toLayer({
   getStoreProduct: ({ slug }) => readCachedProduct(slug),
   searchStoreProducts: ({ query }) => readCachedSearch(query),
   logStoreSearch: (input) => logStoreSearch(input),
+  readBasket: ({ productIds }) => readBasket(productIds),
   placeStoreOrder: withCatalogPurge((input) =>
     StorefrontSecret.use((secret) => placeStoreOrder(input, secret)),
   ),
@@ -364,6 +395,12 @@ export const ApiHandlers = Api.toLayer({
     StorefrontSecret.use((secret) => resolvePaymentLink(code, secret)),
   resolveOrderTracking: ({ token }) =>
     StorefrontSecret.use((secret) => resolveOrderTracking(token, secret)),
+  findOrder: (input, { headers }) =>
+    callerAddress(headers).pipe(
+      Effect.flatMap((caller) => FindOrderLimit.use((limit) => limit.allows(input, caller))),
+      Effect.filterOrFail(Boolean, () => new TooManyTries()),
+      Effect.andThen(StorefrontSecret.use((secret) => findOrder(input, secret))),
+    ),
   createQPayForLink: ({ code }) =>
     StorefrontSecret.use((secret) => createQPayForLink(code, secret)),
 });

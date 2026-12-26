@@ -12,9 +12,11 @@ const PUBLIC_ROUTES = new Set([
   "listStoreCatalog",
   "getStoreProduct",
   "searchStoreProducts",
+  "readBasket",
   "placeStoreOrder",
   "resolvePaymentLink",
   "resolveOrderTracking",
+  "findOrder",
   "createQPayForLink",
 ]);
 

@@ -347,7 +347,7 @@ export const cloudflareEdgeCacheLayer = (
           const purgeStore: Effect.Effect<void> =
             storePurge !== undefined ? purgeStoreCache(storePurge, tags) : Effect.void;
 
-          return Effect.all([purgeWorker, purgeStore], { concurrency: "unbounded", discard: true });
+          return Effect.andThen(purgeWorker, purgeStore);
         },
       });
     }),

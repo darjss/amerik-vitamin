@@ -61,6 +61,7 @@ export {
   PaymentLinkExpired,
   PaymentLinkNotFound,
   QPayUnavailable,
+  TooManyTries,
   TrackingNotFound,
   TransferUnavailable,
 } from "./payment.ts";

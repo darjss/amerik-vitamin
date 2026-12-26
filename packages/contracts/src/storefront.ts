@@ -129,6 +129,27 @@ export const PlaceStoreOrder = Schema.Struct({
 
 export type PlaceStoreOrder = typeof PlaceStoreOrder.Type;
 
+export const BasketProduct = Schema.Struct({
+  id: ProductId,
+  slug: Schema.String,
+  nameMn: Schema.String,
+  brandName: Schema.String,
+  price: Schema.Int,
+  stock: Schema.NullOr(Schema.Int),
+  images: Schema.Array(Schema.String),
+});
+
+export type BasketProduct = typeof BasketProduct.Type;
+
+export const SHOPPER_IP_HEADER = "x-shopper-ip";
+
+export const FindOrder = Schema.Struct({
+  number: Schema.String.check(Schema.isPattern(/^[0-9A-Za-z]{1,12}$/u)),
+  phone: Phone,
+});
+
+export type FindOrder = typeof FindOrder.Type;
+
 export class InsufficientStock extends Schema.TaggedError<
   InsufficientStock,
   { readonly brand: unique symbol }

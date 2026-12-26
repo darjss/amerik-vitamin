@@ -9,7 +9,7 @@ import { BagFront, BagLines, BagMouth, BagSun, LEAVING, toBottle } from "../ui/B
 import { ButtonLink } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { Heading } from "../ui/Text";
-import { CartTotals, rememberCheckoutConfig } from "./CartLines";
+import { CartNotices, CartTotals, refreshCart, rememberCheckoutConfig } from "./CartLines";
 import { QuantityStepper } from "./QuantityStepper";
 
 const HOP = [
@@ -57,6 +57,13 @@ export function CartDrawer(props: { config?: StoreConfigView }) {
     () => ({ open: cart.state.open, filled: filled(), config: props.config }),
     ({ open, filled: hasItems, config }) => {
       const _remembered = open && hasItems && config ? rememberCheckoutConfig(config) : undefined;
+    },
+  );
+
+  createEffect(
+    () => cart.state.open && cart.ready(),
+    (opened) => {
+      const _checking = opened ? void refreshCart(cart) : undefined;
     },
   );
 
@@ -126,6 +133,7 @@ export function CartDrawer(props: { config?: StoreConfigView }) {
             }}
             class="flex min-h-0 shrink flex-col"
           >
+            <CartNotices class="mb-1 max-h-[30dvh] flex-none overflow-y-auto" />
             <Show
               when={filled()}
               fallback={

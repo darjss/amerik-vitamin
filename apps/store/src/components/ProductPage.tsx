@@ -14,7 +14,7 @@ import {
 } from "solid-js";
 
 import { clock } from "@amerik/sdk/clock";
-import { digits, imageUrl, money } from "@amerik/sdk/format";
+import { imageUrl, money } from "@amerik/sdk/format";
 
 import { trackViewContent } from "./Analytics";
 import { Art } from "./Art";
@@ -41,7 +41,7 @@ import {
   stockLabel,
 } from "../lib/store-format";
 import { Button, ButtonLink } from "../ui/Button";
-import { Chip, Field, Input } from "../ui/Form";
+import { Chip, Field, PhoneInput } from "../ui/Form";
 import { replyOrOffline } from "../lib/store-failure";
 import { Patch } from "../ui/Patch";
 import { PhotoPatch } from "../ui/Photo";
@@ -229,13 +229,10 @@ function RestockWaitlist(props: { productId: StoreProductDetail["id"] }) {
     const _handled = result.ok ? setSubmittedPhone(phone) : setErrorMsg(result.failure.text);
   });
 
-  const submit = (productId: StoreProductDetail["id"]) => {
-    const clean = digits(phoneInput());
-
-    return isValidPhone(clean)
-      ? void submitAction(productId, clean)
+  const submit = (productId: StoreProductDetail["id"]) =>
+    isValidPhone(phoneInput())
+      ? void submitAction(productId, phoneInput())
       : setErrorMsg("8 оронтой утасны дугаараа бичнэ үү.");
-  };
 
   return (
     <Patch>
@@ -247,16 +244,12 @@ function RestockWaitlist(props: { productId: StoreProductDetail["id"] }) {
         fallback={
           <Field label="Утсаа үлдээгээрэй. Дахин ирвэл танд мэдэгдье." error={errorMsg()}>
             <div class="flex gap-2">
-              <Input
-                type="tel"
-                inputmode="numeric"
-                maxlength={8}
+              <PhoneInput
                 value={phoneInput()}
-                onInput={(event) => {
-                  setPhoneInput(digits(event.currentTarget.value));
+                onPhone={(phone) => {
+                  setPhoneInput(phone);
                   setErrorMsg(undefined);
                 }}
-                placeholder="99112233"
                 aria-label="Утасны дугаар"
                 class="min-w-0 flex-1"
               />
