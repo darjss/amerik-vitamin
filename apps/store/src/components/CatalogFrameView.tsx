@@ -16,6 +16,7 @@ import { ShelfLoader } from "../ui/Loader";
 import { recover } from "./Crash";
 import { LazyPart, LoadProblem } from "./Problem";
 import { SearchForm } from "./SearchForm";
+import { SeoHead } from "./SeoHead";
 
 const DeferredCartDrawer = lazy(() =>
   import("./CartDrawer").then((mod) => ({ default: mod.CartDrawer })),
@@ -145,6 +146,7 @@ export function CatalogFrameView(props: { activeCategorySlug?: string; activeBra
     >
       <Errored fallback={(_error, retry) => <LoadProblem retry={() => recover(retry)} />}>
         <Frame
+          head={SeoHead}
           header={() => <Header />}
           unpaid={() => <UnpaidNotice />}
           help={() => (

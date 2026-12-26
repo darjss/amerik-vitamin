@@ -7,13 +7,12 @@ import type { Slot } from "@solidjs/web/frames/server";
 import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
 import * as Match from "effect/Match";
-import * as Option from "effect/Option";
-import * as Predicate from "effect/Predicate";
 import { Show } from "solid-js";
 
-import { cacheFrame, fetchCatalogIfUp, fetchStoreProduct } from "../api/store-read";
+import { cacheFrame, fetchCatalogIfUp, fetchStoreProduct, isMissing } from "../api/store-read";
 import { Footer } from "../components/Footer";
-import { SeoHead } from "../components/SeoHead";
+import type { SeoHeadProps } from "../components/SeoHead";
+import { breadcrumbNode, productNode, productTitle, structuredData } from "../lib/page-seo";
 import {
   PRODUCT_GALLERY_BREAKPOINTS,
   PRODUCT_GALLERY_SIZES,
@@ -23,11 +22,12 @@ import {
 import { closestInStock, relativesOf } from "../lib/relatives";
 import { productShareImage } from "../lib/share-image";
 import { countText, formText, nameParts, productStockState, stockLabel } from "../lib/store-format";
-import { applyResponseStatus, ProductGrid } from "./frame-helpers";
+import { applyRedirect, applyResponseStatus, ProductGrid } from "./frame-helpers";
 import { Crumbs } from "../ui/Crumbs";
 import { Heading } from "../ui/Text";
 
 type ProductDetailFrameSlots = {
+  head: Slot<SeoHeadProps>;
   header: Slot;
   gallery: Slot<{ images: ReadonlyArray<string>; alt: string }>;
   buyBox: Slot<{ product: StoreProductDetail; config: StoreConfigView }>;
@@ -36,27 +36,6 @@ type ProductDetailFrameSlots = {
   notFound: Slot;
   failed: Slot;
 };
-
-const buildProductJsonLd = (product: StoreProductDetail) =>
-  JSON.stringify({
-    "@context": "https://schema.org",
-    "@type": "Product",
-    name: product.nameMn,
-    alternateName: product.name,
-    brand: { "@type": "Brand", name: product.brandName },
-    image: product.images,
-    gtin: product.gtin ?? undefined,
-    offers: {
-      "@type": "Offer",
-      priceCurrency: "MNT",
-      price: product.price,
-      availability:
-        product.stock !== null && product.stock <= 0
-          ? "https://schema.org/OutOfStock"
-          : "https://schema.org/InStock",
-      url: `https://amerikvitamin.mn/p/${product.slug}`,
-    },
-  });
 
 const missingProduct = async (catalog: StoreCatalog | undefined) => {
   applyResponseStatus(404);
@@ -68,6 +47,7 @@ const missingProduct = async (catalog: StoreCatalog | undefined) => {
         <NotFoundPage
           title="Ийм бараа алга"
           catalog={found()}
+          head={props.head}
           header={<props.header />}
           cartDrawer={<props.cartDrawer config={found().storeConfig} />}
         />
@@ -83,12 +63,6 @@ const failedProduct = (slug: string, cause: Cause.Cause<unknown>) => {
 
   return (props: ProductDetailFrameSlots) => <props.failed />;
 };
-
-const isMissing = Exit.match({
-  onFailure: (cause: Cause.Cause<unknown>) =>
-    Option.exists(Cause.findErrorOption(cause), Predicate.isTagged("StoreProductNotFound")),
-  onSuccess: () => false,
-});
 
 export async function productDetailFrame(slug: string) {
   const [sections, { SoldOutTop }, { WhichOne }, exit, catalog] = await Promise.all([
@@ -107,7 +81,7 @@ export async function productDetailFrame(slug: string) {
       : failedProduct(slug, exit.cause)
     : Match.value(exit.value).pipe(
         Match.tag("Redirect", (r) => {
-          applyResponseStatus(301, `/p/${r.targetSlug}`);
+          applyRedirect(`/p/${encodeURIComponent(r.targetSlug)}`);
 
           return (props: ProductDetailFrameSlots) => <props.redirect targetSlug={r.targetSlug} />;
         }),
@@ -134,7 +108,16 @@ export async function productDetailFrame(slug: string) {
             )
             .slice(0, 4);
 
-          const jsonLd = buildProductJsonLd(product);
+          const crumbs = [
+            { href: "/", label: "Нүүр" },
+            { href: `/c/${product.categorySlug}`, label: product.categoryName },
+            { href: `/b/${product.brandSlug}`, label: product.brandName },
+          ];
+
+          const jsonLd = structuredData([
+            productNode(product, storeConfig),
+            breadcrumbNode([...crumbs, { href: `/p/${product.slug}`, label: product.nameMn }]),
+          ]);
 
           const shareImage = productShareImage(
             new URL(getRequestEvent()?.request.url ?? SITE_ORIGIN).origin,
@@ -154,30 +137,33 @@ export async function productDetailFrame(slug: string) {
 
           return (props: ProductDetailFrameSlots) => (
             <div class="flex min-h-dvh flex-col">
-              <SeoHead
-                title={`${product.nameMn} — ${product.brandName} | Amerik Vitamin`}
+              <props.head
+                title={productTitle(product)}
                 description={`${product.brandName} ${product.name}. ${countText(product)} ${formText[product.form]}.`}
                 canonical={`/p/${product.slug}`}
                 image={shareImage}
                 imageAlt={`${product.brandName} ${product.name}`}
-                preloadImage={primaryImage}
-                product={{
-                  brand: product.brandName,
-                  price: product.price,
-                  inStock: stockState !== "out",
-                }}
+                brand={product.brandName}
+                price={product.price}
+                inStock={stockState !== "out"}
                 jsonLd={jsonLd}
               />
+              <Show when={primaryImage}>
+                {(preload) => (
+                  <link
+                    rel="preload"
+                    as="image"
+                    href={preload().srcset ? undefined : preload().src}
+                    imagesrcset={preload().srcset}
+                    imagesizes={preload().sizes}
+                    fetchpriority="high"
+                  />
+                )}
+              </Show>
               <props.header />
 
               <main class="mx-auto w-full max-w-shell flex-1 px-4 pt-2 pb-6">
-                <Crumbs
-                  links={[
-                    { href: "/", label: "Нүүр" },
-                    { href: `/c/${product.categorySlug}`, label: product.categoryName },
-                    { href: `/b/${product.brandSlug}`, label: product.brandName },
-                  ]}
-                />
+                <Crumbs links={crumbs} />
 
                 <Show
                   when={match}

@@ -28,7 +28,6 @@ export default function PrivacyPolicyPage() {
         "Amerik Vitamin-ийн нууцлалын бодлого. Хэрэглэгчийн мэдээлэл хэрхэн хадгалагддаг, хамгаалагддаг талаар."
       }
       canonical="/privacy-policy"
-      noindex
     >
       {() => (
         <Policy

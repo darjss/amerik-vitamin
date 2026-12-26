@@ -45,7 +45,6 @@ export default function TermsOfServicePage() {
         "Amerik Vitamin-ийн үйлчилгээний нөхцөл. Захиалга, төлбөр, хүргэлт, буцаалтын дүрэм."
       }
       canonical="/terms-of-service"
-      noindex
     >
       {(config) => (
         <Policy

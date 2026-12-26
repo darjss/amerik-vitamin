@@ -77,7 +77,7 @@ function OrderStatusView(props: { data: ResolvedOrderTracking }) {
   return (
     <div class="flex min-h-dvh flex-col">
       <SeoHead
-        title={`Захиалга #${order().number} — Amerik Vitamin`}
+        title={`Захиалга #${order().number} | Америк Витамин`}
         description={`Захиалга #${order().number} төлөв болон хүргэлтийн явц.`}
       />
       <Header />

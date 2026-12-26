@@ -1,6 +1,8 @@
 export const SITE_ORIGIN = "https://amerikvitamin.mn";
 
-export const SITE_NAME = "Amerik Vitamin";
+export const SITE_NAME = "Америк Витамин";
+
+export const SITE_NAME_LATIN = "Amerik Vitamin";
 
 export const STORE_SHARE_IMAGE = "/share/store-1.jpg";
 
@@ -9,7 +11,7 @@ export const HOME_SHARE_IMAGE = "/share/home-1.jpg";
 export const PRIVATE_SHARE_TEXT = "АНУ-аас импортлосон витамин, эрдэс бодис.";
 
 export const withoutSiteName = (title: string) =>
-  title.replace(/\s+[—|]\s+Amerik Vitamin(?=$|\s)/u, "");
+  title.replace(/\s+\|\s+Америк Витамин(?=$|\s)/u, "");
 
 export const FACEBOOK_PAGE_URL = "https://www.facebook.com/profile.php?id=100057596651892";
 
@@ -31,20 +33,31 @@ export const PUBLIC_INFO_PATHS: ReadonlyArray<string> = [
   "/terms-of-service",
 ];
 
+export const HIDDEN_INFO_PATHS: ReadonlySet<string> = new Set([
+  "/returns-refunds",
+  "/privacy-policy",
+  "/terms-of-service",
+]);
+
 export const legacyProductKey = (rawSlug: string) => {
   const slug = decodeURIComponent(rawSlug).replace(/\/+$/u, "").trim();
 
   return /-(?<id>\d+)$/u.exec(slug)?.groups?.id ?? slug;
 };
 
-export const redirect301 = (location: string) =>
-  new Response(null, {
-    status: 301,
-    headers: {
-      Location: location,
-      "Cache-Control": REDIRECT_CACHE_CONTROL,
-    },
-  });
+export const redirectHeaders = (location: string, search: string) => ({
+  Location: `${location}${search}`,
+  "Cache-Control": search.length > 0 ? "private, no-store" : REDIRECT_CACHE_CONTROL,
+  "Cache-Tag": "catalog",
+});
+
+export const redirectTo =
+  (location: string) =>
+  ({ request }: { readonly request: Request }) =>
+    new Response(null, {
+      status: 301,
+      headers: redirectHeaders(location, new URL(request.url).search),
+    });
 
 const RENAMED_CATEGORIES = new Map([
   ["ars-us-khums", "skin"],
@@ -56,7 +69,7 @@ const RENAMED_CATEGORIES = new Map([
   ["gedes-ba-probiotik", "gut"],
   ["khuukhdiin-eruul-mend", "kids"],
   ["kollagen-ba-ue-much", "joints"],
-  ["magni-ba-erdes", "minerals"],
+  ["magni-ba-erdes", "magnesium"],
   ["noir-ba-taivshral", "sleep"],
   ["omega-ba-toson-khuchil", "omega"],
   ["sport-ba-amin-khuchil", "sports"],
@@ -76,11 +89,11 @@ const RENAMED_SHELVES = { b: RENAMED_BRANDS, c: RENAMED_CATEGORIES };
 
 export const redirectOldShelf =
   (kind: "b" | "c") =>
-  ({ params }: { readonly params?: Record<string, string | undefined> }) => {
-    const oldSlug = (params?.slug ?? "").replace(/\/+$/u, "").trim();
+  (event: { readonly request: Request; readonly params?: Record<string, string | undefined> }) => {
+    const oldSlug = (event.params?.slug ?? "").replace(/\/+$/u, "").trim();
     const slug = RENAMED_SHELVES[kind].get(oldSlug) ?? oldSlug;
 
-    return redirect301(slug.length > 0 ? `/${kind}/${encodeURIComponent(slug)}` : "/");
+    return redirectTo(slug.length > 0 ? `/${kind}/${encodeURIComponent(slug)}` : "/")(event);
   };
 
 export const HERO_ART = [

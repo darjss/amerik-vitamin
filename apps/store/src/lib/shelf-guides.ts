@@ -9,7 +9,6 @@ type Line = { readonly lead?: string; readonly text: string; readonly source?: S
 type Section = { readonly title: string; readonly lines: ReadonlyArray<Line> };
 
 export type ShelfGuide = {
-  readonly seoTitle: string;
   readonly seoDescription: string;
   readonly question: string;
   readonly answer: string;
@@ -26,7 +25,6 @@ export type ShelfGuide = {
 const NIH: Source = { label: "NIH", href: NIH_MAGNESIUM };
 
 const MAGNESIUM: ShelfGuide = {
-  seoTitle: "Ямар магни сайн бэ? Глицинат, цитрат, үнэ — Amerik Vitamin",
   seoDescription:
     "Глицинат, цитрат, малат юугаараа ялгаатай вэ? Цэвэр магни, өдрийн үнээр нь харьцууллаа. Хэдийг уух, хэн эмчээсээ асуух вэ.",
   question: "Ямар магни сайн бэ?",

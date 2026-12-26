@@ -1,3 +1,3 @@
-import { redirect301 } from "../../lib/seo";
+import { redirectTo } from "../../lib/seo";
 
-export const GET = () => redirect301("/");
+export const GET = redirectTo("/c/all");
