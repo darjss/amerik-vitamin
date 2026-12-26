@@ -398,6 +398,8 @@ const progress = [
   "delivered",
 ];
 
+const HeardFromTu = Schema.Struct({ tuUpdatedAt: Schema.Int });
+
 export const handleTuWebhook = Effect.fn("tu.handleWebhook")(function* handleTuWebhook(
   payload: TuWebhookPayload,
 ) {
@@ -439,10 +441,24 @@ export const handleTuWebhook = Effect.fn("tu.handleWebhook")(function* handleTuW
   const delivered = payload.status === "delivered";
   const closed = dispatch.status === "cancelled";
   const revived = closed && !cancelled;
+  const cancelledByTu = closed && dispatch.externalId !== null;
 
-  const seen = closed
-    ? cancelled && dispatch.externalId !== null
-    : progress.indexOf(dispatch.status) >= progress.indexOf(payload.status);
+  const toldAt = DateTime.make(payload.updatedAt ?? "").pipe(Option.map(DateTime.toEpochMillis));
+
+  const sinceLastHeard = Option.zipWith(
+    toldAt,
+    Schema.decodeUnknownOption(HeardFromTu)(dispatch.payload),
+    (told, { tuUpdatedAt }) => told - tuUpdatedAt,
+  );
+
+  const older = Option.exists(sinceLastHeard, (elapsed) => elapsed < 0);
+  const newer = Option.exists(sinceLastHeard, (elapsed) => elapsed > 0);
+
+  const seen =
+    older ||
+    (cancelledByTu
+      ? cancelled || !(delivered || newer)
+      : !closed && progress.indexOf(dispatch.status) >= progress.indexOf(payload.status));
 
   const idempotent = seen || (order.status === "delivered" && !revived);
 
@@ -464,6 +480,10 @@ export const handleTuWebhook = Effect.fn("tu.handleWebhook")(function* handleTuW
           cancelled && !closed ? `${dispatch.fingerprint}|${dispatch.id}` : dispatch.fingerprint,
         dispatchedAt: ship ? now : dispatch.dispatchedAt,
         deliveredAt: delivered ? now : dispatch.deliveredAt,
+        payload: Option.match(toldAt, {
+          onNone: () => dispatch.payload,
+          onSome: (tuUpdatedAt) => Object.assign({}, dispatch.payload, { tuUpdatedAt }),
+        }),
       })
       .where(eq(deliveryDispatches.id, dispatch.id));
 

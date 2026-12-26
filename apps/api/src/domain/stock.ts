@@ -1,12 +1,12 @@
 import { ProductUnavailable } from "@amerik/contracts";
 import type { CountStock, ProductId, ReceiveStock } from "@amerik/contracts";
-import { Database, moveStock, schema, transaction } from "@amerik/db";
-import { and, eq, isNotNull } from "drizzle-orm";
+import { Database, moveStock, schema, soldOnShelf, transaction } from "@amerik/db";
+import { eq } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 
 import { wakeRestockWaitlist } from "./store";
 
-const { orderLines, orders, packingTicks, products } = schema;
+const { products } = schema;
 
 const lockStock = Effect.fn("lockStock")(function* lockStock(productId: ProductId) {
   const db = yield* Database;
@@ -22,39 +22,18 @@ const lockStock = Effect.fn("lockStock")(function* lockStock(productId: ProductI
     : Effect.succeed(product.stock);
 });
 
-const soldUnitsOnShelf = Effect.fn("soldUnitsOnShelf")(function* soldUnitsOnShelf(
+export const soldUnitsOnShelf = Effect.fn("soldUnitsOnShelf")(function* soldUnitsOnShelf(
   productId: ProductId,
 ) {
   const db = yield* Database;
+  const shelf = soldOnShelf(db);
 
-  const lines = yield* db
-    .select({
-      quantity: orderLines.quantity,
-      picked: packingTicks.pickedQty,
-      bagged: packingTicks.bagged,
-    })
-    .from(orderLines)
-    .innerJoin(orders, eq(orders.id, orderLines.orderId))
-    .leftJoin(
-      packingTicks,
-      and(
-        eq(packingTicks.orderId, orderLines.orderId),
-        eq(packingTicks.productId, orderLines.productId),
-      ),
-    )
-    .where(
-      and(
-        eq(orderLines.productId, productId),
-        eq(orders.status, "paid"),
-        isNotNull(orders.stockDeductedAt),
-      ),
-    );
+  const [sold] = yield* db
+    .select({ units: shelf.units })
+    .from(shelf)
+    .where(eq(shelf.productId, productId));
 
-  return lines.reduce(
-    (units, { quantity, picked, bagged }) =>
-      units + (bagged === true ? 0 : Math.max(0, quantity - (picked ?? 0))),
-    0,
-  );
+  return sold?.units ?? 0;
 });
 
 export const countStock = Effect.fn("countStock")(function* countStock(

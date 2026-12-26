@@ -131,14 +131,10 @@ const YELLOW_ZONE_KEYWORDS = [
 const CASE_ENDINGS =
   "гийн|ийн|ын|ний|ны|ий|ы|ийг|ыг|нд|ад|эд|од|өд|д|т|аас|ээс|оос|өөс|руу|рүү|iin|yn|nd|ad|ed|od|d|t|aas|ees|oos|ruu";
 
-const SHORTEST_INFLECTED_KEYWORD = 4;
-
 const mentions = (address: string, keywords: ReadonlyArray<string>) => {
-  const words = keywords.map((word) =>
-    word.length < SHORTEST_INFLECTED_KEYWORD ? word : `${word}(?:${CASE_ENDINGS})?`,
-  );
+  const words = `(?:${keywords.join("|")})(?:${CASE_ENDINGS})?`;
 
-  return new RegExp(String.raw`(?<![\p{L}\p{N}])(?:${words.join("|")})(?!\p{L})`, "u").test(
+  return new RegExp(String.raw`(?<![\p{L}\p{N}])${words}(?!\p{L})`, "u").test(
     address.toLowerCase(),
   );
 };

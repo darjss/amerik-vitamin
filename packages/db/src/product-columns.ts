@@ -1,7 +1,15 @@
-import { and, eq, gte, sum } from "drizzle-orm";
+import { and, eq, gte, isNotNull, sql, sum } from "drizzle-orm";
 
 import type { Database } from "./database.ts";
-import { brands, categories, products, stockMoves } from "./schema.ts";
+import {
+  brands,
+  categories,
+  orderLines,
+  orders,
+  packingTicks,
+  products,
+  stockMoves,
+} from "./schema.ts";
 
 export const storeCardColumns = {
   id: products.id,
@@ -41,6 +49,28 @@ export const productRowColumns = {
   stock: products.stock,
   archivedAt: products.archivedAt,
 };
+
+export const soldOnShelf = (db: typeof Database.Service) =>
+  db
+    .select({
+      productId: orderLines.productId,
+      units:
+        sql<number>`SUM(CASE WHEN ${packingTicks.bagged} THEN 0 ELSE GREATEST(0, ${orderLines.quantity} - COALESCE(${packingTicks.pickedQty}, 0)) END)`
+          .mapWith(Number)
+          .as("sold_on_shelf_units"),
+    })
+    .from(orderLines)
+    .innerJoin(orders, eq(orders.id, orderLines.orderId))
+    .leftJoin(
+      packingTicks,
+      and(
+        eq(packingTicks.orderId, orderLines.orderId),
+        eq(packingTicks.productId, orderLines.productId),
+      ),
+    )
+    .where(and(eq(orders.status, "paid"), isNotNull(orders.stockDeductedAt)))
+    .groupBy(orderLines.productId)
+    .as("sold_on_shelf");
 
 export const soldSince = (db: typeof Database.Service, since: Date) =>
   db

@@ -88,6 +88,16 @@ export default function PackPage() {
     });
   };
 
+  createEffect(
+    () => queue(),
+    (answer) => {
+      setMoved((draft) => {
+        for (const { id } of answer.orders) delete draft[id];
+      });
+    },
+    { defer: true },
+  );
+
   const orders = createMemo(() =>
     queue().orders.map((order) => ({ ...order, status: moved[order.id] ?? order.status })),
   );

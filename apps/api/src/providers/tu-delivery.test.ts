@@ -153,6 +153,12 @@ describe("TU Delivery v3.2", () => {
     expect(classifyDeliveryZone("Чингэлтэй, Увсанхүү гудамж")).toBe("green");
     expect(classifyDeliveryZone("Налайхын төв, 3-р байр")).toBe("red");
     expect(classifyDeliveryZone("Дарханд автобусаар")).toBe("aimag");
+    expect(classifyDeliveryZone("Увсын төв")).toBe("aimag");
+    expect(classifyDeliveryZone("Увсад")).toBe("aimag");
+    expect(classifyDeliveryZone("Увсаас")).toBe("aimag");
+    expect(classifyDeliveryZone("СБД, Увсанхүү гудамж")).toBe("green");
+    expect(classifyDeliveryZone("СБДын 6-р хороо")).toBe("green");
+    expect(classifyDeliveryZone("СБД, Худалдааны гудамж, худагийн хажууд")).toBe("green");
     expect(classifyDeliveryZone("СБД6-р хороо")).toBe("green");
     expect(classifyDeliveryZone("БГД3 хороолол")).toBe("green");
     expect(classifyDeliveryZone("налайх2")).toBe("red");
@@ -267,10 +273,24 @@ describe("TU Delivery v3.2", () => {
     expect(mock.calls[1].fingerprint).not.toBe(mock.calls[0].fingerprint);
 
     expect((await shop.run(cancelled)).idempotent).toBe(true);
+
+    const retried = handleTuWebhook({
+      ...reference,
+      externalId: sent.externalId ?? undefined,
+      status: "picked_up",
+    });
+
+    expect((await shop.run(retried)).idempotent).toBe(true);
     expect((await shop.orderOf(orderId)).status).toBe("shipped");
     expect(await alerts()).toBe(1);
 
-    await shop.run(handleTuWebhook({ ...reference, externalId: "tu-ext-2", status: "cancelled" }));
+    const second = { ...reference, externalId: "tu-ext-2" };
+    expect((await shop.run(handleTuWebhook({ ...second, status: "picked_up" }))).idempotent).toBe(
+      false,
+    );
+    await shop.run(handleTuWebhook({ ...second, status: "cancelled" }));
+    expect((await shop.run(retried)).idempotent).toBe(true);
+    expect((await shop.orderOf(orderId)).status).toBe("ready_to_pack");
     await shop.run(cancelOrder(orderId, "mom"));
     expect(await shop.stockOf(productId)).toBe(before);
     expect(await shop.failureOf(cancelOrder(orderId, "mom"))).toBeInstanceOf(WrongOrderStatus);
@@ -286,12 +306,14 @@ describe("TU Delivery v3.2", () => {
     const mock = makeMockClient();
     const { orderId, orderNumber } = await insertOrder("prepay", "paid", total);
 
-    const hear = (status: TuWebhookPayload["status"]) =>
-      shop.run(handleTuWebhook({ orderNumber: `AU-${orderNumber}`, orderId: 9001, status }));
+    const hear = (status: TuWebhookPayload["status"], updatedAt?: string) =>
+      shop.run(
+        handleTuWebhook({ orderNumber: `AU-${orderNumber}`, orderId: 9001, status, updatedAt }),
+      );
 
     await shop.run(dispatch(silent, orderId));
     await shop.run(releaseTuDispatch(orderId));
-    await hear("picked_up");
+    await hear("picked_up", "2025-12-21 09:00:00");
     expect((await shop.orderOf(orderId)).status).toBe("shipped");
 
     const [again] = await shop.run(dispatch(mock.layer, orderId));
@@ -302,10 +324,22 @@ describe("TU Delivery v3.2", () => {
     });
     expect(mock.calls).toHaveLength(0);
 
-    await hear("cancelled");
+    await hear("cancelled", "2025-12-21 11:00:00");
     expect((await shop.orderOf(orderId)).status).toBe("ready_to_pack");
 
-    await hear("awaiting_delivery");
+    const late = [
+      await hear("picked_up"),
+      await hear("picked_up", "2025-12-21 09:00:00"),
+      await hear("on_transit", "2025-12-21 10:00:00"),
+      await hear("delivered", "2025-12-21 10:30:00"),
+    ];
+
+    expect(late.every(({ idempotent }) => idempotent)).toBe(true);
+    expect((await shop.orderOf(orderId)).status).toBe("ready_to_pack");
+
+    await hear("awaiting_delivery", "2025-12-21 12:00:00");
+    expect((await shop.orderOf(orderId)).status).toBe("shipped");
+    expect((await hear("cancelled", "2025-12-21 11:00:00")).idempotent).toBe(true);
     expect((await shop.orderOf(orderId)).status).toBe("shipped");
 
     await hear("delivered");

@@ -1,4 +1,4 @@
-import type { ProductId, ProductRow } from "@amerik/contracts";
+import type { ProductId, ShelfProduct } from "@amerik/contracts";
 import {
   createMemo,
   createOptimistic,
@@ -17,7 +17,7 @@ import { cx } from "@amerik/ui";
 import { Tile } from "../components/Photos";
 import { PageHead } from "../components/Shell";
 import { Failed, Loaded, Meter, Pill, RowsOrEmpty } from "../components/Ui";
-import { Stepper, stockText } from "../features/products/ProductsView";
+import { shelfCount, Stepper, stockText } from "../features/products/ProductsView";
 import { createApiWrite } from "../lib/writes";
 
 type Filter = "uncounted" | "diff" | "all";
@@ -43,10 +43,11 @@ export default function CountPage() {
     () => active().filter((product) => product.stock !== null).length,
   );
 
-  const draftOf = (product: ProductRow) => drafts[product.id] ?? product.stock ?? 0;
+  const draftOf = (product: ShelfProduct) => drafts[product.id] ?? shelfCount(product);
 
-  const isDiff = (product: ProductRow) =>
-    drafts[product.id] !== undefined && drafts[product.id] !== product.stock;
+  const isDiff = (product: ShelfProduct) =>
+    drafts[product.id] !== undefined &&
+    (product.stock === null || drafts[product.id] !== shelfCount(product));
 
   const activeFilter = (): Filter =>
     filterOverride() ?? (active().some((product) => product.stock === null) ? "uncounted" : "all");
@@ -71,7 +72,7 @@ export default function CountPage() {
     return query().trim().length > 0 ? items : byFilter[activeFilter()];
   });
 
-  const saveCount = (product: ProductRow) => {
+  const saveCount = (product: ShelfProduct) => {
     const counted = Math.max(0, Math.round(draftOf(product)));
     setPendingId(product.id);
     setSavedId(undefined);
@@ -162,7 +163,7 @@ export default function CountPage() {
 }
 
 function CountRow(props: {
-  product: ProductRow;
+  product: ShelfProduct;
   value: number;
   changed: boolean;
   busy: boolean;
@@ -188,6 +189,9 @@ function CountRow(props: {
               <span class="sep">
                 Одоо <b class="text-ink-2">{stockText(props.product.stock)}</b>
               </span>
+              <Show when={props.product.soldOnShelf > 0}>
+                <span class="sep">Зарагдсан, уутлаагүй {props.product.soldOnShelf} ш</span>
+              </Show>
               <Show when={props.changed}>
                 <Pill tone="accent">Зөрүү</Pill>
               </Show>

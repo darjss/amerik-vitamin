@@ -254,7 +254,19 @@ describe("cross-midnight Postgres packing queue and ticks", () => {
       { productId, quantity: 2, unitPrice: 40_000 },
     );
 
+    const prefilled = async () => {
+      const listed = (await shop.run(listProducts())).find((product) => product.id === productId);
+      const { stock, soldOnShelf } = await shop.run(getProduct(productId));
+      expect(listed).toMatchObject({ stock, soldOnShelf });
+
+      return (stock ?? 0) + soldOnShelf;
+    };
+
+    expect(await prefilled()).toBe(10);
     expect(await count(10)).toEqual({ stock: 7, change: 0 });
+    expect(await count(12)).toEqual({ stock: 9, change: 2 });
+    expect(await prefilled()).toBe(12);
+    expect(await count(10)).toEqual({ stock: 7, change: -2 });
 
     await shop.run(markOrderReadyToPack(payLater.orderId, "mom"));
     expect(await shop.stockOf(productId)).toBe(5);
@@ -263,6 +275,7 @@ describe("cross-midnight Postgres packing queue and ticks", () => {
     await shop.run(
       setPackingTick({ orderId: prepaid.orderId, productId, pickedQty: 2, bagged: false }, "mom"),
     );
+    expect(await prefilled()).toBe(6);
     expect(await count(6)).toEqual({ stock: 5, change: 0 });
 
     await shop.run(markOrderReadyToPack(prepaid.orderId, "mom"));
