@@ -107,6 +107,7 @@ export const OPS_CLI_SCOPES: ReadonlySet<string> = new Set([
   "receiveStock",
   "setPrice",
   "createProduct",
+  "updateProduct",
   "archiveProduct",
   "nameProduct",
   "storeConfig",

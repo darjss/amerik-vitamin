@@ -350,6 +350,7 @@ export const updateProduct = Effect.fn("updateProduct")(function* updateProduct(
       ...(yield* saveBrandAndFindCategory(input)),
       weightGrams: input.weightGrams,
       active: input.active,
+      label: input.label,
     })
     .where(eq(products.id, input.productId));
 
