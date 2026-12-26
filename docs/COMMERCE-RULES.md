@@ -28,7 +28,7 @@ cancel:  from new, paid, or ready_to_pack. Never after shipped.
 
 **Auto-cancel:** unpaid prepay orders still `new` after `store_config.auto_cancel_prepay_hours` (**24 hours**) get cancelled, but only after QPay answers that nothing was paid. If QPay is down, the order waits for the next run. Stock never moved, so it's harmless. An unmatched bank transfer that names the order or its customer's phone also holds the order. **COD orders never auto-cancel**, and neither do orders mirrored from vit-store, whose invoices this API cannot check.
 
-**Status only moves forward**, with one exception: when TU cancels a parcel, its `shipped` order goes back to `ready_to_pack` and Telegram gets a message. The stock stays out until someone sends the order again or cancels it. Whether an order is paid up is its **balance**, not its status (see Payments).
+**Status only moves forward**, with two exceptions. Changing the items of a `ready_to_pack` order puts it back in the packing queue (see Editing an order). And when TU cancels a parcel, its `shipped` order goes back to `ready_to_pack` and Telegram gets a message. The stock stays out until someone sends the order again or cancels it. Whether an order is paid up is its **balance**, not its status (see Payments).
 
 **TU sends:**
 
@@ -44,7 +44,7 @@ cancel:  from new, paid, or ready_to_pack. Never after shipped.
 - **Counts are corrected by hand with a reason.** Opening counts in `/count` are corrections too.
 - **A count is what stands on the shelf, sold bottles included.** The system takes off the bottles that have left stock but not the shelf: 10 on the shelf with 3 sold and unpacked leaves 7 to sell.
   - Prepay leaves stock at `paid`. Its bottles are on the shelf until they are ticked as picked or bagged, so unticked ones are taken off the count.
-  - Pay-later leaves stock at `ready_to_pack`, when it is already in a bag. Before that it is `new`, its bottles are still in stock, and nothing is taken off.
+  - Pay-later leaves stock at `ready_to_pack`, when it is already in a bag. Before that it is `new`, its bottles are still in stock, and nothing is taken off. One sent back to `new` by an item change has already left stock, so its unpicked bottles are taken off.
 - **The `-` and `+` steppers in the product list change stock by one** (`adjustStock`), never below zero. They are not a shelf count.
 - **Saving product details never overwrites live stock.** Stock changes only through inline `- / N / +` steppers, receipts, counts, or order moves.
 - **One function moves stock.** Every move writes a `stock_log` line: product, change, reason, the order or receipt, who, when.
@@ -109,7 +109,8 @@ Every outbound message is written to `shop.outbox` inside the **same Postgres tr
 
 - **Allowed until `shipped`.**
 - **Stock already moved?** It adjusts by the difference. Add a bottle → stock down 1. Remove one → stock up 1.
-- **The total changed?** The balance shows what's owed or what to refund. Status doesn't change.
+- **The total changed?** The balance shows what's owed or what to refund.
+- **Items changed?** The bag is checked again. A `ready_to_pack` order goes back to `paid` (`new` for COD) and every bag tick is cleared. Its stock stays out, so bagging it again takes nothing more. Bottles already off the shelf stay counted as picked. Changing only the phone, address, note or fee leaves the bag as it was.
 
 ## Products & search
 

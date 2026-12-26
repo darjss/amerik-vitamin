@@ -1,15 +1,6 @@
 import type { OrderId, PackingQueueResponse, ProductId } from "@amerik/contracts";
 import * as DateTime from "effect/DateTime";
-import {
-  createEffect,
-  createMemo,
-  createSignal,
-  createStore,
-  For,
-  refresh,
-  Show,
-  useContext,
-} from "solid-js";
+import { createEffect, createMemo, createSignal, For, refresh, Show, useContext } from "solid-js";
 import ArrowRightIcon from "~icons/ph/arrow-right-bold";
 import MessageIcon from "~icons/ph/chat-text-bold";
 import CheckIcon from "~icons/ph/check-bold";
@@ -83,16 +74,25 @@ export default function PackPage() {
     { defer: true },
   );
 
-  const [moved, setMoved] = createStore<Partial<Record<OrderId, "ready_to_pack" | "shipped">>>({});
+  const [moved, setMoved] = createSignal<Partial<Record<OrderId, "ready_to_pack" | "shipped">>>({});
 
   const move = (status: "ready_to_pack" | "shipped", orderIds: ReadonlyArray<OrderId>) => {
-    setMoved((draft) => {
-      for (const orderId of orderIds) draft[orderId] = status;
-    });
+    setMoved((last) => ({
+      ...last,
+      ...Object.fromEntries(orderIds.map((orderId) => [orderId, status])),
+    }));
   };
 
+  createEffect(
+    () => queue(),
+    () => {
+      setMoved({});
+    },
+    { defer: true },
+  );
+
   const orders = createMemo(() =>
-    queue().orders.map((order) => ({ ...order, status: moved[order.id] ?? order.status })),
+    queue().orders.map((order) => ({ ...order, status: moved()[order.id] ?? order.status })),
   );
 
   const toPack = () => orders().filter(isBaggingStatus);

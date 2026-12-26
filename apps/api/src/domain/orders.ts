@@ -37,6 +37,7 @@ import * as Effect from "effect/Effect";
 
 import { sha256Hex } from "../http/crypto";
 import { findCreditedPayment, findManualCredit } from "./khan-credit";
+import { recheckBag } from "./stock";
 import { loadStoreConfig } from "./store";
 import * as Option from "effect/Option";
 import { alertRefundOwed, tugrik, ubDate, ubMinuteOfDay } from "../providers/outbox";
@@ -523,9 +524,13 @@ export const editOrder = Effect.fn("editOrder")(function* editOrder(
         lines.map((line) => ({ ...line, orderId: order.id, unitCost: costs.get(line.productId) })),
       );
   }).pipe(Effect.when(Effect.succeed(input.lines !== undefined)));
+
+  const packing = changes.length > 0 ? yield* recheckBag(order, was, will, actor) : order;
+
   yield* db
     .update(orders)
     .set({
+      status: packing.status,
       total,
       deliveryFee,
       customerId,
@@ -540,7 +545,7 @@ export const editOrder = Effect.fn("editOrder")(function* editOrder(
     after: { lines, deliveryFee, total },
   });
 
-  const status = yield* settle(order, total, yield* paidSum(order.id), actor);
+  const status = yield* settle(packing, total, yield* paidSum(order.id), actor);
 
   return { total, status };
 }, transaction);

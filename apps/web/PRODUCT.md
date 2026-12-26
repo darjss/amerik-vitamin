@@ -77,7 +77,7 @@ Screens:
 - **Order** has a bar with ‹ Захиалга, the number and ⋯. Under it the status pill with its dot, the payment pill, and the source and time. Then:
   - the stepper in a white section, left to right, a sewn button for each stage done and a dashed circle for the next; COD puts payment last
   - Захиалагч: the phone with "Нийт N захиалга" (a tap lists them) and a round butter call button, then the address with copy, then the note. Tapping the phone, address or note edits them until the order ships
-  - Бараа: photo, name, qty × price and the line total, then Нийт with the delivery fee it includes. "Бараа өөрчлөх" opens a sheet to change items and quantities until the order ships, showing the new total and what's owed or to be returned before saving
+  - Бараа: photo, name, qty × price and the line total, then Нийт with the delivery fee it includes. "Бараа өөрчлөх" opens a sheet to change items and quantities until the order ships, showing the new total and what's owed or to be returned before saving. Changing the items of a bagged order puts it back in Савлах with nothing ticked in the bag
   - Төлбөр: each payment, then what's still owed in wine, with "Мөнгө авсан" under the section
 
   The ⋯ sheet edits the phone, address and note, changes the items, records a refund, or cancels the order. A cancelled order that still holds money opens with "N₮ буцааж өгөх" and a "Буцаасан" button, plus "Захиалга сэргээх" when the system cancelled it for non-payment. The next step stays docked in butter.

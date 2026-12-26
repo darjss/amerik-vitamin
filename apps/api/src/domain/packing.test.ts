@@ -101,7 +101,16 @@ describe("cross-midnight Postgres packing queue and ticks", () => {
 
     const more = await shop.run(editOrder({ orderId, lines: [{ productId, quantity: 3 }] }, "mom"));
 
-    expect(more).toEqual({ status: "ready_to_pack", total: total + 45_000 });
+    expect(more).toEqual({ status: "new", total: total + 45_000 });
+    expect(await shop.stockOf(productId)).toBe(3);
+    expect(await shop.run(countStock({ productId, counted: 4 }, "mom"))).toEqual({
+      stock: 3,
+      change: 0,
+    });
+
+    const rebagged = await shop.run(markOrderReadyToPack(orderId, "mom"));
+
+    expect(rebagged).toMatchObject({ stockDeducted: false, idempotent: false });
     expect(await shop.stockOf(productId)).toBe(3);
     expect(await shop.run(adjustStock({ productId, change: 1 }, "mom"))).toEqual({ stock: 4 });
 
@@ -111,6 +120,117 @@ describe("cross-midnight Postgres packing queue and ticks", () => {
 
     await shop.run(handoffToCourier([orderId], "mom"));
     expect(await shop.stockOf(productId)).toBe(4);
+  });
+
+  it("sends a bagged order back to be checked when its items change, with stock right throughout", async () => {
+    const [kept, dropped, added] = [
+      await shop.createProduct("rebag-kept", { price: 40_000, stock: 10 }),
+      await shop.createProduct("rebag-dropped", { price: 30_000, stock: 10 }),
+      await shop.createProduct("rebag-added", { price: 20_000, stock: 10 }),
+    ];
+
+    const { orderId } = await shop.insertOrder(
+      { status: "paid" },
+      { productId: kept, quantity: 2, unitPrice: 40_000 },
+      { productId: dropped, quantity: 1, unitPrice: 30_000 },
+    );
+
+    const bag = (productId: typeof kept, pickedQty: number) =>
+      shop.run(setPackingTick({ orderId, productId, pickedQty, bagged: true }, "mom"));
+
+    const stocks = async () => [
+      await shop.stockOf(kept),
+      await shop.stockOf(dropped),
+      await shop.stockOf(added),
+    ];
+
+    const queued = async () => {
+      const { orders } = await shop.run(listPackingQueue());
+      const order = orders.find((row) => row.id === orderId);
+
+      return {
+        status: order?.status,
+        ticks: Object.fromEntries(
+          (order?.lines ?? []).map(({ productId, tick }) => [
+            productId,
+            [tick?.pickedQty, tick?.bagged],
+          ]),
+        ),
+      };
+    };
+
+    await bag(kept, 2);
+    await bag(dropped, 1);
+    await shop.run(markOrderReadyToPack(orderId, "mom"));
+    expect(await stocks()).toEqual([8, 9, 10]);
+
+    await shop.run(
+      editOrder(
+        {
+          orderId,
+          phone: "99110044",
+          address: "СХД 2-р байр",
+          lines: [
+            { productId: kept, quantity: 2 },
+            { productId: dropped, quantity: 1 },
+          ],
+        },
+        "mom",
+      ),
+    );
+    expect(await queued()).toEqual({
+      status: "ready_to_pack",
+      ticks: { [kept]: [2, true], [dropped]: [1, true] },
+    });
+
+    await shop.run(
+      editOrder(
+        {
+          orderId,
+          lines: [
+            { productId: kept, quantity: 3 },
+            { productId: added, quantity: 1 },
+          ],
+        },
+        "mom",
+      ),
+    );
+    expect(await queued()).toEqual({
+      status: "paid",
+      ticks: { [kept]: [2, false], [added]: [0, false] },
+    });
+    expect(await stocks()).toEqual([7, 10, 9]);
+    expect(await shop.run(countStock({ productId: kept, counted: 8 }, "mom"))).toEqual({
+      stock: 7,
+      change: 0,
+    });
+
+    await bag(kept, 3);
+    await shop.run(
+      editOrder(
+        {
+          orderId,
+          lines: [
+            { productId: kept, quantity: 1 },
+            { productId: dropped, quantity: 1 },
+          ],
+        },
+        "mom",
+      ),
+    );
+    expect(await queued()).toEqual({
+      status: "paid",
+      ticks: { [kept]: [1, false], [dropped]: [0, false] },
+    });
+    expect(await stocks()).toEqual([9, 9, 10]);
+
+    await shop.run(markOrderReadyToPack(orderId, "mom"));
+    expect(await stocks()).toEqual([9, 9, 10]);
+
+    await shop.run(editOrder({ orderId, lines: [{ productId: kept, quantity: 2 }] }, "mom"));
+    expect(await stocks()).toEqual([8, 10, 10]);
+    await shop.run(cancelOrder(orderId, "mom"));
+    expect(await stocks()).toEqual([10, 10, 10]);
   });
 
   it("keeps a single active subscription for a sold-out product", async () => {
