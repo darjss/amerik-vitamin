@@ -261,9 +261,8 @@ export const sweepQPayInvoices = Effect.fn("sweepQPayInvoices")(function* sweepQ
   const since = DateTime.toDateUtc(DateTime.subtract(current, { hours: SWEEP_WINDOW_HOURS }));
 
   const recent = yield* db
-    .select({ id: orders.id, total: orders.total, invoicedAt: qpayInvoices.createdAt })
+    .select({ orderId: qpayInvoices.orderId, invoicedAt: qpayInvoices.createdAt })
     .from(qpayInvoices)
-    .innerJoin(orders, eq(orders.id, qpayInvoices.orderId))
     .where(gt(qpayInvoices.createdAt, since))
     .orderBy(desc(qpayInvoices.createdAt));
 
@@ -279,12 +278,11 @@ export const sweepQPayInvoices = Effect.fn("sweepQPayInvoices")(function* sweepQ
   });
 
   yield* Effect.forEach(
-    new Map(due.map((order) => [order.id, order])).values(),
-    (order) =>
-      checkQPayInvoices(order.id).pipe(
-        Effect.when(Effect.map(owed(order), (balance) => balance > 0)),
+    new Set(due.map(({ orderId }) => orderId)),
+    (orderId) =>
+      checkQPayInvoices(orderId).pipe(
         Effect.catchTag("QPayUnavailable", () =>
-          Effect.logWarning("qpay sweep could not check order", { orderId: order.id }),
+          Effect.logWarning("qpay sweep could not check order", { orderId }),
         ),
       ),
     { concurrency: 4, discard: true },

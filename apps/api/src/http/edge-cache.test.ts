@@ -2,6 +2,7 @@ import {
   Api,
   Authenticated,
   CurrentUser,
+  PaymentId,
   Phone,
   type ProductId,
   QPayUnavailable,
@@ -478,6 +479,7 @@ describe("edge-cache, binary RPC, and storefront perf", () => {
 
         await Effect.runPromise(
           binaryClient.recordPayment({
+            paymentId: PaymentId.make("01940000-5000-7123-8000-000000000001"),
             orderId: placed.orderId,
             amount: placed.total,
             method: "transfer",

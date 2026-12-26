@@ -1,23 +1,42 @@
 import { khanCandidates, type StoreConfig } from "@amerik/core";
+import type { OrderId } from "@amerik/contracts";
 import { Database, schema } from "@amerik/db";
-import { and, eq, gte, isNull, lte, ne } from "drizzle-orm";
+import { and, eq, gte, isNull, like, lte } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
 import { loadStoreConfig } from "./store";
 
-const { orders, customers, khanBankCredits } = schema;
+const { orders, customers, khanBankCredits, payments } = schema;
 
-export const matchesAccount = (account: string, configured: string) => {
-  const digits = account.replace(/\D/gu, "");
-  const expected = configured.replace(/\D/gu, "");
+export const matchesAccount = (last4: string, configured: string) =>
+  /^\d{4}$/u.test(last4) && configured.replace(/\D/gu, "").endsWith(last4);
+
+const fitsOrder = Effect.fn("khan.fitsOrder")(function* fitsOrder(
+  order: Pick<typeof orders.$inferSelect, "id" | "total">,
+  amount: number,
+) {
+  const db = yield* Database;
+
+  const recorded = yield* db
+    .select({
+      amount: payments.amount,
+      method: payments.method,
+      providerRef: payments.providerRef,
+    })
+    .from(payments)
+    .where(eq(payments.orderId, order.id));
+
+  const paid = recorded.reduce((total, payment) => total + payment.amount, 0);
 
   return (
-    digits.length >= 4 &&
-    expected.length >= 4 &&
-    (digits.endsWith(expected) || expected.endsWith(digits))
+    order.total - paid === amount ||
+    recorded.some(
+      (payment) =>
+        payment.method === "transfer" && payment.providerRef === null && payment.amount === amount,
+    )
   );
-};
+});
 
 export const creditTarget = Effect.fn("khan.creditTarget")(function* creditTarget(
   credit: typeof khanBankCredits.$inferSelect,
@@ -31,13 +50,14 @@ export const creditTarget = Effect.fn("khan.creditTarget")(function* creditTarge
       id: orders.id,
       number: orders.number,
       phone: customers.phone,
+      status: orders.status,
+      total: orders.total,
       createdAt: orders.createdAt,
     })
     .from(orders)
     .leftJoin(customers, eq(orders.customerId, customers.id))
     .where(
       and(
-        ne(orders.status, "cancelled"),
         gte(
           orders.createdAt,
           DateTime.toDateUtc(DateTime.subtract(happened, { days: config.smsWindowBeforeDays })),
@@ -49,22 +69,28 @@ export const creditTarget = Effect.fn("khan.creditTarget")(function* creditTarge
       ),
     );
 
-  const matches = khanCandidates(
-    rows.map((row) => ({ ...row, createdAtMs: row.createdAt.getTime(), cancelled: false })),
-    { description: credit.description, happenedAtMs: credit.happenedAt.getTime() },
-    config,
+  const fitting = yield* Effect.filter(
+    khanCandidates(rows, credit, config).filter((order) => order.status !== "cancelled"),
+    (order) => fitsOrder(order, credit.amount),
   );
 
-  return matches.length === 1 ? matches[0].id : undefined;
+  return fitting.length === 1 ? fitting[0].id : undefined;
 });
 
-export const findManualCredit = Effect.fn("khan.findManualCredit")(function* findManualCredit(
+export const waitingCredits = Effect.fn("khan.waitingCredits")(function* waitingCredits(
   order: typeof orders.$inferSelect,
-  amount: number,
 ) {
   const db = yield* Database;
   const config = yield* loadStoreConfig();
   const created = DateTime.makeUnsafe(order.createdAt);
+
+  const [customer] =
+    order.customerId === null
+      ? []
+      : yield* db
+          .select({ phone: customers.phone })
+          .from(customers)
+          .where(eq(customers.id, order.customerId));
 
   const credits = yield* db
     .select()
@@ -72,7 +98,6 @@ export const findManualCredit = Effect.fn("khan.findManualCredit")(function* fin
     .where(
       and(
         isNull(khanBankCredits.paymentId),
-        eq(khanBankCredits.amount, amount),
         gte(
           khanBankCredits.happenedAt,
           DateTime.toDateUtc(DateTime.subtract(created, { minutes: config.smsWindowAfterMinutes })),
@@ -86,10 +111,39 @@ export const findManualCredit = Effect.fn("khan.findManualCredit")(function* fin
     .orderBy(khanBankCredits.id)
     .for("update");
 
-  const matches = yield* Effect.filter(
-    credits.filter((credit) => matchesAccount(credit.account, config.khanAccount)),
-    (credit) => creditTarget(credit, config).pipe(Effect.map((id) => id === order.id)),
+  const named = { ...order, phone: customer?.phone ?? null };
+
+  return credits.filter(
+    (credit) =>
+      matchesAccount(credit.account, config.khanAccount) &&
+      khanCandidates([named], credit, config).length > 0,
   );
+});
+
+export const findCreditedPayment = Effect.fn("khan.findCreditedPayment")(
+  function* findCreditedPayment(orderId: OrderId, amount: number) {
+    const db = yield* Database;
+
+    return yield* db
+      .select()
+      .from(payments)
+      .where(
+        and(
+          eq(payments.orderId, orderId),
+          eq(payments.method, "transfer"),
+          eq(payments.amount, amount),
+          like(payments.providerRef, "khan:%"),
+        ),
+      )
+      .limit(1);
+  },
+);
+
+export const findManualCredit = Effect.fn("khan.findManualCredit")(function* findManualCredit(
+  order: typeof orders.$inferSelect,
+  amount: number,
+) {
+  const matches = (yield* waitingCredits(order)).filter((credit) => credit.amount === amount);
 
   return matches.length === 1 ? matches[0] : undefined;
 });

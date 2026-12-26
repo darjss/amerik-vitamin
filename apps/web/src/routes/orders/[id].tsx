@@ -1,8 +1,9 @@
-import { OrderId } from "@amerik/contracts";
-import type { EditOrder, OrderDetail } from "@amerik/contracts";
+import { newId, OrderId, PaymentId } from "@amerik/contracts";
+import type { EditOrder, ManualPayment, OrderDetail } from "@amerik/contracts";
 import { useParams } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { createMemo, createSignal, For, refresh, Show, useContext } from "solid-js";
 import ReturnIcon from "~icons/ph/arrow-u-up-left-bold";
@@ -63,6 +64,7 @@ export default function OrderPage() {
   const now = createMemo(() => runEffect(DateTime.nowAsDate));
   const { failure, forgetFailure } = useContext(HeldSteps);
   const [sheet, setSheet] = createSignal<SheetKind>();
+  const [heldPayment, setHeldPayment] = createSignal<{ orderId: OrderId; paymentId: PaymentId }>();
   const [payLink, setPayLink] = createSignal<string>();
   const { send, busy, failed, setFailed } = createApiWrite({ source: order });
   const locked = () => busy() || reads.order.isOld(order());
@@ -74,6 +76,27 @@ export default function OrderPage() {
   };
 
   const close = () => open(undefined);
+
+  const openPayment = () => {
+    const held = heldPayment();
+    const current = order();
+
+    const retryable =
+      held?.orderId === current.id && current.payments.every(({ id }) => id !== held.paymentId);
+
+    setHeldPayment(
+      retryable ? held : { orderId: current.id, paymentId: Effect.runSync(newId(PaymentId)) },
+    );
+    open("pay");
+  };
+
+  const savePayment = (amount: number, method: ManualPayment["method"]) => {
+    const held = heldPayment();
+
+    return held === undefined
+      ? undefined
+      : send((api) => api.recordPayment({ ...held, amount, method }), close);
+  };
 
   const reload = async () => {
     await refresh(order);
@@ -168,7 +191,7 @@ export default function OrderPage() {
             failed={failed()}
             payLink={payLink()}
             linkCopied={linkCopied()}
-            onPay={() => open("pay")}
+            onPay={openPayment}
             onCreateLink={makePaymentLink}
             onCopyLink={(url) => void copyLink(url)}
           />
@@ -248,9 +271,7 @@ export default function OrderPage() {
           busy={locked()}
           failed={failed()}
           onClose={close}
-          onSave={(amount, method) =>
-            send((api) => api.recordPayment({ orderId: orderId(), amount, method }), close)
-          }
+          onSave={savePayment}
         />
 
         <MoneySheet

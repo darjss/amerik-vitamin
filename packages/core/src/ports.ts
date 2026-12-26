@@ -67,6 +67,7 @@ export type OrderServicePort = DomainMethods<
   | "placeOrder"
   | "editOrder"
   | "cancelOrder"
+  | "reopenOrder"
   | "markShipped"
   | "markDelivered"
   | "listPackingQueue"
