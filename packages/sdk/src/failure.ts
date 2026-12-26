@@ -72,8 +72,8 @@ export const failureOf = (error: KnownError): Failure =>
       say(`Буцаах дүн төлснөөс их байна. Хамгийн ихдээ ${money(paid)}.`),
     KhanCreditUnavailable: () => say("Энэ гүйлгээ аль хэдийн холбогдсон байна."),
     InvalidCourierCashAmount: () => say("Мөнгөн дүн буруу байна. Дүнгээ шалгана уу."),
-    OrderUnpaidForTu: ({ orderNumber, owed }) =>
-      say(`#${orderNumber}: ${money(owed)} төлөгдөөгүй байна. Эхлээд төлбөрөө бүртгэнэ үү.`),
+    OrderUnpaidForTu: ({ owed }) =>
+      say(`${money(owed)} төлөгдөөгүй байна. Эхлээд төлбөрөө бүртгэнэ үү.`),
     TuDeliveryUnavailable: () =>
       say("TU хариу өгсөнгүй. Захиалгыг нээгээд TU-д орсон эсэхийг сонгоно уу."),
     TuZoneNotConfigured: () => say("TU хүргэлтийн бүсийн дугаар тохируулаагүй байна."),

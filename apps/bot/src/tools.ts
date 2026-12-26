@@ -3,6 +3,7 @@ import type { ProductDetail } from "@amerik/contracts";
 import { defineTool } from "@earendil-works/pi-durable";
 import type { ToolRegistration } from "@earendil-works/pi-durable";
 import * as Array from "effect/Array";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
@@ -256,6 +257,8 @@ const orderStatus = Effect.fn("tool.orderStatus")(function* orderStatus({
   );
 });
 
+const PAID_ORDER_IS_RECENT = { days: 7 };
+
 const paymentHelp = Effect.fn("tool.paymentHelp")(function* paymentHelp(
   {
     kind,
@@ -268,11 +271,15 @@ const paymentHelp = Effect.fn("tool.paymentHelp")(function* paymentHelp(
   const config = yield* shop.storeConfig();
   const orders = (yield* listOrders()).filter(({ status }) => status !== "cancelled");
   const unpaid = orders.find(({ balance }) => balance > 0);
+  const recent = DateTime.subtract(yield* DateTime.now, PAID_ORDER_IS_RECENT);
 
-  const texts = yield* Match.value({ kind, unpaid, orders: orders.length }).pipe(
-    Match.when({ unpaid: undefined, orders: (count) => count > 0 }, () =>
-      Effect.succeed([ALREADY_PAID]),
-    ),
+  const isAboutPaidOrder =
+    unpaid === undefined &&
+    basket.lines.length === 0 &&
+    orders.some(({ createdAt }) => createdAt >= DateTime.toDateUtc(recent));
+
+  const texts = yield* Match.value({ kind, isAboutPaidOrder }).pipe(
+    Match.when({ isAboutPaidOrder: true }, () => Effect.succeed([ALREADY_PAID])),
     Match.when({ kind: "claim" }, () =>
       Effect.succeed([hasReceiptPhoto === true ? RECEIPT_ACK : CLAIM_ACK]),
     ),
@@ -286,11 +293,9 @@ const paymentHelp = Effect.fn("tool.paymentHelp")(function* paymentHelp(
   yield* tellMom(
     step(cause, "mom").operationId,
     unpaid === undefined
-      ? "Шилжүүлсэн гэж бичсэн, энэ чатад захиалга бүртгэлгүй"
+      ? `Шилжүүлсэн гэж бичсэн, энэ чатад ${orders.length === 0 ? "захиалга" : "шинэ захиалга"} бүртгэлгүй`
       : `Шилжүүлсэн гэж бичсэн, №${unpaid.number}, төлөгдөөгүй ${mnt(unpaid.balance)}`,
-  ).pipe(
-    Effect.when(Effect.succeed(kind === "claim" && (orders.length === 0 || unpaid !== undefined))),
-  );
+  ).pipe(Effect.when(Effect.succeed(kind === "claim" && !isAboutPaidOrder)));
 
   yield* sayEach(texts, cause);
 

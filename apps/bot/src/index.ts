@@ -22,7 +22,7 @@ import { saleReaderLayer } from "./sale-reader";
 import { lookForSales } from "./sales";
 import { settingsLayer } from "./settings";
 import { Shop, shopLayer } from "./shop";
-import { isSigned, readIncoming } from "./webhook";
+import { isSigned, logUnanswerable, readIncoming } from "./webhook";
 import { messengerLayer } from "./zernio";
 
 export class CustomerChat extends DurableObject<BotEnv> {
@@ -112,7 +112,8 @@ const receive = Effect.fn("bot.receive")(function* receive(request: Request, env
 
   return yield* signed
     ? Option.match(readIncoming(body, env), {
-        onNone: () => Effect.succeed({ response: new Response("ok"), visits: [] }),
+        onNone: () =>
+          Effect.as(logUnanswerable(body, env), { response: new Response("ok"), visits: [] }),
         onSome: (message) =>
           Effect.map(recordIncoming(message), (visit) => ({
             response: new Response("ok"),

@@ -23,7 +23,7 @@ const MessageReceived = Schema.Struct({
     conversationId: ConversationId,
     platform: Schema.Literal("facebook"),
     direction: Schema.Literal("incoming"),
-    text: Schema.NullOr(Schema.String),
+    text: optionalText,
     attachments: Schema.optional(Schema.Array(ChatAttachment)),
     sender: Schema.optional(Schema.Struct({ name: optionalText })),
     sentAt: Schema.optional(Schema.DateFromString),
@@ -44,6 +44,20 @@ const MessageReceived = Schema.Struct({
 type MessageReceived = typeof MessageReceived.Type;
 
 const decodeMessage = Schema.decodeUnknownOption(Schema.fromJsonString(MessageReceived));
+
+const decodeUnreadable = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({
+      event: Schema.Literal("message.received"),
+      account: Schema.Struct({ id: MessengerPageId }),
+      message: Schema.Struct({
+        id: MessengerEventId,
+        platform: Schema.Literal("facebook"),
+        direction: Schema.Literal("incoming"),
+      }),
+    }),
+  ),
+);
 
 const hmacKey = (secret: string) =>
   crypto.subtle.importKey(
@@ -96,7 +110,7 @@ const toIncoming = ({ account, conversation, message, metadata, timestamp }: Mes
   customerName: conversation.participantName ?? message.sender?.name ?? undefined,
   conversationId: message.conversationId,
   eventId: message.platformMessageId ?? message.id,
-  text: message.text,
+  text: message.text ?? null,
   attachments: [
     ...(message.attachments ?? []).map((attachment) =>
       isSticker(attachment)
@@ -110,11 +124,26 @@ const toIncoming = ({ account, conversation, message, metadata, timestamp }: Mes
   writtenAt: message.sentAt ?? timestamp,
 });
 
+const isServed = ({ account }: MessageReceived, env: BotEnv) =>
+  commaList(env.ZERNIO_ACCOUNT_IDS).includes(account.id);
+
 export const readIncoming = (body: string, env: BotEnv) =>
   decodeMessage(body).pipe(
-    Option.filter(
-      (event) =>
-        commaList(env.ZERNIO_ACCOUNT_IDS).includes(event.account.id) && !isIgnored(event, env),
-    ),
+    Option.filter((event) => isServed(event, env) && !isIgnored(event, env)),
     Option.map(toIncoming),
   );
+
+export const logUnanswerable = (body: string, env: BotEnv) =>
+  Option.match(decodeMessage(body), {
+    onSome: (event) =>
+      Effect.logError("Message on a page the bot does not serve", event.account.id).pipe(
+        Effect.when(Effect.succeed(!isServed(event, env))),
+        Effect.asVoid,
+      ),
+    onNone: () =>
+      Option.match(decodeUnreadable(body), {
+        onSome: ({ account, message }) =>
+          Effect.logError("Message the bot could not read", account.id, message.id),
+        onNone: () => Effect.void,
+      }),
+  });

@@ -1,4 +1,4 @@
-import { IncompletePackingLines } from "@amerik/contracts";
+import { AmazonOrderNumber, IncompletePackingLines } from "@amerik/contracts";
 import { listCustomersQuery, moveStock, schema } from "@amerik/db";
 import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vite-plus/test";
@@ -7,9 +7,12 @@ import { CUSTOMER_ID, openTestShop, utcDate } from "../test-shop.ts";
 import { listBrands, listCategories, saveBrand, saveCategory } from "./catalog.ts";
 import { getCustomer } from "./customers.ts";
 import { nameProduct } from "./product-names.ts";
+import { cancelOrder } from "./orders.ts";
 import { createProduct, getProduct, listProducts, updateProduct } from "./products.ts";
+import { countStock } from "./stock.ts";
 import { subscribeRestockWaitlist } from "./store.ts";
 import { searchStoreProducts } from "./storefront.ts";
+import { getBatch, importSupplierOrders, receiveBatch } from "./supply.ts";
 import { listRestockWaitlist } from "./waitlist.ts";
 import { handoffToCourier } from "./courier.ts";
 import {
@@ -19,8 +22,16 @@ import {
   setPackingTick,
 } from "./packing.ts";
 
-const { orderEvents, orderLines, outbox, packingTicks, products, restockWaitlists, storeConfig } =
-  schema;
+const {
+  orderEvents,
+  orderLines,
+  outbox,
+  packingTicks,
+  products,
+  restockWaitlists,
+  storeConfig,
+  supplierOrderLines,
+} = schema;
 
 describe("cross-midnight Postgres packing queue and ticks", () => {
   const shop = openTestShop();
@@ -227,6 +238,121 @@ describe("cross-midnight Postgres packing queue and ticks", () => {
 
     const waitlistNotified = await shop.run(listRestockWaitlist({ filter: "notified" }));
     expect(waitlistNotified).toHaveLength(0);
+  });
+
+  it("takes sold bottles that are still on the shelf off a count", async () => {
+    const productId = await shop.createProduct("count-sold", { price: 40_000, stock: 7 });
+    const count = (counted: number) => shop.run(countStock({ productId, counted }, "mom"));
+
+    const prepaid = await shop.insertOrder(
+      { status: "paid", stockDeductedAt: utcDate("2025-12-21T06:53:20Z") },
+      { productId, quantity: 3, unitPrice: 40_000 },
+    );
+
+    const payLater = await shop.insertOrder(
+      { terms: "cod", source: "messenger_human" },
+      { productId, quantity: 2, unitPrice: 40_000 },
+    );
+
+    const prefilled = async () => {
+      const listed = (await shop.run(listProducts())).find((product) => product.id === productId);
+      const { stock, soldOnShelf } = await shop.run(getProduct(productId));
+      expect(listed).toMatchObject({ stock, soldOnShelf });
+
+      return (stock ?? 0) + soldOnShelf;
+    };
+
+    expect(await prefilled()).toBe(10);
+    expect(await count(10)).toEqual({ stock: 7, change: 0 });
+    expect(await count(12)).toEqual({ stock: 9, change: 2 });
+    expect(await prefilled()).toBe(12);
+    expect(await count(10)).toEqual({ stock: 7, change: -2 });
+
+    await shop.run(markOrderReadyToPack(payLater.orderId, "mom"));
+    expect(await shop.stockOf(productId)).toBe(5);
+    expect(await count(8)).toEqual({ stock: 5, change: 0 });
+
+    await shop.run(
+      setPackingTick({ orderId: prepaid.orderId, productId, pickedQty: 2, bagged: false }, "mom"),
+    );
+    expect(await prefilled()).toBe(6);
+    expect(await count(6)).toEqual({ stock: 5, change: 0 });
+
+    await shop.run(markOrderReadyToPack(prepaid.orderId, "mom"));
+    expect(await count(5)).toEqual({ stock: 5, change: 0 });
+
+    await shop.run(cancelOrder(prepaid.orderId, "mom"));
+    expect(await shop.stockOf(productId)).toBe(8);
+
+    expect(await shop.run(countStock({ kind: "adjust", productId, change: -1 }, "mom"))).toEqual({
+      stock: 7,
+      change: -1,
+    });
+  });
+
+  it("texts the waitlist when a count finds a sold-out product", async () => {
+    const productId = await shop.createProduct("count-restock", { price: 40_000, stock: 0 });
+
+    await shop.run(subscribeRestockWaitlist({ productId, phone: "99110022" }));
+    await shop.run(countStock({ productId, counted: 5 }, "mom"));
+    await shop.run(countStock({ productId, counted: 6 }, "mom"));
+
+    const texts = await shop.query((db) =>
+      db.select().from(outbox).where(eq(outbox.kind, "restock_waitlist")),
+    );
+
+    expect(texts.map((row) => row.payload)).toMatchObject([{ productId, contact: "99110022" }]);
+  });
+
+  it("shares one freight bill by weight over every Amazon order in the batch", async () => {
+    const lightId = await shop.createProduct("freight-light", {
+      price: 90_000,
+      stock: 0,
+      asin: "B0LIGHT001",
+      weightGrams: 100,
+    });
+
+    const heavyId = await shop.createProduct("freight-heavy", {
+      price: 90_000,
+      stock: 0,
+      asin: "B0HEAVY001",
+    });
+
+    const order = (number: string, orderedOn: string, asin: string, qty: number) => ({
+      number: AmazonOrderNumber.make(number),
+      orderedOn,
+      totalCents: qty * 1000,
+      items: [{ asin, title: asin, qty }] as const,
+    });
+
+    await shop.run(
+      importSupplierOrders([
+        order("111-0000000-0000001", "2025-12-01", "B0LIGHT001", 5),
+        order("111-0000000-0000002", "2025-12-02", "B0LIGHT001", 5),
+        order("111-0000000-0000003", "2025-12-02", "B0HEAVY001", 10),
+      ]),
+    );
+
+    const costOf = async (productId: typeof lightId) =>
+      (await shop.query((db) => db.select().from(products).where(eq(products.id, productId))))[0]
+        .cost;
+
+    const arrival = { batch: "2025-12-01", received: 10, fxRate: 3500, shippingUsdCents: 10_000 };
+
+    await shop.run(receiveBatch({ ...arrival, productId: lightId }, "owner"));
+    expect(await costOf(lightId)).toBe(30_000);
+
+    await shop.run(receiveBatch({ ...arrival, productId: heavyId, weightGrams: 300 }, "owner"));
+
+    const lines = await shop.query((db) => db.select().from(supplierOrderLines));
+    const goodsTugrik = (20 * 1000 * 3500) / 100;
+
+    const freightTugrik =
+      lines.reduce((sum, line) => sum + (line.landedCostTugrik ?? 0) * line.qty, 0) - goodsTugrik;
+
+    expect([await costOf(lightId), await costOf(heavyId)]).toEqual([43_750, 61_250]);
+    expect(freightTugrik).toBe(350_000);
+    expect((await shop.run(getBatch("2025-12-01"))).shippingUsdCents).toBe(10_000);
   });
 
   it("alerts once per crossing below zero", async () => {

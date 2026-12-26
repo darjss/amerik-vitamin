@@ -32,7 +32,7 @@ import {
 import { ChatMessageId, OrderId, OrderNumber, ProductId } from "./ids.ts";
 import { InvalidOrder, OrderNotFound, WrongOrderStatus } from "./order.ts";
 import { PaymentLinkView } from "./payment.ts";
-import { ProductDetail, ProductRow, ProductUnavailable } from "./product.ts";
+import { ProductDetail, ProductUnavailable, ShelfProduct } from "./product.ts";
 import { StoreApi } from "./store-api.ts";
 
 export const ChatApi = RpcGroup.make(
@@ -88,7 +88,7 @@ export const getProduct = Rpc.make("getProduct", {
   error: ProductUnavailable,
 });
 
-export const listProducts = Rpc.make("listProducts", { success: Schema.Array(ProductRow) });
+export const listProducts = Rpc.make("listProducts", { success: Schema.Array(ShelfProduct) });
 
 export const BotApi = StoreApi.merge(
   ChatApi,

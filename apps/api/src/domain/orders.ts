@@ -515,6 +515,7 @@ export const editOrder = Effect.fn("editOrder")(function* editOrder(
       total,
       deliveryFee: input.deliveryFee,
       address: input.address ?? order.address,
+      deliveryZone: (input.address ?? order.address) === order.address ? order.deliveryZone : null,
       notes: input.notes ?? order.notes,
     })
     .where(eq(orders.id, order.id));

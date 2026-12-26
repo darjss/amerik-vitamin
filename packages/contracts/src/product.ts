@@ -43,11 +43,19 @@ export const ProductLabel = Schema.Struct({
 
 export type ProductLabel = typeof ProductLabel.Type;
 
-export const CountStock = Schema.Struct({
-  productId: ProductId,
-  counted: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
-  note: Schema.optional(Schema.String),
-});
+export const CountStock = Schema.Union([
+  Schema.Struct({
+    productId: ProductId,
+    counted: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+    note: Schema.optional(Schema.String),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("adjust"),
+    productId: ProductId,
+    change: Schema.Int,
+    note: Schema.optional(Schema.String),
+  }),
+]);
 
 export type CountStock = typeof CountStock.Type;
 
@@ -116,6 +124,7 @@ export const ProductDetail = Schema.Struct({
   archivedAt: Schema.NullOr(Schema.Date),
   twinProductIds: Schema.Array(ProductId),
   sold30: Schema.Int,
+  soldOnShelf: Schema.Int,
   moves: Schema.Array(StockMove),
 });
 
@@ -137,6 +146,10 @@ export const ProductRow = Schema.Struct({
 });
 
 export type ProductRow = typeof ProductRow.Type;
+
+export const ShelfProduct = Schema.Struct({ ...ProductRow.fields, soldOnShelf: Schema.Int });
+
+export type ShelfProduct = typeof ShelfProduct.Type;
 
 export const ProductView = Schema.Literals(["attention", "top", "all", "archived", "to_order"]);
 
