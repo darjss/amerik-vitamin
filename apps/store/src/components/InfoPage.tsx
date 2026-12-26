@@ -3,7 +3,7 @@ import type { JSX } from "@solidjs/web";
 import { createMemo, For, Loading } from "solid-js";
 
 import { getStoreConfigAction } from "../frames/store-actions";
-import { FACEBOOK_PAGE_URL, SITE_NAME, SUPPORT_EMAIL } from "../lib/seo";
+import { FACEBOOK_PAGE_URL, HIDDEN_INFO_PATHS, SITE_NAME, SUPPORT_EMAIL } from "../lib/seo";
 import { ButtonLink, TextLink } from "../ui/Button";
 import { SewingLoader } from "../ui/Loader";
 import { Patch } from "../ui/Patch";
@@ -17,7 +17,6 @@ export function InfoPage(props: {
   title: string;
   lead: string;
   seoDescription: (config: StoreConfigView) => string;
-  noindex?: boolean;
   canonical: string;
   jsonLd?: (config: StoreConfigView) => string;
   children: (config: StoreConfigView) => JSX.Element;
@@ -30,7 +29,7 @@ export function InfoPage(props: {
         <SeoHead
           title={`${props.title} | ${SITE_NAME}`}
           description={props.seoDescription(info().config)}
-          noindex={props.noindex}
+          noindex={HIDDEN_INFO_PATHS.has(props.canonical)}
           canonical={props.canonical}
           jsonLd={props.jsonLd?.(info().config)}
         />

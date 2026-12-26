@@ -5,23 +5,29 @@ import { getRequestEvent } from "@solidjs/web";
 import { For, Show } from "solid-js";
 
 import { toCartProductSeed } from "../lib/cart";
-import { REDIRECT_CACHE_CONTROL } from "../lib/seo";
+import { redirectHeaders, SITE_ORIGIN } from "../lib/seo";
 import { Blossom } from "../ui/Blossom";
 import { ButtonLink } from "../ui/Button";
 import { scrap } from "../ui/Form";
 import { PhotoPatch } from "../ui/Photo";
 import { countText, productStockState, stockLabel, supply } from "../lib/store-format";
 
-export const applyResponseStatus = (status: number, location?: string) => {
+export const applyResponseStatus = (status: number) => {
   const event = getRequestEvent();
 
-  const _applied = event
-    ? ((event.response.status = status),
-      location
-        ? (event.response.headers.set("Location", location),
-          event.response.headers.set("Cache-Control", REDIRECT_CACHE_CONTROL))
-        : undefined)
-    : undefined;
+  const _applied = event ? (event.response.status = status) : undefined;
+};
+
+export const applyRedirect = (location: string) => {
+  const event = getRequestEvent();
+  const asked = new URL(event?.request.url ?? SITE_ORIGIN);
+  const search = asked.pathname.startsWith("/p/") ? asked.search : "";
+
+  applyResponseStatus(301);
+
+  Object.entries(redirectHeaders(location, search)).forEach(([name, value]) =>
+    event?.response.headers.set(name, value),
+  );
 };
 
 const CARD_IMAGE_BREAKPOINTS = [180, 240, 360] as const;

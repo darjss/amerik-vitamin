@@ -1,7 +1,9 @@
-import { fetchStoreCatalog } from "../api/store-read";
-import { shelvesBesideCategories } from "../lib/collections";
+import type { StoreProductCard } from "@amerik/contracts";
+
+import { fetchPageChanges, fetchStoreCatalog } from "../api/store-read";
+import { inCollection, shelvesBesideCategories } from "../lib/collections";
 import { ALL_BRANDS_HREF } from "../lib/navigation";
-import { PUBLIC_INFO_PATHS, SITE_ORIGIN } from "../lib/seo";
+import { HIDDEN_INFO_PATHS, PUBLIC_INFO_PATHS, SITE_ORIGIN } from "../lib/seo";
 
 const escapeXml = (value: string) =>
   value
@@ -11,22 +13,42 @@ const escapeXml = (value: string) =>
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&apos;");
 
-const urlEntry = (path: string, priority: string) =>
-  `  <url><loc>${escapeXml(`${SITE_ORIGIN}${path}`)}</loc><priority>${priority}</priority></url>`;
+const urlEntry = (path: string, changedAt?: string) =>
+  `  <url><loc>${escapeXml(`${SITE_ORIGIN}${path}`)}</loc>${changedAt ? `<lastmod>${changedAt}</lastmod>` : ""}</url>`;
 
 export const GET = async () => {
-  const catalog = await fetchStoreCatalog();
+  const [catalog, changes] = await Promise.all([fetchStoreCatalog(), fetchPageChanges()]);
 
-  const entries = [
-    urlEntry("/", "1.0"),
+  const lastChange = (products: ReadonlyArray<StoreProductCard>) =>
+    products
+      .flatMap((product) => changes.get(product.slug) ?? [])
+      .toSorted()
+      .at(-1);
+
+  const shelves = [
     ...[
       ...catalog.categories.map((category) => category.slug),
       ...shelvesBesideCategories(catalog),
-    ].map((slug) => urlEntry(`/c/${encodeURIComponent(slug)}`, "0.8")),
-    urlEntry(ALL_BRANDS_HREF, "0.7"),
-    ...catalog.brands.map((brand) => urlEntry(`/b/${encodeURIComponent(brand.slug)}`, "0.7")),
-    ...catalog.products.map((product) => urlEntry(`/p/${encodeURIComponent(product.slug)}`, "0.9")),
-    ...PUBLIC_INFO_PATHS.map((path) => urlEntry(path, "0.4")),
+    ].map((slug) => ({
+      path: `/c/${encodeURIComponent(slug)}`,
+      products: catalog.products.filter((product) => inCollection(product, slug)),
+    })),
+    ...catalog.brands.map((brand) => ({
+      path: `/b/${encodeURIComponent(brand.slug)}`,
+      products: catalog.products.filter((product) => product.brandSlug === brand.slug),
+    })),
+  ].filter((shelf) => shelf.products.length > 0);
+
+  const entries = [
+    urlEntry("/", lastChange(catalog.products)),
+    urlEntry(ALL_BRANDS_HREF),
+    ...shelves.map((shelf) => urlEntry(shelf.path, lastChange(shelf.products))),
+    ...catalog.products.map((product) =>
+      urlEntry(`/p/${encodeURIComponent(product.slug)}`, changes.get(product.slug)),
+    ),
+    ...PUBLIC_INFO_PATHS.filter((path) => !HIDDEN_INFO_PATHS.has(path)).map((path) =>
+      urlEntry(path),
+    ),
   ];
 
   const xml = [

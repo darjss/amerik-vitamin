@@ -146,6 +146,7 @@ export const products = shop.table(
     active: boolean("active").notNull().default(true),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    pageChangedAt: timestamp("page_changed_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     unique("products_identity")

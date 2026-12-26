@@ -25,10 +25,19 @@ import { For, Show } from "solid-js";
 import { runServerEffect } from "../api/server-rpc";
 import { cacheFrame, fetchCatalogIfUp, fetchStoreCatalog } from "../api/store-read";
 import { Footer } from "../components/Footer";
-import { SeoHead } from "../components/SeoHead";
+import type { SeoHeadProps } from "../components/SeoHead";
 import type { FinderPriority } from "../lib/finder";
 import { FINDER_TOPICS } from "../lib/finder";
-import { HOME_SHARE_IMAGE, SITE_ORIGIN } from "../lib/seo";
+import {
+  brandSeo,
+  breadcrumbNode,
+  homeSeo,
+  itemListNode,
+  shelfSeo,
+  SHOP_NODES,
+  structuredData,
+} from "../lib/page-seo";
+import { HERO_ART, HOME_SHARE_IMAGE, SITE_NAME, SITE_ORIGIN } from "../lib/seo";
 import { shelfShareImage } from "../lib/share-image";
 import { supply } from "../lib/store-format";
 import { applyResponseStatus, ProductGrid } from "./frame-helpers";
@@ -50,6 +59,7 @@ export type CatalogResultsFrameInput = CatalogFrameInput & {
 };
 
 type CatalogFrameSlots = {
+  head: Slot<SeoHeadProps>;
   header: Slot;
   unpaid: Slot;
   search: Slot;
@@ -110,25 +120,6 @@ const filterProducts = (
   return activeBrandSlug
     ? byCategory.filter((product) => product.brandSlug === activeBrandSlug)
     : byCategory;
-};
-
-const buildItemListJsonLd = (
-  name: string | undefined,
-  products: ReadonlyArray<StoreProductCard>,
-) => {
-  const itemListElement = products.slice(0, 24).map((product, index) => ({
-    "@type": "ListItem",
-    position: index + 1,
-    url: `https://amerikvitamin.mn/p/${product.slug}`,
-    name: product.nameMn,
-  }));
-
-  return JSON.stringify({
-    "@context": "https://schema.org",
-    "@type": "ItemList",
-    name,
-    itemListElement,
-  });
 };
 
 export async function finderPicks(input: {
@@ -200,6 +191,7 @@ const brandsFrame = async (catalog: StoreCatalog) => {
   return (props: CatalogFrameSlots) => (
     <BrandsPage
       catalog={catalog}
+      head={props.head}
       header={<props.header />}
       cartDrawer={<props.cartDrawer config={catalog.storeConfig} />}
     />
@@ -266,23 +258,21 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
   const matchedBrand = catalog.brands.find((brand) => brand.slug === input.activeBrandSlug);
   const heading = collection ?? matchedCategory?.name ?? matchedBrand?.name ?? "";
 
-  const baseTitle = home
-    ? "Amerik Vitamin — АНУ-аас импортлосон витамин, эрдэс бодис"
-    : `${heading}${capText} — Amerik Vitamin`;
-
   const guide = page === 1 && !sort ? SHELF_GUIDES.get(input.activeCategorySlug ?? "") : undefined;
 
-  const seoTitle = page > 1 ? `${baseTitle} · ${page}-р хуудас` : baseTitle;
-
-  const seoDescription = guide
-    ? guide.seoDescription
-    : shelfLine
-      ? `${heading}: ${shelfLine.replace(/\.$/u, "")}. АНУ-аас импортлосон витамин, эрдэс бодис.`
-      : matchedCategory
-        ? `${heading} ангиллын бүтээгдэхүүнүүд. АНУ-аас импортлосон витамин, эрдэс бодис.`
-        : matchedBrand
-          ? `${heading} брэндийн бүтээгдэхүүнүүд. АНУ-аас импортлосон витамин, эрдэс бодис.`
-          : "АНУ-аас импортлосон витамин, эрдэс бодис, хүнсний нэмэлт. Улаанбаатар хотод өдөр бүр хүргэлттэй.";
+  const seo = home
+    ? homeSeo(catalog.products)
+    : matchedBrand
+      ? brandSeo(matchedBrand, page, filteredProducts, pageProducts)
+      : shelfSeo({
+          slug: slug ?? "",
+          heading,
+          cap: capText,
+          line: shelfLine,
+          page,
+          products: filteredProducts,
+          pageProducts,
+        });
 
   const canonicalPath = input.activeCategorySlug
     ? `/c/${input.activeCategorySlug}`
@@ -290,10 +280,20 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
       ? `/b/${input.activeBrandSlug}`
       : "/";
 
-  const jsonLd = buildItemListJsonLd(
-    home ? undefined : heading,
-    groups.flatMap((group) => group.products),
-  );
+  const crumbs = [
+    { href: "/", label: "Нүүр" },
+    ...(parentShelf && parentName && parentShelf !== slug
+      ? [{ href: `/c/${parentShelf}${cap}`, label: parentName }]
+      : []),
+  ];
+
+  const jsonLd = structuredData([
+    ...(home ? SHOP_NODES : [breadcrumbNode([...crumbs, { href: canonicalPath, label: heading }])]),
+    itemListNode(
+      home ? undefined : heading,
+      groups.flatMap((group) => group.products),
+    ),
+  ]);
 
   const shareImage = home
     ? HOME_SHARE_IMAGE
@@ -307,15 +307,29 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
 
   return (props: CatalogFrameSlots) => (
     <div class="flex min-h-dvh flex-col">
-      <SeoHead
-        title={guide?.seoTitle ?? seoTitle}
-        description={seoDescription}
+      <props.head
+        title={seo.title}
+        description={guide?.seoDescription ?? seo.description}
         canonical={pageHref(canonicalPath, page)}
         image={shareImage}
-        imageAlt={home ? undefined : `${heading} — Amerik Vitamin`}
-        preloadHero={home}
+        imageAlt={home ? undefined : `${heading} — ${SITE_NAME}`}
+        noindex={filteredProducts.length === 0}
         jsonLd={jsonLd}
       />
+      <Show when={home}>
+        <For each={HERO_ART} keyed={false}>
+          {(art) => (
+            <link
+              rel="preload"
+              as="image"
+              type="image/avif"
+              href={art().href}
+              media={art().media}
+              fetchpriority="high"
+            />
+          )}
+        </For>
+      </Show>
       <props.header />
 
       <main class="flex-1 overflow-x-clip">
@@ -339,15 +353,7 @@ const shelfFrame = async (input: CatalogFrameInput, catalog: StoreCatalog) => {
         </Show>
         <Show when={!home}>
           <section id="shelf" class="mx-auto max-w-shell px-4 pt-5">
-            <Crumbs
-              links={[
-                { href: "/", label: "Нүүр" },
-                ...(parentShelf && parentName && parentShelf !== slug
-                  ? [{ href: `/c/${parentShelf}${cap}`, label: parentName }]
-                  : []),
-              ]}
-              current={heading}
-            />
+            <Crumbs links={crumbs} current={heading} />
             <Heading as="h1" size="display" class="mt-2">
               {heading}
             </Heading>
@@ -500,6 +506,7 @@ const missingFrame = async (input: CatalogFrameInput, catalog: StoreCatalog | un
     <NotFoundPage
       title={title}
       catalog={catalog}
+      head={props.head}
       header={<props.header />}
       cartDrawer={<props.cartDrawer config={catalog?.storeConfig} />}
     />

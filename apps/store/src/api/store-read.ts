@@ -2,7 +2,10 @@ import { StoreCatalog, StoreProductLookup, StoreProductNotFound } from "@amerik/
 import { getRequestEvent } from "@solidjs/web";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
+import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
+import * as Option from "effect/Option";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { SchemaBinary } from "effect/encoding";
 import type { RpcClientError } from "effect/rpc/RpcClientError";
@@ -130,6 +133,24 @@ export const cacheFrame = (tags: string) => {
 
   headers?.set("Cache-Tag", tags);
   headers?.set("Cache-Control", FRAME_CACHE_CONTROL);
+};
+
+export const isMissing = Exit.match({
+  onFailure: (cause: Cause.Cause<unknown>) =>
+    Option.exists(Cause.findErrorOption(cause), Predicate.isTagged("StoreProductNotFound")),
+  onSuccess: () => false,
+});
+
+export const fetchPageChanges = async (): Promise<ReadonlyMap<string, string>> => {
+  const exit = await runServerExit(StoreClient.use((api) => api.listStorePageChanges()));
+
+  const _logged = Exit.isFailure(exit)
+    ? console.warn("Sitemap written without lastmod", { cause: Cause.pretty(exit.cause) })
+    : undefined;
+
+  return new Map(
+    Exit.isSuccess(exit) ? exit.value.map((page) => [page.slug, page.changedAt] as const) : [],
+  );
 };
 
 export const fetchStoreProduct = async (

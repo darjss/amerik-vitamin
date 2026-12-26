@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "b2bc4c9c-ebc9-4cd5-9d0d-65de5eb40de5",
+  "prevIds": [
+    "8994333c-19fc-4fe1-bdeb-caba12a34d54"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "shop",
+        "products",
+        "page_changed_at"
+      ],
+      "writes": [
+        "s|col|shop.products.page_changed_at",
+        "n|col|shop.products.page_changed_at",
+        "e|col|shop.products.page_changed_at"
+      ],
+      "reads": [
+        "n|tbl|shop.products",
+        "n|sch|shop"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "shop",
+        "table": "products",
+        "name": "page_changed_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

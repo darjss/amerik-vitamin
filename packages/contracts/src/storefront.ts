@@ -94,6 +94,13 @@ export const StoreCatalog = Schema.Struct({
 
 export type StoreCatalog = typeof StoreCatalog.Type;
 
+export const StorePageChange = Schema.Struct({
+  slug: Schema.String,
+  changedAt: Schema.String,
+});
+
+export type StorePageChange = typeof StorePageChange.Type;
+
 export class StoreProductNotFound extends Schema.TaggedError<
   StoreProductNotFound,
   { readonly brand: unique symbol }

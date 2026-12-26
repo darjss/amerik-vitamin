@@ -43,6 +43,7 @@ import {
   createQPayForLink,
   getStoreProduct,
   listStoreCatalog,
+  listStorePageChanges,
   placeStoreOrder,
   searchStoreProducts,
 } from "../domain/storefront";
@@ -352,6 +353,7 @@ export const ApiHandlers = Api.toLayer({
   subscribeRestockWaitlist: (input) => subscribeRestockWaitlist(input),
   listStoreCatalog: () =>
     readThrough(listStoreCatalog, (cache) => cache.getCatalog(listStoreCatalog)),
+  listStorePageChanges: () => listStorePageChanges(),
   getStoreProduct: ({ slug }) => readCachedProduct(slug),
   searchStoreProducts: ({ query }) => readCachedSearch(query),
   logStoreSearch: (input) => logStoreSearch(input),

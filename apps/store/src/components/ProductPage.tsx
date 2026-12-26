@@ -23,6 +23,7 @@ import { LazyCartDrawer, useQuickAdd, warmCartIfAdder } from "./CatalogFrameView
 import { Header } from "./Header";
 import { recover } from "./Crash";
 import { LoadProblem, Problem } from "./Problem";
+import { SeoHead } from "./SeoHead";
 import { StoreImage } from "./StoreImage";
 import { forgetFrames, readProductFrame } from "../frames/reads";
 import { subscribeWaitlistAction } from "../frames/store-actions";
@@ -392,6 +393,7 @@ export function ProductPage() {
     <div onPointerOver={warmCartIfAdder} onTouchStart={warmCartIfAdder} onClick={quickAdd}>
       <Errored fallback={(_error, retry) => <LoadProblem retry={() => recover(retry)} />}>
         <Frame
+          head={SeoHead}
           header={() => <Header />}
           gallery={(slotProps) => <ProductGallery images={slotProps.images} alt={slotProps.alt} />}
           buyBox={(slotProps) => (

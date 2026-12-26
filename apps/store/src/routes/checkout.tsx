@@ -204,7 +204,7 @@ function CheckoutContent(props: { config: StoreConfigView; beforeCutoff: boolean
   return (
     <div class="flex min-h-dvh flex-col">
       <SeoHead
-        title="Захиалга — Amerik Vitamin"
+        title="Захиалга | Америк Витамин"
         description="Захиалгын мэдээллээ бөглөөд дансаар эсвэл QPay-ээр төлнө."
         noindex
       />
