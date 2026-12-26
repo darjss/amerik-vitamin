@@ -22,6 +22,7 @@ export const searchTermKind = shop.enum("search_term_kind", [
   "shelf",
   "filler",
   "link",
+  "product",
 ]);
 
 export const searchTermStatus = shop.enum("search_term_status", ["live", "rejected", "undone"]);

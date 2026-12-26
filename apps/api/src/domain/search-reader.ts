@@ -1,3 +1,4 @@
+import { ProductId } from "@amerik/contracts";
 import type { SearchGroup } from "@amerik/db";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
@@ -124,7 +125,8 @@ export interface SearchTerm {
     | "need"
     | "shelf"
     | "filler"
-    | "link";
+    | "link"
+    | "product";
   readonly target: string;
   readonly rank: number;
 }
@@ -235,8 +237,10 @@ const editDistance = (left: string, right: string) => {
 
 const allowedTypos = (length: number) => (length >= 8 ? 2 : length >= 5 ? 1 : 0);
 
+const inAnyOrder = (spelling: string) => spelling.split(" ").toSorted().join(" ");
+
 export const indexSearchTerms = (terms: ReadonlyArray<SearchTerm>) => {
-  const words = terms.filter((term) => term.kind !== "link");
+  const words = terms.filter((term) => term.kind !== "link" && term.kind !== "product");
 
   return {
     bySpelling: new Map(words.map((term) => [term.spelling, term])),
@@ -246,10 +250,20 @@ export const indexSearchTerms = (terms: ReadonlyArray<SearchTerm>) => {
       terms.filter((term) => term.kind === "link"),
       (term) => term.target,
     ),
+    products: new Map(
+      terms.flatMap((term) =>
+        term.kind === "product"
+          ? [[inAnyOrder(term.spelling), ProductId.make(term.target)] as const]
+          : [],
+      ),
+    ),
   };
 };
 
 type SearchIndex = ReturnType<typeof indexSearchTerms>;
+
+export const productNamed = (index: SearchIndex, query: string) =>
+  index.products.get(inAnyOrder(spellSearchWord(query)));
 
 const withoutEnding = (spelling: string) =>
   CASE_ENDINGS.flatMap((ending) =>

@@ -6,6 +6,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { CUSTOMER_ID, openTestShop, utcDate } from "../test-shop.ts";
 import { listBrands, listCategories, saveBrand, saveCategory } from "./catalog.ts";
 import { getCustomer } from "./customers.ts";
+import { nameProduct } from "./product-names.ts";
 import { createProduct, getProduct, listProducts, updateProduct } from "./products.ts";
 import { subscribeRestockWaitlist } from "./store.ts";
 import { searchStoreProducts } from "./storefront.ts";
@@ -178,6 +179,18 @@ describe("cross-midnight Postgres packing queue and ticks", () => {
 
     const typoResults = await shop.run(searchStoreProducts("magnezium"));
     expect(typoResults.some((row) => row.id === primaryId)).toBe(true);
+
+    const { saved } = await shop.run(
+      nameProduct({ productId: primaryId, names: ["blue lid big one", "магни"] }, "ops-cli"),
+    );
+
+    expect(saved).toEqual(["blue lid big one"]);
+
+    const namedResults = await shop.run(searchStoreProducts("Big one blue lid"));
+    expect(namedResults.map((row) => row.id)).toEqual([primaryId]);
+
+    await shop.run(nameProduct({ productId: primaryId, names: [] }, "ops-cli"));
+    expect(await shop.run(searchStoreProducts("blue lid big one"))).toEqual([]);
 
     const customersFound = await shop.run(listCustomersQuery({ query: "9944" }));
     expect(customersFound.some((row) => row.id === CUSTOMER_ID)).toBe(true);

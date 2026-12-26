@@ -1,0 +1,44 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "8994333c-19fc-4fe1-bdeb-caba12a34d54",
+  "prevIds": [
+    "52872100-5615-4808-8b73-f1568319a4af"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_enum",
+      "statementTarget": [
+        "enum",
+        "shop",
+        "search_term_kind"
+      ],
+      "writes": [
+        "s|enum|shop.search_term_kind"
+      ],
+      "reads": [
+        "n|sch|shop"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"shop\",\"search_term_kind\"]",
+      "set": {
+        "values": [
+          "ingredient",
+          "audience",
+          "brand",
+          "form",
+          "need",
+          "shelf",
+          "filler",
+          "link",
+          "product"
+        ]
+      }
+    }
+  ]
+}
