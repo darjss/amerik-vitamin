@@ -75,6 +75,7 @@ export const buildDailyDigest = Effect.fn("Ops.buildDailyDigest")(function* buil
         orderId: payments.orderId,
         amount: payments.amount,
         source: orders.source,
+        status: orders.status,
       })
       .from(payments)
       .innerJoin(orders, eq(orders.id, payments.orderId))
@@ -151,12 +152,17 @@ export const buildDailyDigest = Effect.fn("Ops.buildDailyDigest")(function* buil
     ([orderId, rows]) => ({
       orderId,
       source: rows[0].source,
+      status: rows[0].status,
       amount: sumBy(rows, (row) => row.amount),
     }),
   );
 
   const paidOrders = moneyByOrder.filter((order) => order.amount > 0);
-  const paidOrderIds = paidOrders.map((order) => order.orderId);
+
+  const soldOrderIds = paidOrders.flatMap((order) =>
+    order.status === "cancelled" ? [] : [order.orderId],
+  );
+
   const pendingPackOrderIds = pendingPackOrders.map((order) => order.id);
 
   const [paidOrderLineRows, pendingOrderLineRows, pendingTickRows] = yield* Effect.all([
@@ -169,7 +175,7 @@ export const buildDailyDigest = Effect.fn("Ops.buildDailyDigest")(function* buil
       })
       .from(orderLines)
       .innerJoin(products, eq(products.id, orderLines.productId))
-      .where(inArray(orderLines.orderId, paidOrderIds)),
+      .where(inArray(orderLines.orderId, soldOrderIds)),
     db
       .select({ orderId: orderLines.orderId, productId: orderLines.productId })
       .from(orderLines)
