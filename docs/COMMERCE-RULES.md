@@ -28,7 +28,13 @@ cancel:  from new, paid, or ready_to_pack. Never after shipped.
 
 **Auto-cancel:** unpaid prepay orders still `new` after `store_config.auto_cancel_prepay_hours` (**24 hours**) get cancelled, but only after QPay answers that nothing was paid. If QPay is down, the order waits for the next run. Stock never moved, so it's harmless. An unmatched bank transfer that names the order or its customer's phone also holds the order. **COD orders never auto-cancel**, and neither do orders mirrored from vit-store, whose invoices this API cannot check.
 
-**Status only moves forward.** Whether an order is paid up is its **balance**, not its status (see Payments).
+**Status only moves forward**, with one exception: when TU cancels a parcel, its `shipped` order goes back to `ready_to_pack` and Telegram gets a message. The stock stays out until someone sends the order again or cancels it. Whether an order is paid up is its **balance**, not its status (see Payments).
+
+**TU sends:**
+
+- **One order never stops a batch.** Each order TU can't take is refused on its own, with its reason, and the rest go.
+- **What TU says beats a release.** When a released or cancelled send turns out to be with TU after all, the order becomes `shipped`, a second send is refused and Telegram gets a message. If the order was already cancelled or sent another way, its status stays and Telegram warns of a second parcel.
+- **Zone:** the one chosen at checkout, or a guess from whole words in the address. Changing the address drops the checkout zone. The packing screen shows the zone TU gets.
 
 ## Stock
 
@@ -36,10 +42,14 @@ cancel:  from new, paid, or ready_to_pack. Never after shipped.
 - **Stock goes back up when a `paid` or `ready_to_pack` order is cancelled** (once stock has moved).
 - **Stock goes up when a shipment is received in `/arrivals`.**
 - **Counts are corrected by hand with a reason.** Opening counts in `/count` are corrections too.
+- **A count is what stands on the shelf, sold bottles included.** The system takes off the bottles that have left stock but not the shelf: 10 on the shelf with 3 sold and unpacked leaves 7 to sell.
+  - Prepay leaves stock at `paid`. Its bottles are on the shelf until they are ticked as picked or bagged, so unticked ones are taken off the count.
+  - Pay-later leaves stock at `ready_to_pack`, when it is already in a bag. Before that it is `new`, its bottles are still in stock, and nothing is taken off.
+- **The `-` and `+` steppers in the product list change stock by one** (`adjustStock`), never below zero. They are not a shelf count.
 - **Saving product details never overwrites live stock.** Stock changes only through inline `- / N / +` steppers, receipts, counts, or order moves.
 - **One function moves stock.** Every move writes a `stock_log` line: product, change, reason, the order or receipt, who, when.
 - **Stock can go negative.** The order still goes through, and Telegram gets one ping: "oversold, or the count is wrong." Negative stock is a signal to count, never a reason to block a paid order. The ping fires once when a move crosses `stock < 0`, never again on returns while still negative.
-- **Restock waitlist:** when `/arrivals` moves a watched SKU from `0 → >0`, the transactional outbox automatically notifies waitlisted buyers (idempotent per restock event).
+- **Restock waitlist:** when an arrival, a count or the `+` stepper moves a watched SKU from `0 → >0`, the transactional outbox automatically notifies waitlisted buyers (idempotent per restock event).
 - **Packing ticks live in Postgres**, never in `localStorage` (`amerik/no-localstorage-ops-state`), so Mom's iPhone and iPad stay synced across midnight.
 
 ## Payments
@@ -74,7 +84,7 @@ cancel:  from new, paid, or ready_to_pack. Never after shipped.
 - **A sale mom closed is saved by the bot, at her price and delivery fee, also at zero stock.** `sales.ts` in `apps/bot` reads a chat she wrote in once it is no longer hers, before it answers anyone there. The API accepts such a sale only in a chat she has written in, and its `placed` event keeps the shop's prices as `before` and hers as `after`. The customer hears nothing, Telegram tells her what was saved.
 - **An unclear sale isn't saved.** Product, quantity, phone, address, or a total that doesn't match the items or is more than 20% off the shop's prices: Telegram tells her what is missing, and the chat is read again when someone writes the answer there.
 - **One sale is one order.** The same phone with the same total or a shared product, from 3 days before she agreed, counts as the same sale. Changes and cancellations she makes later in the chat go to Telegram, and she makes them in the dashboard. When the customer asks the bot itself to cancel, it does, as with its own orders.
-- **An address the courier doesn't serve gets one warning before the summary** (summer-house areas, Налайх, Багануур and the like). The customer can write another address, choose the countryside bus or keep the address. The places are `UNSERVED_KEYWORDS` in `tu-delivery.ts`.
+- **An address the courier doesn't serve gets one warning before the summary** (summer-house areas, Налайх, Багануур and the like). The customer can write another address, choose the countryside bus or keep the address. The places are `UNSERVED_KEYWORDS` in `delivery-zone.ts`.
 - **The bot reaches an order only through its own chat** (`orders.chat_id`).
 - **A handoff gets one reminder.** If mom hasn't written in the chat 15 minutes after it, Telegram repeats the note once, 09:00–21:00 UB only.
 - **Mom hears about a product a customer wanted and couldn't get**, once per product per chat. The customer is promised nothing.
@@ -85,7 +95,7 @@ Every outbound message is written to `shop.outbox` inside the **same Postgres tr
 
 **Telegram (Admin / Owner):**
 
-- **ON:** Website paid orders, Messenger order creation (once items + address + phone are captured), payment confirmations, unmatched Khan `7435` SMS, oversold stock (`stock < 0` crossing once), bot handoff/cancel/refund, forwarding iPhone silent `>2h` (09:00–22:00 UB), Mom packing shortage (`Тавиур дээр алга`), and the 08:00 UB daily morning digest.
+- **ON:** Website paid orders, Messenger order creation (once items + address + phone are captured), payment confirmations, unmatched Khan `7435` SMS, oversold stock (`stock < 0` crossing once), bot handoff/cancel/refund, a parcel TU cancels or turns out to have, forwarding iPhone silent `>2h` (09:00–22:00 UB), Mom packing shortage (`Тавиур дээр алга`), and the 08:00 UB daily morning digest.
 - **Silenced:** unpaid website abandoned checkouts.
 
 **Customer (WeSend SMS / Messenger):**
@@ -93,7 +103,7 @@ Every outbound message is written to `shop.outbox` inside the **same Postgres tr
 - **Payment confirmed:** 1 message on the buyer's own channel with order `#` and delivery date, sent at once at any hour. The date comes from the payment time and the cutoff, and is left out once it has passed. Website orders get it by SMS with the signed `/order` link.
 - **Dispatched:** nothing from us. TU tells the customer itself.
 - **Abandoned `/pay/:order`:** 1 WeSend SMS reminder at **30 min** if still unpaid, guarded by **09:00–21:30 UB quiet hours**, with the signed `/pay` link. An unsent reminder is withdrawn when the order is paid or cancelled, and checked again right before sending.
-- **Restock waitlist:** auto-fires when watched SKU crosses `0 → >0` in `/arrivals`, with the product link.
+- **Restock waitlist:** auto-fires when watched SKU crosses `0 → >0` in an arrival, a count or the `+` stepper, with the product link.
 
 ## Editing an order
 
@@ -127,7 +137,8 @@ Every outbound message is written to `shop.outbox` inside the **same Postgres tr
   (item USD + shipment shipping USD shared by weight) × the supplier order's FX
   ```
   `weight_grams` is strictly positive or `NULL` (SQL `CHECK > 0`). Never substitute `0` or a guessed weight.
-- **Landed cost is frozen when the shipment is received in `/arrivals`.**
+- **Freight is one bill per batch**, shared by weight over every line of the batch, however many Amazon orders it has. One product without a weight leaves the whole batch's cost unknown; once the last weight is in, the lines already received get their cost.
+- **Landed cost is frozen when the shipment is received in `/arrivals`.** A known cost never changes.
 - **Every sold line snapshots the product's current cost at the moment stock moves.**
 - **Unknown cost is `null`, never `0`.**
 

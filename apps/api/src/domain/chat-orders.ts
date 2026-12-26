@@ -30,7 +30,7 @@ import type * as Redacted from "effect/Redacted";
 import { sha256Hex } from "../http/crypto";
 import { createPaymentLinkInTx } from "../http/payment-links";
 import { tugrik } from "../providers/outbox";
-import { classifyDeliveryZone } from "../providers/tu-delivery";
+import { classifyDeliveryZone } from "./delivery-zone";
 import { chatDriver, lockChat } from "./chats";
 import { orderSummaries } from "./inbox";
 import {

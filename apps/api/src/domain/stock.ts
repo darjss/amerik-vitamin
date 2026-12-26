@@ -1,12 +1,12 @@
 import { ProductUnavailable } from "@amerik/contracts";
 import type { AdjustStock, CountStock, ProductId, ReceiveStock } from "@amerik/contracts";
 import { Database, moveStock, schema, transaction } from "@amerik/db";
-import { eq } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 
 import { wakeRestockWaitlist } from "./store";
 
-const { products } = schema;
+const { orderLines, orders, packingTicks, products } = schema;
 
 const lockStock = Effect.fn("lockStock")(function* lockStock(productId: ProductId) {
   const db = yield* Database;
@@ -22,12 +22,49 @@ const lockStock = Effect.fn("lockStock")(function* lockStock(productId: ProductI
     : Effect.succeed(product.stock);
 });
 
+const soldUnitsOnShelf = Effect.fn("soldUnitsOnShelf")(function* soldUnitsOnShelf(
+  productId: ProductId,
+) {
+  const db = yield* Database;
+
+  const lines = yield* db
+    .select({
+      quantity: orderLines.quantity,
+      picked: packingTicks.pickedQty,
+      bagged: packingTicks.bagged,
+    })
+    .from(orderLines)
+    .innerJoin(orders, eq(orders.id, orderLines.orderId))
+    .leftJoin(
+      packingTicks,
+      and(
+        eq(packingTicks.orderId, orderLines.orderId),
+        eq(packingTicks.productId, orderLines.productId),
+      ),
+    )
+    .where(
+      and(
+        eq(orderLines.productId, productId),
+        eq(orders.status, "paid"),
+        isNotNull(orders.stockDeductedAt),
+      ),
+    );
+
+  return lines.reduce(
+    (units, { quantity, picked, bagged }) =>
+      units + (bagged === true ? 0 : Math.max(0, quantity - (picked ?? 0))),
+    0,
+  );
+});
+
 export const countStock = Effect.fn("countStock")(function* countStock(
   input: CountStock,
   actor: string,
 ) {
-  const stock = yield* lockStock(input.productId);
-  const change = input.counted - (stock ?? 0);
+  const previous = yield* lockStock(input.productId);
+  const stock = previous ?? 0;
+
+  const change = input.counted - (yield* soldUnitsOnShelf(input.productId)) - stock;
 
   yield* moveStock({
     productId: input.productId,
@@ -37,23 +74,23 @@ export const countStock = Effect.fn("countStock")(function* countStock(
     actor,
   });
 
-  return { stock: input.counted, change };
+  yield* wakeRestockWaitlist(input.productId, previous, stock + change);
+
+  return { stock: stock + change, change };
 }, transaction);
 
 export const adjustStock = Effect.fn("adjustStock")(function* adjustStock(
   input: AdjustStock,
   actor: string,
 ) {
-  yield* lockStock(input.productId);
+  const previous = yield* lockStock(input.productId);
+  const stock = previous ?? 0;
+  const change = Math.max(input.change, -Math.max(stock, 0));
 
-  const moved = yield* moveStock({
-    productId: input.productId,
-    change: input.change,
-    reason: "count",
-    actor,
-  });
+  yield* moveStock({ productId: input.productId, change, reason: "count", actor });
+  yield* wakeRestockWaitlist(input.productId, previous, stock + change);
 
-  return { stock: moved.stock ?? input.change };
+  return { stock: stock + change };
 }, transaction);
 
 export const receiveStock = Effect.fn("receiveStock")(function* receiveStock(

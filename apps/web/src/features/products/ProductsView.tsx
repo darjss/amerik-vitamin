@@ -152,7 +152,7 @@ function StockBody(props: StockProps & { product: StockProduct; mode: StockMode 
           <>
             <p class="-mt-1 pb-4 text-[13.5px] text-ink-2">
               {current === "count"
-                ? `${props.product.brand} · ${props.product.count} ш. Тавиур дээр хэд байна?`
+                ? `${props.product.brand} · ${props.product.count} ш. Тавиур дээр хэд байна? Зарагдсан ч уутлаагүй савыг оруулж тоол, систем өөрөө хасна.`
                 : `Хэдэн ширхэг ирсэн бэ? Одоо ${stockText(props.product.stock)}.`}
             </p>
             <NumberInput
