@@ -48,6 +48,14 @@ export const isOpen = ({ status }: Pick<Order, "status">) => OPEN_STATUSES.has(s
 
 export const say = (text: string, cause: Cause) => deliver(Outgoing.Text({ text }), cause);
 
+export const sayEach = (texts: ReadonlyArray<string>, cause: Cause) =>
+  Effect.forEach(
+    texts,
+    (text, index) =>
+      say(text, index === texts.length - 1 ? cause : unanswering(step(cause, `part-${index + 1}`))),
+    { discard: true },
+  );
+
 export const askMom = Effect.fn("bot.askMom")(function* askMom(
   { reason, note }: { readonly reason: string; readonly note: string },
   cause: Cause,
@@ -273,12 +281,12 @@ const sayOrder = Effect.fn("bot.sayOrder")(function* sayOrder(orderId: OrderId, 
     (yield* listOrders()).find(({ id }) => id === orderId),
   ).pipe(Effect.orDie);
 
-  const text =
+  const texts =
     order.status === "new"
       ? orderCreated(order, yield* shop.storeConfig(), yield* prepayUrl(order))
-      : orderStatusLine(order);
+      : [orderStatusLine(order)];
 
-  yield* say(text, step(cause, "placed"));
+  yield* sayEach(texts, step(cause, "placed"));
   (yield* Chat).memory.forget("advertised");
 });
 
