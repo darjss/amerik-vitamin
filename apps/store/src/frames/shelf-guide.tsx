@@ -73,11 +73,14 @@ export function GuideTop(props: {
   );
 }
 
-function Measured(props: { guide: ShelfGuide; products: ReadonlyArray<StoreProductCard> }) {
+function Measured(props: {
+  measured: NonNullable<ShelfGuide["measured"]>;
+  products: ReadonlyArray<StoreProductCard>;
+}) {
   const rows = () =>
     props.products
       .flatMap((product) => {
-        const perServing = props.guide.measured.perServing.get(product.slug);
+        const perServing = props.measured.perServing.get(product.slug);
         const { days, perDay } = supply(product);
         const { servingSize, dailyUnits } = product;
 
@@ -103,8 +106,8 @@ function Measured(props: { guide: ShelfGuide; products: ReadonlyArray<StoreProdu
   return (
     <Show when={rows().length > 1}>
       <section>
-        <Heading>{props.guide.measured.title}</Heading>
-        <p class="mt-2 text-md leading-snug">{props.guide.measured.note}</p>
+        <Heading>{props.measured.title}</Heading>
+        <p class="mt-2 text-md leading-snug">{props.measured.note}</p>
         <Patch pad="none" rows class="mt-4 overflow-hidden">
           <For each={rows()} keyed={(row) => row.product.id}>
             {(row) => (
@@ -117,8 +120,8 @@ function Measured(props: { guide: ShelfGuide; products: ReadonlyArray<StoreProdu
                     {row().product.nameMn}
                   </b>
                   <span class="block text-sm leading-snug text-ink-muted">
-                    Өдөрт {row().units}: {row().amount} мг {props.guide.measured.name}, {row().days}{" "}
-                    хоног
+                    Өдөрт {row().units}: {row().amount.toLocaleString("en-US")} мг{" "}
+                    {props.measured.name}, {row().days} хоног
                   </span>
                 </span>
                 <span class="flex-none text-right text-sm tabular-nums">
@@ -156,7 +159,9 @@ function Prose(props: { line: ShelfGuide["sections"][number]["lines"][number] })
 export function GuideText(props: { guide: ShelfGuide; products: ReadonlyArray<StoreProductCard> }) {
   return (
     <div class="mt-14 max-w-3xl space-y-5">
-      <Measured guide={props.guide} products={props.products} />
+      <Show when={props.guide.measured}>
+        {(measured) => <Measured measured={measured()} products={props.products} />}
+      </Show>
       <For each={props.guide.sections} keyed={false}>
         {(section) => (
           <Patch>
