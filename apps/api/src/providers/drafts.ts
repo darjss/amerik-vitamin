@@ -151,8 +151,7 @@ Rules:
 - base: the carrier oil when the active ingredient sits in one, e.g. "sunflower seed oil", "coconut oil", "MCT oil", "olive oil", "soybean oil". Null when the oil is itself the product (fish oil, krill oil) or there is no carrier.
 - Use "kids" only for a product made for children.`;
 
-const claims =
-  /дэмж|сайжруул|хамгаал|эмчил|урьдчилан сэргийл|дархлаа|эрүүл мэнд|үр дүн|тайвшруул|бэхжүүл|нөхөн сэргээ|—|–|[“”‘’]|!/giu;
+const claims = /эмчил|эдгээ|урьдчилан сэргийл|эм(?:ийг|ийн оронд)?\s+орло|—|–|[“”‘’]|!/giu;
 
 const bannedIn = (description: string) => [...new Set(description.match(claims) ?? [])];
 
@@ -171,7 +170,7 @@ Three short paragraphs, 60 to 120 words in all:
 3. How to take it, as the label says, and who it's for if the label says. Mention what it's free of only if the label lists it.
 
 Rules:
-- No health claims. Never say what it does for the body, sleep, mood, immunity, energy, bones, joints, skin, heart or brain. Words like дэмжинэ, сайжруулна, хамгаална, эмчилнэ, дархлаа, эрүүл мэнд are banned.
+- Mention what an ingredient supports only when the supplied label facts explicitly say so. Keep the label's qualifications. Never claim the product prevents, treats or cures disease, replaces medicine or guarantees results.
 - No praise words, no exclamation marks, no emojis, no dashes as punctuation, no curly quotes. Plain text paragraphs, no markdown.
 - Natural Mongolian, addressing the reader as "та". Brand and trade names stay in Latin letters. Units as on the label: мг, мкг, IU.
 - A serving is "нэг удаагийн хэмжээ". Translate ingredient sources into Mongolian.
