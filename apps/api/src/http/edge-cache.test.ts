@@ -114,7 +114,7 @@ interface CapturedExchange {
 }
 
 describe("edge-cache, binary RPC, and storefront perf", () => {
-  const { run, query, createProduct, insertOrder } = openTestShop(FIXED_ISO);
+  const { run, query, createProduct, insertOrder } = openTestShop();
   let db: typeof Database.Service;
   let d3Id: ProductId;
   let d3LargeId: ProductId;
@@ -662,10 +662,10 @@ describe("edge-cache, binary RPC, and storefront perf", () => {
       { productId: d3LargeId, quantity: 2, unitPrice: 78_000 },
     );
 
-    const catalog = await run(listStoreCatalog());
+    const catalog = await run(listStoreCatalog(), FIXED_ISO);
     expect(catalog.products.find((p) => p.id === d3Id)?.sold30).toBe(4);
 
-    const detail = await run(getStoreProduct("now-d3-5000-120"));
+    const detail = await run(getStoreProduct("now-d3-5000-120"), FIXED_ISO);
     expect(
       Match.valueTags(detail, {
         Product: ({ product, twins }) => ({

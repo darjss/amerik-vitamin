@@ -38,6 +38,7 @@ const retried = { retries: { limit: 3, delay: "10 seconds", backoff: "exponentia
 const retriedOnce = { retries: { limit: 1, delay: "10 seconds" } } as const;
 
 const Bottle = Schema.Struct({
+  benefits: Schema.Array(Schema.String),
   brand: Schema.String,
   product: Schema.String,
   strength: Schema.String,
@@ -84,7 +85,7 @@ const IherbLabel = Schema.Struct({
 
 const readBottlePrompt = `This is a photo of a dietary supplement bottle or box.
 Read the label. Return JSON:
-{"brand": "brand as printed", "product": "product name as printed, with the carrier oil if the label names one", "strength": "amount per serving as printed, or empty",
+{"benefits": ["verbatim ingredient benefit statements visible on the bottle, empty array if none"], "brand": "brand as printed", "product": "product name as printed, with the carrier oil if the label names one", "strength": "amount per serving as printed, or empty",
  "count": units in the bottle as an integer or null, "query": "an Amazon search for this exact bottle: brand, product, strength, count"}`;
 
 const pickPrompt = (wanted: string, store: string, results: ReadonlyArray<{ title: string }>) =>
@@ -127,8 +128,13 @@ Return JSON:
   "suggestedUse": "as printed, or null", "warnings": "as printed, or null",
   "certifications": ["seals and certifications the listing names, e.g. Non-GMO Project Verified, cGMP, third-party tested"]}}`;
 
-const fieldsPrompt = (facts: string, input: DraftInput) => `Supplement product facts:
+const fieldsPrompt = (
+  facts: string,
+  input: DraftInput,
+  page: AmazonPage | null,
+) => `Supplement product facts:
 ${facts}
+Amazon description: ${JSON.stringify(page?.description.slice(0, 3000) ?? null)}
 
 The label, when there is one, is the source of truth for amounts, serving size, servings and ingredients.
 Return the shop's catalog fields as JSON:
@@ -152,9 +158,17 @@ Rules:
 - Use "kids" only for a product made for children.`;
 
 const claims =
-  /дэмж|сайжруул|хамгаал|эмчил|урьдчилан сэргийл|дархлаа|эрүүл мэнд|үр дүн|тайвшруул|бэхжүүл|нөхөн сэргээ|—|–|[“”‘’]|!/giu;
+  /эмчил|эдгээ(?!р)|хамгаал|урьдчилан\s+сэргийл|үр\s+дүн\p{L}*\s+баталгаа|эмийн\s+оронд|эм(?:ийг)?\s+орло|—|–|[“”‘’]|!/giu;
 
-const bannedIn = (description: string) => [...new Set(description.match(claims) ?? [])];
+const bannedIn = (description: string, hasBenefits: boolean) => [
+  ...new Set([
+    ...(description.match(claims) ?? []),
+    ...(hasBenefits
+      ? []
+      : (description.match(/дэмж|сайжруул|дархлаа|эрүүл мэнд|тайвшруул|бэхжүүл|нөхөн сэргээ/giu) ??
+        [])),
+  ]),
+];
 
 const copyPrompt = (
   facts: string,
@@ -162,7 +176,7 @@ const copyPrompt = (
   retry: ReadonlyArray<string>,
 ) => `Write a product description in Mongolian (Cyrillic) for a small Ulaanbaatar shop that sells American supplements. Customers read it on their phones.
 
-Use only these facts from the product's label. Never add an ingredient, amount, certification or origin that isn't there.
+Use these product facts. Amazon metadata is for identification only. Never add an ingredient, amount, certification or origin that isn't there.
 ${facts}
 
 Three short paragraphs, 60 to 120 words in all:
@@ -171,7 +185,7 @@ Three short paragraphs, 60 to 120 words in all:
 3. How to take it, as the label says, and who it's for if the label says. Mention what it's free of only if the label lists it.
 
 Rules:
-- No health claims. Never say what it does for the body, sleep, mood, immunity, energy, bones, joints, skin, heart or brain. Words like дэмжинэ, сайжруулна, хамгаална, эмчилнэ, дархлаа, эрүүл мэнд are banned.
+- Mention what an ingredient supports only as stated in bottlePhoto.benefits. If absent or empty, omit benefits entirely. Never infer benefits from Amazon or the product name. Keep the label's qualifications. Never claim the product prevents, treats or cures disease, replaces medicine or guarantees results.
 - No praise words, no exclamation marks, no emojis, no dashes as punctuation, no curly quotes. Plain text paragraphs, no markdown.
 - Natural Mongolian, addressing the reader as "та". Brand and trade names stay in Latin letters. Units as on the label: мг, мкг, IU.
 - A serving is "нэг удаагийн хэмжээ". Translate ingredient sources into Mongolian.
@@ -212,7 +226,6 @@ const factsText = (
         title: page.title,
         brand: page.brand,
         category: page.category,
-        description: page.description.slice(0, 3000),
       },
       label: printed && { ...printed.label, servingsPerContainer: printed.servingsPerContainer },
     },
@@ -351,16 +364,16 @@ const findLabel = (bottle: Bottle | null, page: AmazonPage | null) =>
     });
   });
 
-const writeCopy = (facts: string, fields: Fields) =>
+const writeCopy = (facts: string, fields: Fields, hasBenefits: boolean) =>
   Effect.gen(function* () {
     const model = yield* Model;
     const first = yield* model.json(Copy, copyPrompt(facts, fields, []), WRITER);
-    const hits = bannedIn(first.description);
+    const hits = bannedIn(first.description, hasBenefits);
 
     const copy =
       hits.length === 0 ? first : yield* model.json(Copy, copyPrompt(facts, fields, hits), WRITER);
 
-    return { ...copy, bannedWords: bannedIn(copy.description) };
+    return { ...copy, bannedWords: bannedIn(copy.description, hasBenefits) };
   });
 
 const units = {
@@ -596,13 +609,13 @@ export class ProductDraftWorkflow extends Cloudflare.Workflow<ProductDraftWorkfl
 
       const fields = yield* task(
         "fields",
-        Model.use((model) => model.json(Fields, fieldsPrompt(facts, input))),
+        Model.use((model) => model.json(Fields, fieldsPrompt(facts, input, page))),
         retried,
       );
 
       const { lineMn, flavorMn, baseMn, ...copy } = yield* task(
         "copy",
-        writeCopy(facts, fields),
+        writeCopy(facts, fields, (bottle?.benefits?.length ?? 0) > 0),
         retried,
       );
 
