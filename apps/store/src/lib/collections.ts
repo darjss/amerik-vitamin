@@ -336,15 +336,19 @@ const MAGNESIUM_TYPES: ReadonlyArray<Shelf> = [
   },
 ];
 
-const D3_STRENGTHS = [1_000, 2_000, 5_000, 10_000].map((iu) => {
+const D3_STRENGTHS = [
+  { iu: 1_000, line: "Хүүхдэд, эсвэл Д3-тай өөр витамин ууж байгаа бол." },
+  { iu: 2_000, line: "11-ээс дээш насны хүүхдэд, наранд байнга гардаг том хүнд." },
+  { iu: 5_000, line: "Том хүний өдөр тутмын сонголт." },
+  { iu: 10_000, line: "Том хүнд. Өвөл 2–3 сар уугаад 5,000 IU руу буугаарай." },
+].map(({ iu, line }) => {
   const dose = `${thousands(iu)} IU`;
-  const warning = iu >= 10_000 ? " Өндөр хэмжээ тул эмчээсээ асуугаарай." : "";
 
   return {
     slug: `vitamin-d-${iu}`,
     name: `Д3 ${dose}`,
     label: dose,
-    line: `Нэг удаагийн хэмжээнд ${dose}.${warning}`,
+    line,
     iu,
   };
 });
